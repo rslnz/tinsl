@@ -1,0 +1,26 @@
+{
+  "name": "tinsl",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "web",
+    "worker"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,worker -c cyan,magenta \"npm run dev:web\" \"npm run dev:worker\"",
+    "dev:web": "npm --workspace @tinsl/web run dev",
+    "dev:worker": "npm --workspace @tinsl/worker run dev",
+    "build": "npm run build:web && npm run build:worker",
+    "build:web": "npm --workspace @tinsl/web run build",
+    "build:worker": "npm --workspace @tinsl/worker run build",
+    "typecheck": "npm --workspaces --if-present run typecheck",
+    "check": "biome check .",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3"
+  }
+}

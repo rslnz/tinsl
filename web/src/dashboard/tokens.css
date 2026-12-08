@@ -1,0 +1,11 @@
+:root {
+  --bg-page: #0b0d12;
+  --bg-panel: #131722;
+  --border-subtle: #23293a;
+  --text-primary: #f4f6fb;
+  --text-muted: #98a2b3;
+  --accent: #60a5fa;
+  --status-ok: #34d399;
+  --status-offline: #f87171;
+  --radius-md: 10px;
+}

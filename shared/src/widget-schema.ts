@@ -30,6 +30,8 @@ export interface EffectParams {
   size?: number;
   overhang?: number;
   fringePct?: number;
+  fringeLen?: number;
+  spacing?: number;
   fringeBulbs?: number;
   fringeMix?: FringeMix;
   fringeAlign?: FringeAlign;
@@ -88,6 +90,7 @@ export interface DecorTrack {
 export interface DecorWidget {
   id: string;
   type: "decor" | "frame";
+  pad?: number;
   pads?: FramePads;
   tracks: DecorTrack[];
   effects?: DecorEffect[];
@@ -109,6 +112,7 @@ export interface AtmosphereWidget {
   opacity?: number;
   jitter: number;
   flakeShapes?: string[];
+  shapeMode?: ColorOrderMode;
   poolOrder?: string[];
   color?: string;
   colors: string[];

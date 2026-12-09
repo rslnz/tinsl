@@ -4,43 +4,30 @@ const UI_STORAGE_KEY = "tinsl-ui-v1";
 
 export interface PersistedUiSelection {
   selectedTrackIds: string[];
-  selectedGroupId?: string | null;
   selectedEffectIds: string[];
   selectedSide: number | null;
 }
 
-export function loadUiSelection(
-  tracks: readonly DecorTrack[],
-  groupIdsList: readonly string[] = [],
-): PersistedUiSelection | null {
+export function loadUiSelection(tracks: readonly DecorTrack[]): PersistedUiSelection | null {
   try {
     const raw = localStorage.getItem(UI_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedUiSelection>;
     const trackIds = new Set(tracks.map((t) => t.id));
-    const groupIds = new Set(groupIdsList);
     const effectIds = new Set(tracks.flatMap((t) => t.effects.map((e) => e.id)));
-    const selectedGroupId =
-      typeof parsed.selectedGroupId === "string" && groupIds.has(parsed.selectedGroupId)
-        ? parsed.selectedGroupId
-        : null;
-    const selectedTrackIds = selectedGroupId
-      ? []
-      : Array.isArray(parsed.selectedTrackIds)
-        ? parsed.selectedTrackIds.filter((id) => trackIds.has(id))
-        : [];
-    const selectedEffectIds = selectedGroupId
-      ? []
-      : Array.isArray(parsed.selectedEffectIds)
-        ? parsed.selectedEffectIds.filter((id) => effectIds.has(id))
-        : [];
+    const selectedTrackIds = Array.isArray(parsed.selectedTrackIds)
+      ? parsed.selectedTrackIds.filter((id) => trackIds.has(id))
+      : [];
+    const selectedEffectIds = Array.isArray(parsed.selectedEffectIds)
+      ? parsed.selectedEffectIds.filter((id) => effectIds.has(id))
+      : [];
     const selectedSide =
       typeof parsed.selectedSide === "number" &&
       parsed.selectedSide >= 0 &&
       parsed.selectedSide <= 3
         ? parsed.selectedSide
         : null;
-    return { selectedTrackIds, selectedGroupId, selectedEffectIds, selectedSide };
+    return { selectedTrackIds, selectedEffectIds, selectedSide };
   } catch {
     return null;
   }

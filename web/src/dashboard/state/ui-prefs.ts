@@ -3,7 +3,6 @@ const PREFS_KEY = "tinsl-ui-prefs-v1";
 interface UiPrefs {
   elementsCollapsed?: boolean;
   elementsHeight?: number;
-  collapsedGroups?: string[];
   collapsedCards?: Record<string, boolean>;
 }
 
@@ -42,17 +41,6 @@ export function loadElementsHeight(fallback: number): number {
 
 export function saveElementsHeight(height: number): void {
   writePrefs({ elementsHeight: Math.round(height) });
-}
-
-export function loadCollapsedGroups(): Set<string> {
-  const list = readPrefs().collapsedGroups;
-  return new Set(
-    Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [],
-  );
-}
-
-export function saveCollapsedGroups(ids: ReadonlySet<string>): void {
-  writePrefs({ collapsedGroups: [...ids] });
 }
 
 export function loadCardOpen(title: string, defaultOpen: boolean): boolean {

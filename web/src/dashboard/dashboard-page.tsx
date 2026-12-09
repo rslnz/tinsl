@@ -31,8 +31,6 @@ type ShortcutAction =
   | "escape"
   | "undo"
   | "redo"
-  | "group"
-  | "ungroup"
   | "pause"
   | "keys"
   | "delete"
@@ -59,7 +57,6 @@ const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
 function resolveModShortcut(e: KeyboardEvent): ShortcutAction {
   if (e.code === "KeyY") return "redo";
   if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
-  if (e.code === "KeyG") return e.shiftKey ? "ungroup" : "group";
   return null;
 }
 
@@ -144,20 +141,8 @@ export function DashboardPage() {
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
   const hasLocalAssets = useMemo(() => localAssetIds(activeWidget).length > 0, [activeWidget]);
 
-  const selectedGroup = useMemo(() => {
-    if (!state.selectedGroupId) return null;
-    return (app.widgets.decor.groups ?? []).find((g) => g.id === state.selectedGroupId) ?? null;
-  }, [app.widgets.decor.groups, state.selectedGroupId]);
-  const selectedGroupTracks = useMemo(() => {
-    if (!selectedGroup) return [];
-    return app.widgets.decor.tracks.filter((t) => t.groupId === selectedGroup.id);
-  }, [app.widgets.decor.tracks, selectedGroup]);
   const selectedTracks = app.widgets.decor.tracks.filter((t) =>
     state.selectedTrackIds.includes(t.id),
-  );
-  const stageSelectedTrackIds = useMemo(
-    () => (selectedGroup ? selectedGroupTracks.map((t) => t.id) : state.selectedTrackIds),
-    [selectedGroup, selectedGroupTracks, state.selectedTrackIds],
   );
   const selectedTrack = selectedTracks[0];
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
@@ -260,10 +245,10 @@ export function DashboardPage() {
         return;
       }
 
-      if (stageSelectedTrackIds.length === 0) return;
+      if (state.selectedTrackIds.length === 0) return;
       const snap = buildMoveGroupSnapshot(
         app.widgets.decor.tracks,
-        stageSelectedTrackIds,
+        state.selectedTrackIds,
         app.size.w,
         app.size.h,
       );
@@ -282,7 +267,7 @@ export function DashboardPage() {
       app.size.w,
       app.widgets.decor.tracks,
       selectedVertex,
-      stageSelectedTrackIds,
+      state.selectedTrackIds,
     ],
   );
 
@@ -308,8 +293,6 @@ export function DashboardPage() {
         setSelectedVertex(null);
         dispatch({ type: "redo" });
       },
-      group: () => dispatch({ type: "groupSelected" }),
-      ungroup: () => dispatch({ type: "ungroupSelected" }),
       pause: () => setPaused((prev) => !prev),
       keys: () => setKeysOpen((prev) => !prev),
       delete: deleteSelected,
@@ -357,7 +340,7 @@ export function DashboardPage() {
           pads={pads}
           allowOverflow={allowOverflow}
           images={images}
-          selectedTrackIds={stageSelectedTrackIds}
+          selectedTrackIds={state.selectedTrackIds}
           selectedVertex={selectedVertex}
           paused={paused}
           cleanPreview={cleanPreview}
@@ -394,38 +377,12 @@ export function DashboardPage() {
             <ElementsCard
               activeTab={app.activeTab}
               tracks={app.widgets.decor.tracks}
-              groups={app.widgets.decor.groups ?? []}
               selectedTrackIds={state.selectedTrackIds}
-              selectedGroupId={state.selectedGroupId}
               onSelectTrack={(trackId, multi) => {
                 setSelectedVertex(null);
                 dispatch({ type: "selectTrack", trackId, multi });
               }}
-              onSelectGroup={(groupId) => {
-                setSelectedVertex(null);
-                dispatch({ type: "selectGroup", groupId });
-              }}
-              onSelectGroupLines={(groupId) => {
-                setSelectedVertex(null);
-                dispatch({ type: "selectGroupLines", groupId });
-              }}
-              onAddLineToGroup={(groupId) => {
-                setSelectedVertex(null);
-                dispatch({ type: "addPresetToGroup", groupId, preset: "line" });
-              }}
               onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
-              onGroupSelected={() => dispatch({ type: "groupSelected" })}
-              onUngroup={(groupId) => dispatch({ type: "ungroup", groupId })}
-              onAddTrackToGroup={(trackId, groupId) =>
-                dispatch({ type: "addTrackToGroup", trackId, groupId })
-              }
-              onRemoveTrackFromGroup={(trackId) =>
-                dispatch({ type: "removeTrackFromGroup", trackId })
-              }
-              onToggleGroupVisible={(groupId) => dispatch({ type: "toggleGroupVisible", groupId })}
-              onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
-              onDuplicateGroup={(groupId) => dispatch({ type: "duplicateGroup", groupId })}
-              onDeleteGroup={(groupId) => dispatch({ type: "deleteGroup", groupId })}
               onToggleTrackVisible={(trackId, visible) =>
                 dispatch({ type: "updateTrack", trackId, patch: { visible }, record: true })
               }
@@ -455,8 +412,6 @@ export function DashboardPage() {
               snowWidget={app.widgets.snow}
               selectedTrack={selectedTrack}
               selectedTracks={selectedTracks}
-              selectedGroup={selectedGroup}
-              selectedGroupTracks={selectedGroupTracks}
               selectedEffect={selectedEffect}
               selectedEffectCount={state.selectedEffectIds.length}
               selectedVertex={selectedVertex}
@@ -471,15 +426,6 @@ export function DashboardPage() {
               onBatchUpdateTracks={(updates, record) =>
                 dispatch({ type: "batchUpdateTracks", updates, record })
               }
-              onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
-              onSelectGroupLines={(groupId) => {
-                setSelectedVertex(null);
-                dispatch({ type: "selectGroupLines", groupId });
-              }}
-              onAddLineToGroup={(groupId) => {
-                setSelectedVertex(null);
-                dispatch({ type: "addPresetToGroup", groupId, preset: "line" });
-              }}
               onRenameEffect={(trackId, effectId, name) =>
                 dispatch({ type: "renameEffect", trackId, effectId, name })
               }

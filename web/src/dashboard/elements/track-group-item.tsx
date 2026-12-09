@@ -1,4 +1,4 @@
-import type { DecorEffect, DecorGroup, DecorTrack } from "@tinsl/shared";
+import type { DecorEffect, DecorTrack } from "@tinsl/shared";
 import { type DragEvent, useState } from "react";
 import styles from "../elements-card.module.css";
 import type { DropPosition } from "../state/layer-ops.js";
@@ -11,13 +11,11 @@ import {
   IconEdit,
   IconEye,
   IconEyeOff,
-  IconFolder,
   IconIcicle,
   IconMore,
   IconSnowCap,
   IconTinsel,
   IconTrash,
-  IconUngroup,
 } from "../ui/icons.js";
 import { InlineRename } from "../ui/inline-rename.js";
 import { Popover, popoverStyles } from "../ui/popover.js";
@@ -27,7 +25,6 @@ export type TrackDropHint = DropPosition | "inside" | null;
 
 export interface TrackGroupItemProps {
   track: DecorTrack;
-  groups: readonly DecorGroup[];
   selected: boolean;
   isDraggingTrack: boolean;
   trackDropHint: TrackDropHint;
@@ -43,8 +40,6 @@ export interface TrackGroupItemProps {
   onRenameTrack: (trackId: string, name: string) => void;
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
-  onAddTrackToGroup: (trackId: string, groupId: string) => void;
-  onRemoveTrackFromGroup: (trackId: string) => void;
 }
 
 function renderEffectBadgeIcon(eff: DecorEffect) {
@@ -56,25 +51,19 @@ function renderEffectBadgeIcon(eff: DecorEffect) {
 
 function TrackMenuContent({
   track,
-  groups,
   canMoveUp,
   canMoveDown,
   onStartRename,
   onMoveTrack,
-  onAddToGroup,
-  onRemoveFromGroup,
   onDuplicateTrack,
   onDeleteTrack,
   close,
 }: {
   track: DecorTrack;
-  groups: readonly DecorGroup[];
   canMoveUp: boolean;
   canMoveDown: boolean;
   onStartRename: () => void;
   onMoveTrack: (trackId: string, direction: "up" | "down") => void;
-  onAddToGroup: (trackId: string, groupId: string) => void;
-  onRemoveFromGroup: (trackId: string) => void;
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
   close: () => void;
@@ -118,38 +107,6 @@ function TrackMenuContent({
           <IconArrowDown size={ICON_SIZE.sm} />
         </button>
       ) : null}
-      {track.groupId ? (
-        <button
-          type="button"
-          className={popoverStyles.item}
-          onClick={() => {
-            onRemoveFromGroup(track.id);
-            close();
-          }}
-        >
-          <span>Remove from group</span>
-          <IconUngroup size={ICON_SIZE.sm} />
-        </button>
-      ) : groups.length > 0 ? (
-        <>
-          <div className={popoverStyles.divider} />
-          <div className={popoverStyles.sectionLabel}>Add to group</div>
-          {groups.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              className={popoverStyles.item}
-              onClick={() => {
-                onAddToGroup(track.id, g.id);
-                close();
-              }}
-            >
-              <span>{g.name}</span>
-              <IconFolder size={ICON_SIZE.sm} />
-            </button>
-          ))}
-        </>
-      ) : null}
       <div className={popoverStyles.divider} />
       <button
         type="button"
@@ -184,7 +141,6 @@ function resolveDropPos(e: DragEvent<HTMLElement>): DropPosition {
 
 export function TrackGroupItem({
   track,
-  groups,
   selected,
   isDraggingTrack,
   trackDropHint,
@@ -200,8 +156,6 @@ export function TrackGroupItem({
   onRenameTrack,
   onDuplicateTrack,
   onDeleteTrack,
-  onAddTrackToGroup,
-  onRemoveTrackFromGroup,
 }: TrackGroupItemProps) {
   const [renaming, setRenaming] = useState(false);
   const hidden = track.visible === false;
@@ -309,13 +263,10 @@ export function TrackGroupItem({
             {(close) => (
               <TrackMenuContent
                 track={track}
-                groups={groups}
                 canMoveUp={canMoveUp}
                 canMoveDown={canMoveDown}
                 onStartRename={() => setRenaming(true)}
                 onMoveTrack={onMoveTrack}
-                onAddToGroup={onAddTrackToGroup}
-                onRemoveFromGroup={onRemoveTrackFromGroup}
                 onDuplicateTrack={onDuplicateTrack}
                 onDeleteTrack={onDeleteTrack}
                 close={close}

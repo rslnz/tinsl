@@ -1,7 +1,6 @@
 import type {
   AtmosphereWidget,
   DecorEffect,
-  DecorGroup,
   DecorTrack,
   EffectParams,
   EffectType,
@@ -11,7 +10,6 @@ import type {
 import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { GarlandInspector } from "./inspectors/garland-inspector.js";
-import { GroupInspector } from "./inspectors/group-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { VertexInspector } from "./inspectors/vertex-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
@@ -25,8 +23,6 @@ export interface InspectorPanelProps {
   snowWidget: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
-  selectedGroup: DecorGroup | null;
-  selectedGroupTracks: readonly DecorTrack[];
   selectedEffect: DecorEffect | undefined;
   selectedEffectCount: number;
   selectedVertex: SelectedVertex | null;
@@ -37,9 +33,6 @@ export interface InspectorPanelProps {
   onSelectSide: (side: number | null) => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
-  onRenameGroup: (groupId: string, name: string) => void;
-  onSelectGroupLines: (groupId: string) => void;
-  onAddLineToGroup: (groupId: string) => void;
   onRenameEffect: (trackId: string, effectId: string, name: string) => void;
   onAddEffect: (
     trackId: string,
@@ -137,8 +130,6 @@ export function InspectorPanel({
   snowWidget,
   selectedTrack,
   selectedTracks,
-  selectedGroup,
-  selectedGroupTracks,
   selectedEffect,
   selectedEffectCount,
   selectedVertex,
@@ -149,9 +140,6 @@ export function InspectorPanel({
   onSelectSide,
   onUpdateTrack,
   onBatchUpdateTracks,
-  onRenameGroup,
-  onSelectGroupLines,
-  onAddLineToGroup,
   onRenameEffect,
   onAddEffect,
   onUpdateEffects,
@@ -264,21 +252,6 @@ export function InspectorPanel({
         onUploadFiles(files, "effect", effectIds),
     };
   };
-
-  if (selectedGroup) {
-    return (
-      <GroupInspector
-        group={selectedGroup}
-        tracks={selectedGroupTracks}
-        size={size}
-        effectsProps={makeEffectsProps(selectedGroupTracks)}
-        onRenameGroup={onRenameGroup}
-        onSelectGroupLines={onSelectGroupLines}
-        onAddLineToGroup={onAddLineToGroup}
-        onBatchUpdateTracks={onBatchUpdateTracks}
-      />
-    );
-  }
 
   if (selectedTrack) {
     if (isActiveVertexForTrack(selectedTrack, selectedTracks.length, selectedVertex)) {

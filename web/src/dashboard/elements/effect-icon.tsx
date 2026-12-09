@@ -2,6 +2,7 @@ import type { DecorEffect } from "@tinsl/shared";
 import { ICON_SIZE, IconBulb, IconIcicle, IconSnowCap, IconTinsel } from "../ui/icons.js";
 
 export function effectLabel(eff: DecorEffect): string {
+  if (eff.name?.trim()) return eff.name;
   if (eff.type === "cap") return "Snow Cap";
   if (eff.type === "icicles") return "Icicles";
   if (eff.type === "tinsel" || eff.kind === "tinsel") return "Tinsel";

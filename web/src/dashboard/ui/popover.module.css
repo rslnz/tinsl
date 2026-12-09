@@ -33,3 +33,24 @@
 .item:hover {
   background: var(--control-hover);
 }
+
+.itemDanger {
+  color: var(--danger);
+}
+
+.itemDanger:hover {
+  background: var(--danger-soft);
+}
+
+.divider {
+  height: 1px;
+  background: var(--line);
+  margin: 3px 4px;
+}
+
+.sectionLabel {
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  color: var(--text-2);
+  opacity: 0.75;
+}

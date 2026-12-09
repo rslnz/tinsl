@@ -63,13 +63,14 @@ export function encodeWidgetUrl(widget: WidgetConfig, padsOverride?: FramePads |
     if (padsOverride) clean.pads = padsOverride;
     delete clean.pad;
     delete clean.autoPad;
+    delete clean.groups;
   }
 
   if (Array.isArray(clean.tracks)) {
     clean.tracks = clean.tracks
       .filter((t) => isRecord(t) && t.visible !== false)
       .map((t) => {
-        const rec = t as Record<string, unknown>;
+        const { groupId: _groupId, ...rec } = t as Record<string, unknown>;
         return {
           ...rec,
           effects: Array.isArray(rec.effects)

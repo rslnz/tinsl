@@ -27,6 +27,8 @@ type ShortcutAction =
   | "escape"
   | "undo"
   | "redo"
+  | "group"
+  | "ungroup"
   | "pause"
   | "keys"
   | "delete"
@@ -42,15 +44,18 @@ const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
   BracketLeft: "layerDown",
 };
 
+function resolveModShortcut(e: KeyboardEvent): ShortcutAction {
+  if (e.code === "KeyY") return "redo";
+  if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
+  if (e.code === "KeyG") return e.shiftKey ? "ungroup" : "group";
+  return null;
+}
+
 // Match physical key codes so shortcuts work on Cyrillic and other non-Latin layouts
 function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
   if (e.code === "Escape") return "escape";
   if (isEditableElement(e.target as HTMLElement | null)) return null;
-  if (e.metaKey || e.ctrlKey) {
-    if (e.code === "KeyY") return "redo";
-    if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
-    return null;
-  }
+  if (e.metaKey || e.ctrlKey) return resolveModShortcut(e);
   if (e.key === "?") return "keys";
   return CODE_SHORTCUTS[e.code] ?? null;
 }
@@ -116,6 +121,14 @@ export function DashboardPage() {
   );
   const selectedTrack = selectedTracks[0];
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
+  const selectedGroup = useMemo(() => {
+    const firstGid = selectedTracks[0]?.groupId;
+    if (!firstGid || selectedTracks.length < 2) return null;
+    if (!selectedTracks.every((t) => t.groupId === firstGid)) return null;
+    const totalInGroup = app.widgets.decor.tracks.filter((t) => t.groupId === firstGid).length;
+    if (totalInGroup !== selectedTracks.length) return null;
+    return (app.widgets.decor.groups ?? []).find((g) => g.id === firstGid) ?? null;
+  }, [app.widgets.decor.groups, app.widgets.decor.tracks, selectedTracks]);
 
   const appendAssets = useCallback(
     async (files: FileList, target: "effect" | "snow") => {
@@ -193,6 +206,8 @@ export function DashboardPage() {
       },
       undo: () => dispatch({ type: "undo" }),
       redo: () => dispatch({ type: "redo" }),
+      group: () => dispatch({ type: "groupSelected" }),
+      ungroup: () => dispatch({ type: "ungroupSelected" }),
       pause: () => setPaused((prev) => !prev),
       keys: () => setKeysOpen((prev) => !prev),
       delete: deleteSelected,
@@ -254,15 +269,37 @@ export function DashboardPage() {
             <ElementsCard
               activeTab={app.activeTab}
               tracks={app.widgets.decor.tracks}
+              groups={app.widgets.decor.groups ?? []}
               selectedTrackIds={state.selectedTrackIds}
               selectedEffectIds={state.selectedEffectIds}
               onSelectTrack={(trackId, multi) => dispatch({ type: "selectTrack", trackId, multi })}
+              onSelectGroup={(groupId) => dispatch({ type: "selectGroup", groupId })}
               onSelectEffect={(trackId, effectId, multi) =>
                 dispatch({ type: "selectEffect", trackId, effectId, multi })
               }
               onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
+              onGroupSelected={() => dispatch({ type: "groupSelected" })}
+              onUngroup={(groupId) => dispatch({ type: "ungroup", groupId })}
+              onAddTrackToGroup={(trackId, groupId) =>
+                dispatch({ type: "addTrackToGroup", trackId, groupId })
+              }
+              onRemoveTrackFromGroup={(trackId) =>
+                dispatch({ type: "removeTrackFromGroup", trackId })
+              }
+              onToggleGroupVisible={(groupId) => dispatch({ type: "toggleGroupVisible", groupId })}
+              onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
+              onDuplicateGroup={(groupId) => dispatch({ type: "duplicateGroup", groupId })}
+              onDeleteGroup={(groupId) => dispatch({ type: "deleteGroup", groupId })}
               onToggleTrackVisible={(trackId, visible) =>
                 dispatch({ type: "updateTrack", trackId, patch: { visible }, record: true })
+              }
+              onRenameTrack={(trackId, name) =>
+                dispatch({
+                  type: "updateTrack",
+                  trackId,
+                  patch: { name: name || undefined },
+                  record: true,
+                })
               }
               onDuplicateTrack={(trackId) => dispatch({ type: "duplicateTrack", trackId })}
               onDeleteTrack={(trackId) => dispatch({ type: "deleteTrack", trackId })}
@@ -286,6 +323,9 @@ export function DashboardPage() {
                 dispatch({ type: "moveEffectOrder", trackId, effectId, direction })
               }
               onAddEffect={(trackId, kind) => dispatch({ type: "addEffect", trackId, kind })}
+              onRenameEffect={(trackId, effectId, name) =>
+                dispatch({ type: "renameEffect", trackId, effectId, name })
+              }
               onToggleEffectVisible={(trackId, effectId) =>
                 dispatch({ type: "toggleEffectVisible", trackId, effectId })
               }
@@ -304,6 +344,7 @@ export function DashboardPage() {
               snowWidget={app.widgets.snow}
               selectedTrack={selectedTrack}
               selectedTracks={selectedTracks}
+              selectedGroup={selectedGroup}
               selectedEffect={selectedEffect}
               selectedEffectCount={state.selectedEffectIds.length}
               selectedVertex={selectedVertex}
@@ -314,6 +355,10 @@ export function DashboardPage() {
               onSelectSide={(side) => dispatch({ type: "setSide", side })}
               onUpdateTrack={(trackId, patch, record) =>
                 dispatch({ type: "updateTrack", trackId, patch, record })
+              }
+              onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
+              onRenameEffect={(trackId, effectId, name) =>
+                dispatch({ type: "renameEffect", trackId, effectId, name })
               }
               onAddEffect={(trackId, kind, trackIds) =>
                 dispatch({ type: "addEffect", trackId, kind, trackIds })

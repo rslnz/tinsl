@@ -2,6 +2,7 @@ import {
   type AtmosphereWidget,
   type DecorEffect,
   type DecorTrack,
+  type DecorWidget,
   type EditorAppState,
   type EffectParams,
   type EffectType,
@@ -11,6 +12,17 @@ import {
   shortId,
   type WidgetKind,
 } from "@tinsl/shared";
+import {
+  addTracksToGroup,
+  createGroupFromTracks,
+  deleteGroup,
+  duplicateGroup,
+  pruneEmptyGroups,
+  removeTracksFromGroup,
+  renameGroup,
+  toggleGroupVisible,
+  ungroupById,
+} from "./group-ops.js";
 import {
   type DropPosition,
   isBottomOrSmoothTrack,
@@ -130,9 +142,19 @@ export type EditorAction =
   | { type: "setTab"; tab: WidgetKind }
   | { type: "setSize"; size: StageSize; record?: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
+  | { type: "selectGroup"; groupId: string }
   | { type: "selectEffect"; trackId: string; effectId: string; multi?: boolean }
   | { type: "setSide"; side: number | null }
   | { type: "addTrack"; preset: "line" | "frame" | "circle" }
+  | { type: "groupSelected" }
+  | { type: "ungroup"; groupId: string }
+  | { type: "ungroupSelected" }
+  | { type: "addTrackToGroup"; trackId: string; groupId: string }
+  | { type: "removeTrackFromGroup"; trackId: string }
+  | { type: "toggleGroupVisible"; groupId: string }
+  | { type: "deleteGroup"; groupId: string }
+  | { type: "duplicateGroup"; groupId: string }
+  | { type: "renameGroup"; groupId: string; name: string }
   | { type: "updateTrack"; trackId: string; patch: Partial<DecorTrack>; record?: boolean }
   | {
       type: "batchUpdateTracks";
@@ -166,6 +188,7 @@ export type EditorAction =
   | { type: "deleteEffect"; trackId: string; effectId: string }
   | { type: "duplicateEffect"; trackId: string; effectId: string }
   | { type: "toggleEffectVisible"; trackId: string; effectId: string }
+  | { type: "renameEffect"; trackId: string; effectId: string; name: string }
   | { type: "copyEffect"; effect: DecorEffect }
   | { type: "pasteEffect"; scope: PasteScope }
   | { type: "updateAtmosphere"; patch: Partial<AtmosphereWidget>; record?: boolean }
@@ -192,20 +215,24 @@ function withApp(
   return { ...state, ...extra, app: nextApp, undoStack, redoStack };
 }
 
-function updateDecorTracks(
+function updateDecor(
   app: EditorAppState,
-  updater: (tracks: DecorTrack[]) => DecorTrack[],
+  updater: (decor: DecorWidget) => DecorWidget,
 ): EditorAppState {
   return {
     ...app,
     widgets: {
       ...app.widgets,
-      decor: {
-        ...app.widgets.decor,
-        tracks: updater(app.widgets.decor.tracks),
-      },
+      decor: updater(app.widgets.decor),
     },
   };
+}
+
+function updateDecorTracks(
+  app: EditorAppState,
+  updater: (tracks: DecorTrack[]) => DecorTrack[],
+): EditorAppState {
+  return updateDecor(app, (decor) => ({ ...decor, tracks: updater(decor.tracks) }));
 }
 
 function applyPatchToEffect(
@@ -279,14 +306,129 @@ function reorderTrackState(
   if (!moved) return state;
   const toIdx = tracks.findIndex((t) => t.id === toId);
   if (toIdx < 0) return state;
+  const targetTrack = tracks[toIdx];
+  const updatedMoved: DecorTrack = targetTrack?.groupId
+    ? { ...moved, groupId: targetTrack.groupId }
+    : (() => {
+        const { groupId: _removed, ...rest } = moved;
+        return rest;
+      })();
   // List is rendered in reverse z-order: visual "before" is higher array index (toIdx + 1)
   const insertAt = position === "before" ? toIdx + 1 : toIdx;
-  tracks.splice(insertAt, 0, moved);
+  tracks.splice(insertAt, 0, updatedMoved);
   return withApp(
     state,
-    updateDecorTracks(state.app, () => tracks),
+    updateDecor(state.app, (decor) => pruneEmptyGroups({ ...decor, tracks })),
     true,
   );
+}
+
+function ungroupSelectedState(state: EditorStoreState): EditorStoreState {
+  const groupIds = new Set(
+    state.app.widgets.decor.tracks
+      .filter((t) => state.selectedTrackIds.includes(t.id) && t.groupId)
+      .map((t) => t.groupId as string),
+  );
+  if (groupIds.size === 0) return state;
+  return withApp(
+    state,
+    updateDecor(state.app, (decor) => {
+      let next = decor;
+      for (const gid of groupIds) next = ungroupById(next, gid);
+      return next;
+    }),
+    true,
+  );
+}
+
+function handleGroupActions(
+  state: EditorStoreState,
+  action: EditorAction,
+): EditorStoreState | null {
+  switch (action.type) {
+    case "selectGroup": {
+      const memberIds = state.app.widgets.decor.tracks
+        .filter((t) => t.groupId === action.groupId)
+        .map((t) => t.id);
+      if (memberIds.length === 0) return state;
+      return { ...state, selectedTrackIds: memberIds, selectedEffectIds: [], selectedSide: null };
+    }
+    case "groupSelected": {
+      const res = createGroupFromTracks(state.app.widgets.decor, state.selectedTrackIds);
+      if (!res) return state;
+      return withApp(
+        state,
+        updateDecor(state.app, () => res.decor),
+        true,
+        {
+          selectedEffectIds: [],
+          selectedSide: null,
+        },
+      );
+    }
+    case "ungroup":
+      return withApp(
+        state,
+        updateDecor(state.app, (d) => ungroupById(d, action.groupId)),
+        true,
+      );
+    case "ungroupSelected":
+      return ungroupSelectedState(state);
+    case "addTrackToGroup":
+      return withApp(
+        state,
+        updateDecor(state.app, (d) => addTracksToGroup(d, [action.trackId], action.groupId)),
+        true,
+      );
+    case "removeTrackFromGroup":
+      return withApp(
+        state,
+        updateDecor(state.app, (d) => removeTracksFromGroup(d, [action.trackId])),
+        true,
+      );
+    case "toggleGroupVisible":
+      return withApp(
+        state,
+        updateDecor(state.app, (d) => toggleGroupVisible(d, action.groupId)),
+        true,
+      );
+    case "deleteGroup": {
+      const nextDecor = deleteGroup(state.app.widgets.decor, action.groupId);
+      const fallback = nextDecor.tracks[nextDecor.tracks.length - 1];
+      return withApp(
+        state,
+        updateDecor(state.app, () => nextDecor),
+        true,
+        {
+          selectedTrackIds: fallback ? [fallback.id] : [],
+          selectedEffectIds: fallback?.effects[0] ? [fallback.effects[0].id] : [],
+          selectedSide: null,
+        },
+      );
+    }
+    case "duplicateGroup": {
+      const res = duplicateGroup(state.app.widgets.decor, action.groupId);
+      if (!res) return state;
+      return withApp(
+        state,
+        updateDecor(state.app, () => res.decor),
+        true,
+        {
+          selectedTrackIds: res.newTrackIds,
+          selectedEffectIds: [],
+          selectedSide: null,
+        },
+      );
+    }
+    case "renameGroup":
+      return withApp(
+        state,
+        updateDecor(state.app, (d) => renameGroup(d, action.groupId, action.name)),
+        true,
+      );
+    default:
+      return null;
+  }
 }
 
 function handleTrackActions(
@@ -294,10 +436,18 @@ function handleTrackActions(
   action: EditorAction,
 ): EditorStoreState | null {
   if (action.type === "addTrack") {
-    const created = createTrackPreset(action.preset, state.app.size);
-    const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...created]);
+    const created = createTrackPreset(
+      action.preset,
+      state.app.size,
+      state.app.widgets.decor.tracks,
+    );
+    const nextApp = updateDecor(state.app, (decor) => ({
+      ...decor,
+      groups: created.group ? [...(decor.groups ?? []), created.group] : decor.groups,
+      tracks: [...decor.tracks, ...created.tracks],
+    }));
     return withApp(state, nextApp, true, {
-      selectedTrackIds: created.map((t) => t.id),
+      selectedTrackIds: created.tracks.map((t) => t.id),
       selectedEffectIds: [],
       selectedSide: null,
     });
@@ -319,11 +469,14 @@ function handleTrackActions(
     return withApp(state, nextApp, action.record ?? true);
   }
   if (action.type === "deleteTrack") {
-    const nextTracks = state.app.widgets.decor.tracks.filter((t) => t.id !== action.trackId);
-    const fallback = nextTracks[0];
+    const nextDecor = pruneEmptyGroups({
+      ...state.app.widgets.decor,
+      tracks: state.app.widgets.decor.tracks.filter((t) => t.id !== action.trackId),
+    });
+    const fallback = nextDecor.tracks[0];
     return withApp(
       state,
-      updateDecorTracks(state.app, () => nextTracks),
+      updateDecor(state.app, () => nextDecor),
       true,
       {
         selectedTrackIds: fallback ? [fallback.id] : [],
@@ -534,6 +687,22 @@ function handleEffectListActions(
     );
     return withApp(state, nextApp, true);
   }
+  if (action.type === "renameEffect") {
+    const trimmed = action.name.trim();
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) =>
+        t.id === action.trackId
+          ? {
+              ...t,
+              effects: t.effects.map((e) =>
+                e.id === action.effectId ? { ...e, name: trimmed || undefined } : e,
+              ),
+            }
+          : t,
+      ),
+    );
+    return withApp(state, nextApp, true);
+  }
   return null;
 }
 
@@ -625,6 +794,7 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
 export function editorReducer(state: EditorStoreState, action: EditorAction): EditorStoreState {
   const next =
     handleViewActions(state, action) ??
+    handleGroupActions(state, action) ??
     handleTrackActions(state, action) ??
     handleEffectListActions(state, action) ??
     handleEffectEditActions(state, action) ??

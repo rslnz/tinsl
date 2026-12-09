@@ -11,6 +11,7 @@ import {
   IconSnowCap,
   IconWire,
 } from "../ui/icons.js";
+import { InlineRename } from "../ui/inline-rename.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { CopyPasteActions } from "./copy-paste-actions.js";
@@ -26,6 +27,7 @@ export interface WinterInspectorProps {
   selectedSide: number | null;
   hasClipboard: boolean;
   onSelectSide: (side: number | null) => void;
+  onRenameEffect: (name: string) => void;
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
   onResetSide: () => void;
@@ -62,6 +64,7 @@ export function WinterInspector({
   selectedSide,
   hasClipboard,
   onSelectSide,
+  onRenameEffect,
   onUpdate,
   onResetSideKey,
   onResetSide,
@@ -85,7 +88,16 @@ export function WinterInspector({
         <div className={styles.inspectorTitleRow}>
           <div className={styles.inspectorTitle}>
             {isCap ? <IconSnowCap size={ICON_SIZE.sm} /> : <IconIcicle size={ICON_SIZE.sm} />}
-            <span>{title}</span>
+            {selectedEffectCount > 1 ? (
+              <span>{title}</span>
+            ) : (
+              <InlineRename
+                value={effect.name ?? ""}
+                placeholder={spec.title}
+                onCommit={onRenameEffect}
+                ariaLabel="Effect name"
+              />
+            )}
           </div>
           <CopyPasteActions
             effectType={effect.type}

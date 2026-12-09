@@ -9,6 +9,7 @@ import type { PasteScope } from "../state/editor-store.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ColorEditor } from "../ui/color-editor.js";
 import { ICON_SIZE, IconBulb, IconDice, IconTinsel } from "../ui/icons.js";
+import { InlineRename } from "../ui/inline-rename.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { Segmented } from "../ui/segmented.js";
 import { AnimationCard } from "./animation-card.js";
@@ -29,6 +30,7 @@ export interface GarlandInspectorProps {
   hasClipboard: boolean;
   assetPreviews: Record<string, string>;
   onSelectSide: (side: number | null) => void;
+  onRenameEffect: (name: string) => void;
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
   onResetSide: () => void;
@@ -53,6 +55,7 @@ export function GarlandInspector({
   hasClipboard,
   assetPreviews,
   onSelectSide,
+  onRenameEffect,
   onUpdate,
   onResetSideKey,
   onResetSide,
@@ -81,7 +84,16 @@ export function GarlandInspector({
         <div className={styles.inspectorTitleRow}>
           <div className={styles.inspectorTitle}>
             {isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
-            <span>{title}</span>
+            {selectedEffectCount > 1 ? (
+              <span>{title}</span>
+            ) : (
+              <InlineRename
+                value={effect.name ?? ""}
+                placeholder={titleBase}
+                onCommit={onRenameEffect}
+                ariaLabel="Effect name"
+              />
+            )}
           </div>
           <CopyPasteActions
             effectType={effect.type}

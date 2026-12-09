@@ -1,6 +1,7 @@
 import type {
   AtmosphereWidget,
   DecorEffect,
+  DecorGroup,
   DecorTrack,
   EffectParams,
   EffectType,
@@ -19,6 +20,7 @@ export interface InspectorPanelProps {
   snowWidget: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
+  selectedGroup: DecorGroup | null;
   selectedEffect: DecorEffect | undefined;
   selectedEffectCount: number;
   selectedVertex: SelectedVertex | null;
@@ -28,6 +30,8 @@ export interface InspectorPanelProps {
   onSelectVertex: (vertex: SelectedVertex | null) => void;
   onSelectSide: (side: number | null) => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
+  onRenameGroup: (groupId: string, name: string) => void;
+  onRenameEffect: (trackId: string, effectId: string, name: string) => void;
   onAddEffect: (
     trackId: string,
     kind: "lights" | "tinsel" | "cap" | "icicles",
@@ -60,6 +64,7 @@ export function InspectorPanel({
   snowWidget,
   selectedTrack,
   selectedTracks,
+  selectedGroup,
   selectedEffect,
   selectedEffectCount,
   selectedVertex,
@@ -69,6 +74,8 @@ export function InspectorPanel({
   onSelectVertex,
   onSelectSide,
   onUpdateTrack,
+  onRenameGroup,
+  onRenameEffect,
   onAddEffect,
   onUpdateEffects,
   onResetSideKey,
@@ -125,6 +132,7 @@ export function InspectorPanel({
           selectedSide={selectedSide}
           hasClipboard={hasClipboard}
           onSelectSide={onSelectSide}
+          onRenameEffect={(name) => onRenameEffect(selectedTrack.id, selectedEffect.id, name)}
           onUpdate={onUpdateEffects}
           onResetSideKey={onResetSideKey}
           onResetSide={onResetSide}
@@ -146,6 +154,7 @@ export function InspectorPanel({
         hasClipboard={hasClipboard}
         assetPreviews={assetPreviews}
         onSelectSide={onSelectSide}
+        onRenameEffect={(name) => onRenameEffect(selectedTrack.id, selectedEffect.id, name)}
         onUpdate={onUpdateEffects}
         onResetSideKey={onResetSideKey}
         onResetSide={onResetSide}
@@ -186,9 +195,11 @@ export function InspectorPanel({
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
+        selectedGroup={selectedGroup}
         selectedVertex={selectedVertex}
         onSelectVertex={onSelectVertex}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
+        onRenameGroup={onRenameGroup}
         onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}
       />
     );

@@ -70,6 +70,7 @@ export interface EffectParams {
 export interface DecorEffect extends EffectParams {
   id: string;
   type: EffectType;
+  name?: string;
   sideOverrides?: Record<string, EffectParams>;
   // Legacy per-effect track fields from pre-tracks decor/frame URLs
   attach?: TrackKind;
@@ -81,11 +82,17 @@ export interface DecorEffect extends EffectParams {
   angle?: number;
 }
 
+export interface DecorGroup {
+  id: string;
+  name: string;
+}
+
 export interface DecorTrack {
   id: string;
   kind: TrackKind;
   attach?: TrackKind;
   name?: string;
+  groupId?: string;
   visible?: boolean;
   edges?: number;
   corners?: Point2D[];
@@ -101,6 +108,7 @@ export interface DecorWidget {
   type: "decor" | "frame";
   pad?: number;
   pads?: FramePads;
+  groups?: DecorGroup[];
   tracks: DecorTrack[];
   effects?: DecorEffect[];
 }

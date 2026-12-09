@@ -484,3 +484,39 @@ export const IconTemplates = (p: IconProps) => (
     <rect x="14" y="14" width="7" height="7" rx="1" />
   </Svg>
 );
+
+export const IconFolder = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+  </Svg>
+);
+
+export const IconGroup = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 2.5" />
+    <rect x="7" y="7" width="4.5" height="4.5" rx="0.8" />
+    <rect x="12.5" y="12.5" width="4.5" height="4.5" rx="0.8" />
+  </Svg>
+);
+
+export const IconUngroup = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="8" height="8" rx="1.2" />
+    <rect x="13" y="13" width="8" height="8" rx="1.2" />
+    <path d="M14 5h5v5M10 19H5v-5" />
+  </Svg>
+);
+
+export const IconMore = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconEdit = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Svg>
+);

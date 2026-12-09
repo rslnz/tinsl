@@ -1,5 +1,5 @@
 import type { DecorEffect } from "@tinsl/shared";
-import type { DragEvent } from "react";
+import { type DragEvent, useState } from "react";
 import styles from "../elements-card.module.css";
 import type { DropPosition } from "../state/layer-ops.js";
 import {
@@ -7,10 +7,14 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconDuplicate,
+  IconEdit,
   IconEye,
   IconEyeOff,
+  IconMore,
   IconTrash,
 } from "../ui/icons.js";
+import { InlineRename } from "../ui/inline-rename.js";
+import { Popover, popoverStyles } from "../ui/popover.js";
 import { EffectIcon, effectLabel } from "./effect-icon.js";
 
 export interface EffectRowProps {
@@ -26,6 +30,7 @@ export interface EffectRowProps {
   onDragEnd: () => void;
   onDrop: (pos: DropPosition) => void;
   onSelect: (trackId: string, effectId: string, multi: boolean) => void;
+  onRename: (trackId: string, effectId: string, name: string) => void;
   onMoveOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onToggleVisible: (trackId: string, effectId: string) => void;
   onDuplicate: (trackId: string, effectId: string) => void;
@@ -50,12 +55,15 @@ export function EffectRow({
   onDragEnd,
   onDrop,
   onSelect,
+  onRename,
   onMoveOrder,
   onToggleVisible,
   onDuplicate,
   onDelete,
 }: EffectRowProps) {
+  const [renaming, setRenaming] = useState(false);
   const hidden = eff.visible === false;
+  const defaultLabel = effectLabel({ ...eff, name: undefined });
   const cls = [
     styles.row,
     styles.rowEffect,
@@ -71,8 +79,9 @@ export function EffectRow({
   return (
     <li
       className={cls}
-      draggable
+      draggable={!renaming}
       onDragStart={(e) => {
+        if (renaming) return;
         e.stopPropagation();
         e.dataTransfer.effectAllowed = "move";
         onDragStart();
@@ -103,32 +112,24 @@ export function EffectRow({
         type="button"
         className={styles.rowMain}
         onClick={(e) => onSelect(trackId, eff.id, e.metaKey || e.ctrlKey)}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          setRenaming(true);
+        }}
       >
         <EffectIcon eff={eff} />
-        <span className={styles.rowName}>{effectLabel(eff)}</span>
+        <InlineRename
+          value={eff.name ?? ""}
+          placeholder={defaultLabel}
+          trigger="none"
+          editing={renaming}
+          onEditingChange={setRenaming}
+          onCommit={(name) => onRename(trackId, eff.id, name)}
+          ariaLabel="Effect name"
+        />
       </button>
 
       <div className={styles.rowActions}>
-        {canMoveUp ? (
-          <button
-            type="button"
-            className={styles.miniBtn}
-            title="Bring forward (])"
-            onClick={() => onMoveOrder(trackId, eff.id, "up")}
-          >
-            <IconArrowUp size={ICON_SIZE.xs} />
-          </button>
-        ) : null}
-        {canMoveDown ? (
-          <button
-            type="button"
-            className={styles.miniBtn}
-            title="Send backward ([)"
-            onClick={() => onMoveOrder(trackId, eff.id, "down")}
-          >
-            <IconArrowDown size={ICON_SIZE.xs} />
-          </button>
-        ) : null}
         <button
           type="button"
           className={styles.miniBtn}
@@ -137,22 +138,78 @@ export function EffectRow({
         >
           {hidden ? <IconEyeOff size={ICON_SIZE.xs} /> : <IconEye size={ICON_SIZE.xs} />}
         </button>
-        <button
-          type="button"
-          className={styles.miniBtn}
-          title="Duplicate effect"
-          onClick={() => onDuplicate(trackId, eff.id)}
+        <Popover
+          trigger={
+            <span className={styles.miniBtn} title="More actions">
+              <IconMore size={ICON_SIZE.xs} />
+            </span>
+          }
         >
-          <IconDuplicate size={ICON_SIZE.xs} />
-        </button>
-        <button
-          type="button"
-          className={`${styles.miniBtn} ${styles.miniBtnDanger}`}
-          title="Delete effect"
-          onClick={() => onDelete(trackId, eff.id)}
-        >
-          <IconTrash size={ICON_SIZE.xs} />
-        </button>
+          {(close) => (
+            <>
+              <button
+                type="button"
+                className={popoverStyles.item}
+                onClick={() => {
+                  close();
+                  setRenaming(true);
+                }}
+              >
+                <span>Rename</span>
+                <IconEdit size={ICON_SIZE.xs} />
+              </button>
+              {canMoveUp ? (
+                <button
+                  type="button"
+                  className={popoverStyles.item}
+                  onClick={() => {
+                    onMoveOrder(trackId, eff.id, "up");
+                    close();
+                  }}
+                >
+                  <span>Bring forward</span>
+                  <IconArrowUp size={ICON_SIZE.xs} />
+                </button>
+              ) : null}
+              {canMoveDown ? (
+                <button
+                  type="button"
+                  className={popoverStyles.item}
+                  onClick={() => {
+                    onMoveOrder(trackId, eff.id, "down");
+                    close();
+                  }}
+                >
+                  <span>Send backward</span>
+                  <IconArrowDown size={ICON_SIZE.xs} />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={popoverStyles.item}
+                onClick={() => {
+                  onDuplicate(trackId, eff.id);
+                  close();
+                }}
+              >
+                <span>Duplicate</span>
+                <IconDuplicate size={ICON_SIZE.xs} />
+              </button>
+              <div className={popoverStyles.divider} />
+              <button
+                type="button"
+                className={`${popoverStyles.item} ${popoverStyles.itemDanger}`}
+                onClick={() => {
+                  onDelete(trackId, eff.id);
+                  close();
+                }}
+              >
+                <span>Delete</span>
+                <IconTrash size={ICON_SIZE.xs} />
+              </button>
+            </>
+          )}
+        </Popover>
       </div>
     </li>
   );

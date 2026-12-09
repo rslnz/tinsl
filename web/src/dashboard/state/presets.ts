@@ -5,10 +5,12 @@ import {
   createRandomGarland,
   createTrack,
   type DecorEffect,
+  type DecorGroup,
   type DecorTrack,
   type EditorAppState,
   type PathPoint,
   type StageSize,
+  shortId,
 } from "@tinsl/shared";
 import type { ShapeOption } from "../ui/shape-pool-editor.js";
 
@@ -259,11 +261,35 @@ function buildArcPoints(anglesDeg: readonly number[], rx: number, ry: number): P
   });
 }
 
+export interface TrackPresetResult {
+  tracks: DecorTrack[];
+  group?: DecorGroup;
+}
+
+function findAvailableLineY(existingTracks: readonly DecorTrack[]): number {
+  const occupied = new Set<number>();
+  for (const track of existingTracks) {
+    const pts = track.points;
+    if (track.kind !== "path" || !pts || pts.length !== 2) continue;
+    const [a, b] = pts;
+    if (!a || !b) continue;
+    if (Math.abs(a[0]) < 0.01 && Math.abs(b[0] - 1) < 0.01 && Math.abs(a[1] - b[1]) < 0.01) {
+      occupied.add(Math.round(a[1] * 100));
+    }
+  }
+  for (let y = 0; y <= 88; y += 8) {
+    if (!occupied.has(y)) return y / 100;
+  }
+  return 0;
+}
+
 export function createTrackPreset(
   preset: "line" | "frame" | "circle",
   size: StageSize = { w: 640, h: 480 },
-): DecorTrack[] {
+  existingTracks: readonly DecorTrack[] = [],
+): TrackPresetResult {
   if (preset === "frame") {
+    const group: DecorGroup = { id: shortId("g"), name: "Frame" };
     const sides: readonly [string, PathPoint[]][] = [
       [
         "Left",
@@ -294,14 +320,19 @@ export function createTrackPreset(
         ],
       ],
     ];
-    return sides.map(([name, points]) => {
-      const track = createTrack("path", name);
-      track.points = points;
-      return track;
-    });
+    return {
+      group,
+      tracks: sides.map(([name, points]) => {
+        const track = createTrack("path", name);
+        track.points = points;
+        track.groupId = group.id;
+        return track;
+      }),
+    };
   }
 
   if (preset === "circle") {
+    const group: DecorGroup = { id: shortId("g"), name: "Circle" };
     const bw = Math.max(1, size.w || 640);
     const bh = Math.max(1, size.h || 480);
     const rPx = Math.min(bw, bh) * 0.48;
@@ -311,21 +342,26 @@ export function createTrackPreset(
       ["Bottom arc", [180, 135, 90, 45, 0]],
       ["Top arc", [180, -135, -90, -45, 0]],
     ];
-    return specs.map(([name, angles]) => {
-      const track = createTrack("path", name);
-      track.points = buildArcPoints(angles, rx, ry);
-      track.smooth = true;
-      track.closed = false;
-      return track;
-    });
+    return {
+      group,
+      tracks: specs.map(([name, angles]) => {
+        const track = createTrack("path", name);
+        track.points = buildArcPoints(angles, rx, ry);
+        track.smooth = true;
+        track.closed = false;
+        track.groupId = group.id;
+        return track;
+      }),
+    };
   }
 
+  const y = findAvailableLineY(existingTracks);
   const track = createTrack("path", "Line");
   track.points = [
-    [0, 0],
-    [1, 0],
+    [0, y],
+    [1, y],
   ];
-  return [track];
+  return { tracks: [track] };
 }
 
 export function createEffectPreset(kind: "lights" | "tinsel" | "cap" | "icicles"): DecorEffect {

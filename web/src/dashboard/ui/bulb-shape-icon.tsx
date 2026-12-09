@@ -4,14 +4,14 @@ import { ICON_SIZE } from "./icons.js";
 const BULB_PATHS: Record<string, ReactNode> = {
   classic: (
     <>
-      <rect x="9.5" y="3" width="5" height="3.5" rx="0.8" />
-      <ellipse cx="12" cy="14" rx="4.5" ry="7" />
+      <path d="M10 3h4v3h-4z" />
+      <path d="M12 6c3.2 0 5 3.2 5 7s-2.2 8-5 8-5-4.2-5-8 1.8-7 5-7z" />
     </>
   ),
   round: (
     <>
-      <rect x="9.5" y="3" width="5" height="3.5" rx="0.8" />
-      <circle cx="12" cy="14" r="6.5" />
+      <path d="M10 3h4v3h-4z" />
+      <circle cx="12" cy="13.5" r="7" />
     </>
   ),
   star: (
@@ -19,8 +19,8 @@ const BULB_PATHS: Record<string, ReactNode> = {
   ),
   icicle: (
     <>
-      <rect x="9.5" y="2.5" width="5" height="3" rx="0.6" />
-      <polygon points="12,5.5 16,10 12,21.5 8,10" />
+      <path d="M9.5 3h5v2.5h-5z" />
+      <path d="M9.5 5.5L12 21l2.5-15.5" />
     </>
   ),
   snowflake: (
@@ -31,12 +31,18 @@ const BULB_PATHS: Record<string, ReactNode> = {
   ),
   lantern: (
     <>
-      <path d="M9 4h6M7 7h10M7 19h10" />
-      <rect x="7" y="7" width="10" height="12" rx="3" />
+      <path d="M10 3h4M12 3v3" />
+      <rect x="7" y="6" width="10" height="13" rx="2.5" />
+      <path d="M9 21h6" />
     </>
   ),
-  stocking: <path d="M9 4h8v10c0 3-2 5-5 5H8a3 3 0 010-6h1V4z" />,
-  candycane: <path d="M8 9a4 4 0 018 0v11" strokeWidth={3} />,
+  stocking: (
+    <>
+      <path d="M9 4h7v9c0 3.2-2.2 5.5-6 5.5a3 3 0 0 1 0-6H9V4z" />
+      <path d="M9 8h7" />
+    </>
+  ),
+  candycane: <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0V20" strokeWidth={2.6} />,
   candy: (
     <>
       <ellipse cx="12" cy="12" rx="5" ry="4" />
@@ -51,35 +57,31 @@ const BULB_PATHS: Record<string, ReactNode> = {
   ),
   gingerbread: (
     <>
-      <circle cx="12" cy="6.5" r="2.8" />
-      <path d="M6 11h12M9 11v4l-2 5M15 11v4l2 5" />
+      <circle cx="12" cy="6" r="2.6" />
+      <path d="M6 11h12M9.5 11v4.5L7.5 20M14.5 11v4.5l2 4.5M9.5 15.5h5" />
     </>
   ),
   gift: (
     <>
-      <rect x="5" y="8" width="14" height="12" rx="1.5" />
-      <path d="M12 8v12M5 14h14M12 8c-2-3-5-3-4 0M12 8c2-3 5-3 4 0" />
+      <rect x="5" y="9" width="14" height="11" rx="1.5" />
+      <path d="M12 9v11M5 14h14" />
+      <path d="M12 9c-1-3.5-4.5-3.5-4.5-1S10 9 12 9c2 0 4.5 1.5 4.5-1S13 5.5 12 9" />
     </>
   ),
   bell: (
     <>
-      <path d="M12 4c3 0 4 4 6 12H6c2-8 3-12 6-12z" />
-      <circle cx="12" cy="19" r="1.5" />
+      <path d="M18 16H6c1.5-2 2-4.5 2-7a4 4 0 0 1 8 0c0 2.5.5 5 2 7z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
     </>
   ),
   snowman: (
     <>
-      <circle cx="12" cy="16" r="4.5" />
-      <circle cx="12" cy="9" r="3" />
-      <path d="M8.5 6h7M10 6V3.5h4V6" />
+      <circle cx="12" cy="16.5" r="4.5" />
+      <circle cx="12" cy="9.2" r="2.8" />
+      <path d="M9 6.4h6M10 6.4V4h4v2.4" />
     </>
   ),
-  mitten: (
-    <>
-      <rect x="6" y="7" width="9" height="13" rx="4" />
-      <path d="M15 12l3-2v4l-3 1" />
-    </>
-  ),
+  mitten: <path d="M7 10a4.5 4.5 0 0 1 9 0v3l2-1.4a1.6 1.6 0 0 1 2 2.4L16 18v2H7V10z" />,
   flag: <polygon points="5,4 19,4 12,20" />,
 };
 
@@ -91,9 +93,10 @@ export function BulbShapeIcon({ shape, size = ICON_SIZE.md }: { shape: string; s
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{ flexShrink: 0 }}
       aria-hidden="true"
     >
       {BULB_PATHS[shape] ?? BULB_PATHS.classic}

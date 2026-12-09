@@ -20,10 +20,10 @@ import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const ACTIVE_BLINK_MODES = [
-  { value: "wave", label: "Wave", icon: <IconWave size={ICON_SIZE.xs} /> },
-  { value: "alternate", label: "Alternate", icon: <IconAlternate size={ICON_SIZE.xs} /> },
-  { value: "breathe", label: "Breathe", icon: <IconBreathe size={ICON_SIZE.xs} /> },
-  { value: "random", label: "Twinkle", icon: <IconSparkles size={ICON_SIZE.xs} /> },
+  { value: "wave", label: "Wave", icon: <IconWave size={ICON_SIZE.sm} /> },
+  { value: "alternate", label: "Alternate", icon: <IconAlternate size={ICON_SIZE.sm} /> },
+  { value: "breathe", label: "Breathe", icon: <IconBreathe size={ICON_SIZE.sm} /> },
+  { value: "random", label: "Twinkle", icon: <IconSparkles size={ICON_SIZE.sm} /> },
 ] as const;
 
 export function AnimationCard({ effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps) {

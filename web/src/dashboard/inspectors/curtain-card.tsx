@@ -16,13 +16,13 @@ import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const MIX_OPTIONS = [
-  { value: "strand", label: "Per Strand", icon: <IconCurtain size={ICON_SIZE.xs} /> },
-  { value: "bulb", label: "Per Bulb", icon: <IconBulb size={ICON_SIZE.xs} /> },
+  { value: "strand", label: "Per Strand", icon: <IconCurtain size={ICON_SIZE.sm} /> },
+  { value: "bulb", label: "Per Bulb", icon: <IconBulb size={ICON_SIZE.sm} /> },
 ] as const;
 
 const ALIGN_OPTIONS = [
-  { value: "sag", label: "Follow Sag", icon: <IconWire size={ICON_SIZE.xs} /> },
-  { value: "flat", label: "Flat Bottom", icon: <IconAlignFlat size={ICON_SIZE.xs} /> },
+  { value: "sag", label: "Follow Sag", icon: <IconWire size={ICON_SIZE.sm} /> },
+  { value: "flat", label: "Flat Bottom", icon: <IconAlignFlat size={ICON_SIZE.sm} /> },
 ] as const;
 
 export function CurtainCard({ effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps) {

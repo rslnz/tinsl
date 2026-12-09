@@ -5,10 +5,12 @@ import {
   ICON_SIZE,
   IconClean,
   IconGrid,
+  IconHeight,
   IconImage,
   IconMoon,
   IconPause,
   IconPlay,
+  IconWidth,
 } from "../ui/icons.js";
 import type { StageBgMode } from "./stage.js";
 import styles from "./stage.module.css";
@@ -64,8 +66,8 @@ export function StageToolbar({
   return (
     <div className={styles.toolbar}>
       <div className={styles.toolGroup}>
-        <label className={styles.dimLabel}>
-          <span>W</span>
+        <label className={styles.dimLabel} title="Width">
+          <IconWidth size={ICON_SIZE.sm} />
           <input
             type="text"
             inputMode="numeric"
@@ -80,8 +82,8 @@ export function StageToolbar({
           />
         </label>
         <span className={styles.dimSep}>×</span>
-        <label className={styles.dimLabel}>
-          <span>H</span>
+        <label className={styles.dimLabel} title="Height">
+          <IconHeight size={ICON_SIZE.sm} />
           <input
             type="text"
             inputMode="numeric"

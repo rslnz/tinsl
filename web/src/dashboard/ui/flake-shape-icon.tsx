@@ -5,52 +5,85 @@ const FLAKE_PATHS: Record<string, ReactNode> = {
   dot: <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" />,
   snowflake: (
     <>
-      <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" />
-      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+      <path d="M12 3v18M3 12h18" />
+      <path d="M8.5 4.5L12 8l3.5-3.5M8.5 19.5L12 16l3.5 3.5M4.5 8.5L8 12l-3.5 3.5M19.5 8.5L16 12l3.5 3.5" />
+    </>
+  ),
+  blizzard: (
+    <>
+      <path d="M3 8h10.5a2.5 2.5 0 1 0 0-5M3 14h14.5a2.5 2.5 0 1 1 0 5" />
+      <circle cx="5.5" cy="19" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="11" cy="19" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="19.5" cy="8.5" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
   crystal: (
     <>
+      <polygon points="12,3 19.5,7.5 19.5,16.5 12,21 4.5,16.5 4.5,7.5" />
       <path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9" />
-      <polygon
-        points="12,8 15.5,10 15.5,14 12,16 8.5,14 8.5,10"
+    </>
+  ),
+  rain: <path d="M12 3l5 5a7.07 7.07 0 1 1-10 0z" />,
+  confetti: (
+    <>
+      <rect
+        x="4"
+        y="5"
+        width="7"
+        height="3.5"
+        rx="1"
+        transform="rotate(-30 7.5 6.75)"
         fill="currentColor"
         stroke="none"
       />
+      <rect
+        x="13"
+        y="14.5"
+        width="7"
+        height="3.5"
+        rx="1"
+        transform="rotate(25 16.5 16.25)"
+        fill="currentColor"
+        stroke="none"
+      />
+      <polygon points="17.5,4 20,7 17.5,10 15,7" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="16.5" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="11.5" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
-  rain: <path d="M12 3c3 6 4 10 0 18-4-8-3-12 0-18z" />,
-  confetti: <rect x="5" y="8" width="14" height="8" rx="1.5" transform="rotate(-15 12 12)" />,
-  petal: <path d="M12 20C6 15 6 6 10.5 4.5L12 7l1.5-2.5C18 6 18 15 12 20z" />,
+  petal: <path d="M12 20.5C6.5 16.5 5.5 8.5 9.5 4.5L12 7.5l2.5-3c4 4 3 12-2.5 16z" />,
   leaf: (
     <>
-      <path d="M12 3c5 4 5 14 0 18-5-4-5-14 0-18z" />
-      <path d="M12 6v12" />
+      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
     </>
   ),
   ember: (
-    <>
-      <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="8" strokeDasharray="2 3" />
-    </>
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
   ),
   dust: (
     <>
-      <circle cx="8" cy="10" r="2" fill="currentColor" stroke="none" />
-      <circle cx="16" cy="8" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="14" cy="16" r="2.5" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="8" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="16.5" cy="7" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15.5" r="2.5" fill="currentColor" stroke="none" />
+      <circle cx="7.5" cy="16.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="11.5" r="1.2" fill="currentColor" stroke="none" />
     </>
   ),
   sand: (
     <>
-      <ellipse cx="10" cy="11" rx="3" ry="1.8" fill="currentColor" stroke="none" />
-      <ellipse cx="16" cy="14" rx="2.5" ry="1.4" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="7.5" r="1.8" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="10" r="2" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="13.5" r="1.7" fill="currentColor" stroke="none" />
+      <circle cx="6.5" cy="14.5" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="17" r="1.9" fill="currentColor" stroke="none" />
     </>
   ),
+  sandstorm: <path d="M3 5h18M5 10h14M8 15h9M10 20h4" />,
   bubble: (
     <>
-      <circle cx="12" cy="12" r="7.5" />
-      <path d="M9 9.5a2.5 2.5 0 012.5-2" />
+      <circle cx="12" cy="12" r="8" />
+      <path d="M8.5 9.5a3.5 3.5 0 0 1 3-2" />
     </>
   ),
   star: (
@@ -58,7 +91,7 @@ const FLAKE_PATHS: Record<string, ReactNode> = {
   ),
   sparkle: <polygon points="12,3 14.5,9.5 21,12 14.5,14.5 12,21 9.5,14.5 3,12 9.5,9.5" />,
   heart: (
-    <path d="M12 20C5 14 4 8.5 7.5 6a4.5 4.5 0 014.5 2.5A4.5 4.5 0 0116.5 6C20 8.5 19 14 12 20z" />
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
   ),
 };
 
@@ -70,9 +103,10 @@ export function FlakeShapeIcon({ shape, size = ICON_SIZE.md }: { shape: string; 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{ flexShrink: 0 }}
       aria-hidden="true"
     >
       {FLAKE_PATHS[shape] ?? FLAKE_PATHS.dot}

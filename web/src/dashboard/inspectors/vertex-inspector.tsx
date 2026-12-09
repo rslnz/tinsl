@@ -75,7 +75,7 @@ export function VertexInspector({
               title="Delete vertex"
               onClick={deleteVertex}
             >
-              <IconTrash size={ICON_SIZE.xs} />
+              <IconTrash size={ICON_SIZE.sm} />
             </button>
           ) : null}
         </div>
@@ -111,7 +111,7 @@ export function VertexInspector({
           <Card title="Corner" icon={<IconSmoothCurve size={ICON_SIZE.sm} />}>
             <ScrubBar
               label="Roundness"
-              icon={<IconSmoothCurve size={ICON_SIZE.xs} />}
+              icon={<IconSmoothCurve size={ICON_SIZE.sm} />}
               value={roundnessPct}
               defaultValue={100}
               min={0}

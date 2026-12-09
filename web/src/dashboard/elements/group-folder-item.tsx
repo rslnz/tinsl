@@ -175,7 +175,7 @@ export function GroupFolderItem({
                   }}
                 >
                   <span>Select lines</span>
-                  <IconLayers size={ICON_SIZE.xs} />
+                  <IconLayers size={ICON_SIZE.sm} />
                 </button>
                 <button
                   type="button"
@@ -186,7 +186,7 @@ export function GroupFolderItem({
                   }}
                 >
                   <span>Rename</span>
-                  <IconEdit size={ICON_SIZE.xs} />
+                  <IconEdit size={ICON_SIZE.sm} />
                 </button>
                 <button
                   type="button"
@@ -197,7 +197,7 @@ export function GroupFolderItem({
                   }}
                 >
                   <span>Duplicate</span>
-                  <IconDuplicate size={ICON_SIZE.xs} />
+                  <IconDuplicate size={ICON_SIZE.sm} />
                 </button>
                 <button
                   type="button"
@@ -208,7 +208,7 @@ export function GroupFolderItem({
                   }}
                 >
                   <span>Ungroup</span>
-                  <IconUngroup size={ICON_SIZE.xs} />
+                  <IconUngroup size={ICON_SIZE.sm} />
                 </button>
                 <div className={popoverStyles.divider} />
                 <button
@@ -220,7 +220,7 @@ export function GroupFolderItem({
                   }}
                 >
                   <span>Delete</span>
-                  <IconTrash size={ICON_SIZE.xs} />
+                  <IconTrash size={ICON_SIZE.sm} />
                 </button>
               </>
             )}

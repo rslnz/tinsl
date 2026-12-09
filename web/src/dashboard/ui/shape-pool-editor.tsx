@@ -176,7 +176,7 @@ export function ShapePoolEditor({
                           fileRef.current?.click();
                         }}
                       >
-                        <IconUpload size={ICON_SIZE.xs} />
+                        <IconUpload size={ICON_SIZE.sm} />
                         <span>File</span>
                       </button>
                     ) : null}
@@ -189,7 +189,7 @@ export function ShapePoolEditor({
                           setUrlOpen(true);
                         }}
                       >
-                        <IconLink size={ICON_SIZE.xs} />
+                        <IconLink size={ICON_SIZE.sm} />
                         <span>URL</span>
                       </button>
                     ) : null}

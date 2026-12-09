@@ -161,7 +161,7 @@ function EdgeShapeControls({
             className={styles.smallBtn}
             onClick={() => onUpdateTrack({ corners: RECT_CORNERS }, true)}
           >
-            <IconReset size={ICON_SIZE.xs} />
+            <IconReset size={ICON_SIZE.sm} />
             <span>Rect</span>
           </button>
           <button

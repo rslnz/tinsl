@@ -84,7 +84,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
   {
     id: "blizzard",
     label: "Blizzard",
-    shapeIcon: "snowflake",
+    shapeIcon: "blizzard",
     patch: {
       flakeShapes: ["dot", "snowflake"],
       density: 360,
@@ -231,7 +231,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
   {
     id: "sandstorm",
     label: "Sandstorm",
-    shapeIcon: "sand",
+    shapeIcon: "sandstorm",
     patch: {
       flakeShapes: ["sand", "dust"],
       density: 1500,

@@ -105,7 +105,7 @@ function TrackMenuContent({
         }}
       >
         <span>Rename</span>
-        <IconEdit size={ICON_SIZE.xs} />
+        <IconEdit size={ICON_SIZE.sm} />
       </button>
       {canMoveUp ? (
         <button
@@ -117,7 +117,7 @@ function TrackMenuContent({
           }}
         >
           <span>Bring forward</span>
-          <IconArrowUp size={ICON_SIZE.xs} />
+          <IconArrowUp size={ICON_SIZE.sm} />
         </button>
       ) : null}
       {canMoveDown ? (
@@ -130,7 +130,7 @@ function TrackMenuContent({
           }}
         >
           <span>Send backward</span>
-          <IconArrowDown size={ICON_SIZE.xs} />
+          <IconArrowDown size={ICON_SIZE.sm} />
         </button>
       ) : null}
       {track.groupId ? (
@@ -143,7 +143,7 @@ function TrackMenuContent({
           }}
         >
           <span>Remove from group</span>
-          <IconUngroup size={ICON_SIZE.xs} />
+          <IconUngroup size={ICON_SIZE.sm} />
         </button>
       ) : groups.length > 0 ? (
         <>
@@ -160,7 +160,7 @@ function TrackMenuContent({
               }}
             >
               <span>{g.name}</span>
-              <IconFolder size={ICON_SIZE.xs} />
+              <IconFolder size={ICON_SIZE.sm} />
             </button>
           ))}
         </>
@@ -175,7 +175,7 @@ function TrackMenuContent({
         }}
       >
         <span>Duplicate</span>
-        <IconDuplicate size={ICON_SIZE.xs} />
+        <IconDuplicate size={ICON_SIZE.sm} />
       </button>
       <button
         type="button"
@@ -186,7 +186,7 @@ function TrackMenuContent({
         }}
       >
         <span>Delete</span>
-        <IconTrash size={ICON_SIZE.xs} />
+        <IconTrash size={ICON_SIZE.sm} />
       </button>
     </>
   );

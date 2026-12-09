@@ -139,7 +139,7 @@ export function ColorEditor({
           <Popover
             trigger={
               <span className={styles.templateTrigger}>
-                <IconTemplates size={ICON_SIZE.xs} />
+                <IconTemplates size={ICON_SIZE.sm} />
                 <span>Templates</span>
                 <IconChevronDown size={ICON_SIZE.xs} />
               </span>

@@ -19,13 +19,13 @@ export interface BlinkDetailControlsProps extends GarlandSubCardProps {
 }
 
 const DIR_OPTIONS = [
-  { value: "right", label: "Forward", icon: <IconArrowRight size={ICON_SIZE.xs} /> },
-  { value: "left", label: "Reverse", icon: <IconArrowLeft size={ICON_SIZE.xs} /> },
+  { value: "right", label: "Forward", icon: <IconArrowRight size={ICON_SIZE.sm} /> },
+  { value: "left", label: "Reverse", icon: <IconArrowLeft size={ICON_SIZE.sm} /> },
 ] as const;
 
 const TARGET_OPTIONS = [
-  { value: "strand", label: "Per Strand", icon: <IconCurtain size={ICON_SIZE.xs} /> },
-  { value: "bulb", label: "Checkerboard", icon: <IconCheckerboard size={ICON_SIZE.xs} /> },
+  { value: "strand", label: "Per Strand", icon: <IconCurtain size={ICON_SIZE.sm} /> },
+  { value: "bulb", label: "Checkerboard", icon: <IconCheckerboard size={ICON_SIZE.sm} /> },
 ] as const;
 
 function canPickBlinkTarget(modeVal: BlinkMode, hasFringe: boolean, fringeBulbs: number): boolean {

@@ -18,20 +18,20 @@ import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const TINSEL_STYLES = [
-  { value: "single", label: "Single", icon: <IconSteady size={ICON_SIZE.xs} /> },
-  { value: "double", label: "Double", icon: <IconWireDouble size={ICON_SIZE.xs} /> },
-  { value: "braid", label: "Braid", icon: <IconWireBraid size={ICON_SIZE.xs} /> },
+  { value: "single", label: "Single", icon: <IconSteady size={ICON_SIZE.sm} /> },
+  { value: "double", label: "Double", icon: <IconWireDouble size={ICON_SIZE.sm} /> },
+  { value: "braid", label: "Braid", icon: <IconWireBraid size={ICON_SIZE.sm} /> },
 ] as const;
 
 const BULB_STYLES = [
   ...TINSEL_STYLES,
-  { value: "none", label: "None", icon: <IconNone size={ICON_SIZE.xs} /> },
+  { value: "none", label: "None", icon: <IconNone size={ICON_SIZE.sm} /> },
 ] as const;
 
 const WIRE_SHAPES = [
-  { value: "straight", label: "Straight", icon: <IconSteady size={ICON_SIZE.xs} /> },
-  { value: "wave", label: "Wave", icon: <IconWave size={ICON_SIZE.xs} /> },
-  { value: "zigzag", label: "Zigzag", icon: <IconZigzag size={ICON_SIZE.xs} /> },
+  { value: "straight", label: "Straight", icon: <IconSteady size={ICON_SIZE.sm} /> },
+  { value: "wave", label: "Wave", icon: <IconWave size={ICON_SIZE.sm} /> },
+  { value: "zigzag", label: "Zigzag", icon: <IconZigzag size={ICON_SIZE.sm} /> },
 ] as const;
 
 const WIRE_COLOR_PRESETS = ["#314339", "#1c2028", "#dce3ee", "#c9a252"] as const;

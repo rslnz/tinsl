@@ -58,7 +58,7 @@ export function GroupInspector({
             title="Select all lines in this group"
             onClick={() => onSelectGroupLines(group.id)}
           >
-            <IconLayers size={ICON_SIZE.xs} />
+            <IconLayers size={ICON_SIZE.sm} />
             <span>Select lines</span>
           </button>
         </div>

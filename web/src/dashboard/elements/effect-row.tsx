@@ -157,7 +157,7 @@ export function EffectRow({
                 }}
               >
                 <span>Rename</span>
-                <IconEdit size={ICON_SIZE.xs} />
+                <IconEdit size={ICON_SIZE.sm} />
               </button>
               {canMoveUp ? (
                 <button
@@ -169,7 +169,7 @@ export function EffectRow({
                   }}
                 >
                   <span>Bring forward</span>
-                  <IconArrowUp size={ICON_SIZE.xs} />
+                  <IconArrowUp size={ICON_SIZE.sm} />
                 </button>
               ) : null}
               {canMoveDown ? (
@@ -182,7 +182,7 @@ export function EffectRow({
                   }}
                 >
                   <span>Send backward</span>
-                  <IconArrowDown size={ICON_SIZE.xs} />
+                  <IconArrowDown size={ICON_SIZE.sm} />
                 </button>
               ) : null}
               <button
@@ -194,7 +194,7 @@ export function EffectRow({
                 }}
               >
                 <span>Duplicate</span>
-                <IconDuplicate size={ICON_SIZE.xs} />
+                <IconDuplicate size={ICON_SIZE.sm} />
               </button>
               <div className={popoverStyles.divider} />
               <button
@@ -206,7 +206,7 @@ export function EffectRow({
                 }}
               >
                 <span>Delete</span>
-                <IconTrash size={ICON_SIZE.xs} />
+                <IconTrash size={ICON_SIZE.sm} />
               </button>
             </>
           )}

@@ -25,7 +25,16 @@ if (!rootElement) {
   throw new Error("Root element #root not found");
 }
 
-const Page = isWidgetRoute(window.location) ? WidgetPage : DashboardPage;
+const widgetRoute = isWidgetRoute(window.location);
+
+if (widgetRoute) {
+  const robots = document.createElement("meta");
+  robots.name = "robots";
+  robots.content = "noindex, nofollow";
+  document.head.appendChild(robots);
+}
+
+const Page = widgetRoute ? WidgetPage : DashboardPage;
 
 createRoot(rootElement).render(
   <StrictMode>

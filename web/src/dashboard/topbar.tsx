@@ -22,9 +22,9 @@ export function Topbar({ activeTab, onSelectTab, onOpenKeys }: TopbarProps) {
             fill="currentColor"
             aria-hidden="true"
           >
-            <path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2z" />
+            <path d="M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1L12 3z" />
           </svg>
-          <span className={styles.wordmark}>tinsl</span>
+          <h1 className={styles.wordmark}>tinsl</h1>
         </div>
         <nav className={styles.tabs} aria-label="Widgets">
           <button

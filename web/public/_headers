@@ -1,0 +1,5 @@
+/w
+  X-Robots-Tag: noindex, nofollow
+
+/w/*
+  X-Robots-Tag: noindex, nofollow

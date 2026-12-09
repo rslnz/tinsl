@@ -3,7 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>tinsl</title>
+    <title>tinsl — Free OBS Stream Overlay Editor (Lights, Tinsel &amp; Snow)</title>
+    <meta
+      name="description"
+      content="Create custom animated stream overlays for OBS Browser Source: festive lights, tinsel garlands, icicles, snow, rain, confetti, and atmospheric particles. Free, stateless, no sign-up required."
+    />
+    <meta name="theme-color" content="#18181b" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "tinsl",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any",
+        "description": "Free stateless stream overlay editor for OBS Browser Source with customizable lights, tinsel garlands, snow caps, icicles, and atmospheric particle effects.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
     <style>
       html,
       body,
@@ -18,6 +39,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="padding: 24px; font-family: system-ui, sans-serif; color: #f2f2f5; background: #18181b;">
+        <h1>tinsl — Free OBS Stream Overlay Editor</h1>
+        <p>
+          Design animated lights, tinsel garlands, icicles, snow, rain, and particle overlays for OBS
+          Browser Source with no account required. Enable JavaScript to launch the editor.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

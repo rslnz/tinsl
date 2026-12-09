@@ -254,7 +254,7 @@ export function DashboardPage() {
         onOpenKeys={() => setKeysOpen(true)}
       />
 
-      <div className={styles.body}>
+      <main className={styles.body}>
         <Stage
           widget={activeWidget}
           size={app.size}
@@ -445,7 +445,7 @@ export function DashboardPage() {
             onExportHtml={() => void downloadWidgetHtml(activeWidget, pads)}
           />
         </aside>
-      </div>
+      </main>
 
       {keysOpen ? <KeysModal onClose={() => setKeysOpen(false)} /> : null}
       {urlModalOpen ? <UrlModal url={obsUrl} onClose={() => setUrlModalOpen(false)} /> : null}

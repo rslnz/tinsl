@@ -1,7 +1,6 @@
 import type { FramePads, StageSize } from "@tinsl/shared";
 import styles from "./export-footer.module.css";
-import { IconButton } from "./ui/icon-button.js";
-import { ICON_SIZE, IconAlert, IconCopy, IconDownload, IconRedo, IconUndo } from "./ui/icons.js";
+import { ICON_SIZE, IconAlert, IconCopy, IconDownload } from "./ui/icons.js";
 import { Switch } from "./ui/switch.js";
 
 export interface ExportFooterProps {
@@ -11,12 +10,8 @@ export interface ExportFooterProps {
   allowOverflow: boolean;
   hasLocalAssets: boolean;
   urlTooLong: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
   copied: boolean;
   onChangeAllowOverflow: (allowOverflow: boolean) => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onCopyUrl: () => void;
   onExportHtml: () => void;
 }
@@ -28,12 +23,8 @@ export function ExportFooter({
   allowOverflow,
   hasLocalAssets,
   urlTooLong,
-  canUndo,
-  canRedo,
   copied,
   onChangeAllowOverflow,
-  onUndo,
-  onRedo,
   onCopyUrl,
   onExportHtml,
 }: ExportFooterProps) {
@@ -66,23 +57,13 @@ export function ExportFooter({
       ) : null}
 
       <div className={styles.metaRow}>
-        <div className={styles.sizeInfo}>
-          <span className={styles.obsSize}>
-            OBS size: {obsW} × {obsH}
-          </span>
-        </div>
-        <div className={styles.historyBtns}>
-          <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>
-            <IconUndo size={ICON_SIZE.sm} />
-          </IconButton>
-          <IconButton title="Redo (Cmd/Ctrl+Shift+Z)" disabled={!canRedo} onClick={onRedo}>
-            <IconRedo size={ICON_SIZE.sm} />
-          </IconButton>
-        </div>
+        <span className={styles.obsSize}>
+          OBS size: {obsW} × {obsH}
+        </span>
       </div>
 
       <div className={styles.actionsRow}>
-        <div className={copyDisabled ? styles.copyWrapSecondary : styles.copyWrapPrimary}>
+        <div className={styles.copyWrap}>
           {copyDisabledReason ? (
             <div className={styles.tooltip} role="tooltip">
               <IconAlert size={ICON_SIZE.xs} />
@@ -105,7 +86,7 @@ export function ExportFooter({
           onClick={onExportHtml}
         >
           <IconDownload size={ICON_SIZE.sm} />
-          <span>HTML</span>
+          <span>Export HTML</span>
         </button>
       </div>
     </footer>

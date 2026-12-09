@@ -26,6 +26,19 @@
   gap: 16px;
 }
 
+.topbarActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topbarDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 4px;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;

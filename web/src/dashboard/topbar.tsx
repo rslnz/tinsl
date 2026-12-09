@@ -1,15 +1,34 @@
 import type { WidgetKind } from "@tinsl/shared";
 import styles from "./dashboard-page.module.css";
 import { IconButton } from "./ui/icon-button.js";
-import { ICON_SIZE, IconCloudSnow, IconKeyboard, IconSparkles } from "./ui/icons.js";
+import {
+  ICON_SIZE,
+  IconCloudSnow,
+  IconKeyboard,
+  IconRedo,
+  IconSparkles,
+  IconUndo,
+} from "./ui/icons.js";
 
 export interface TopbarProps {
   activeTab: WidgetKind;
+  canUndo: boolean;
+  canRedo: boolean;
   onSelectTab: (tab: WidgetKind) => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onOpenKeys: () => void;
 }
 
-export function Topbar({ activeTab, onSelectTab, onOpenKeys }: TopbarProps) {
+export function Topbar({
+  activeTab,
+  canUndo,
+  canRedo,
+  onSelectTab,
+  onUndo,
+  onRedo,
+  onOpenKeys,
+}: TopbarProps) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brandGroup}>
@@ -46,9 +65,18 @@ export function Topbar({ activeTab, onSelectTab, onOpenKeys }: TopbarProps) {
         </nav>
       </div>
 
-      <IconButton title="Keyboard shortcuts (?)" onClick={onOpenKeys}>
-        <IconKeyboard size={ICON_SIZE.sm} />
-      </IconButton>
+      <div className={styles.topbarActions}>
+        <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>
+          <IconUndo size={ICON_SIZE.sm} />
+        </IconButton>
+        <IconButton title="Redo (Cmd/Ctrl+Shift+Z)" disabled={!canRedo} onClick={onRedo}>
+          <IconRedo size={ICON_SIZE.sm} />
+        </IconButton>
+        <span className={styles.topbarDivider} aria-hidden="true" />
+        <IconButton title="Keyboard shortcuts (?)" onClick={onOpenKeys}>
+          <IconKeyboard size={ICON_SIZE.sm} />
+        </IconButton>
+      </div>
     </header>
   );
 }

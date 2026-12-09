@@ -326,7 +326,11 @@ export function DashboardPage() {
     <div className={styles.shell}>
       <Topbar
         activeTab={app.activeTab}
+        canUndo={state.undoStack.length > 0}
+        canRedo={state.redoStack.length > 0}
         onSelectTab={(tab) => dispatch({ type: "setTab", tab })}
+        onUndo={() => dispatch({ type: "undo" })}
+        onRedo={() => dispatch({ type: "redo" })}
         onOpenKeys={() => setKeysOpen(true)}
       />
 
@@ -519,14 +523,10 @@ export function DashboardPage() {
             allowOverflow={allowOverflow}
             hasLocalAssets={hasLocalAssets}
             urlTooLong={obsUrl.length > 4000}
-            canUndo={state.undoStack.length > 0}
-            canRedo={state.redoStack.length > 0}
             copied={copied}
             onChangeAllowOverflow={(value) =>
               dispatch({ type: "setAllowOverflow", allowOverflow: value })
             }
-            onUndo={() => dispatch({ type: "undo" })}
-            onRedo={() => dispatch({ type: "redo" })}
             onCopyUrl={handleCopyUrl}
             onExportHtml={() => void downloadWidgetHtml(activeWidget, pads)}
           />

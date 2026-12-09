@@ -2,16 +2,24 @@ import type { DecorTrack } from "@tinsl/shared";
 import type { PointerEvent } from "react";
 import { buildPathGuidePoints, computeTracksBounds, type ResizeHandle } from "./stage-geometry.js";
 
+export interface GroupBoundsFrameProps {
+  tracks: readonly DecorTrack[];
+  frameW: number;
+  frameH: number;
+}
+
 export interface GroupTransformBoxProps {
   tracks: readonly DecorTrack[];
   frameW: number;
   frameH: number;
-  onStartMove: (e: PointerEvent<SVGElement>) => void;
+  onPointerDownTrack: (e: PointerEvent<SVGElement>, trackId: string) => void;
   onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
 }
 
-const GUIDE_CASING = "rgba(0,0,0,0.55)";
-const GUIDE_STROKE = "rgba(232,122,53,0.7)";
+const GUIDE_CASING = "rgba(0,0,0,0.65)";
+const GUIDE_STROKE = "rgba(232,122,53,0.9)";
+const BOX_CASING = "rgba(0,0,0,0.45)";
+const BOX_STROKE = "rgba(255,255,255,0.45)";
 const HANDLE_SIZE = 9;
 const HANDLE_HIT = 18;
 const MIN_EDGE_HANDLE_SPAN = 28;
@@ -27,11 +35,44 @@ const HANDLE_CURSORS: Record<ResizeHandle, string> = {
   w: "ew-resize",
 };
 
+export function GroupBoundsFrame({ tracks, frameW, frameH }: GroupBoundsFrameProps) {
+  const bounds = computeTracksBounds(tracks, frameW, frameH);
+  if (!bounds) return null;
+
+  const x = bounds.minX * frameW;
+  const y = bounds.minY * frameH;
+  const w = (bounds.maxX - bounds.minX) * frameW;
+  const h = (bounds.maxY - bounds.minY) * frameH;
+
+  return (
+    <g pointerEvents="none">
+      <rect
+        x={x}
+        y={y}
+        width={Math.max(w, 1)}
+        height={Math.max(h, 1)}
+        fill="none"
+        stroke={BOX_CASING}
+        strokeWidth={2.4}
+      />
+      <rect
+        x={x}
+        y={y}
+        width={Math.max(w, 1)}
+        height={Math.max(h, 1)}
+        fill="none"
+        stroke={BOX_STROKE}
+        strokeWidth={1}
+      />
+    </g>
+  );
+}
+
 export function GroupTransformBox({
   tracks,
   frameW,
   frameH,
-  onStartMove,
+  onPointerDownTrack,
   onStartResize,
 }: GroupTransformBoxProps) {
   const bounds = computeTracksBounds(tracks, frameW, frameH);
@@ -62,66 +103,62 @@ export function GroupTransformBox({
       {tracks.map((track) => {
         const pts = track.points ?? [];
         if (pts.length < 2) return null;
-        const guidePts = buildPathGuidePoints(
-          pts,
-          Boolean(track.closed),
-          Boolean(track.smooth),
-          frameW,
-          frameH,
-        );
+        const closed = Boolean(track.closed);
+        const guidePts = buildPathGuidePoints(pts, closed, Boolean(track.smooth), frameW, frameH);
         const poly = guidePts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
+        const first = pts[0];
+        const last = pts[pts.length - 1];
         return (
-          <g key={track.id} pointerEvents="none">
+          <g key={track.id}>
+            <polyline
+              points={poly}
+              fill="none"
+              stroke="transparent"
+              strokeWidth={14}
+              style={{ cursor: "move", pointerEvents: "stroke" }}
+              onPointerDown={(e) => onPointerDownTrack(e, track.id)}
+            />
             <polyline
               points={poly}
               fill="none"
               stroke={GUIDE_CASING}
-              strokeWidth={3.2}
+              strokeWidth={3.4}
               strokeDasharray="5 4"
+              pointerEvents="none"
             />
             <polyline
               points={poly}
               fill="none"
               stroke={GUIDE_STROKE}
-              strokeWidth={1.6}
+              strokeWidth={1.8}
               strokeDasharray="5 4"
+              pointerEvents="none"
             />
+            {first ? (
+              <circle
+                cx={first[0] * frameW}
+                cy={first[1] * frameH}
+                r={3.2}
+                fill="var(--accent)"
+                stroke="var(--stage)"
+                strokeWidth={1.3}
+                pointerEvents="none"
+              />
+            ) : null}
+            {!closed && last ? (
+              <circle
+                cx={last[0] * frameW}
+                cy={last[1] * frameH}
+                r={3.2}
+                fill="var(--accent)"
+                stroke="var(--stage)"
+                strokeWidth={1.3}
+                pointerEvents="none"
+              />
+            ) : null}
           </g>
         );
       })}
-
-      <rect
-        x={w < 12 ? cx - 6 : x}
-        y={h < 12 ? cy - 6 : y}
-        width={Math.max(w, 12)}
-        height={Math.max(h, 12)}
-        fill="rgba(232,122,53,0.04)"
-        style={{ cursor: "move" }}
-        onPointerDown={onStartMove}
-      />
-
-      <rect
-        x={x}
-        y={y}
-        width={Math.max(w, 1)}
-        height={Math.max(h, 1)}
-        fill="none"
-        stroke={GUIDE_CASING}
-        strokeWidth={2.8}
-        strokeDasharray="4 3"
-        pointerEvents="none"
-      />
-      <rect
-        x={x}
-        y={y}
-        width={Math.max(w, 1)}
-        height={Math.max(h, 1)}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth={1.2}
-        strokeDasharray="4 3"
-        pointerEvents="none"
-      />
 
       {handles.map(({ id, hx, hy }) => (
         <g

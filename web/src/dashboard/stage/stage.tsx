@@ -28,6 +28,7 @@ export interface StageProps {
   onUploadBgImage: (file: File) => void;
   onAddTrack: (preset: "line" | "frame" | "circle") => void;
   onSelectTrack: (trackId: string, multi?: boolean) => void;
+  onSelectTracks: (trackIds: readonly string[], additive?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
   onClearSelection: () => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
@@ -93,6 +94,7 @@ export function Stage({
   onUploadBgImage,
   onAddTrack,
   onSelectTrack,
+  onSelectTracks,
   onSelectVertex,
   onClearSelection,
   onUpdateTrack,
@@ -186,6 +188,7 @@ export function Stage({
               frameW={frameW}
               frameH={frameH}
               onSelectTrack={onSelectTrack}
+              onSelectTracks={onSelectTracks}
               onSelectVertex={onSelectVertex}
               onClearSelection={onClearSelection}
               onUpdateTrack={onUpdateTrack}

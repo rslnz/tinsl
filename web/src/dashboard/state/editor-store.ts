@@ -166,6 +166,7 @@ export type EditorAction =
   | { type: "setSize"; size: StageSize; record?: boolean }
   | { type: "setAllowOverflow"; allowOverflow: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
+  | { type: "selectTracks"; trackIds: readonly string[]; additive?: boolean }
   | { type: "selectGroup"; groupId: string }
   | { type: "selectGroupLines"; groupId: string }
   | { type: "selectEffect"; trackId: string; effectId: string; multi?: boolean }
@@ -921,6 +922,18 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
         action.trackId,
         Boolean(action.multi),
       ),
+      selectedEffectIds: [],
+      selectedSide: null,
+    };
+  }
+  if (action.type === "selectTracks") {
+    const nextIds = action.additive
+      ? Array.from(new Set([...state.selectedTrackIds, ...action.trackIds]))
+      : [...action.trackIds];
+    return {
+      ...state,
+      selectedGroupId: null,
+      selectedTrackIds: nextIds,
       selectedEffectIds: [],
       selectedSide: null,
     };

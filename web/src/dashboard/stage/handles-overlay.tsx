@@ -1,15 +1,18 @@
 import type { DecorTrack, PathPoint, Point2D } from "@tinsl/shared";
 import { type PointerEvent, useRef, useState } from "react";
 import { FrameHandles } from "./frame-handles.js";
-import { GroupTransformBox } from "./group-transform-box.js";
+import { GroupBoundsFrame, GroupTransformBox } from "./group-transform-box.js";
 import { PathHandles } from "./path-handles.js";
 import styles from "./stage.module.css";
 import {
   buildMoveGroupSnapshot,
+  findTracksInRect,
+  type GroupBounds,
   type MoveGroupSnapshot,
   type ResizeHandle,
   type SelectedVertex,
   scaleMoveGroup,
+  snapMoveDelta,
   snapPathPoint,
   translateMoveGroup,
 } from "./stage-geometry.js";
@@ -27,6 +30,7 @@ export interface HandlesOverlayProps {
   frameW: number;
   frameH: number;
   onSelectTrack: (trackId: string, multi?: boolean) => void;
+  onSelectTracks: (trackIds: readonly string[], additive?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
   onClearSelection: () => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
@@ -34,12 +38,18 @@ export interface HandlesOverlayProps {
   onDragStateChange?: (dragging: boolean) => void;
 }
 
+const DRAG_THRESHOLD_PX = 3;
+
 interface DragState {
   pointerId: number;
   trackId: string;
-  kind: "path" | "corner" | "move" | "resize";
+  kind: "path" | "corner" | "move" | "resize" | "marquee";
   index: number;
   startNorm?: Point2D;
+  startClient?: Point2D;
+  moved?: boolean;
+  additive?: boolean;
+  clickAction?: { kind: "focus" | "toggle"; trackId: string };
   moveSnapshot?: MoveGroupSnapshot;
   resizeHandle?: ResizeHandle;
 }
@@ -74,6 +84,7 @@ export function HandlesOverlay({
   frameW,
   frameH,
   onSelectTrack,
+  onSelectTracks,
   onSelectVertex,
   onClearSelection,
   onUpdateTrack,
@@ -86,6 +97,7 @@ export function HandlesOverlay({
     x: null,
     y: null,
   });
+  const [marquee, setMarquee] = useState<GroupBounds | null>(null);
 
   const pointerToNorm = (clientX: number, clientY: number): Point2D => {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -122,13 +134,24 @@ export function HandlesOverlay({
     }
   };
 
-  const applyMoveDrag = (drag: DragState, rawX: number, rawY: number, record: boolean) => {
+  const applyMoveDrag = (
+    drag: DragState,
+    rawX: number,
+    rawY: number,
+    bypass: boolean,
+    record: boolean,
+  ) => {
     if (!drag.startNorm || !drag.moveSnapshot) return;
-    const moved = translateMoveGroup(
+    const snap = snapMoveDelta(
       drag.moveSnapshot,
       rawX - drag.startNorm[0],
       rawY - drag.startNorm[1],
+      frameW,
+      frameH,
+      bypass,
     );
+    setGuides(record ? { x: null, y: null } : { x: snap.guideX, y: snap.guideY });
+    const moved = translateMoveGroup(drag.moveSnapshot, snap.dx, snap.dy);
     commitUpdates(
       moved.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
       record,
@@ -158,24 +181,24 @@ export function HandlesOverlay({
     );
   };
 
-  const applyDrag = (e: PointerEvent<SVGSVGElement>, record: boolean) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId) return;
+  const checkThreshold = (drag: DragState, clientX: number, clientY: number): boolean => {
+    if (drag.moved) return true;
+    if (!drag.startClient) return true;
+    const dist = Math.hypot(clientX - drag.startClient[0], clientY - drag.startClient[1]);
+    if (dist < DRAG_THRESHOLD_PX) return false;
+    drag.moved = true;
+    if (drag.kind === "move") onDragStateChange?.(true);
+    return true;
+  };
 
-    const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
-    if (drag.kind === "move") {
-      applyMoveDrag(drag, rawX, rawY, record);
-      return;
-    }
-    if (drag.kind === "resize") {
-      applyResizeDrag(drag, rawX, rawY, e.shiftKey, record);
-      return;
-    }
-    if (drag.kind === "path") {
-      applyPathDrag(drag, rawX, rawY, e.altKey, record);
-      return;
-    }
+  const buildMarqueeRect = (start: Point2D, rawX: number, rawY: number): GroupBounds => ({
+    minX: Math.min(start[0], rawX),
+    maxX: Math.max(start[0], rawX),
+    minY: Math.min(start[1], rawY),
+    maxY: Math.max(start[1], rawY),
+  });
 
+  const applyCornerDrag = (drag: DragState, rawX: number, rawY: number, record: boolean) => {
     const track = tracks.find((t) => t.id === drag.trackId);
     if (!track) return;
     const cx = Number(Math.max(0, Math.min(1, rawX)).toFixed(4));
@@ -191,6 +214,45 @@ export function HandlesOverlay({
           ];
     cur[drag.index] = [cx, cy];
     onUpdateTrack(track.id, { corners: cur }, record);
+  };
+
+  const applyMarqueeDrag = (
+    drag: DragState,
+    e: PointerEvent<SVGSVGElement>,
+    rawX: number,
+    rawY: number,
+    record: boolean,
+  ) => {
+    if (!drag.startNorm || record) return;
+    if (checkThreshold(drag, e.clientX, e.clientY)) {
+      setMarquee(buildMarqueeRect(drag.startNorm, rawX, rawY));
+    }
+  };
+
+  const applyDrag = (e: PointerEvent<SVGSVGElement>, record: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+
+    const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
+    switch (drag.kind) {
+      case "marquee":
+        applyMarqueeDrag(drag, e, rawX, rawY, record);
+        return;
+      case "move":
+        if (checkThreshold(drag, e.clientX, e.clientY)) {
+          applyMoveDrag(drag, rawX, rawY, e.altKey, record);
+        }
+        return;
+      case "resize":
+        applyResizeDrag(drag, rawX, rawY, e.shiftKey, record);
+        return;
+      case "path":
+        applyPathDrag(drag, rawX, rawY, e.altKey, record);
+        return;
+      case "corner":
+        applyCornerDrag(drag, rawX, rawY, record);
+        return;
+    }
   };
 
   const startDrag = (
@@ -210,7 +272,11 @@ export function HandlesOverlay({
     onDragStateChange?.(true);
   };
 
-  const startMoveTracks = (e: PointerEvent<SVGElement>, trackIds: readonly string[]) => {
+  const startMoveTracks = (
+    e: PointerEvent<SVGElement>,
+    trackIds: readonly string[],
+    clickAction?: { kind: "focus" | "toggle"; trackId: string },
+  ) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     if (selectedVertex) onSelectVertex(null);
@@ -223,9 +289,30 @@ export function HandlesOverlay({
       kind: "move",
       index: -1,
       startNorm: pointerToNorm(e.clientX, e.clientY),
+      startClient: [e.clientX, e.clientY],
+      moved: false,
+      clickAction,
       moveSnapshot,
     };
-    onDragStateChange?.(true);
+  };
+
+  const handleUnselectedTrackPointerDown = (e: PointerEvent<SVGElement>, trackId: string) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (selectedVertex) onSelectVertex(null);
+    const multi = e.metaKey || e.ctrlKey || e.shiftKey;
+    onSelectTrack(trackId, multi);
+    if (!multi) startMoveTracks(e, [trackId]);
+  };
+
+  const handleGroupTrackPointerDown = (
+    e: PointerEvent<SVGElement>,
+    trackId: string,
+    groupIds: readonly string[],
+  ) => {
+    if (e.button !== 0) return;
+    const isMod = e.metaKey || e.ctrlKey || e.shiftKey;
+    startMoveTracks(e, groupIds, { kind: isMod ? "toggle" : "focus", trackId });
   };
 
   const startResizeTracks = (
@@ -317,6 +404,33 @@ export function HandlesOverlay({
 
   const handleBackgroundPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 || appendPointAtPointer(e)) return;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      trackId: "",
+      kind: "marquee",
+      index: -1,
+      startNorm: pointerToNorm(e.clientX, e.clientY),
+      startClient: [e.clientX, e.clientY],
+      moved: false,
+      additive: e.metaKey || e.ctrlKey || e.shiftKey,
+    };
+  };
+
+  const finishMarquee = (drag: DragState, e: PointerEvent<SVGSVGElement>) => {
+    setMarquee(null);
+    if (drag.moved && drag.startNorm) {
+      const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
+      const hitIds = findTracksInRect(
+        tracks,
+        buildMarqueeRect(drag.startNorm, rawX, rawY),
+        frameW,
+        frameH,
+      );
+      if (selectedVertex) onSelectVertex(null);
+      if (hitIds.length > 0 || !drag.additive) onSelectTracks(hitIds, drag.additive);
+      return;
+    }
     if (selectedVertex) {
       onSelectVertex(null);
       return;
@@ -325,9 +439,26 @@ export function HandlesOverlay({
   };
 
   const endDrag = (e: PointerEvent<SVGSVGElement>) => {
-    if (dragRef.current?.pointerId !== e.pointerId) return;
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+
+    if (drag.kind === "marquee") {
+      finishMarquee(drag, e);
+      return;
+    }
+    if (drag.kind === "move" && !drag.moved) {
+      if (drag.clickAction) {
+        onSelectTrack(drag.clickAction.trackId, drag.clickAction.kind === "toggle");
+      }
+      return;
+    }
+
+    // Re-attach briefly so applyDrag sees the drag record, then clear
+    dragRef.current = drag;
     applyDrag(e, true);
     dragRef.current = null;
+    setGuides({ x: null, y: null });
     onDragStateChange?.(false);
   };
 
@@ -376,15 +507,16 @@ export function HandlesOverlay({
         />
       ) : null}
 
+      {showGroupBox ? (
+        <GroupBoundsFrame tracks={selectedPathTracks} frameW={frameW} frameH={frameH} />
+      ) : null}
+
       {unselectedPathTracks.length > 0 ? (
         <UnselectedPaths
           tracks={unselectedPathTracks}
           frameW={frameW}
           frameH={frameH}
-          onSelectTrack={(trackId, multi) => {
-            onSelectVertex(null);
-            onSelectTrack(trackId, multi);
-          }}
+          onPointerDownTrack={handleUnselectedTrackPointerDown}
         />
       ) : null}
 
@@ -393,7 +525,9 @@ export function HandlesOverlay({
           tracks={selectedPathTracks}
           frameW={frameW}
           frameH={frameH}
-          onStartMove={(e) => startMoveTracks(e, groupTrackIds)}
+          onPointerDownTrack={(e, trackId) =>
+            handleGroupTrackPointerDown(e, trackId, groupTrackIds)
+          }
           onStartResize={(e, handle) => startResizeTracks(e, groupTrackIds, handle)}
         />
       ) : null}
@@ -430,6 +564,20 @@ export function HandlesOverlay({
         }
         return null;
       })}
+
+      {marquee ? (
+        <rect
+          x={marquee.minX * frameW}
+          y={marquee.minY * frameH}
+          width={Math.max(1, (marquee.maxX - marquee.minX) * frameW)}
+          height={Math.max(1, (marquee.maxY - marquee.minY) * frameH)}
+          fill="rgba(232,122,53,0.1)"
+          stroke="var(--accent)"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          pointerEvents="none"
+        />
+      ) : null}
     </svg>
   );
 }

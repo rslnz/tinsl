@@ -124,6 +124,146 @@ export function buildMoveGroupSnapshot(
   return { tracks: map, bounds, vertexBounds };
 }
 
+export interface MoveSnapResult {
+  dx: number;
+  dy: number;
+  guideX: number | null;
+  guideY: number | null;
+}
+
+function snapBoxAxis(
+  minVal: number,
+  maxVal: number,
+  delta: number,
+  thresholdNorm: number,
+): { delta: number; guide: number | null } {
+  const candidates = [minVal, (minVal + maxVal) / 2, maxVal];
+  let bestDelta = delta;
+  let bestDist = thresholdNorm;
+  let guide: number | null = null;
+
+  for (const base of candidates) {
+    const moved = base + delta;
+    for (const target of AXIS_SNAP_TARGETS) {
+      const dist = Math.abs(moved - target);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDelta = target - base;
+        guide = target;
+      }
+    }
+  }
+  return { delta: bestDelta, guide };
+}
+
+export function snapMoveDelta(
+  snapshot: MoveGroupSnapshot,
+  rawDx: number,
+  rawDy: number,
+  frameW: number,
+  frameH: number,
+  bypass: boolean,
+): MoveSnapResult {
+  const { minX, maxX, minY, maxY } = snapshot.vertexBounds;
+  const clampedDx = Math.max(-minX, Math.min(1 - maxX, rawDx));
+  const clampedDy = Math.max(-minY, Math.min(1 - maxY, rawDy));
+  if (bypass) return { dx: clampedDx, dy: clampedDy, guideX: null, guideY: null };
+
+  const sx = snapBoxAxis(
+    snapshot.bounds.minX,
+    snapshot.bounds.maxX,
+    clampedDx,
+    AXIS_SNAP_PX / Math.max(1, frameW),
+  );
+  const sy = snapBoxAxis(
+    snapshot.bounds.minY,
+    snapshot.bounds.maxY,
+    clampedDy,
+    AXIS_SNAP_PX / Math.max(1, frameH),
+  );
+  const dx = Math.max(-minX, Math.min(1 - maxX, sx.delta));
+  const dy = Math.max(-minY, Math.min(1 - maxY, sy.delta));
+  return {
+    dx,
+    dy,
+    guideX: Math.abs(dx - sx.delta) < 1e-4 ? sx.guide : null,
+    guideY: Math.abs(dy - sy.delta) < 1e-4 ? sy.guide : null,
+  };
+}
+
+function clipInterval(p: number, q: number, bounds: [number, number]): boolean {
+  if (Math.abs(p) < 1e-9) return q >= 0;
+  const r = q / p;
+  if (p < 0) {
+    if (r > bounds[1]) return false;
+    bounds[0] = Math.max(bounds[0], r);
+    return true;
+  }
+  if (r < bounds[0]) return false;
+  bounds[1] = Math.min(bounds[1], r);
+  return true;
+}
+
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  rect: GroupBounds,
+): boolean {
+  const bounds: [number, number] = [0, 1];
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  return (
+    clipInterval(-dx, x1 - rect.minX, bounds) &&
+    clipInterval(dx, rect.maxX - x1, bounds) &&
+    clipInterval(-dy, y1 - rect.minY, bounds) &&
+    clipInterval(dy, rect.maxY - y1, bounds) &&
+    bounds[0] <= bounds[1]
+  );
+}
+
+export function findTracksInRect(
+  tracks: readonly DecorTrack[],
+  rect: GroupBounds,
+  frameW: number,
+  frameH: number,
+): string[] {
+  const invW = 1 / Math.max(1, frameW);
+  const invH = 1 / Math.max(1, frameH);
+  const matched: string[] = [];
+
+  for (const track of tracks) {
+    if (
+      track.visible === false ||
+      track.kind !== "path" ||
+      !track.points ||
+      track.points.length < 2
+    ) {
+      continue;
+    }
+    const pts = buildPathGuidePoints(
+      track.points,
+      Boolean(track.closed),
+      Boolean(track.smooth),
+      frameW,
+      frameH,
+    );
+    let hit = false;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (!a || !b) continue;
+      if (segmentIntersectsRect(a[0] * invW, a[1] * invH, b[0] * invW, b[1] * invH, rect)) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) matched.push(track.id);
+  }
+  return matched;
+}
+
 export function translateMoveGroup(
   snapshot: MoveGroupSnapshot,
   dx: number,

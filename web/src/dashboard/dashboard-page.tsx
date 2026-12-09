@@ -7,7 +7,11 @@ import { downloadWidgetHtml } from "./export-html.js";
 import { InspectorPanel } from "./inspector-panel.js";
 import { KeysModal } from "./keys-modal.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
-import type { SelectedVertex } from "./stage/stage-geometry.js";
+import {
+  buildMoveGroupSnapshot,
+  type SelectedVertex,
+  translateMoveGroup,
+} from "./stage/stage-geometry.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
 import { useWidgetAssets } from "./state/use-widget-assets.js";
 import "./tokens.css";
@@ -34,6 +38,10 @@ type ShortcutAction =
   | "delete"
   | "layerUp"
   | "layerDown"
+  | "nudgeLeft"
+  | "nudgeRight"
+  | "nudgeUp"
+  | "nudgeDown"
   | null;
 
 const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
@@ -42,6 +50,10 @@ const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
   Backspace: "delete",
   BracketRight: "layerUp",
   BracketLeft: "layerDown",
+  ArrowLeft: "nudgeLeft",
+  ArrowRight: "nudgeRight",
+  ArrowUp: "nudgeUp",
+  ArrowDown: "nudgeDown",
 };
 
 function resolveModShortcut(e: KeyboardEvent): ShortcutAction {
@@ -58,6 +70,20 @@ function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
   if (e.metaKey || e.ctrlKey) return resolveModShortcut(e);
   if (e.key === "?") return "keys";
   return CODE_SHORTCUTS[e.code] ?? null;
+}
+
+function nudgePointAt(
+  points: readonly ([number, number] | [number, number, number])[],
+  index: number,
+  dx: number,
+  dy: number,
+): Array<[number, number] | [number, number, number]> {
+  return points.map((pt, i) => {
+    if (i !== index) return [...pt] as [number, number] | [number, number, number];
+    const nx = Number(Math.max(0, Math.min(1, pt[0] + dx)).toFixed(4));
+    const ny = Number(Math.max(0, Math.min(1, pt[1] + dy)).toFixed(4));
+    return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+  });
 }
 
 function buildAppendedPoolOrder(
@@ -212,8 +238,52 @@ export function DashboardPage() {
     dispatch({ type: "deleteSelected" });
   }, [app.activeTab, app.widgets.decor.tracks, selectedVertex]);
 
+  const nudgeSelected = useCallback(
+    (dxPx: number, dyPx: number) => {
+      if (app.activeTab !== "decor") return;
+      const dx = dxPx / Math.max(1, app.size.w);
+      const dy = dyPx / Math.max(1, app.size.h);
+
+      if (selectedVertex) {
+        const track = app.widgets.decor.tracks.find((t) => t.id === selectedVertex.trackId);
+        if (!track?.points) return;
+        dispatch({
+          type: "updateTrack",
+          trackId: track.id,
+          patch: { points: nudgePointAt(track.points, selectedVertex.index, dx, dy) },
+          record: true,
+        });
+        return;
+      }
+
+      if (stageSelectedTrackIds.length === 0) return;
+      const snap = buildMoveGroupSnapshot(
+        app.widgets.decor.tracks,
+        stageSelectedTrackIds,
+        app.size.w,
+        app.size.h,
+      );
+      if (!snap) return;
+      const moved = translateMoveGroup(snap, dx, dy);
+      if (moved.length === 0) return;
+      dispatch({
+        type: "batchUpdateTracks",
+        updates: moved.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
+        record: true,
+      });
+    },
+    [
+      app.activeTab,
+      app.size.h,
+      app.size.w,
+      app.widgets.decor.tracks,
+      selectedVertex,
+      stageSelectedTrackIds,
+    ],
+  );
+
   useEffect(() => {
-    const actions: Record<Exclude<ShortcutAction, null>, () => void> = {
+    const actions: Record<Exclude<ShortcutAction, null>, (e: KeyboardEvent) => void> = {
       escape: () => {
         if (keysOpen || urlModalOpen) {
           setKeysOpen(false);
@@ -235,18 +305,22 @@ export function DashboardPage() {
       delete: deleteSelected,
       layerUp: () => dispatch({ type: "moveLayer", direction: "up" }),
       layerDown: () => dispatch({ type: "moveLayer", direction: "down" }),
+      nudgeLeft: (e) => nudgeSelected(e.shiftKey ? -10 : -1, 0),
+      nudgeRight: (e) => nudgeSelected(e.shiftKey ? 10 : 1, 0),
+      nudgeUp: (e) => nudgeSelected(0, e.shiftKey ? -10 : -1),
+      nudgeDown: (e) => nudgeSelected(0, e.shiftKey ? 10 : 1),
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const shortcut = resolveShortcutAction(e);
       if (!shortcut) return;
       if (shortcut !== "escape") e.preventDefault();
-      actions[shortcut]();
+      actions[shortcut](e);
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleteSelected, keysOpen, selectedVertex, urlModalOpen]);
+  }, [deleteSelected, keysOpen, nudgeSelected, selectedVertex, urlModalOpen]);
 
   return (
     <div className={styles.shell}>
@@ -280,6 +354,10 @@ export function DashboardPage() {
           onSelectTrack={(trackId, multi) => {
             setSelectedVertex(null);
             dispatch({ type: "selectTrack", trackId, multi });
+          }}
+          onSelectTracks={(trackIds, additive) => {
+            setSelectedVertex(null);
+            dispatch({ type: "selectTracks", trackIds, additive });
           }}
           onSelectVertex={setSelectedVertex}
           onClearSelection={() => dispatch({ type: "clearSelection" })}

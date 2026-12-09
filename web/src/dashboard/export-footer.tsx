@@ -33,7 +33,6 @@ export function ExportFooter({
   const [pt, pr, pb, pl] = pads;
   const obsW = size.w + pl + pr;
   const obsH = size.h + pt + pb;
-  const hasPads = pt > 0 || pr > 0 || pb > 0 || pl > 0;
 
   return (
     <footer className={styles.footer}>
@@ -42,11 +41,6 @@ export function ExportFooter({
           <span className={styles.obsSize}>
             OBS size: {obsW} × {obsH}
           </span>
-          {hasPads ? (
-            <span className={styles.padHint}>
-              Pad T{pt} R{pr} B{pb} L{pl}
-            </span>
-          ) : null}
         </div>
         <div className={styles.historyBtns}>
           <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>

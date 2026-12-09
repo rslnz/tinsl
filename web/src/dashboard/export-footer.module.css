@@ -29,12 +29,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.padHint {
-  font-size: 11px;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-
 .historyBtns {
   display: flex;
   gap: 4px;

@@ -36,6 +36,40 @@ const VIEWPORT_PADDING_X = 32;
 const VIEWPORT_PADDING_Y = 76;
 const PAD_BUDGET = 60;
 
+function hasAnyPad(pads: FramePads): boolean {
+  return pads[0] > 0 || pads[1] > 0 || pads[2] > 0 || pads[3] > 0;
+}
+
+function computeStageLayout(
+  widget: WidgetConfig,
+  size: StageSize,
+  pads: FramePads,
+  avail: { w: number; h: number },
+  frozenScale: number | null,
+) {
+  const effectivePads: FramePads = widget.type === "decor" ? pads : ([0, 0, 0, 0] as FramePads);
+  const [pt, pr, pb, pl] = effectivePads;
+  const fullW = size.w + pl + pr;
+  const fullH = size.h + pt + pb;
+  // Reserve a steady pad budget and freeze scale during drag so the inner OBS frame stays still
+  // while the outer dashed OBS bounds expand in real time
+  const budgetW = Math.max(fullW, size.w + PAD_BUDGET * 2);
+  const budgetH = Math.max(fullH, size.h + PAD_BUDGET * 2);
+  const liveScale = Math.min(1, avail.w / budgetW, avail.h / budgetH);
+  const scale = frozenScale ?? liveScale;
+  return {
+    effectivePads,
+    pt,
+    pl,
+    fullW,
+    fullH,
+    liveScale,
+    scale,
+    frameW: Math.max(40, Math.round(size.w * scale)),
+    frameH: Math.max(40, Math.round(size.h * scale)),
+  };
+}
+
 export function Stage({
   widget,
   size,
@@ -60,7 +94,7 @@ export function Stage({
 }: StageProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [avail, setAvail] = useState({ w: 800, h: 520 });
-  const [frozenPads, setFrozenPads] = useState<FramePads | null>(null);
+  const [frozenScale, setFrozenScale] = useState<number | null>(null);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -78,20 +112,12 @@ export function Stage({
     return () => obs.disconnect();
   }, []);
 
-  const effectivePads: FramePads =
-    widget.type === "decor" ? (frozenPads ?? pads) : ([0, 0, 0, 0] as FramePads);
-  const [pt, pr, pb, pl] = effectivePads;
-  const fullW = size.w + pl + pr;
-  const fullH = size.h + pt + pb;
-  // Reserve a steady pad budget so the inner OBS frame does not jump when dragging or changing sag/glow
-  const budgetW = Math.max(fullW, size.w + PAD_BUDGET * 2);
-  const budgetH = Math.max(fullH, size.h + PAD_BUDGET * 2);
-  const scale = Math.min(1, avail.w / budgetW, avail.h / budgetH);
-  const frameW = Math.max(40, Math.round(size.w * scale));
-  const frameH = Math.max(40, Math.round(size.h * scale));
+  const { effectivePads, pt, pl, fullW, fullH, liveScale, scale, frameW, frameH } =
+    computeStageLayout(widget, size, pads, avail, frozenScale);
   const renderWidget: WidgetConfig =
     widget.type === "decor" ? { ...widget, pads: effectivePads } : widget;
 
+  const showObsBounds = !cleanPreview && hasAnyPad(effectivePads);
   const showAreaLabel =
     !cleanPreview &&
     widget.type === "decor" &&
@@ -116,7 +142,7 @@ export function Stage({
           ) : null}
 
           <div
-            className={styles.canvasWrap}
+            className={`${styles.canvasWrap} ${showObsBounds ? styles.obsBounds : ""}`}
             style={{
               left: -Math.round(pl * scale),
               top: -Math.round(pt * scale),
@@ -124,6 +150,11 @@ export function Stage({
               height: Math.round(fullH * scale),
             }}
           >
+            {showObsBounds ? (
+              <span className={styles.obsBoundsLabel}>
+                OBS · {fullW} × {fullH}
+              </span>
+            ) : null}
             <WidgetCanvas
               widget={renderWidget}
               images={images}
@@ -144,7 +175,7 @@ export function Stage({
               onSelectVertex={onSelectVertex}
               onUpdateTrack={onUpdateTrack}
               onBatchUpdateTracks={onBatchUpdateTracks}
-              onDragStateChange={(dragging) => setFrozenPads(dragging ? pads : null)}
+              onDragStateChange={(dragging) => setFrozenScale(dragging ? liveScale : null)}
             />
           ) : null}
 

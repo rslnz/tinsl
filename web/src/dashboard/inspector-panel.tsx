@@ -5,18 +5,21 @@ import type {
   DecorTrack,
   EffectParams,
   EffectType,
+  StageSize,
   WidgetKind,
 } from "@tinsl/shared";
 import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { GarlandInspector } from "./inspectors/garland-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
+import { VertexInspector } from "./inspectors/vertex-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
 
 export interface InspectorPanelProps {
   activeTab: WidgetKind;
+  size: StageSize;
   snowWidget: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
@@ -59,8 +62,23 @@ function appendPoolTokens(
   return [...base, ...newTokens];
 }
 
+function isActiveVertexForTrack(
+  track: DecorTrack,
+  selectedCount: number,
+  vertex: SelectedVertex | null,
+): vertex is SelectedVertex {
+  return (
+    selectedCount === 1 &&
+    track.kind === "path" &&
+    vertex !== null &&
+    vertex.trackId === track.id &&
+    Boolean(track.points?.[vertex.index])
+  );
+}
+
 export function InspectorPanel({
   activeTab,
+  size,
   snowWidget,
   selectedTrack,
   selectedTracks,
@@ -190,14 +208,24 @@ export function InspectorPanel({
   }
 
   if (selectedTrack) {
+    if (isActiveVertexForTrack(selectedTrack, selectedTracks.length, selectedVertex)) {
+      return (
+        <VertexInspector
+          track={selectedTrack}
+          vertexIndex={selectedVertex.index}
+          size={size}
+          onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
+          onSelectVertex={onSelectVertex}
+        />
+      );
+    }
+
     const targetIds = selectedTracks.map((t) => t.id);
     return (
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
         selectedGroup={selectedGroup}
-        selectedVertex={selectedVertex}
-        onSelectVertex={onSelectVertex}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
         onRenameGroup={onRenameGroup}
         onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}

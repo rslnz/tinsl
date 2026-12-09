@@ -108,98 +108,123 @@ export function catenarySpan(
   }
 }
 
-function lerpPt(
-  a: readonly number[],
-  b: readonly number[],
-  u: number,
-  ta: number,
-  tb: number,
-): Point2D {
-  const f = (u - ta) / Math.max(1e-6, tb - ta);
+const TAU = Math.PI * 2;
+const MAX_SUB_ARC_RAD = Math.PI * 0.92;
+const MAX_ARC_RADIUS_RATIO = 1000;
+
+interface SubArc {
+  cx: number;
+  cy: number;
+  r: number;
+  startAngle: number;
+  sweep: number;
+}
+
+function wrapPosAngle(angle: number): number {
+  return ((angle % TAU) + TAU) % TAU;
+}
+
+function linearPoint(a: readonly number[], b: readonly number[], t: number): Point2D {
   const ax = a[0] ?? 0;
   const ay = a[1] ?? 0;
-
-  return [ax + ((b[0] ?? 0) - ax) * f, ay + ((b[1] ?? 0) - ay) * f];
+  return [ax + ((b[0] ?? 0) - ax) * t, ay + ((b[1] ?? 0) - ay) * t];
 }
 
-export function catmullRomPt(
-  p0: readonly number[],
-  p1: readonly number[],
-  p2: readonly number[],
-  p3: readonly number[],
-  t: number,
-): Point2D {
-  const d01 = Math.max(1e-4, Math.hypot((p1[0] ?? 0) - (p0[0] ?? 0), (p1[1] ?? 0) - (p0[1] ?? 0)));
-  const d12 = Math.max(1e-4, Math.hypot((p2[0] ?? 0) - (p1[0] ?? 0), (p2[1] ?? 0) - (p1[1] ?? 0)));
-  const d23 = Math.max(1e-4, Math.hypot((p3[0] ?? 0) - (p2[0] ?? 0), (p3[1] ?? 0) - (p2[1] ?? 0)));
-  const t1 = Math.sqrt(d01);
-  const t2 = t1 + Math.sqrt(d12);
-  const t3 = t2 + Math.sqrt(d23);
-  const u = t1 + t * (t2 - t1);
+// Compute the circular sub-arc along (a->b) or (b->c) of the circumcircle through (a, b, c)
+function buildCircumArc(
+  a: readonly number[],
+  b: readonly number[],
+  c: readonly number[],
+  which: "first" | "second",
+): SubArc | null {
+  const x1 = a[0] ?? 0;
+  const y1 = a[1] ?? 0;
+  const x2 = b[0] ?? 0;
+  const y2 = b[1] ?? 0;
+  const x3 = c[0] ?? 0;
+  const y3 = c[1] ?? 0;
 
-  const a1 = lerpPt(p0, p1, u, 0, t1);
-  const a2 = lerpPt(p1, p2, u, t1, t2);
-  const a3 = lerpPt(p2, p3, u, t2, t3);
-  const b1 = lerpPt(a1, a2, u, 0, t2);
-  const b2 = lerpPt(a2, a3, u, t1, t3);
+  const span = Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2);
+  const det = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+  if (Math.abs(det) < 1e-5 * span * span) return null;
 
-  return lerpPt(b1, b2, u, t1, t2);
+  const s1 = x1 * x1 + y1 * y1;
+  const s2 = x2 * x2 + y2 * y2;
+  const s3 = x3 * x3 + y3 * y3;
+  const cx = (s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / det;
+  const cy = (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / det;
+  const r = Math.hypot(x1 - cx, y1 - cy);
+  if (!Number.isFinite(r) || r > span * MAX_ARC_RADIUS_RATIO) return null;
+
+  const ta = Math.atan2(y1 - cy, x1 - cx);
+  const tb = Math.atan2(y2 - cy, x2 - cx);
+  const tc = Math.atan2(y3 - cy, x3 - cx);
+  const orient = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+
+  const startAngle = which === "first" ? ta : tb;
+  const endAngle = which === "first" ? tb : tc;
+  const sweep =
+    orient > 0 ? wrapPosAngle(endAngle - startAngle) : -wrapPosAngle(startAngle - endAngle);
+
+  if (Math.abs(sweep) > MAX_SUB_ARC_RAD) return null;
+  return { cx, cy, r, startAngle, sweep };
 }
 
-export function extrapolateEnd(
-  p1: readonly number[],
-  p2: readonly number[],
-  p3: readonly number[] | null | undefined,
-): Point2D {
-  const x1 = p1[0] ?? 0;
-  const y1 = p1[1] ?? 0;
-  const bx = x1 - (p2[0] ?? 0);
-  const by = y1 - (p2[1] ?? 0);
-
-  if (!p3) {
-    return [x1 + bx, y1 + by];
-  }
-
-  const ax = (p2[0] ?? 0) - (p3[0] ?? 0);
-  const ay = (p2[1] ?? 0) - (p3[1] ?? 0);
-  const la = Math.hypot(ax, ay);
-  const lb = Math.hypot(bx, by);
-
-  if (la < 1e-4 || lb < 1e-4) {
-    return [x1 + bx, y1 + by];
-  }
-
-  const maxA = (Math.PI * 75) / 180;
-  const rawAng = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
-  const ang = Math.max(-maxA, Math.min(maxA, rawAng));
-  const ca = Math.cos(ang);
-  const sa = Math.sin(ang);
-
-  return [x1 + bx * ca - by * sa, y1 + bx * sa + by * ca];
+function sampleSubArc(arc: SubArc, t: number): Point2D {
+  const ang = arc.startAngle + arc.sweep * t;
+  return [arc.cx + Math.cos(ang) * arc.r, arc.cy + Math.sin(ang) * arc.r];
 }
 
-function resolveSegmentControls(
+function resolveSegmentArcs(
   pts: readonly PathPoint[],
   i: number,
   closed: boolean,
-): [readonly number[], readonly number[]] {
+): [SubArc | null, SubArc | null] {
   const n = pts.length;
   const p1 = pts[i] as PathPoint;
   const p2 = pts[(i + 1) % n] as PathPoint;
 
-  const p0: readonly number[] = p1[2]
-    ? [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]]
-    : !closed && i === 0
-      ? extrapolateEnd(p1, p2, pts[2]?.[2] ? null : pts[2])
-      : (pts[(i - 1 + n) % n] as PathPoint);
+  const prev = !p1[2] && (closed || i > 0) ? pts[(i - 1 + n) % n] : null;
+  const next = !p2[2] && (closed || i + 2 < n) ? pts[(i + 2) % n] : null;
 
-  const p3: readonly number[] = p2[2]
-    ? [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]]
-    : !closed && i + 2 >= n
-      ? extrapolateEnd(p2, p1, pts[i - 1]?.[2] ? null : pts[i - 1])
-      : (pts[(i + 2) % n] as PathPoint);
+  const arcPrev = prev ? buildCircumArc(prev, p1, p2, "second") : null;
+  const arcNext = next ? buildCircumArc(p1, p2, next, "first") : null;
+  return [arcPrev, arcNext];
+}
 
-  return [p0, p3];
+// Yuksel C2 circular-interpolating blend: exact circular arcs on 3-4 points, smooth C2 on N points
+function blendSegmentPoint(
+  p1: readonly number[],
+  p2: readonly number[],
+  arcPrev: SubArc | null,
+  arcNext: SubArc | null,
+  t: number,
+): Point2D {
+  if (arcPrev && arcNext) {
+    const q1 = sampleSubArc(arcPrev, t);
+    const q2 = sampleSubArc(arcNext, t);
+    const s = Math.sin(t * Math.PI * 0.5);
+    const w2 = s * s;
+    const w1 = 1 - w2;
+    return [w1 * q1[0] + w2 * q2[0], w1 * q1[1] + w2 * q2[1]];
+  }
+  if (arcPrev) return sampleSubArc(arcPrev, t);
+  if (arcNext) return sampleSubArc(arcNext, t);
+  return linearPoint(p1, p2, t);
+}
+
+export function evaluateSmoothSegment(
+  pts: readonly PathPoint[],
+  segIdx: number,
+  closed: boolean,
+  t: number,
+): Point2D {
+  const n = pts.length;
+  const p1 = pts[segIdx] as PathPoint;
+  const p2 = pts[(segIdx + 1) % n] as PathPoint;
+  if (n < 3 || (p1[2] && p2[2])) return linearPoint(p1, p2, t);
+  const [arcPrev, arcNext] = resolveSegmentArcs(pts, segIdx, closed);
+  return blendSegmentPoint(p1, p2, arcPrev, arcNext, t);
 }
 
 export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Point2D[] {
@@ -221,12 +246,17 @@ export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Poin
       continue;
     }
 
-    const [p0, p3] = resolveSegmentControls(pts, i, closed);
+    const [arcPrev, arcNext] = resolveSegmentArcs(pts, i, closed);
+    if (!arcPrev && !arcNext) {
+      out.push([p2[0], p2[1]]);
+      continue;
+    }
+
     const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
-    const steps = Math.max(8, Math.min(36, Math.ceil(d / 12)));
+    const steps = Math.max(10, Math.min(40, Math.ceil(d / 10)));
 
     for (let k = 1; k <= steps; k++) {
-      out.push(catmullRomPt(p0, p1, p2, p3, k / steps));
+      out.push(blendSegmentPoint(p1, p2, arcPrev, arcNext, k / steps));
     }
   }
 

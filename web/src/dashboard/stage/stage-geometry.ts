@@ -1,4 +1,10 @@
-import { type DecorTrack, type PathPoint, type Point2D, smoothPolyline } from "@tinsl/shared";
+import {
+  type DecorTrack,
+  evaluateSmoothSegment,
+  type PathPoint,
+  type Point2D,
+  smoothPolyline,
+} from "@tinsl/shared";
 
 export interface SelectedVertex {
   trackId: string;
@@ -324,14 +330,6 @@ export function buildPathGuidePoints(
   return scaled.map(([x, y]) => [x, y]);
 }
 
-function catmullRomMidpoint(p0: Point2D, p1: Point2D, p2: Point2D, p3: Point2D): Point2D {
-  // Centripetal-like Catmull-Rom evaluation at t = 0.5
-  return [
-    0.5625 * (p1[0] + p2[0]) - 0.0625 * (p0[0] + p3[0]),
-    0.5625 * (p1[1] + p2[1]) - 0.0625 * (p0[1] + p3[1]),
-  ];
-}
-
 export function computeSegmentMidpoint(
   pts: readonly PathPoint[],
   segIdx: number,
@@ -352,15 +350,12 @@ export function computeSegmentMidpoint(
   const segLenPx = Math.hypot(bx - ax, by - ay);
 
   if (smooth && n >= 3) {
-    const p1: Point2D = [a[0], a[1]];
-    const p2: Point2D = [b[0], b[1]];
-    const prevIdx = closed ? (segIdx - 1 + n) % n : Math.max(0, segIdx - 1);
-    const nextIdx = closed ? (segIdx + 2) % n : Math.min(n - 1, segIdx + 2);
-    const p0Raw = a[2] ? p1 : (pts[prevIdx] ?? p1);
-    const p3Raw = b[2] ? p2 : (pts[nextIdx] ?? p2);
-    const [nx, ny] = catmullRomMidpoint([p0Raw[0], p0Raw[1]], p1, p2, [p3Raw[0], p3Raw[1]]);
-    const rnx = roundNorm(nx);
-    const rny = roundNorm(ny);
+    const scaled: PathPoint[] = pts.map(([px, py, sh]) =>
+      sh ? [px * frameW, py * frameH, 1] : [px * frameW, py * frameH],
+    );
+    const [mx, my] = evaluateSmoothSegment(scaled, segIdx, closed, 0.5);
+    const rnx = roundNorm(mx / Math.max(1, frameW));
+    const rny = roundNorm(my / Math.max(1, frameH));
     return { x: rnx * frameW, y: rny * frameH, nx: rnx, ny: rny, segLenPx };
   }
 

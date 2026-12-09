@@ -1,5 +1,4 @@
 import type { DecorGroup, DecorTrack, PathPoint, Point2D } from "@tinsl/shared";
-import type { SelectedVertex } from "../stage/stage-geometry.js";
 import { SIDE_LABELS } from "../state/presets.js";
 import { Card } from "../ui/card.js";
 import { FieldRow } from "../ui/field-row.js";
@@ -21,14 +20,11 @@ import { SideMaskIcon } from "../ui/side-mask-icon.js";
 import { SideRingPicker } from "../ui/side-ring-picker.js";
 import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
-import { TrackVertexCard } from "./track-vertex-card.js";
 
 export interface TrackInspectorProps {
   track: DecorTrack;
   selectedTracks: readonly DecorTrack[];
   selectedGroup: DecorGroup | null;
-  selectedVertex: SelectedVertex | null;
-  onSelectVertex: (vertex: SelectedVertex | null) => void;
   onUpdateTrack: (patch: Partial<DecorTrack>, record?: boolean) => void;
   onRenameGroup: (groupId: string, name: string) => void;
   onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") => void;
@@ -271,18 +267,11 @@ export function TrackInspector({
   track,
   selectedTracks,
   selectedGroup,
-  selectedVertex,
-  onSelectVertex,
   onUpdateTrack,
   onRenameGroup,
   onAddEffect,
 }: TrackInspectorProps) {
   const multiCount = selectedTracks.length;
-  const pts = track.points ?? [];
-  const activeVertexIdx =
-    track.kind !== "edges" && selectedVertex?.trackId === track.id && pts[selectedVertex.index]
-      ? selectedVertex.index
-      : null;
 
   return (
     <div className={styles.stack}>
@@ -310,15 +299,6 @@ export function TrackInspector({
       ) : (
         <SingleTrackSection track={track} onUpdateTrack={onUpdateTrack} />
       )}
-
-      {multiCount === 1 && activeVertexIdx !== null ? (
-        <TrackVertexCard
-          track={track}
-          vertexIndex={activeVertexIdx}
-          onUpdateTrack={onUpdateTrack}
-          onClearVertex={() => onSelectVertex(null)}
-        />
-      ) : null}
 
       <Card title="Add Effect" icon={<IconPlus size={ICON_SIZE.sm} />}>
         <div className={styles.addGrid}>

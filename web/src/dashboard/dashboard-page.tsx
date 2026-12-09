@@ -272,11 +272,18 @@ export function DashboardPage() {
               groups={app.widgets.decor.groups ?? []}
               selectedTrackIds={state.selectedTrackIds}
               selectedEffectIds={state.selectedEffectIds}
-              onSelectTrack={(trackId, multi) => dispatch({ type: "selectTrack", trackId, multi })}
-              onSelectGroup={(groupId) => dispatch({ type: "selectGroup", groupId })}
-              onSelectEffect={(trackId, effectId, multi) =>
-                dispatch({ type: "selectEffect", trackId, effectId, multi })
-              }
+              onSelectTrack={(trackId, multi) => {
+                setSelectedVertex(null);
+                dispatch({ type: "selectTrack", trackId, multi });
+              }}
+              onSelectGroup={(groupId) => {
+                setSelectedVertex(null);
+                dispatch({ type: "selectGroup", groupId });
+              }}
+              onSelectEffect={(trackId, effectId, multi) => {
+                setSelectedVertex(null);
+                dispatch({ type: "selectEffect", trackId, effectId, multi });
+              }}
               onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
               onGroupSelected={() => dispatch({ type: "groupSelected" })}
               onUngroup={(groupId) => dispatch({ type: "ungroup", groupId })}
@@ -341,6 +348,7 @@ export function DashboardPage() {
           <div className={styles.inspectorScroll}>
             <InspectorPanel
               activeTab={app.activeTab}
+              size={app.size}
               snowWidget={app.widgets.snow}
               selectedTrack={selectedTrack}
               selectedTracks={selectedTracks}

@@ -1,5 +1,5 @@
 export {
-  type AnimatedData,
+  type AnimatedFrames,
   type AnimFrame,
   decodeAnimatedImage,
   decodeGifJs,

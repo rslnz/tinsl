@@ -1,13 +1,5 @@
-import {
-  autoFramePads,
-  collectWidgetUrls,
-  encodeWidgetUrl,
-  type FramePads,
-  localAssetIds,
-  shortId,
-} from "@tinsl/shared";
+import { autoFramePads, encodeWidgetUrl, type FramePads, localAssetIds } from "@tinsl/shared";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import { type ImageMap, loadExternalImage } from "../renderer/index.js";
 import styles from "./dashboard-page.module.css";
 import { ElementsCard } from "./elements-card.js";
 import { ExportFooter } from "./export-footer.js";
@@ -18,94 +10,46 @@ import { TrackInspector } from "./inspectors/track-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
 import { KeysModal, UrlModal } from "./modals.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
-import { decodeBlobToImage, getAssetBlob, putAssetBlob } from "./state/asset-store.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
+import { useWidgetAssets } from "./state/use-widget-assets.js";
 import "./tokens.css";
 import { IconButton } from "./ui/controls.js";
 import { IconCloudSnow, IconKeyboard, IconSparkles } from "./ui/icons.js";
-
-const PREVIEW_BG_KEY = "__previewBg__";
 
 function isEditableElement(el: HTMLElement | null): boolean {
   return el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || Boolean(el?.isContentEditable);
 }
 
-function resolveHistoryShortcut(e: KeyboardEvent): "undo" | "redo" | null {
-  if (!(e.metaKey || e.ctrlKey)) return null;
-  const lower = e.key.toLowerCase();
-  if (lower === "y") return "redo";
-  if (lower === "z") return e.shiftKey ? "redo" : "undo";
+type ShortcutAction = "escape" | "undo" | "redo" | "pause" | "keys" | "delete" | null;
+
+// Match physical key codes so shortcuts work on Cyrillic and other non-Latin layouts
+function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
+  if (e.code === "Escape") return "escape";
+  if (isEditableElement(e.target as HTMLElement | null)) return null;
+  if (e.metaKey || e.ctrlKey) {
+    if (e.code === "KeyY") return "redo";
+    if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
+    return null;
+  }
+  if (e.code === "Space") return "pause";
+  if (e.key === "?") return "keys";
+  if (e.code === "Delete" || e.code === "Backspace") return "delete";
   return null;
 }
 
 export function DashboardPage() {
   const [state, dispatch] = useReducer(editorReducer, undefined, loadInitialStoreState);
-  const [images, setImages] = useState<ImageMap>({});
-  const [assetPreviews, setAssetPreviews] = useState<Record<string, string>>({});
   const [paused, setPaused] = useState(false);
   const [cleanPreview, setCleanPreview] = useState(false);
   const [bgMode, setBgMode] = useState<StageBgMode>("grid");
-  const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
 
   const { app } = state;
   const activeWidget = app.widgets[app.activeTab];
-
-  // Hydrate persisted OBS background screenshot from IndexedDB
-  useEffect(() => {
-    let activeUrl: string | null = null;
-    getAssetBlob(PREVIEW_BG_KEY).then((blob) => {
-      if (!blob) return;
-      activeUrl = URL.createObjectURL(blob);
-      setBgImageUrl(activeUrl);
-    });
-    return () => {
-      if (activeUrl) URL.revokeObjectURL(activeUrl);
-    };
-  }, []);
-
-  // Hydrate external URLs & IndexedDB local assets referenced by active widget
-  useEffect(() => {
-    let cancelled = false;
-    const urls = collectWidgetUrls(activeWidget);
-    const localIds = localAssetIds(activeWidget);
-
-    for (const url of urls) {
-      if (images[url]) continue;
-      loadExternalImage(url, () => {
-        if (!cancelled) setImages((prev) => ({ ...prev }));
-      })
-        .then((img) => {
-          if (!cancelled) {
-            setImages((prev) => ({ ...prev, [url]: img }));
-            setAssetPreviews((prev) => ({ ...prev, [url]: url }));
-          }
-        })
-        .catch(() => {
-          // Ignore broken external image URLs
-        });
-    }
-
-    for (const id of localIds) {
-      if (images[id]) continue;
-      getAssetBlob(id).then(async (blob) => {
-        if (!blob || cancelled) return;
-        const { image, previewUrl } = await decodeBlobToImage(blob, id);
-        if (cancelled) {
-          URL.revokeObjectURL(previewUrl);
-          return;
-        }
-        setImages((prev) => ({ ...prev, [id]: image }));
-        setAssetPreviews((prev) => ({ ...prev, [id]: previewUrl }));
-      });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeWidget, images]);
+  const { images, assetPreviews, bgImageUrl, uploadFiles, uploadBgImage } =
+    useWidgetAssets(activeWidget);
 
   const pads: FramePads = useMemo(() => {
     if (activeWidget.type !== "decor") return [0, 0, 0, 0];
@@ -116,65 +60,39 @@ export function DashboardPage() {
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
   const hasLocalAssets = useMemo(() => localAssetIds(activeWidget).length > 0, [activeWidget]);
 
-  const handleUploadAssets = useCallback(
+  const selectedTrack = app.widgets.decor.tracks.find((t) => state.selectedTrackIds.includes(t.id));
+  const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
+
+  const appendAssets = useCallback(
     async (files: FileList, target: "effect" | "snow") => {
-      const addedIds: string[] = [];
-      for (const file of Array.from(files)) {
-        const id = shortId("img");
-        await putAssetBlob(id, file);
-        const { image, previewUrl } = await decodeBlobToImage(file, id);
-        setImages((prev) => ({ ...prev, [id]: image }));
-        setAssetPreviews((prev) => ({ ...prev, [id]: previewUrl }));
-        addedIds.push(id);
-      }
+      const addedIds = await uploadFiles(files);
       if (!addedIds.length) return;
+      const tokens = addedIds.map((id) => `a:${id}`);
 
       if (target === "snow") {
-        const prevAssets = app.widgets.snow.assets ?? [];
-        const prevOrder = app.widgets.snow.poolOrder ?? [];
         dispatch({
           type: "updateAtmosphere",
           patch: {
-            assets: [...prevAssets, ...addedIds],
-            poolOrder: [...prevOrder, ...addedIds.map((id) => `a:${id}`)],
+            assets: [...(app.widgets.snow.assets ?? []), ...addedIds],
+            poolOrder: [...(app.widgets.snow.poolOrder ?? []), ...tokens],
           },
           record: true,
         });
         return;
       }
 
-      const selEffId = state.selectedEffectIds[0];
-      const track = app.widgets.decor.tracks.find((t) => t.effects.some((e) => e.id === selEffId));
-      const eff = track?.effects.find((e) => e.id === selEffId);
-      if (!eff) return;
-      const prevAssets = eff.assets ?? [];
-      const prevOrder = eff.poolOrder ?? [];
+      if (!selectedEffect) return;
       dispatch({
         type: "updateEffects",
         patch: {
-          assets: [...prevAssets, ...addedIds],
-          poolOrder: [...prevOrder, ...addedIds.map((id) => `a:${id}`)],
+          assets: [...(selectedEffect.assets ?? []), ...addedIds],
+          poolOrder: [...(selectedEffect.poolOrder ?? []), ...tokens],
         },
         record: true,
       });
     },
-    [
-      app.widgets.decor.tracks,
-      app.widgets.snow.assets,
-      app.widgets.snow.poolOrder,
-      state.selectedEffectIds,
-    ],
+    [app.widgets.snow.assets, app.widgets.snow.poolOrder, selectedEffect, uploadFiles],
   );
-
-  const handleUploadBg = useCallback(async (file: File) => {
-    await putAssetBlob(PREVIEW_BG_KEY, file);
-    const url = URL.createObjectURL(file);
-    setBgImageUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return url;
-    });
-    setBgMode("image");
-  }, []);
 
   const handleCopyUrl = useCallback(() => {
     if (!navigator.clipboard?.writeText) {
@@ -190,37 +108,38 @@ export function DashboardPage() {
       .catch(() => setUrlModalOpen(true));
   }, [obsUrl]);
 
-  // Global keyboard shortcuts
+  const deleteSelected = useCallback(() => {
+    if (app.activeTab !== "decor" || !selectedTrack) return;
+    if (selectedEffect) {
+      dispatch({ type: "deleteEffect", trackId: selectedTrack.id, effectId: selectedEffect.id });
+    } else {
+      dispatch({ type: "deleteTrack", trackId: selectedTrack.id });
+    }
+  }, [app.activeTab, selectedTrack, selectedEffect]);
+
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+    const actions: Record<Exclude<ShortcutAction, null>, () => void> = {
+      escape: () => {
         setKeysOpen(false);
         setUrlModalOpen(false);
-        return;
-      }
-      if (isEditableElement(e.target as HTMLElement | null)) return;
+      },
+      undo: () => dispatch({ type: "undo" }),
+      redo: () => dispatch({ type: "redo" }),
+      pause: () => setPaused((prev) => !prev),
+      keys: () => setKeysOpen((prev) => !prev),
+      delete: deleteSelected,
+    };
 
-      const historyAction = resolveHistoryShortcut(e);
-      if (historyAction) {
-        e.preventDefault();
-        dispatch({ type: historyAction });
-        return;
-      }
-      if (e.key === " ") {
-        e.preventDefault();
-        setPaused((prev) => !prev);
-      } else if (e.key === "?") {
-        e.preventDefault();
-        setKeysOpen((prev) => !prev);
-      }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const shortcut = resolveShortcutAction(e);
+      if (!shortcut) return;
+      if (shortcut !== "escape") e.preventDefault();
+      actions[shortcut]();
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const selectedTrack = app.widgets.decor.tracks.find((t) => state.selectedTrackIds.includes(t.id));
-  const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
+  }, [deleteSelected]);
 
   const renderInspector = () => {
     if (app.activeTab === "snow") {
@@ -229,28 +148,27 @@ export function DashboardPage() {
           widget={app.widgets.snow}
           assetPreviews={assetPreviews}
           onUpdate={(patch, record) => dispatch({ type: "updateAtmosphere", patch, record })}
-          onUploadFiles={(files) => void handleUploadAssets(files, "snow")}
-          onAddUrl={(url) => {
-            const prevAssets = app.widgets.snow.assets ?? [];
-            const prevOrder = app.widgets.snow.poolOrder ?? [];
+          onUploadFiles={(files) => void appendAssets(files, "snow")}
+          onAddUrl={(url) =>
             dispatch({
               type: "updateAtmosphere",
               patch: {
-                assets: [...prevAssets, url],
-                poolOrder: [...prevOrder, `a:${url}`],
+                assets: [...(app.widgets.snow.assets ?? []), url],
+                poolOrder: [...(app.widgets.snow.poolOrder ?? []), `a:${url}`],
               },
               record: true,
-            });
-          }}
-          onRemoveAsset={(id) => {
-            const nextAssets = (app.widgets.snow.assets ?? []).filter((a) => a !== id);
-            const nextOrder = (app.widgets.snow.poolOrder ?? []).filter((t) => t !== `a:${id}`);
+            })
+          }
+          onRemoveAsset={(id) =>
             dispatch({
               type: "updateAtmosphere",
-              patch: { assets: nextAssets, poolOrder: nextOrder },
+              patch: {
+                assets: (app.widgets.snow.assets ?? []).filter((a) => a !== id),
+                poolOrder: (app.widgets.snow.poolOrder ?? []).filter((t) => t !== `a:${id}`),
+              },
               record: true,
-            });
-          }}
+            })
+          }
         />
       );
     }
@@ -283,28 +201,27 @@ export function DashboardPage() {
           onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
           onCopy={() => dispatch({ type: "copyEffect", effect: selectedEffect })}
           onPaste={(scope) => dispatch({ type: "pasteEffect", scope })}
-          onUploadFiles={(files) => void handleUploadAssets(files, "effect")}
-          onAddUrl={(url) => {
-            const prevAssets = selectedEffect.assets ?? [];
-            const prevOrder = selectedEffect.poolOrder ?? [];
+          onUploadFiles={(files) => void appendAssets(files, "effect")}
+          onAddUrl={(url) =>
             dispatch({
               type: "updateEffects",
               patch: {
-                assets: [...prevAssets, url],
-                poolOrder: [...prevOrder, `a:${url}`],
+                assets: [...(selectedEffect.assets ?? []), url],
+                poolOrder: [...(selectedEffect.poolOrder ?? []), `a:${url}`],
               },
               record: true,
-            });
-          }}
-          onRemoveAsset={(id) => {
-            const nextAssets = (selectedEffect.assets ?? []).filter((a) => a !== id);
-            const nextOrder = (selectedEffect.poolOrder ?? []).filter((t) => t !== `a:${id}`);
+            })
+          }
+          onRemoveAsset={(id) =>
             dispatch({
               type: "updateEffects",
-              patch: { assets: nextAssets, poolOrder: nextOrder },
+              patch: {
+                assets: (selectedEffect.assets ?? []).filter((a) => a !== id),
+                poolOrder: (selectedEffect.poolOrder ?? []).filter((t) => t !== `a:${id}`),
+              },
               record: true,
-            });
-          }}
+            })
+          }
         />
       );
     }
@@ -373,7 +290,9 @@ export function DashboardPage() {
           onTogglePaused={() => setPaused((prev) => !prev)}
           onToggleClean={() => setCleanPreview((prev) => !prev)}
           onChangeBgMode={setBgMode}
-          onUploadBgImage={(file) => void handleUploadBg(file)}
+          onUploadBgImage={(file) => {
+            void uploadBgImage(file).then(() => setBgMode("image"));
+          }}
           onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
           onSelectTrack={(trackId) => dispatch({ type: "selectTrack", trackId })}
           onUpdateTrack={(trackId, patch, record) =>

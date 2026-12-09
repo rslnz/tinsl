@@ -17,7 +17,7 @@ const STORAGE_KEY = "tinsl-editor-v1";
 const LEGACY_STORAGE_KEY = "obs-widgets-v2";
 const MAX_HISTORY = 40;
 
-export interface ClipboardData {
+export interface EffectClipboard {
   type: EffectType;
   params: EffectParams;
 }
@@ -27,7 +27,7 @@ export interface EditorStoreState {
   selectedTrackIds: string[];
   selectedEffectIds: string[];
   selectedSide: number | null;
-  clipboard: ClipboardData | null;
+  clipboard: EffectClipboard | null;
   undoStack: string[];
   redoStack: string[];
 }

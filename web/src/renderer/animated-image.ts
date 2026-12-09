@@ -3,13 +3,13 @@ export interface AnimFrame {
   endSec: number;
 }
 
-export interface AnimatedData {
+export interface AnimatedFrames {
   frames: AnimFrame[];
   totalSec: number;
 }
 
 export interface LoadedImage extends HTMLImageElement {
-  _gif?: AnimatedData | null;
+  _gif?: AnimatedFrames | null;
   _id?: string;
 }
 
@@ -298,7 +298,7 @@ function parseGifHeader(
   return { sw, sh, gct, pos };
 }
 
-export function decodeGifJs(buf: ArrayBuffer): AnimatedData | null {
+export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
   const bytes = new Uint8Array(buf);
   const hdr = parseGifHeader(bytes);
   if (!hdr) return null;
@@ -368,7 +368,7 @@ export function detectAnimMime(buf: ArrayBuffer): string {
 async function decodeWithImageDecoder(
   buf: ArrayBuffer,
   cleanType: string,
-): Promise<AnimatedData | null> {
+): Promise<AnimatedFrames | null> {
   const g = globalThis as { ImageDecoder?: ImageDecoderCtor };
   if (typeof g.ImageDecoder !== "function") return null;
 
@@ -408,7 +408,7 @@ async function decodeWithImageDecoder(
 export async function decodeAnimatedImage(
   buf: ArrayBuffer,
   type?: string,
-): Promise<AnimatedData | null> {
+): Promise<AnimatedFrames | null> {
   const cleanType = detectAnimMime(buf) || (type ?? "").split(";")[0]?.trim().toLowerCase() || "";
   if (!["image/gif", "image/webp", "image/avif", "image/png"].includes(cleanType)) {
     return null;

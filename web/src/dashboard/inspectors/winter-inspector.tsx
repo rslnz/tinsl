@@ -10,6 +10,7 @@ import {
   IconSparkles,
 } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
+import { readEffectValue } from "./garland-wire-cards.js";
 import styles from "./inspectors.module.css";
 import { SideScopeBar } from "./side-scope-bar.js";
 
@@ -23,18 +24,6 @@ export interface WinterInspectorProps {
   onResetAllSides: () => void;
 }
 
-function readVal<K extends keyof EffectParams>(
-  effect: DecorEffect,
-  side: number | null,
-  key: K,
-): { value: EffectParams[K]; overridden: boolean } {
-  if (side !== null) {
-    const ov = effect.sideOverrides?.[String(side)];
-    if (ov && key in ov) return { value: ov[key], overridden: true };
-  }
-  return { value: effect[key], overridden: false };
-}
-
 function IcicleExtraControls({
   effect,
   side,
@@ -46,9 +35,9 @@ function IcicleExtraControls({
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
 }) {
-  const itemCount = readVal(effect, side, "itemCount");
-  const fullness = readVal(effect, side, "fullness");
-  const sparkle = readVal(effect, side, "sparkle");
+  const itemCount = readEffectValue(effect, side, "itemCount");
+  const fullness = readEffectValue(effect, side, "fullness");
+  const sparkle = readEffectValue(effect, side, "sparkle");
 
   return (
     <>
@@ -106,8 +95,8 @@ function WinterAppearanceCard({
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
 }) {
-  const colors = readVal(effect, side, "colors");
-  const seed = readVal(effect, side, "seed");
+  const colors = readEffectValue(effect, side, "colors");
+  const seed = readEffectValue(effect, side, "seed");
   const baseColor = colors.value?.[0] ?? (isCap ? "#f1f8ff" : "#c8ecff");
 
   return (
@@ -156,9 +145,9 @@ export function WinterInspector({
   onResetAllSides,
 }: WinterInspectorProps) {
   const isCap = effect.type === "cap";
-  const size = readVal(effect, selectedSide, "size");
-  const overhang = readVal(effect, selectedSide, "overhang");
-  const jitter = readVal(effect, selectedSide, "jitter");
+  const size = readEffectValue(effect, selectedSide, "size");
+  const overhang = readEffectValue(effect, selectedSide, "overhang");
+  const jitter = readEffectValue(effect, selectedSide, "jitter");
   const defSize = isCap ? 18 : 48;
   const defJitter = isCap ? 40 : 55;
 

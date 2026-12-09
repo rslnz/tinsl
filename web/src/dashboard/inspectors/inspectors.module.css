@@ -1,0 +1,140 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.textInput {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--control);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.textInput:focus {
+  outline: 1px solid var(--accent);
+}
+
+.colorInput {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctrl);
+  background: transparent;
+  cursor: pointer;
+}
+
+.presetGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.presetBtn {
+  height: 30px;
+  padding: 0 6px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.presetBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.sideBar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.sideBtn {
+  height: 26px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  position: relative;
+}
+
+.sideBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.sideBtnActive {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.sideDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.smallBtn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.smallBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.addGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}

@@ -1,11 +1,17 @@
 import type { ReactNode } from "react";
 
+export const ICON_SIZE = {
+  xs: 12,
+  sm: 14,
+  md: 16,
+} as const;
+
 export interface IconProps {
   size?: number;
   className?: string;
 }
 
-function Svg({ size = 16, className, children }: IconProps & { children: ReactNode }) {
+function Svg({ size = ICON_SIZE.md, className, children }: IconProps & { children: ReactNode }) {
   return (
     <svg
       width={size}

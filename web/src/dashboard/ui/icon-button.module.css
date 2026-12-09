@@ -1,0 +1,39 @@
+.btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--control);
+  color: var(--text-2);
+  flex: none;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.active:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

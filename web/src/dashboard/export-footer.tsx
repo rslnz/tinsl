@@ -1,7 +1,7 @@
 import type { FramePads, StageSize } from "@tinsl/shared";
 import styles from "./export-footer.module.css";
-import { IconButton } from "./ui/controls.js";
-import { IconAlert, IconCopy, IconDownload, IconRedo, IconUndo } from "./ui/icons.js";
+import { IconButton } from "./ui/icon-button.js";
+import { ICON_SIZE, IconAlert, IconCopy, IconDownload, IconRedo, IconUndo } from "./ui/icons.js";
 
 export interface ExportFooterProps {
   size: StageSize;
@@ -50,33 +50,33 @@ export function ExportFooter({
         </div>
         <div className={styles.historyBtns}>
           <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>
-            <IconUndo size={15} />
+            <IconUndo size={ICON_SIZE.sm} />
           </IconButton>
           <IconButton title="Redo (Cmd/Ctrl+Shift+Z)" disabled={!canRedo} onClick={onRedo}>
-            <IconRedo size={15} />
+            <IconRedo size={ICON_SIZE.sm} />
           </IconButton>
         </div>
       </div>
 
       {hasLocalAssets ? (
         <div className={styles.warning}>
-          <IconAlert size={14} />
+          <IconAlert size={ICON_SIZE.sm} />
           <span>Local images aren&apos;t in the URL. Use HTML export for OBS.</span>
         </div>
       ) : urlTooLong ? (
         <div className={styles.warning}>
-          <IconAlert size={14} />
+          <IconAlert size={ICON_SIZE.sm} />
           <span>URL exceeds 4000 chars. Use HTML export if OBS clips it.</span>
         </div>
       ) : null}
 
       <div className={styles.actionsRow}>
         <button type="button" className={styles.ctaBtn} onClick={onCopyUrl}>
-          <IconCopy size={14} />
+          <IconCopy size={ICON_SIZE.sm} />
           <span>{copied ? "Copied!" : "Copy OBS URL"}</span>
         </button>
         <button type="button" className={styles.htmlBtn} onClick={onExportHtml}>
-          <IconDownload size={14} />
+          <IconDownload size={ICON_SIZE.sm} />
           <span>HTML</span>
         </button>
       </div>

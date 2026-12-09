@@ -1,17 +1,32 @@
 import type { BlinkDir, BlinkMode, BlinkTarget } from "@tinsl/shared";
-import { AccordionCard, Segmented } from "../ui/controls.js";
-import { IconSparkles, IconSpeed, IconWave } from "../ui/icons.js";
+import { ICON_SIZE, IconSpeed } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { type GarlandSubCardProps, readEffectValue } from "./garland-wire-cards.js";
+import { Segmented } from "../ui/segmented.js";
+import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 
-function BlinkDetailControls({
+export interface BlinkDetailControlsProps extends GarlandSubCardProps {
+  modeVal: BlinkMode;
+  hasFringe: boolean;
+}
+
+const DIR_OPTIONS = [
+  { value: "right", label: "Left → Right" },
+  { value: "left", label: "Right → Left" },
+] as const;
+
+const TARGET_OPTIONS = [
+  { value: "bulb", label: "Per Bulb" },
+  { value: "strand", label: "Per Strand" },
+] as const;
+
+export function BlinkDetailControls({
   effect,
   side,
   modeVal,
   hasFringe,
   onUpdate,
   onResetSideKey,
-}: GarlandSubCardProps & { modeVal: BlinkMode; hasFringe: boolean }) {
+}: BlinkDetailControlsProps) {
   const cycles = readEffectValue(effect, side, "cycles");
   const depth = readEffectValue(effect, side, "depth");
   const blinkSmooth = readEffectValue(effect, side, "blinkSmooth");
@@ -24,7 +39,7 @@ function BlinkDetailControls({
     <>
       <ScrubBar
         label="Speed"
-        icon={<IconSpeed size={14} />}
+        icon={<IconSpeed size={ICON_SIZE.sm} />}
         value={cycles.value ?? 22}
         min={1}
         max={60}
@@ -75,10 +90,7 @@ function BlinkDetailControls({
       {modeVal === "wave" && !hasFringe ? (
         <Segmented<BlinkDir>
           value={blinkDir.value ?? "right"}
-          options={[
-            { value: "right", label: "Left → Right" },
-            { value: "left", label: "Right → Left" },
-          ]}
+          options={DIR_OPTIONS}
           onChange={(v) => onUpdate({ blinkDir: v }, true)}
         />
       ) : null}
@@ -102,63 +114,10 @@ function BlinkDetailControls({
       {hasFringe && (modeVal === "alternate" || modeVal === "random") ? (
         <Segmented<BlinkTarget>
           value={blinkTarget.value ?? "bulb"}
-          options={[
-            { value: "bulb", label: "Per Bulb" },
-            { value: "strand", label: "Per Strand" },
-          ]}
+          options={TARGET_OPTIONS}
           onChange={(v) => onUpdate({ blinkTarget: v }, true)}
         />
       ) : null}
     </>
-  );
-}
-
-export function AnimationCard({ effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps) {
-  const glow = readEffectValue(effect, side, "glow");
-  const blinkMode = readEffectValue(effect, side, "blinkMode");
-  const fringePct = readEffectValue(effect, side, "fringePct");
-  const modeVal: BlinkMode = blinkMode.value ?? "wave";
-  const hasFringe = (fringePct.value ?? 0) > 0;
-
-  return (
-    <AccordionCard title="Glow & Animation" icon={<IconWave size={14} />} defaultOpen>
-      <ScrubBar
-        label="Glow"
-        icon={<IconSparkles size={14} />}
-        value={glow.value ?? 70}
-        min={0}
-        max={200}
-        unit="%"
-        defaultValue={70}
-        overridden={glow.overridden}
-        onChange={(v) => onUpdate({ glow: v }, false)}
-        onCommit={(v) => onUpdate({ glow: v }, true)}
-        onResetOverride={() => onResetSideKey("glow")}
-      />
-
-      <Segmented<BlinkMode>
-        value={modeVal}
-        columns={3}
-        options={[
-          { value: "off", label: "Off" },
-          { value: "wave", label: "Wave" },
-          { value: "alternate", label: "Alt" },
-          { value: "breathe", label: "Breathe" },
-          { value: "random", label: "Twinkle" },
-        ]}
-        onChange={(v) => onUpdate({ blinkMode: v }, true)}
-      />
-
-      {modeVal !== "off" ? (
-        <BlinkDetailControls
-          effect={effect}
-          side={side}
-          modeVal={modeVal}
-          hasFringe={hasFringe}
-          onUpdate={onUpdate}
-          onResetSideKey={onResetSideKey}
-        />
-      ) : null}
-    </AccordionCard>
   );
 }

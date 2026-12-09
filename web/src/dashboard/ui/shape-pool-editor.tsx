@@ -1,8 +1,9 @@
 import type { ColorOrderMode } from "@tinsl/shared";
 import { useRef, useState } from "react";
-import { IconButton } from "./controls.js";
-import { IconClose, IconLink, IconShuffle, IconUpload } from "./icons.js";
-import { BulbShapeIcon, FlakeShapeIcon } from "./shape-icons.js";
+import { BulbShapeIcon } from "./bulb-shape-icon.js";
+import { FlakeShapeIcon } from "./flake-shape-icon.js";
+import { IconButton } from "./icon-button.js";
+import { ICON_SIZE, IconClose, IconLink, IconShuffle, IconUpload } from "./icons.js";
 import styles from "./shape-pool-editor.module.css";
 
 export interface ShapeOption {
@@ -111,9 +112,9 @@ export function ShapePoolEditor({
               onClick={() => toggleShape(opt.id)}
             >
               {kind === "bulb" ? (
-                <BulbShapeIcon shape={opt.id} size={16} />
+                <BulbShapeIcon shape={opt.id} size={ICON_SIZE.md} />
               ) : (
-                <FlakeShapeIcon shape={opt.id} size={16} />
+                <FlakeShapeIcon shape={opt.id} size={ICON_SIZE.md} />
               )}
             </button>
           );
@@ -128,14 +129,14 @@ export function ShapePoolEditor({
               type="file"
               accept="image/*"
               multiple
-              className={styles.hiddenInput}
+              hidden
               onChange={(e) => {
                 if (e.target.files?.length) onUploadFiles(e.target.files);
                 e.target.value = "";
               }}
             />
             <IconButton title="Upload image / GIF" onClick={() => fileRef.current?.click()}>
-              <IconUpload size={15} />
+              <IconUpload size={ICON_SIZE.sm} />
             </IconButton>
           </>
         ) : null}
@@ -146,7 +147,7 @@ export function ShapePoolEditor({
             active={urlOpen}
             onClick={() => setUrlOpen((prev) => !prev)}
           >
-            <IconLink size={15} />
+            <IconLink size={ICON_SIZE.sm} />
           </IconButton>
         ) : null}
 
@@ -172,7 +173,7 @@ export function ShapePoolEditor({
             active={shapeMode === "random"}
             onClick={() => onChangeMode(shapeMode === "random" ? "seq" : "random")}
           >
-            <IconShuffle size={15} />
+            <IconShuffle size={ICON_SIZE.sm} />
           </IconButton>
         ) : null}
       </div>
@@ -196,9 +197,9 @@ export function ShapePoolEditor({
                 {isAsset && previewUrl ? (
                   <img src={previewUrl} alt="" className={styles.poolThumb} />
                 ) : kind === "bulb" ? (
-                  <BulbShapeIcon shape={id} size={13} />
+                  <BulbShapeIcon shape={id} size={ICON_SIZE.xs} />
                 ) : (
-                  <FlakeShapeIcon shape={id} size={13} />
+                  <FlakeShapeIcon shape={id} size={ICON_SIZE.xs} />
                 )}
                 {canRemove ? (
                   <button
@@ -210,7 +211,7 @@ export function ShapePoolEditor({
                       else toggleShape(id);
                     }}
                   >
-                    <IconClose size={11} />
+                    <IconClose size={ICON_SIZE.xs} />
                   </button>
                 ) : null}
               </li>

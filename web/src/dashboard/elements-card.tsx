@@ -1,25 +1,20 @@
-import type { DecorEffect, DecorTrack, WidgetKind } from "@tinsl/shared";
+import type { DecorTrack, WidgetKind } from "@tinsl/shared";
 import { type PointerEvent, useRef, useState } from "react";
+import { effectLabel } from "./elements/effect-icon.js";
+import { TrackGroupItem } from "./elements/track-group-item.js";
 import styles from "./elements-card.module.css";
-import { controlStyles, IconButton, Popover } from "./ui/controls.js";
+import { DisclosureChevron } from "./ui/disclosure-chevron.js";
+import { IconButton } from "./ui/icon-button.js";
 import {
-  IconBulb,
-  IconChevronDown,
-  IconChevronRight,
+  ICON_SIZE,
   IconCircle,
   IconCloudSnow,
-  IconDuplicate,
-  IconEye,
-  IconEyeOff,
   IconFrame,
-  IconIcicle,
   IconLayers,
   IconLine,
   IconPlus,
-  IconSnowCap,
-  IconTinsel,
-  IconTrash,
 } from "./ui/icons.js";
+import { Popover, popoverStyles } from "./ui/popover.js";
 
 export interface ElementsCardProps {
   activeTab: WidgetKind;
@@ -39,25 +34,11 @@ export interface ElementsCardProps {
   onDeleteEffect: (trackId: string, effectId: string) => void;
 }
 
-function effectLabel(eff: DecorEffect): string {
-  if (eff.type === "cap") return "Snow Cap";
-  if (eff.type === "icicles") return "Icicles";
-  if (eff.type === "tinsel" || eff.kind === "tinsel") return "Tinsel";
-  return "Lights";
-}
-
-function EffectIcon({ eff }: { eff: DecorEffect }) {
-  if (eff.type === "cap") return <IconSnowCap size={14} />;
-  if (eff.type === "icicles") return <IconIcicle size={14} />;
-  if (eff.type === "tinsel" || eff.kind === "tinsel") return <IconTinsel size={14} />;
-  return <IconBulb size={14} />;
-}
-
-function TrackIcon({ track }: { track: DecorTrack }) {
-  if (track.kind === "edges") return <IconFrame size={14} />;
-  if (track.closed && track.smooth) return <IconCircle size={14} />;
-  return <IconLine size={14} />;
-}
+const ADD_TRACK_ITEMS = [
+  ["line", "Line", <IconLine key="l" size={ICON_SIZE.sm} />],
+  ["frame", "Frame", <IconFrame key="f" size={ICON_SIZE.sm} />],
+  ["circle", "Circle", <IconCircle key="c" size={ICON_SIZE.sm} />],
+] as const;
 
 function resolveBreadcrumb(
   activeTab: WidgetKind,
@@ -71,207 +52,6 @@ function resolveBreadcrumb(
   const trackName = track.name || (track.kind === "edges" ? "Frame" : "Line");
   const eff = track.effects.find((e) => selectedEffectIds.includes(e.id));
   return eff ? `${trackName} › ${effectLabel(eff)}` : trackName;
-}
-
-function EffectRow({
-  trackId,
-  eff,
-  selected,
-  onSelect,
-  onToggleVisible,
-  onDuplicate,
-  onDelete,
-}: {
-  trackId: string;
-  eff: DecorEffect;
-  selected: boolean;
-  onSelect: (trackId: string, effectId: string, multi: boolean) => void;
-  onToggleVisible: (trackId: string, effectId: string) => void;
-  onDuplicate: (trackId: string, effectId: string) => void;
-  onDelete: (trackId: string, effectId: string) => void;
-}) {
-  const hidden = eff.visible === false;
-  const cls = [
-    styles.row,
-    styles.rowEffect,
-    selected ? styles.rowActive : "",
-    hidden ? styles.rowHidden : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return (
-    <div className={cls}>
-      <button
-        type="button"
-        className={styles.rowMain}
-        onClick={(e) => onSelect(trackId, eff.id, e.metaKey || e.ctrlKey)}
-      >
-        <EffectIcon eff={eff} />
-        <span className={styles.rowName}>{effectLabel(eff)}</span>
-      </button>
-
-      <div className={styles.rowActions}>
-        <button
-          type="button"
-          className={styles.miniBtn}
-          title={hidden ? "Show effect" : "Hide effect"}
-          onClick={() => onToggleVisible(trackId, eff.id)}
-        >
-          {hidden ? <IconEyeOff size={13} /> : <IconEye size={13} />}
-        </button>
-        <button
-          type="button"
-          className={styles.miniBtn}
-          title="Duplicate effect"
-          onClick={() => onDuplicate(trackId, eff.id)}
-        >
-          <IconDuplicate size={13} />
-        </button>
-        <button
-          type="button"
-          className={`${styles.miniBtn} ${styles.miniBtnDanger}`}
-          title="Delete effect"
-          onClick={() => onDelete(trackId, eff.id)}
-        >
-          <IconTrash size={13} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function TrackGroupItem({
-  track,
-  selected,
-  selEffects,
-  onDragStart,
-  onDrop,
-  onSelectTrack,
-  onToggleTrackVisible,
-  onDuplicateTrack,
-  onDeleteTrack,
-  onAddEffect,
-  onSelectEffect,
-  onToggleEffectVisible,
-  onDuplicateEffect,
-  onDeleteEffect,
-}: {
-  track: DecorTrack;
-  selected: boolean;
-  selEffects: ReadonlySet<string>;
-  onDragStart: () => void;
-  onDrop: () => void;
-  onSelectTrack: (trackId: string, multi: boolean) => void;
-  onToggleTrackVisible: (trackId: string, visible: boolean) => void;
-  onDuplicateTrack: (trackId: string) => void;
-  onDeleteTrack: (trackId: string) => void;
-  onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
-  onSelectEffect: (trackId: string, effectId: string, multi: boolean) => void;
-  onToggleEffectVisible: (trackId: string, effectId: string) => void;
-  onDuplicateEffect: (trackId: string, effectId: string) => void;
-  onDeleteEffect: (trackId: string, effectId: string) => void;
-}) {
-  const hidden = track.visible === false;
-  const rowCls = [styles.row, selected ? styles.rowActive : "", hidden ? styles.rowHidden : ""]
-    .filter(Boolean)
-    .join(" ");
-
-  return (
-    <li
-      className={styles.trackGroup}
-      draggable
-      onDragStart={onDragStart}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={onDrop}
-    >
-      <div className={rowCls}>
-        <button
-          type="button"
-          className={styles.rowMain}
-          onClick={(e) => onSelectTrack(track.id, e.metaKey || e.ctrlKey)}
-        >
-          <TrackIcon track={track} />
-          <span className={styles.rowName}>
-            {track.name || (track.kind === "edges" ? "Frame" : "Line")}
-          </span>
-        </button>
-
-        <div className={styles.rowActions}>
-          <Popover
-            trigger={
-              <span className={styles.miniBtn} title="Add effect">
-                <IconPlus size={13} />
-              </span>
-            }
-          >
-            {(close) => (
-              <>
-                {(
-                  [
-                    ["lights", "Lights", <IconBulb key="b" size={14} />],
-                    ["tinsel", "Tinsel", <IconTinsel key="t" size={14} />],
-                    ["cap", "Snow Cap", <IconSnowCap key="c" size={14} />],
-                    ["icicles", "Icicles", <IconIcicle key="i" size={14} />],
-                  ] as const
-                ).map(([kind, label, icon]) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={controlStyles.popoverItem}
-                    onClick={() => {
-                      onAddEffect(track.id, kind);
-                      close();
-                    }}
-                  >
-                    <span>{label}</span>
-                    {icon}
-                  </button>
-                ))}
-              </>
-            )}
-          </Popover>
-          <button
-            type="button"
-            className={styles.miniBtn}
-            title={hidden ? "Show element" : "Hide element"}
-            onClick={() => onToggleTrackVisible(track.id, hidden)}
-          >
-            {hidden ? <IconEyeOff size={13} /> : <IconEye size={13} />}
-          </button>
-          <button
-            type="button"
-            className={styles.miniBtn}
-            title="Duplicate element"
-            onClick={() => onDuplicateTrack(track.id)}
-          >
-            <IconDuplicate size={13} />
-          </button>
-          <button
-            type="button"
-            className={`${styles.miniBtn} ${styles.miniBtnDanger}`}
-            title="Delete element"
-            onClick={() => onDeleteTrack(track.id)}
-          >
-            <IconTrash size={13} />
-          </button>
-        </div>
-      </div>
-
-      {track.effects.map((eff) => (
-        <EffectRow
-          key={eff.id}
-          trackId={track.id}
-          eff={eff}
-          selected={selEffects.has(eff.id)}
-          onSelect={onSelectEffect}
-          onToggleVisible={onToggleEffectVisible}
-          onDuplicate={onDuplicateEffect}
-          onDelete={onDeleteEffect}
-        />
-      ))}
-    </li>
-  );
 }
 
 export function ElementsCard(props: ElementsCardProps) {
@@ -310,8 +90,8 @@ export function ElementsCard(props: ElementsCardProps) {
           aria-expanded={!collapsed}
           onClick={() => setCollapsed((prev) => !prev)}
         >
-          {collapsed ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />}
-          <IconLayers size={14} />
+          <DisclosureChevron open={!collapsed} />
+          <IconLayers size={ICON_SIZE.sm} />
           <span className={collapsed ? styles.breadcrumb : undefined}>
             {collapsed ? breadcrumb : "Elements"}
           </span>
@@ -321,23 +101,17 @@ export function ElementsCard(props: ElementsCardProps) {
           <Popover
             trigger={
               <IconButton title="Add element">
-                <IconPlus size={15} />
+                <IconPlus size={ICON_SIZE.sm} />
               </IconButton>
             }
           >
             {(close) => (
               <>
-                {(
-                  [
-                    ["line", "Line", <IconLine key="l" size={15} />],
-                    ["frame", "Frame", <IconFrame key="f" size={15} />],
-                    ["circle", "Circle", <IconCircle key="c" size={15} />],
-                  ] as const
-                ).map(([preset, label, icon]) => (
+                {ADD_TRACK_ITEMS.map(([preset, label, icon]) => (
                   <button
                     key={preset}
                     type="button"
-                    className={controlStyles.popoverItem}
+                    className={popoverStyles.item}
                     onClick={() => {
                       onAddTrack(preset);
                       setCollapsed(false);
@@ -360,7 +134,7 @@ export function ElementsCard(props: ElementsCardProps) {
             {activeTab === "snow" ? (
               <li className={`${styles.row} ${styles.rowActive}`}>
                 <div className={styles.rowMain}>
-                  <IconCloudSnow size={15} />
+                  <IconCloudSnow size={ICON_SIZE.sm} />
                   <span className={styles.rowName}>Particles Layer</span>
                 </div>
               </li>

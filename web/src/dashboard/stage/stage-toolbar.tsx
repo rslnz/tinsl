@@ -1,0 +1,146 @@
+import type { StageSize } from "@tinsl/shared";
+import { useEffect, useRef, useState } from "react";
+import { IconButton } from "../ui/icon-button.js";
+import {
+  ICON_SIZE,
+  IconClean,
+  IconGrid,
+  IconImage,
+  IconMoon,
+  IconPause,
+  IconPlay,
+} from "../ui/icons.js";
+import type { StageBgMode } from "./stage.js";
+import styles from "./stage.module.css";
+
+export interface StageToolbarProps {
+  size: StageSize;
+  zoomPct: number;
+  paused: boolean;
+  cleanPreview: boolean;
+  bgMode: StageBgMode;
+  bgImageUrl: string | null;
+  onChangeSize: (size: StageSize) => void;
+  onTogglePaused: () => void;
+  onToggleClean: () => void;
+  onChangeBgMode: (mode: StageBgMode) => void;
+  onUploadBgImage: (file: File) => void;
+}
+
+const MIN_DIM = 120;
+const MAX_DIM = 3840;
+
+function clampDim(raw: string, fallback: number): number {
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) ? Math.max(MIN_DIM, Math.min(MAX_DIM, n)) : fallback;
+}
+
+export function StageToolbar({
+  size,
+  zoomPct,
+  paused,
+  cleanPreview,
+  bgMode,
+  bgImageUrl,
+  onChangeSize,
+  onTogglePaused,
+  onToggleClean,
+  onChangeBgMode,
+  onUploadBgImage,
+}: StageToolbarProps) {
+  const bgFileRef = useRef<HTMLInputElement | null>(null);
+  const [wDraft, setWDraft] = useState(String(size.w));
+  const [hDraft, setHDraft] = useState(String(size.h));
+
+  useEffect(() => {
+    setWDraft(String(size.w));
+    setHDraft(String(size.h));
+  }, [size.w, size.h]);
+
+  const commitW = () => onChangeSize({ w: clampDim(wDraft, size.w), h: size.h });
+  const commitH = () => onChangeSize({ w: size.w, h: clampDim(hDraft, size.h) });
+
+  return (
+    <div className={styles.toolbar}>
+      <div className={styles.toolGroup}>
+        <input
+          type="text"
+          inputMode="numeric"
+          className={styles.dimInput}
+          aria-label="Width"
+          value={wDraft}
+          onChange={(e) => setWDraft(e.target.value)}
+          onBlur={commitW}
+          onKeyDown={(e) => {
+            if (e.code === "Enter") commitW();
+          }}
+        />
+        <span className={styles.dimSep}>×</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          className={styles.dimInput}
+          aria-label="Height"
+          value={hDraft}
+          onChange={(e) => setHDraft(e.target.value)}
+          onBlur={commitH}
+          onKeyDown={(e) => {
+            if (e.code === "Enter") commitH();
+          }}
+        />
+        <span className={styles.zoomBadge}>{zoomPct}%</span>
+      </div>
+
+      <div className={styles.toolGroup}>
+        <input
+          ref={bgFileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onUploadBgImage(file);
+            e.target.value = "";
+          }}
+        />
+        <IconButton
+          title="Transparency grid"
+          active={bgMode === "grid"}
+          onClick={() => onChangeBgMode("grid")}
+        >
+          <IconGrid size={ICON_SIZE.sm} />
+        </IconButton>
+        <IconButton
+          title="Dark background"
+          active={bgMode === "dark"}
+          onClick={() => onChangeBgMode("dark")}
+        >
+          <IconMoon size={ICON_SIZE.sm} />
+        </IconButton>
+        <IconButton
+          title="OBS screenshot background"
+          active={bgMode === "image"}
+          onClick={() => {
+            if (bgImageUrl && bgMode !== "image") onChangeBgMode("image");
+            else bgFileRef.current?.click();
+          }}
+        >
+          <IconImage size={ICON_SIZE.sm} />
+        </IconButton>
+      </div>
+
+      <div className={styles.toolGroup}>
+        <IconButton title={paused ? "Play (Space)" : "Pause (Space)"} onClick={onTogglePaused}>
+          {paused ? <IconPlay size={ICON_SIZE.sm} /> : <IconPause size={ICON_SIZE.sm} />}
+        </IconButton>
+        <IconButton
+          title="Clean preview (hide handles)"
+          active={cleanPreview}
+          onClick={onToggleClean}
+        >
+          <IconClean size={ICON_SIZE.sm} />
+        </IconButton>
+      </div>
+    </div>
+  );
+}

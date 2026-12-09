@@ -1,7 +1,9 @@
 import type { DecorTrack } from "@tinsl/shared";
 import { SIDE_LABELS } from "../state/presets.js";
-import { Card, Switch } from "../ui/controls.js";
+import { Card } from "../ui/card.js";
+import { FieldRow } from "../ui/field-row.js";
 import {
+  ICON_SIZE,
   IconBulb,
   IconFrame,
   IconIcicle,
@@ -11,6 +13,7 @@ import {
   IconSnowCap,
   IconTinsel,
 } from "../ui/icons.js";
+import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
 
 export interface TrackInspectorProps {
@@ -19,20 +22,28 @@ export interface TrackInspectorProps {
   onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") => void;
 }
 
+const EFFECT_BUTTONS = [
+  ["lights", "Lights", <IconBulb key="b" size={ICON_SIZE.sm} />],
+  ["tinsel", "Tinsel", <IconTinsel key="t" size={ICON_SIZE.sm} />],
+  ["cap", "Snow Cap", <IconSnowCap key="c" size={ICON_SIZE.sm} />],
+  ["icicles", "Icicles", <IconIcicle key="i" size={ICON_SIZE.sm} />],
+] as const;
+
 export function TrackInspector({ track, onUpdateTrack, onAddEffect }: TrackInspectorProps) {
   const isEdges = track.kind === "edges";
   const edges = track.edges ?? 15;
 
   const toggleSide = (idx: number) => {
-    const bit = 1 << idx;
-    const next = edges ^ bit;
-    if (next === 0) return;
-    onUpdateTrack({ edges: next }, true);
+    const next = edges ^ (1 << idx);
+    if (next !== 0) onUpdateTrack({ edges: next }, true);
   };
 
   return (
     <div className={styles.stack}>
-      <Card title="Element" icon={isEdges ? <IconFrame size={14} /> : <IconLine size={14} />}>
+      <Card
+        title="Element"
+        icon={isEdges ? <IconFrame size={ICON_SIZE.sm} /> : <IconLine size={ICON_SIZE.sm} />}
+      >
         <input
           type="text"
           className={styles.textInput}
@@ -45,8 +56,7 @@ export function TrackInspector({ track, onUpdateTrack, onAddEffect }: TrackInspe
 
         {isEdges ? (
           <>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Active Sides</span>
+            <FieldRow label="Active Sides">
               <button
                 type="button"
                 className={styles.smallBtn}
@@ -64,14 +74,11 @@ export function TrackInspector({ track, onUpdateTrack, onAddEffect }: TrackInspe
                   )
                 }
               >
-                <IconReset size={12} />
+                <IconReset size={ICON_SIZE.xs} />
                 <span>Reset Corners</span>
               </button>
-            </div>
-            <div
-              className={styles.sideBar}
-              style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}
-            >
+            </FieldRow>
+            <div className={styles.sideBarFour}>
               {SIDE_LABELS.map((label, idx) => {
                 const active = Boolean(edges & (1 << idx));
                 return (
@@ -90,44 +97,37 @@ export function TrackInspector({ track, onUpdateTrack, onAddEffect }: TrackInspe
           </>
         ) : (
           <>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Closed Loop</span>
+            <FieldRow label="Closed Loop">
               <Switch
                 label="Closed loop"
                 checked={Boolean(track.closed)}
                 onChange={(closed) => onUpdateTrack({ closed }, true)}
               />
-            </div>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Smooth Curve</span>
+            </FieldRow>
+            <FieldRow label="Smooth Curve">
               <Switch
                 label="Smooth curve"
                 checked={Boolean(track.smooth)}
                 onChange={(smooth) => onUpdateTrack({ smooth }, true)}
               />
-            </div>
+            </FieldRow>
           </>
         )}
       </Card>
 
-      <Card title="Add Effect" icon={<IconPlus size={14} />}>
+      <Card title="Add Effect" icon={<IconPlus size={ICON_SIZE.sm} />}>
         <div className={styles.addGrid}>
-          <button type="button" className={styles.presetBtn} onClick={() => onAddEffect("lights")}>
-            <IconBulb size={14} />
-            <span>Lights</span>
-          </button>
-          <button type="button" className={styles.presetBtn} onClick={() => onAddEffect("tinsel")}>
-            <IconTinsel size={14} />
-            <span>Tinsel</span>
-          </button>
-          <button type="button" className={styles.presetBtn} onClick={() => onAddEffect("cap")}>
-            <IconSnowCap size={14} />
-            <span>Snow Cap</span>
-          </button>
-          <button type="button" className={styles.presetBtn} onClick={() => onAddEffect("icicles")}>
-            <IconIcicle size={14} />
-            <span>Icicles</span>
-          </button>
+          {EFFECT_BUTTONS.map(([kind, label, icon]) => (
+            <button
+              key={kind}
+              type="button"
+              className={styles.presetBtn}
+              onClick={() => onAddEffect(kind)}
+            >
+              {icon}
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </Card>
     </div>

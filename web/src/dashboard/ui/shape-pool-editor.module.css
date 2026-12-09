@@ -103,7 +103,3 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
-
-.hiddenInput {
-  display: none;
-}

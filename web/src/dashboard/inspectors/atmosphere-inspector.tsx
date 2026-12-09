@@ -1,22 +1,20 @@
 import { type AtmosphereWidget, SNOW_COLOR_PRESETS } from "@tinsl/shared";
-import { ATMO_PRESETS, FLAKE_SHAPE_OPTIONS } from "../state/presets.js";
+import { FLAKE_SHAPE_OPTIONS } from "../state/presets.js";
+import { AccordionCard } from "../ui/accordion-card.js";
 import { ColorEditor } from "../ui/color-editor.js";
-import { AccordionCard, Card, IconButton, Switch } from "../ui/controls.js";
 import {
-  IconCloudSnow,
+  ICON_SIZE,
   IconCount,
-  IconDice,
   IconOpacity,
   IconPalette,
   IconSize,
   IconSparkles,
-  IconSpeed,
-  IconSwirl,
-  IconWind,
 } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { FlakeShapeIcon } from "../ui/shape-icons.js";
+import { SeedControl } from "../ui/seed-control.js";
 import { ShapePoolEditor } from "../ui/shape-pool-editor.js";
+import { AtmosphereMotionCard } from "./atmosphere-motion-card.js";
+import { AtmospherePresetsCard } from "./atmosphere-presets-card.js";
 import styles from "./inspectors.module.css";
 
 export interface AtmosphereInspectorProps {
@@ -40,23 +38,9 @@ export function AtmosphereInspector({
 
   return (
     <div className={styles.stack}>
-      <Card title="Presets" icon={<IconCloudSnow size={14} />}>
-        <div className={styles.presetGrid}>
-          {ATMO_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={styles.presetBtn}
-              onClick={() => onUpdate({ ...preset.patch, assets: [], poolOrder: undefined }, true)}
-            >
-              <FlakeShapeIcon shape={preset.shapeIcon} size={14} />
-              <span>{preset.label}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
+      <AtmospherePresetsCard onApplyPreset={(patch) => onUpdate(patch, true)} />
 
-      <AccordionCard title="Particles" icon={<IconSparkles size={14} />} defaultOpen>
+      <AccordionCard title="Particles" icon={<IconSparkles size={ICON_SIZE.sm} />} defaultOpen>
         <ShapePoolEditor
           kind="flake"
           options={FLAKE_SHAPE_OPTIONS}
@@ -77,7 +61,7 @@ export function AtmosphereInspector({
 
         <ScrubBar
           label="Density"
-          icon={<IconCount size={14} />}
+          icon={<IconCount size={ICON_SIZE.sm} />}
           value={widget.density}
           min={0}
           max={1200}
@@ -88,7 +72,7 @@ export function AtmosphereInspector({
         />
         <ScrubBar
           label="Size"
-          icon={<IconSize size={14} />}
+          icon={<IconSize size={ICON_SIZE.sm} />}
           value={widget.size}
           min={1}
           max={80}
@@ -109,81 +93,9 @@ export function AtmosphereInspector({
         />
       </AccordionCard>
 
-      <AccordionCard title="Wind & Motion" icon={<IconWind size={14} />} defaultOpen>
-        <ScrubBar
-          label="Speed"
-          icon={<IconSpeed size={14} />}
-          value={widget.speed}
-          min={-400}
-          max={600}
-          step={5}
-          defaultValue={55}
-          onChange={(v) => onUpdate({ speed: v }, false)}
-          onCommit={(v) => onUpdate({ speed: v }, true)}
-        />
-        <ScrubBar
-          label="Wind"
-          icon={<IconWind size={14} />}
-          value={widget.wind}
-          min={-600}
-          max={600}
-          step={5}
-          defaultValue={0}
-          onChange={(v) => onUpdate({ wind: v }, false)}
-          onCommit={(v) => onUpdate({ wind: v }, true)}
-        />
-        <ScrubBar
-          label="Gusts"
-          value={widget.gusts ?? 0}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={0}
-          onChange={(v) => onUpdate({ gusts: v }, false)}
-          onCommit={(v) => onUpdate({ gusts: v }, true)}
-        />
-        <ScrubBar
-          label="Swirl"
-          icon={<IconSwirl size={14} />}
-          value={widget.swirl ?? 0}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={0}
-          onChange={(v) => onUpdate({ swirl: v }, false)}
-          onCommit={(v) => onUpdate({ swirl: v }, true)}
-        />
-        <ScrubBar
-          label="Sway"
-          value={widget.sway ?? 50}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={50}
-          onChange={(v) => onUpdate({ sway: v }, false)}
-          onCommit={(v) => onUpdate({ sway: v }, true)}
-        />
-        <ScrubBar
-          label="Spin"
-          value={widget.spin ?? 35}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={35}
-          onChange={(v) => onUpdate({ spin: v }, false)}
-          onCommit={(v) => onUpdate({ spin: v }, true)}
-        />
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>Wind Streaks & Haze</span>
-          <Switch
-            label="Wind streaks"
-            checked={Boolean(widget.windLines)}
-            onChange={(windLines) => onUpdate({ windLines }, true)}
-          />
-        </div>
-      </AccordionCard>
+      <AtmosphereMotionCard widget={widget} onUpdate={onUpdate} />
 
-      <AccordionCard title="Colors" icon={<IconPalette size={14} />} defaultOpen>
+      <AccordionCard title="Colors" icon={<IconPalette size={ICON_SIZE.sm} />} defaultOpen>
         <ColorEditor
           colors={widget.colors}
           colorMode={widget.colorMode ?? "random"}
@@ -193,10 +105,14 @@ export function AtmosphereInspector({
         />
       </AccordionCard>
 
-      <AccordionCard title="Glow & Opacity" icon={<IconOpacity size={14} />} defaultOpen={false}>
+      <AccordionCard
+        title="Glow & Opacity"
+        icon={<IconOpacity size={ICON_SIZE.sm} />}
+        defaultOpen={false}
+      >
         <ScrubBar
           label="Glow"
-          icon={<IconSparkles size={14} />}
+          icon={<IconSparkles size={ICON_SIZE.sm} />}
           value={widget.glow ?? 20}
           min={0}
           max={100}
@@ -207,7 +123,7 @@ export function AtmosphereInspector({
         />
         <ScrubBar
           label="Opacity"
-          icon={<IconOpacity size={14} />}
+          icon={<IconOpacity size={ICON_SIZE.sm} />}
           value={widget.opacity ?? 100}
           min={10}
           max={100}
@@ -216,21 +132,8 @@ export function AtmosphereInspector({
           onChange={(v) => onUpdate({ opacity: v }, false)}
           onCommit={(v) => onUpdate({ opacity: v }, true)}
         />
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>Seed</span>
-          <IconButton
-            title="Randomize seed"
-            onClick={() => onUpdate({ seed: Math.floor(Math.random() * 9999) }, true)}
-          >
-            <IconDice size={15} />
-          </IconButton>
-        </div>
-        <ScrubBar
-          label="Seed"
+        <SeedControl
           value={widget.seed ?? 0}
-          min={0}
-          max={9999}
-          defaultValue={0}
           onChange={(v) => onUpdate({ seed: v }, false)}
           onCommit={(v) => onUpdate({ seed: v }, true)}
         />

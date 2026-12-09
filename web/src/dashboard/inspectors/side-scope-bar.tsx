@@ -1,6 +1,7 @@
 import type { DecorEffect } from "@tinsl/shared";
 import { SIDE_LABELS } from "../state/presets.js";
-import { IconReset } from "../ui/icons.js";
+import { FieldRow } from "../ui/field-row.js";
+import { ICON_SIZE, IconReset } from "../ui/icons.js";
 import styles from "./inspectors.module.css";
 
 export interface SideScopeBarProps {
@@ -22,15 +23,14 @@ export function SideScopeBar({
 
   return (
     <>
-      <div className={styles.row}>
-        <span className={styles.rowLabel}>Side Scope</span>
+      <FieldRow label="Side Scope">
         {hasAnyOverride ? (
           <button type="button" className={styles.smallBtn} onClick={onResetAllSides}>
-            <IconReset size={12} />
+            <IconReset size={ICON_SIZE.xs} />
             <span>Reset</span>
           </button>
         ) : null}
-      </div>
+      </FieldRow>
       <div className={styles.sideBar}>
         <button
           type="button"

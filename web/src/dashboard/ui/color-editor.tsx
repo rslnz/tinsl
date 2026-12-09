@@ -1,8 +1,9 @@
 import type { ColorOrderMode, ColorPreset } from "@tinsl/shared";
 import { useState } from "react";
 import styles from "./color-editor.module.css";
-import { controlStyles, IconButton, Popover } from "./controls.js";
-import { IconChevronDown, IconDice, IconPlus, IconShuffle, IconTrash } from "./icons.js";
+import { IconButton } from "./icon-button.js";
+import { ICON_SIZE, IconChevronDown, IconDice, IconPlus, IconShuffle, IconTrash } from "./icons.js";
+import { Popover, popoverStyles } from "./popover.js";
 
 export interface ColorEditorProps {
   colors: readonly string[];
@@ -114,7 +115,7 @@ export function ColorEditor({
             aria-label="Add color"
             onClick={addColor}
           >
-            <IconPlus size={14} />
+            <IconPlus size={ICON_SIZE.sm} />
           </button>
         ) : null}
       </div>
@@ -144,7 +145,7 @@ export function ColorEditor({
             disabled={safeColors.length <= 1}
             onClick={() => removeColorAt(activeIdx)}
           >
-            <IconTrash size={14} />
+            <IconTrash size={ICON_SIZE.sm} />
           </IconButton>
         </div>
       ) : null}
@@ -155,7 +156,7 @@ export function ColorEditor({
           trigger={
             <span className={styles.templateTrigger}>
               <span>Templates</span>
-              <IconChevronDown size={13} />
+              <IconChevronDown size={ICON_SIZE.xs} />
             </span>
           }
         >
@@ -165,7 +166,7 @@ export function ColorEditor({
                 <button
                   key={name}
                   type="button"
-                  className={controlStyles.popoverItem}
+                  className={popoverStyles.item}
                   onClick={() => {
                     onChangeColors([...cols]);
                     setSelectedIdx(null);
@@ -182,7 +183,7 @@ export function ColorEditor({
               ))}
               <button
                 type="button"
-                className={controlStyles.popoverItem}
+                className={popoverStyles.item}
                 onClick={() => {
                   onChangeColors(randomHarmoniousPalette());
                   setSelectedIdx(null);
@@ -190,7 +191,7 @@ export function ColorEditor({
                 }}
               >
                 <span>Randomize</span>
-                <IconDice size={14} />
+                <IconDice size={ICON_SIZE.sm} />
               </button>
             </>
           )}
@@ -202,7 +203,7 @@ export function ColorEditor({
             active={colorMode === "random"}
             onClick={() => onChangeMode(colorMode === "random" ? "seq" : "random")}
           >
-            <IconShuffle size={15} />
+            <IconShuffle size={ICON_SIZE.sm} />
           </IconButton>
         ) : null}
       </div>

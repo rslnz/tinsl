@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from "react";
-import { IconReset } from "./icons.js";
+import { ICON_SIZE, IconReset } from "./icons.js";
 import styles from "./scrub-bar.module.css";
 
 export interface ScrubBarProps {
@@ -169,7 +169,7 @@ export function ScrubBar({
           aria-label={`Reset ${label} override`}
           onClick={onResetOverride}
         >
-          <IconReset size={13} />
+          <IconReset size={ICON_SIZE.xs} />
         </button>
       ) : null}
     </div>

@@ -4,17 +4,14 @@ import styles from "./dashboard-page.module.css";
 import { ElementsCard } from "./elements-card.js";
 import { ExportFooter } from "./export-footer.js";
 import { downloadWidgetHtml } from "./export-html.js";
-import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
-import { GarlandInspector } from "./inspectors/garland-inspector.js";
-import { TrackInspector } from "./inspectors/track-inspector.js";
-import { WinterInspector } from "./inspectors/winter-inspector.js";
-import { KeysModal, UrlModal } from "./modals.js";
+import { InspectorPanel } from "./inspector-panel.js";
+import { KeysModal } from "./keys-modal.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
 import { useWidgetAssets } from "./state/use-widget-assets.js";
 import "./tokens.css";
-import { IconButton } from "./ui/controls.js";
-import { IconCloudSnow, IconKeyboard, IconSparkles } from "./ui/icons.js";
+import { Topbar } from "./topbar.js";
+import { UrlModal } from "./url-modal.js";
 
 function isEditableElement(el: HTMLElement | null): boolean {
   return el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || Boolean(el?.isContentEditable);
@@ -141,139 +138,13 @@ export function DashboardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [deleteSelected]);
 
-  const renderInspector = () => {
-    if (app.activeTab === "snow") {
-      return (
-        <AtmosphereInspector
-          widget={app.widgets.snow}
-          assetPreviews={assetPreviews}
-          onUpdate={(patch, record) => dispatch({ type: "updateAtmosphere", patch, record })}
-          onUploadFiles={(files) => void appendAssets(files, "snow")}
-          onAddUrl={(url) =>
-            dispatch({
-              type: "updateAtmosphere",
-              patch: {
-                assets: [...(app.widgets.snow.assets ?? []), url],
-                poolOrder: [...(app.widgets.snow.poolOrder ?? []), `a:${url}`],
-              },
-              record: true,
-            })
-          }
-          onRemoveAsset={(id) =>
-            dispatch({
-              type: "updateAtmosphere",
-              patch: {
-                assets: (app.widgets.snow.assets ?? []).filter((a) => a !== id),
-                poolOrder: (app.widgets.snow.poolOrder ?? []).filter((t) => t !== `a:${id}`),
-              },
-              record: true,
-            })
-          }
-        />
-      );
-    }
-
-    if (selectedTrack && selectedEffect) {
-      if (selectedEffect.type === "cap" || selectedEffect.type === "icicles") {
-        return (
-          <WinterInspector
-            effect={selectedEffect}
-            isEdgesTrack={selectedTrack.kind === "edges"}
-            selectedSide={state.selectedSide}
-            onSelectSide={(side) => dispatch({ type: "setSide", side })}
-            onUpdate={(patch, record) => dispatch({ type: "updateEffects", patch, record })}
-            onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
-            onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
-          />
-        );
-      }
-
-      return (
-        <GarlandInspector
-          effect={selectedEffect}
-          isEdgesTrack={selectedTrack.kind === "edges"}
-          selectedSide={state.selectedSide}
-          hasClipboard={state.clipboard !== null}
-          assetPreviews={assetPreviews}
-          onSelectSide={(side) => dispatch({ type: "setSide", side })}
-          onUpdate={(patch, record) => dispatch({ type: "updateEffects", patch, record })}
-          onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
-          onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
-          onCopy={() => dispatch({ type: "copyEffect", effect: selectedEffect })}
-          onPaste={(scope) => dispatch({ type: "pasteEffect", scope })}
-          onUploadFiles={(files) => void appendAssets(files, "effect")}
-          onAddUrl={(url) =>
-            dispatch({
-              type: "updateEffects",
-              patch: {
-                assets: [...(selectedEffect.assets ?? []), url],
-                poolOrder: [...(selectedEffect.poolOrder ?? []), `a:${url}`],
-              },
-              record: true,
-            })
-          }
-          onRemoveAsset={(id) =>
-            dispatch({
-              type: "updateEffects",
-              patch: {
-                assets: (selectedEffect.assets ?? []).filter((a) => a !== id),
-                poolOrder: (selectedEffect.poolOrder ?? []).filter((t) => t !== `a:${id}`),
-              },
-              record: true,
-            })
-          }
-        />
-      );
-    }
-
-    if (selectedTrack) {
-      return (
-        <TrackInspector
-          track={selectedTrack}
-          onUpdateTrack={(patch, record) =>
-            dispatch({ type: "updateTrack", trackId: selectedTrack.id, patch, record })
-          }
-          onAddEffect={(kind) => dispatch({ type: "addEffect", trackId: selectedTrack.id, kind })}
-        />
-      );
-    }
-
-    return (
-      <div className={styles.emptyInspector}>
-        Select an element or add a new Line, Frame, or Circle.
-      </div>
-    );
-  };
-
   return (
     <div className={styles.shell}>
-      <header className={styles.topbar}>
-        <div className={styles.brandGroup}>
-          <span className={styles.wordmark}>tinsl</span>
-          <nav className={styles.tabs} aria-label="Widgets">
-            <button
-              type="button"
-              className={`${styles.tabBtn} ${app.activeTab === "decor" ? styles.tabBtnActive : ""}`}
-              onClick={() => dispatch({ type: "setTab", tab: "decor" })}
-            >
-              <IconSparkles size={15} />
-              <span>Decor</span>
-            </button>
-            <button
-              type="button"
-              className={`${styles.tabBtn} ${app.activeTab === "snow" ? styles.tabBtnActive : ""}`}
-              onClick={() => dispatch({ type: "setTab", tab: "snow" })}
-            >
-              <IconCloudSnow size={15} />
-              <span>Atmosphere</span>
-            </button>
-          </nav>
-        </div>
-
-        <IconButton title="Keyboard shortcuts (?)" onClick={() => setKeysOpen(true)}>
-          <IconKeyboard size={15} />
-        </IconButton>
-      </header>
+      <Topbar
+        activeTab={app.activeTab}
+        onSelectTab={(tab) => dispatch({ type: "setTab", tab })}
+        onOpenKeys={() => setKeysOpen(true)}
+      />
 
       <div className={styles.body}>
         <Stage
@@ -331,7 +202,33 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className={styles.inspectorScroll}>{renderInspector()}</div>
+          <div className={styles.inspectorScroll}>
+            <InspectorPanel
+              activeTab={app.activeTab}
+              snowWidget={app.widgets.snow}
+              selectedTrack={selectedTrack}
+              selectedEffect={selectedEffect}
+              selectedSide={state.selectedSide}
+              hasClipboard={state.clipboard !== null}
+              assetPreviews={assetPreviews}
+              onSelectSide={(side) => dispatch({ type: "setSide", side })}
+              onUpdateTrack={(trackId, patch, record) =>
+                dispatch({ type: "updateTrack", trackId, patch, record })
+              }
+              onAddEffect={(trackId, kind) => dispatch({ type: "addEffect", trackId, kind })}
+              onUpdateEffects={(patch, record) =>
+                dispatch({ type: "updateEffects", patch, record })
+              }
+              onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
+              onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
+              onCopyEffect={(effect) => dispatch({ type: "copyEffect", effect })}
+              onPasteEffect={(scope) => dispatch({ type: "pasteEffect", scope })}
+              onUpdateAtmosphere={(patch, record) =>
+                dispatch({ type: "updateAtmosphere", patch, record })
+              }
+              onUploadFiles={(files, target) => void appendAssets(files, target)}
+            />
+          </div>
 
           <ExportFooter
             size={app.size}

@@ -1,16 +1,11 @@
 import type { DecorEffect, EffectParams } from "@tinsl/shared";
-import { Card, IconButton } from "../ui/controls.js";
-import {
-  IconCount,
-  IconDice,
-  IconIcicle,
-  IconPalette,
-  IconSize,
-  IconSnowCap,
-  IconSparkles,
-} from "../ui/icons.js";
+import { Card } from "../ui/card.js";
+import { FieldRow, fieldRowStyles } from "../ui/field-row.js";
+import { ICON_SIZE, IconIcicle, IconPalette, IconSize, IconSnowCap } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { readEffectValue } from "./garland-wire-cards.js";
+import { SeedControl } from "../ui/seed-control.js";
+import { readEffectValue } from "./effect-value.js";
+import { IcicleControls } from "./icicle-controls.js";
 import styles from "./inspectors.module.css";
 import { SideScopeBar } from "./side-scope-bar.js";
 
@@ -22,117 +17,6 @@ export interface WinterInspectorProps {
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
   onResetAllSides: () => void;
-}
-
-function IcicleExtraControls({
-  effect,
-  side,
-  onUpdate,
-  onResetSideKey,
-}: {
-  effect: DecorEffect;
-  side: number | null;
-  onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
-  onResetSideKey: (key: keyof EffectParams) => void;
-}) {
-  const itemCount = readEffectValue(effect, side, "itemCount");
-  const fullness = readEffectValue(effect, side, "fullness");
-  const sparkle = readEffectValue(effect, side, "sparkle");
-
-  return (
-    <>
-      <ScrubBar
-        label="Count"
-        icon={<IconCount size={14} />}
-        value={itemCount.value ?? 28}
-        min={4}
-        max={120}
-        defaultValue={28}
-        overridden={itemCount.overridden}
-        onChange={(v) => onUpdate({ itemCount: v }, false)}
-        onCommit={(v) => onUpdate({ itemCount: v }, true)}
-        onResetOverride={() => onResetSideKey("itemCount")}
-      />
-      <ScrubBar
-        label="Thickness"
-        value={fullness.value ?? 100}
-        min={40}
-        max={180}
-        unit="%"
-        defaultValue={100}
-        overridden={fullness.overridden}
-        onChange={(v) => onUpdate({ fullness: v }, false)}
-        onCommit={(v) => onUpdate({ fullness: v }, true)}
-        onResetOverride={() => onResetSideKey("fullness")}
-      />
-      <ScrubBar
-        label="Sparkle"
-        icon={<IconSparkles size={14} />}
-        value={sparkle.value ?? 30}
-        min={0}
-        max={100}
-        unit="%"
-        defaultValue={30}
-        overridden={sparkle.overridden}
-        onChange={(v) => onUpdate({ sparkle: v }, false)}
-        onCommit={(v) => onUpdate({ sparkle: v }, true)}
-        onResetOverride={() => onResetSideKey("sparkle")}
-      />
-    </>
-  );
-}
-
-function WinterAppearanceCard({
-  effect,
-  side,
-  isCap,
-  onUpdate,
-  onResetSideKey,
-}: {
-  effect: DecorEffect;
-  side: number | null;
-  isCap: boolean;
-  onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
-  onResetSideKey: (key: keyof EffectParams) => void;
-}) {
-  const colors = readEffectValue(effect, side, "colors");
-  const seed = readEffectValue(effect, side, "seed");
-  const baseColor = colors.value?.[0] ?? (isCap ? "#f1f8ff" : "#c8ecff");
-
-  return (
-    <Card title="Appearance" icon={<IconPalette size={14} />}>
-      <div className={styles.row}>
-        <span className={styles.rowLabel}>Tint Color</span>
-        <input
-          type="color"
-          className={styles.colorInput}
-          aria-label="Tint color"
-          value={baseColor}
-          onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
-        />
-      </div>
-      <div className={styles.row}>
-        <span className={styles.rowLabel}>Seed</span>
-        <IconButton
-          title="Randomize seed"
-          onClick={() => onUpdate({ seed: Math.floor(Math.random() * 9999) }, true)}
-        >
-          <IconDice size={15} />
-        </IconButton>
-      </div>
-      <ScrubBar
-        label="Seed"
-        value={seed.value ?? 0}
-        min={0}
-        max={9999}
-        defaultValue={0}
-        overridden={seed.overridden}
-        onChange={(v) => onUpdate({ seed: v }, false)}
-        onCommit={(v) => onUpdate({ seed: v }, true)}
-        onResetOverride={() => onResetSideKey("seed")}
-      />
-    </Card>
-  );
 }
 
 export function WinterInspector({
@@ -148,8 +32,11 @@ export function WinterInspector({
   const size = readEffectValue(effect, selectedSide, "size");
   const overhang = readEffectValue(effect, selectedSide, "overhang");
   const jitter = readEffectValue(effect, selectedSide, "jitter");
+  const colors = readEffectValue(effect, selectedSide, "colors");
+  const seed = readEffectValue(effect, selectedSide, "seed");
   const defSize = isCap ? 18 : 48;
   const defJitter = isCap ? 40 : 55;
+  const baseColor = colors.value?.[0] ?? (isCap ? "#f1f8ff" : "#c8ecff");
 
   return (
     <div className={styles.stack}>
@@ -166,11 +53,11 @@ export function WinterInspector({
 
       <Card
         title={isCap ? "Snow Cap" : "Icicles"}
-        icon={isCap ? <IconSnowCap size={14} /> : <IconIcicle size={14} />}
+        icon={isCap ? <IconSnowCap size={ICON_SIZE.sm} /> : <IconIcicle size={ICON_SIZE.sm} />}
       >
         <ScrubBar
           label={isCap ? "Depth" : "Length"}
-          icon={<IconSize size={14} />}
+          icon={<IconSize size={ICON_SIZE.sm} />}
           value={size.value ?? defSize}
           min={isCap ? 4 : 12}
           max={isCap ? 120 : 180}
@@ -196,7 +83,7 @@ export function WinterInspector({
             onResetOverride={() => onResetSideKey("overhang")}
           />
         ) : (
-          <IcicleExtraControls
+          <IcicleControls
             effect={effect}
             side={selectedSide}
             onUpdate={onUpdate}
@@ -218,13 +105,24 @@ export function WinterInspector({
         />
       </Card>
 
-      <WinterAppearanceCard
-        effect={effect}
-        side={selectedSide}
-        isCap={isCap}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
+      <Card title="Appearance" icon={<IconPalette size={ICON_SIZE.sm} />}>
+        <FieldRow label="Tint Color">
+          <input
+            type="color"
+            className={fieldRowStyles.colorInput}
+            aria-label="Tint color"
+            value={baseColor}
+            onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
+          />
+        </FieldRow>
+        <SeedControl
+          value={seed.value ?? 0}
+          overridden={seed.overridden}
+          onChange={(v) => onUpdate({ seed: v }, false)}
+          onCommit={(v) => onUpdate({ seed: v }, true)}
+          onResetOverride={() => onResetSideKey("seed")}
+        />
+      </Card>
     </div>
   );
 }

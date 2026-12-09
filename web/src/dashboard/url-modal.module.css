@@ -1,0 +1,12 @@
+.urlBox {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--rail);
+  color: var(--text);
+  font-size: 12px;
+  resize: none;
+  word-break: break-all;
+}

@@ -241,7 +241,7 @@ export function DashboardPage() {
             onUndo={() => dispatch({ type: "undo" })}
             onRedo={() => dispatch({ type: "redo" })}
             onCopyUrl={handleCopyUrl}
-            onExportHtml={() => void downloadWidgetHtml(activeWidget, pads, window.location.origin)}
+            onExportHtml={() => void downloadWidgetHtml(activeWidget, pads)}
           />
         </aside>
       </div>

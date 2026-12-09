@@ -2,11 +2,13 @@ import {
   type AtmosphereWidget,
   createDefaultAppState,
   createEffect,
+  createRandomGarland,
   createTrack,
   type DecorEffect,
   type DecorTrack,
   type EditorAppState,
   type PathPoint,
+  type StageSize,
 } from "@tinsl/shared";
 import type { ShapeOption } from "../ui/shape-pool-editor.js";
 
@@ -62,40 +64,40 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     shapeIcon: "snowflake",
     patch: {
       flakeShapes: ["dot", "snowflake"],
-      colors: ["#ffffff", "#eef6ff", "#d8ecff"],
       density: 120,
-      size: 8,
+      size: 9,
       speed: 55,
-      wind: 12,
+      wind: 15,
       gusts: 15,
       swirl: 10,
       sway: 55,
       spin: 35,
       windLines: false,
-      glow: 25,
-      opacity: 92,
+      glow: 20,
+      opacity: 100,
       jitter: 55,
+      colors: ["#ffffff", "#eef6ff", "#d8ecff"],
     },
   },
   {
     id: "blizzard",
     label: "Blizzard",
-    shapeIcon: "crystal",
+    shapeIcon: "snowflake",
     patch: {
-      flakeShapes: ["dot", "crystal"],
-      colors: ["#ffffff", "#dff1ff", "#b8dcff"],
-      density: 320,
-      size: 6,
-      speed: 140,
-      wind: 320,
+      flakeShapes: ["dot", "snowflake"],
+      density: 360,
+      size: 8,
+      speed: 190,
+      wind: 310,
       gusts: 75,
       swirl: 65,
       sway: 45,
       spin: 70,
       windLines: true,
       glow: 20,
-      opacity: 90,
-      jitter: 65,
+      opacity: 95,
+      jitter: 70,
+      colors: ["#ffffff", "#e7f5ff", "#d0ebff"],
     },
   },
   {
@@ -104,61 +106,19 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     shapeIcon: "rain",
     patch: {
       flakeShapes: ["rain"],
-      colors: ["#d0ebff", "#a5d8ff", "#74c0fc"],
       density: 260,
       size: 16,
-      speed: 520,
-      wind: 60,
-      gusts: 30,
+      speed: 360,
+      wind: 95,
+      gusts: 45,
       swirl: 0,
-      sway: 5,
+      sway: 0,
       spin: 0,
       windLines: false,
-      glow: 10,
-      opacity: 75,
-      jitter: 40,
-    },
-  },
-  {
-    id: "sakura",
-    label: "Sakura",
-    shapeIcon: "petal",
-    patch: {
-      flakeShapes: ["petal"],
-      colors: ["#fff0f5", "#ffc2d1", "#ff8fab", "#ffb3c6"],
-      density: 75,
-      size: 13,
-      speed: 45,
-      wind: 55,
-      gusts: 35,
-      swirl: 30,
-      sway: 80,
-      spin: 65,
-      windLines: false,
-      glow: 10,
-      opacity: 95,
-      jitter: 50,
-    },
-  },
-  {
-    id: "leaves",
-    label: "Leaves",
-    shapeIcon: "leaf",
-    patch: {
-      flakeShapes: ["leaf"],
-      colors: ["#e87a35", "#d9480f", "#f59f00", "#c92a2a"],
-      density: 55,
-      size: 18,
-      speed: 65,
-      wind: 85,
-      gusts: 50,
-      swirl: 45,
-      sway: 85,
-      spin: 75,
-      windLines: false,
       glow: 0,
-      opacity: 95,
-      jitter: 55,
+      opacity: 82,
+      jitter: 40,
+      colors: ["#d0ebff", "#a5d8ff", "#74c0fc"],
     },
   },
   {
@@ -166,20 +126,41 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     label: "Confetti",
     shapeIcon: "confetti",
     patch: {
-      flakeShapes: ["confetti"],
-      colors: ["#ff5c8a", "#ffd166", "#06d6a0", "#4cc9f0", "#b5179e"],
+      flakeShapes: ["confetti", "sparkle"],
       density: 110,
-      size: 12,
+      size: 14,
       speed: 85,
-      wind: 20,
-      gusts: 20,
+      wind: 10,
+      gusts: 25,
       swirl: 25,
-      sway: 70,
-      spin: 90,
+      sway: 75,
+      spin: 85,
       windLines: false,
-      glow: 10,
+      glow: 0,
       opacity: 100,
       jitter: 45,
+      colors: ["#ff5c8a", "#ffd166", "#06d6a0", "#4cc9f0", "#b5179e"],
+    },
+  },
+  {
+    id: "petals",
+    label: "Petals",
+    shapeIcon: "petal",
+    patch: {
+      flakeShapes: ["petal"],
+      density: 85,
+      size: 15,
+      speed: 48,
+      wind: 65,
+      gusts: 45,
+      swirl: 45,
+      sway: 80,
+      spin: 60,
+      windLines: false,
+      glow: 0,
+      opacity: 95,
+      jitter: 50,
+      colors: ["#fff0f5", "#ffc2d1", "#ff8fab", "#ffb3c6"],
     },
   },
   {
@@ -188,19 +169,19 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     shapeIcon: "ember",
     patch: {
       flakeShapes: ["ember"],
-      colors: ["#fff3b0", "#ff9f1c", "#ff595e", "#ffbf69"],
       density: 95,
       size: 8,
-      speed: -75,
-      wind: 28,
-      gusts: 40,
-      swirl: 45,
+      speed: -95,
+      wind: 40,
+      gusts: 55,
+      swirl: 55,
       sway: 60,
-      spin: 20,
+      spin: 0,
       windLines: false,
-      glow: 85,
+      glow: 80,
       opacity: 95,
       jitter: 65,
+      colors: ["#fff3b0", "#ff9f1c", "#ff595e", "#ffbf69"],
     },
   },
   {
@@ -209,97 +190,151 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     shapeIcon: "dust",
     patch: {
       flakeShapes: ["dust"],
-      colors: ["#fff3c4", "#ffe8a3", "#ffffff"],
-      density: 85,
-      size: 7,
-      speed: -8,
-      wind: 10,
-      gusts: 10,
-      swirl: 25,
-      sway: 45,
-      spin: 15,
-      windLines: false,
-      glow: 60,
-      opacity: 70,
-      jitter: 65,
-    },
-  },
-  {
-    id: "bubbles",
-    label: "Bubbles",
-    shapeIcon: "bubble",
-    patch: {
-      flakeShapes: ["bubble"],
-      colors: ["#d0ebff", "#e5dbff", "#c5f6fa"],
-      density: 45,
-      size: 20,
-      speed: -55,
-      wind: 8,
-      gusts: 15,
-      swirl: 20,
+      density: 150,
+      size: 6,
+      speed: -12,
+      wind: 18,
+      gusts: 35,
+      swirl: 75,
       sway: 65,
       spin: 0,
       windLines: false,
-      glow: 15,
-      opacity: 85,
-      jitter: 60,
+      glow: 40,
+      opacity: 80,
+      jitter: 75,
+      colors: ["#fff5d6", "#ffe8b6", "#ffffff", "#e9d8b4"],
+    },
+  },
+  {
+    id: "leaves",
+    label: "Leaves",
+    shapeIcon: "leaf",
+    patch: {
+      flakeShapes: ["leaf"],
+      density: 65,
+      size: 18,
+      speed: 55,
+      wind: 90,
+      gusts: 60,
+      swirl: 55,
+      sway: 85,
+      spin: 70,
+      windLines: false,
+      glow: 0,
+      opacity: 95,
+      jitter: 50,
+      colors: ["#e85d04", "#f48c06", "#faa307", "#d00000", "#c97a2c"],
+    },
+  },
+  {
+    id: "sandstorm",
+    label: "Sandstorm",
+    shapeIcon: "sand",
+    patch: {
+      flakeShapes: ["sand", "dust"],
+      density: 1500,
+      size: 4,
+      speed: -18,
+      wind: 195,
+      gusts: 80,
+      swirl: 90,
+      sway: 35,
+      spin: 0,
+      windLines: true,
+      glow: 0,
+      opacity: 82,
+      jitter: 85,
+      colors: ["#e8c99e", "#d6aa72", "#bf8b52", "#cfa36e"],
     },
   },
 ];
 
-export function makeCirclePoints(count = 12, radius = 0.32): PathPoint[] {
-  const pts: PathPoint[] = [];
-  for (let i = 0; i < count; i++) {
-    const a = (i * Math.PI * 2) / count - Math.PI / 2;
-    pts.push([
-      Number((0.5 + Math.cos(a) * radius).toFixed(4)),
-      Number((0.5 + Math.sin(a) * radius).toFixed(4)),
-    ]);
-  }
-  return pts;
+function buildArcPoints(anglesDeg: readonly number[], rx: number, ry: number): PathPoint[] {
+  return anglesDeg.map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    return [
+      Math.round((0.5 + Math.cos(a) * rx) * 1000) / 1000,
+      Math.round((0.5 + Math.sin(a) * ry) * 1000) / 1000,
+    ];
+  });
 }
 
-export function createTrackPreset(preset: "line" | "frame" | "circle"): DecorTrack {
+export function createTrackPreset(
+  preset: "line" | "frame" | "circle",
+  size: StageSize = { w: 640, h: 480 },
+): DecorTrack[] {
   if (preset === "frame") {
-    const track = createTrack("edges", "Frame");
-    track.effects = [createEffect("garland")];
-    return track;
+    const sides: readonly [string, PathPoint[]][] = [
+      [
+        "Left",
+        [
+          [0, 0],
+          [0, 1],
+        ],
+      ],
+      [
+        "Bottom",
+        [
+          [0, 1],
+          [1, 1],
+        ],
+      ],
+      [
+        "Right",
+        [
+          [1, 0],
+          [1, 1],
+        ],
+      ],
+      [
+        "Top",
+        [
+          [0, 0],
+          [1, 0],
+        ],
+      ],
+    ];
+    return sides.map(([name, points]) => {
+      const track = createTrack("path", name);
+      track.points = points;
+      return track;
+    });
   }
+
   if (preset === "circle") {
-    const track = createTrack("path", "Circle");
-    track.points = makeCirclePoints();
-    track.closed = true;
-    track.smooth = true;
-    track.effects = [createEffect("garland")];
-    return track;
+    const bw = Math.max(1, size.w || 640);
+    const bh = Math.max(1, size.h || 480);
+    const rPx = Math.min(bw, bh) * 0.48;
+    const rx = rPx / bw;
+    const ry = rPx / bh;
+    const specs: readonly [string, readonly number[]][] = [
+      ["Bottom arc", [180, 135, 90, 45, 0]],
+      ["Top arc", [180, -135, -90, -45, 0]],
+    ];
+    return specs.map(([name, angles]) => {
+      const track = createTrack("path", name);
+      track.points = buildArcPoints(angles, rx, ry);
+      track.smooth = true;
+      track.closed = false;
+      return track;
+    });
   }
-  const track = createTrack("path", "Top Line");
+
+  const track = createTrack("path", "Line");
   track.points = [
-    [0.06, 0.14],
-    [0.94, 0.14],
+    [0, 0],
+    [1, 0],
   ];
-  track.effects = [createEffect("garland")];
-  return track;
+  return [track];
 }
 
 export function createEffectPreset(kind: "lights" | "tinsel" | "cap" | "icicles"): DecorEffect {
-  if (kind === "tinsel") {
-    const eff = createEffect("garland");
-    eff.kind = "tinsel";
-    eff.size = 24;
-    eff.colors = ["#2d6a4f", "#40916c", "#95d5b2"];
-    eff.sparkle = 45;
-    eff.fullness = 105;
-    return eff;
-  }
+  if (kind === "tinsel") return createEffect("tinsel");
   if (kind === "cap") return createEffect("cap");
   if (kind === "icicles") return createEffect("icicles");
-  return createEffect("garland");
+  return createRandomGarland("path");
 }
 
 export function makeDefaultEditorApp(): EditorAppState {
-  const base = createDefaultAppState();
-  base.size = { w: 1280, h: 720 };
-  base.widgets.decor.tracks = [createTrackPreset("line")];
-  return base;
+  return createDefaultAppState();
 }

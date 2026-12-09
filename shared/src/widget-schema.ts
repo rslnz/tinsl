@@ -5,7 +5,7 @@ export type FramePads = [number, number, number, number];
 export type WidgetKind = "decor" | "snow";
 export type TrackKind = "edges" | "path" | "bar";
 export type EffectType = "garland" | "cap" | "icicles" | "fringe" | "tinsel";
-export type GarlandKind = "bulbs" | "tinsel";
+export type GarlandKind = "bulbs" | "tinsel" | "fringe";
 export type ColorOrderMode = "seq" | "random";
 export type WireStyle = "single" | "double" | "braid" | "none" | "wave";
 export type WireShape = "straight" | "wave" | "zigzag";
@@ -71,11 +71,20 @@ export interface DecorEffect extends EffectParams {
   id: string;
   type: EffectType;
   sideOverrides?: Record<string, EffectParams>;
+  // Legacy per-effect track fields from pre-tracks decor/frame URLs
+  attach?: TrackKind;
+  edges?: number;
+  corners?: Point2D[];
+  points?: PathPoint[];
+  closed?: boolean;
+  smooth?: boolean;
+  angle?: number;
 }
 
 export interface DecorTrack {
   id: string;
   kind: TrackKind;
+  attach?: TrackKind;
   name?: string;
   visible?: boolean;
   edges?: number;
@@ -93,6 +102,16 @@ export interface DecorWidget {
   pad?: number;
   pads?: FramePads;
   tracks: DecorTrack[];
+  effects?: DecorEffect[];
+}
+
+export interface LineWidget {
+  id?: string;
+  type: "line";
+  pad?: number;
+  shape?: "path" | "bar";
+  points?: PathPoint[];
+  angle?: number;
   effects?: DecorEffect[];
 }
 
@@ -122,7 +141,7 @@ export interface AtmosphereWidget {
   seed?: number;
 }
 
-export type WidgetConfig = DecorWidget | AtmosphereWidget;
+export type WidgetConfig = DecorWidget | LineWidget | AtmosphereWidget;
 
 export interface StageSize {
   w: number;
@@ -202,10 +221,6 @@ export const GARLAND_STYLE_KEYS: readonly (keyof EffectParams)[] = [
   "assets",
   "poolOrder",
   "size",
-  "wireStyle",
-  "wireShape",
-  "wireColor",
-  "wireOpacity",
   "glow",
   "blinkMode",
   "blinkSmooth",
@@ -229,40 +244,84 @@ export function shortId(prefix: string): string {
   return `${prefix}-${raw.slice(0, 6)}`;
 }
 
-export function createEffect(type: "garland" | "cap" | "icicles", enabled = true): DecorEffect {
-  const defaultColors: Record<string, string> = {
-    garland: "#ffd28c",
-    cap: "#f1f8ff",
-    icicles: "#c8ecff",
-  };
-  const defaultSizes: Record<string, number> = {
-    garland: 18,
-    cap: 18,
-    icicles: 48,
-  };
-  const prefix = type === "cap" ? "c" : type === "icicles" ? "i" : "g";
+const EFFECT_DEFAULTS: Record<
+  "garland" | "tinsel" | "cap" | "icicles",
+  {
+    prefix: string;
+    color: string;
+    size: number;
+    sag: number;
+    itemCount: number;
+    jitter: number;
+    sparkle: number;
+  }
+> = {
+  garland: {
+    prefix: "g",
+    color: "#ffd28c",
+    size: 18,
+    sag: 18,
+    itemCount: 36,
+    jitter: 0,
+    sparkle: 40,
+  },
+  tinsel: {
+    prefix: "t",
+    color: "#afc7a8",
+    size: 22,
+    sag: 0,
+    itemCount: 36,
+    jitter: 20,
+    sparkle: 40,
+  },
+  cap: {
+    prefix: "c",
+    color: "#f1f8ff",
+    size: 18,
+    sag: 0,
+    itemCount: 36,
+    jitter: 40,
+    sparkle: 40,
+  },
+  icicles: {
+    prefix: "i",
+    color: "#c8ecff",
+    size: 48,
+    sag: 0,
+    itemCount: 28,
+    jitter: 55,
+    sparkle: 30,
+  },
+};
+
+export function createEffect(
+  type: "garland" | "tinsel" | "cap" | "icicles",
+  enabled = true,
+): DecorEffect {
+  const def = EFFECT_DEFAULTS[type];
+  const isTinsel = type === "tinsel";
 
   return {
-    id: shortId(prefix),
-    type,
-    kind: type === "garland" ? "bulbs" : undefined,
+    id: shortId(def.prefix),
+    type: isTinsel ? "garland" : type,
+    kind: isTinsel ? "tinsel" : type === "garland" ? "bulbs" : undefined,
     visible: enabled,
-    size: defaultSizes[type] ?? 18,
+    size: def.size,
     overhang: 35,
     fringePct: 0,
     fringeBulbs: 4,
     bulbShapes: ["classic"],
-    glow: 70,
+    glow: 60,
     spansCount: 2,
-    sag: type === "garland" ? 18 : 0,
-    itemCount: type === "icicles" ? 28 : 36,
-    jitter: type === "icicles" ? 55 : type === "cap" ? 40 : 0,
+    sag: def.sag,
+    itemCount: def.itemCount,
+    jitter: def.jitter,
     blinkMode: type === "garland" ? "wave" : "off",
     cycles: 22,
     depth: 56,
     fullness: 100,
-    sparkle: type === "icicles" ? 30 : 35,
-    colors: [defaultColors[type] ?? "#ffd28c"],
+    sparkle: def.sparkle,
+    colors: [def.color],
     colorMode: "seq",
     assets: [],
     seed: 0,
@@ -350,5 +409,10 @@ export function isWidgetConfig(value: unknown): value is WidgetConfig {
     return false;
   }
 
-  return value.type === "decor" || value.type === "frame" || value.type === "snow";
+  return (
+    value.type === "decor" ||
+    value.type === "frame" ||
+    value.type === "line" ||
+    value.type === "snow"
+  );
 }

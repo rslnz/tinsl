@@ -3,6 +3,8 @@ import {
   type DecorEffect,
   type DecorTrack,
   type DecorWidget,
+  type EffectParams,
+  type LineWidget,
   type PathPoint,
   type Point2D,
   smoothPolyline,
@@ -83,7 +85,17 @@ function drawEffectRun(
       drawTinsel(rc, eff, pts, seed);
       return 0;
     }
-    return drawGarland(rc, eff, pts, false, seed, itemOffset, forcedSlots, refH, pickStates);
+    return drawGarland(
+      rc,
+      eff,
+      pts,
+      eff.kind === "fringe",
+      seed,
+      itemOffset,
+      forcedSlots,
+      refH,
+      pickStates,
+    );
   }
   if (eff.type === "fringe") {
     return drawGarland(rc, eff, pts, true, seed, itemOffset, forcedSlots, refH, pickStates);
@@ -188,7 +200,7 @@ function buildTrackRuns(
   ih: number,
   defaultCorners: readonly Point2D[],
 ): SmoothCurve[] {
-  const kind = track.kind || "edges";
+  const kind = track.kind || track.attach || "edges";
   if (kind === "path" && track.points && track.points.length >= 2) {
     return buildPathRuns(track, pl, pt, iw, ih);
   }
@@ -289,6 +301,21 @@ function drawEdgesTrack(
   }
 }
 
+function legacyEffectToTrack(eff: DecorEffect): DecorTrack {
+  const kind = eff.attach || (eff.points?.length ? "path" : "edges");
+  return {
+    id: eff.id || "legacy",
+    kind,
+    edges: eff.edges,
+    corners: eff.corners,
+    points: eff.points,
+    closed: eff.closed,
+    smooth: eff.smooth,
+    angle: eff.angle,
+    effects: [],
+  };
+}
+
 function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
   const defaultPad = widget.type === "frame" ? 32 : 0;
   const [pt, pr, pb, pl] = resolvePads(widget, defaultPad, rc.width, rc.height);
@@ -301,10 +328,29 @@ function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
     [pl, pt + ih],
   ];
 
-  if (Array.isArray(widget.tracks) && widget.tracks.length) {
+  if (widget.type === "frame") {
+    drawModifiers(
+      rc,
+      widget.effects,
+      (eff) => {
+        const edges = Number.isInteger(eff.edges) ? (eff.edges as number) : 15;
+        const out: SmoothCurve[] = [];
+        for (let i = 0; i < 4; i++) {
+          const a = corners[i];
+          const b = corners[(i + 1) % 4];
+          if (edges & (1 << i) && a && b) out.push([a, b]);
+        }
+        return out;
+      },
+      ih,
+    );
+    return;
+  }
+
+  if (Array.isArray(widget.tracks)) {
     for (const track of widget.tracks) {
       if (track.visible === false) continue;
-      if ((track.kind || "edges") === "edges") {
+      if ((track.kind || track.attach || "edges") === "edges") {
         drawEdgesTrack(rc, track, pl, pt, iw, ih, corners);
       } else {
         drawModifiers(
@@ -316,16 +362,44 @@ function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
       }
     }
   } else if (Array.isArray(widget.effects)) {
-    const fallbackTrack: DecorTrack = { id: "legacy", kind: "edges", edges: 15, effects: [] };
     drawModifiers(
       rc,
       widget.effects,
-      (eff) => buildTrackRuns(fallbackTrack, eff.type, pl, pt, iw, ih, corners),
+      (eff) => buildTrackRuns(legacyEffectToTrack(eff), eff.type, pl, pt, iw, ih, corners),
       ih,
     );
   }
 
   drawTinselReflections(rc);
+}
+
+function drawLineWidget(rc: RenderContext, widget: LineWidget): void {
+  const pad = Math.min(num(widget.pad, 24, 0, 400), Math.floor(Math.min(rc.width, rc.height) / 3));
+  let pts: SmoothCurve;
+  let refH = Math.max(10, rc.height - pad * 2);
+
+  if (widget.shape === "path" && widget.points && widget.points.length >= 2) {
+    pts = widget.points.map(([nx, ny]) => [nx * rc.width, ny * rc.height]);
+  } else {
+    const angle = (num(widget.angle, 0, -60, 60) * Math.PI) / 180;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const maxHalfX = Math.max(10, (rc.width - pad * 2) / 2) / Math.max(0.1, Math.abs(cosA));
+    const maxHalfY =
+      Math.abs(sinA) > 0.001 ? Math.max(10, (rc.height - pad * 2) / 2) / Math.abs(sinA) : Infinity;
+    const half = Math.min(maxHalfX, maxHalfY);
+    const dx = cosA * half;
+    const dy = sinA * half;
+    const cx = rc.width / 2;
+    const cy = Math.min(rc.height / 2, pad + 12 + Math.abs(dy));
+    refH = Math.max(10, rc.height - cy - 12);
+    pts = [
+      [cx - dx, cy - dy],
+      [cx + dx, cy + dy],
+    ];
+  }
+
+  drawModifiers(rc, widget.effects, () => [pts], refH);
 }
 
 export function drawWidget(
@@ -350,6 +424,8 @@ export function drawWidget(
 
   if (widget.type === "snow") {
     drawAtmosphere(rc, widget);
+  } else if (widget.type === "line") {
+    drawLineWidget(rc, widget);
   } else {
     drawDecorWidget(rc, widget);
   }
@@ -365,32 +441,35 @@ function hasAnimatedAsset(
 }
 
 function hasAnimatedOverride(
-  sideOverrides:
-    | Record<string, { visible?: boolean; blinkMode?: string; assets?: string[]; asset?: string }>
-    | undefined,
+  eff: DecorEffect,
+  sideOverrides: Record<string, EffectParams> | undefined,
   images: ImageMap,
 ): boolean {
   if (!sideOverrides) return false;
-  return Object.values(sideOverrides).some(
-    (ov) =>
-      ov.visible !== false &&
-      ((ov.blinkMode && ov.blinkMode !== "off") || hasAnimatedAsset(ov.assets, ov.asset, images)),
-  );
+  return Object.values(sideOverrides).some((ov) => {
+    if (ov.visible === false) return false;
+    const kind = ov.kind ?? eff.kind;
+    const isTinsel = eff.type === "tinsel" || kind === "tinsel";
+    if (isTinsel && (ov.sparkle ?? eff.sparkle ?? 40) > 0) return true;
+    if (eff.type === "icicles" && (ov.sparkle ?? eff.sparkle ?? 30) > 0) return true;
+    if (ov.blinkMode && ov.blinkMode !== "off") return true;
+    return hasAnimatedAsset(ov.assets, ov.asset, images);
+  });
 }
 
 function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
   if (eff.visible === false) return false;
   const isTinsel = eff.type === "tinsel" || eff.kind === "tinsel";
-  if (isTinsel && (eff.sparkle ?? 35) > 0) return true;
+  if (isTinsel && (eff.sparkle ?? 40) > 0) return true;
   if (eff.type === "icicles" && (eff.sparkle ?? 30) > 0) return true;
   if (eff.blinkMode && eff.blinkMode !== "off") return true;
   if (hasAnimatedAsset(eff.assets, eff.asset, images)) return true;
-  return hasAnimatedOverride(eff.sideOverrides, images);
+  return hasAnimatedOverride(eff, eff.sideOverrides, images);
 }
 
 export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): boolean {
   if (widget.type === "snow") return true;
-  if (Array.isArray(widget.tracks) && widget.tracks.length) {
+  if (widget.type !== "line" && Array.isArray(widget.tracks)) {
     return widget.tracks.some(
       (t) => t.visible !== false && (t.effects ?? []).some((e) => isEffectAnimated(e, images)),
     );

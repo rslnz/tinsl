@@ -237,11 +237,11 @@ function handleTrackActions(
   action: EditorAction,
 ): EditorStoreState | null {
   if (action.type === "addTrack") {
-    const track = createTrackPreset(action.preset);
-    const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, track]);
+    const created = createTrackPreset(action.preset, state.app.size);
+    const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...created]);
     return withApp(state, nextApp, true, {
-      selectedTrackIds: [track.id],
-      selectedEffectIds: track.effects[0] ? [track.effects[0].id] : [],
+      selectedTrackIds: created.map((t) => t.id),
+      selectedEffectIds: [],
       selectedSide: null,
     });
   }

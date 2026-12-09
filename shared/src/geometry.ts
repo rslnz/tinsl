@@ -478,6 +478,47 @@ function evalEdgesEffectPads(
   }
 }
 
+function barTrackPoints(angleDeg: number, bw: number, bh: number): Point2D[] {
+  const ang = (angleDeg * Math.PI) / 180;
+  const cosA = Math.cos(ang);
+  const sinA = Math.sin(ang);
+  const half = Math.min(
+    Math.max(10, bw / 2) / Math.max(0.1, Math.abs(cosA)),
+    Math.abs(sinA) > 0.001 ? Math.max(10, bh / 2) / Math.abs(sinA) : Infinity,
+  );
+  const dx = cosA * half;
+  const dy = sinA * half;
+  const cx = bw / 2;
+  const cy = Math.min(bh / 2, 12 + Math.abs(dy));
+  return [
+    [cx - dx, cy - dy],
+    [cx + dx, cy + dy],
+  ];
+}
+
+function evalTrackEffectPads(
+  pads: FramePads,
+  track: DecorTrack,
+  eff: DecorEffect,
+  bw: number,
+  bh: number,
+  defaultCorners: readonly Point2D[],
+): void {
+  if (track.kind === "edges") {
+    evalEdgesEffectPads(pads, track, eff, bw, bh, defaultCorners);
+    return;
+  }
+  if (track.kind === "bar") {
+    expandPadsForRun(pads, eff, barTrackPoints(track.angle ?? 0, bw, bh), bw, bh);
+    return;
+  }
+  if (track.kind === "path" && (track.points?.length ?? 0) >= 2) {
+    const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
+    if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
+    expandPadsForRun(pads, eff, pts, bw, bh);
+  }
+}
+
 function evalTrackPads(
   pads: FramePads,
   track: DecorTrack,
@@ -487,14 +528,7 @@ function evalTrackPads(
 ): void {
   for (const eff of track.effects ?? []) {
     if (eff.visible === false) continue;
-
-    if (track.kind === "edges") {
-      evalEdgesEffectPads(pads, track, eff, bw, bh, defaultCorners);
-    } else if (track.kind === "path" && (track.points?.length ?? 0) >= 2) {
-      const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
-      if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
-      expandPadsForRun(pads, eff, pts, bw, bh);
-    }
+    evalTrackEffectPads(pads, track, eff, bw, bh, defaultCorners);
   }
 }
 

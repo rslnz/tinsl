@@ -224,14 +224,53 @@ export type EditorAction =
   | { type: "undo" }
   | { type: "redo" };
 
+interface HistorySelection {
+  selectedTrackIds: string[];
+  selectedGroupId: string | null;
+  selectedEffectIds: string[];
+  selectedSide: number | null;
+}
+
+interface HistoryEntry {
+  app: EditorAppState;
+  selection: HistorySelection;
+}
+
+function snapshotState(state: Pick<EditorStoreState, "app" | keyof HistorySelection>): string {
+  const entry: HistoryEntry = {
+    app: state.app,
+    selection: {
+      selectedTrackIds: state.selectedTrackIds,
+      selectedGroupId: state.selectedGroupId,
+      selectedEffectIds: state.selectedEffectIds,
+      selectedSide: state.selectedSide,
+    },
+  };
+  return JSON.stringify(entry);
+}
+
+function withSelection(state: EditorStoreState, next: Partial<HistorySelection>): EditorStoreState {
+  const candidate = { ...state, ...next };
+  const prevSnap = snapshotState(state);
+  const nextSnap = snapshotState(candidate);
+  if (prevSnap === nextSnap) return state;
+  return {
+    ...candidate,
+    undoStack: [...state.undoStack, prevSnap].slice(-MAX_HISTORY),
+    redoStack: [],
+    pendingUndoSnap: null,
+  };
+}
+
 function withApp(
   state: EditorStoreState,
   nextApp: EditorAppState,
   record = true,
   extra?: Partial<EditorStoreState>,
 ): EditorStoreState {
-  const prevSnap = JSON.stringify(state.app);
-  const nextSnap = JSON.stringify(nextApp);
+  const prevSnap = snapshotState(state);
+  const candidate = { ...state, ...extra, app: nextApp };
+  const nextSnap = snapshotState(candidate);
   let undoStack = state.undoStack;
   let redoStack = state.redoStack;
   let pendingUndoSnap = state.pendingUndoSnap;
@@ -249,7 +288,7 @@ function withApp(
   }
 
   persistAppState(nextApp);
-  return { ...state, ...extra, app: nextApp, undoStack, redoStack, pendingUndoSnap };
+  return { ...candidate, undoStack, redoStack, pendingUndoSnap };
 }
 
 function updateDecor(
@@ -439,26 +478,24 @@ function handleGroupActions(
     case "selectGroup": {
       const hasMembers = state.app.widgets.decor.tracks.some((t) => t.groupId === action.groupId);
       if (!hasMembers) return state;
-      return {
-        ...state,
+      return withSelection(state, {
         selectedGroupId: action.groupId,
         selectedTrackIds: [],
         selectedEffectIds: [],
         selectedSide: null,
-      };
+      });
     }
     case "selectGroupLines": {
       const memberIds = state.app.widgets.decor.tracks
         .filter((t) => t.groupId === action.groupId)
         .map((t) => t.id);
       if (memberIds.length === 0) return state;
-      return {
-        ...state,
+      return withSelection(state, {
         selectedGroupId: null,
         selectedTrackIds: memberIds,
         selectedEffectIds: [],
         selectedSide: null,
-      };
+      });
     }
     case "addPresetToGroup":
       return addPresetToGroupState(state, action.groupId, action.preset);
@@ -870,25 +907,27 @@ function handleHistoryActions(
   if (action.type === "undo" && state.undoStack.length > 0) {
     const prev = state.undoStack[state.undoStack.length - 1];
     if (!prev) return state;
-    const nextApp = JSON.parse(prev) as EditorAppState;
-    persistAppState(nextApp);
+    const entry = JSON.parse(prev) as HistoryEntry;
+    persistAppState(entry.app);
     return {
       ...state,
-      app: nextApp,
+      app: entry.app,
+      ...entry.selection,
       undoStack: state.undoStack.slice(0, -1),
-      redoStack: [...state.redoStack, JSON.stringify(state.app)].slice(-MAX_HISTORY),
+      redoStack: [...state.redoStack, snapshotState(state)].slice(-MAX_HISTORY),
       pendingUndoSnap: null,
     };
   }
   if (action.type === "redo" && state.redoStack.length > 0) {
     const next = state.redoStack[state.redoStack.length - 1];
     if (!next) return state;
-    const nextApp = JSON.parse(next) as EditorAppState;
-    persistAppState(nextApp);
+    const entry = JSON.parse(next) as HistoryEntry;
+    persistAppState(entry.app);
     return {
       ...state,
-      app: nextApp,
-      undoStack: [...state.undoStack, JSON.stringify(state.app)].slice(-MAX_HISTORY),
+      app: entry.app,
+      ...entry.selection,
+      undoStack: [...state.undoStack, snapshotState(state)].slice(-MAX_HISTORY),
       redoStack: state.redoStack.slice(0, -1),
       pendingUndoSnap: null,
     };
@@ -913,10 +952,9 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
   if (action.type === "setAllowOverflow") {
     return withApp(state, { ...state.app, allowOverflow: action.allowOverflow }, true);
   }
-  if (action.type === "setSide") return { ...state, selectedSide: action.side };
+  if (action.type === "setSide") return withSelection(state, { selectedSide: action.side });
   if (action.type === "selectTrack") {
-    return {
-      ...state,
+    return withSelection(state, {
       selectedGroupId: null,
       selectedTrackIds: toggleSelectionId(
         state.selectedTrackIds,
@@ -925,28 +963,26 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       ),
       selectedEffectIds: [],
       selectedSide: null,
-    };
+    });
   }
   if (action.type === "selectTracks") {
     const nextIds = action.additive
       ? Array.from(new Set([...state.selectedTrackIds, ...action.trackIds]))
       : [...action.trackIds];
-    return {
-      ...state,
+    return withSelection(state, {
       selectedGroupId: null,
       selectedTrackIds: nextIds,
       selectedEffectIds: [],
       selectedSide: null,
-    };
+    });
   }
   if (action.type === "clearSelection") {
-    return {
-      ...state,
+    return withSelection(state, {
       selectedGroupId: null,
       selectedTrackIds: [],
       selectedEffectIds: [],
       selectedSide: null,
-    };
+    });
   }
   if (action.type === "selectEffect") {
     const sel = selectEffectsWithTypeGuard(
@@ -956,13 +992,12 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       action.effectId,
       Boolean(action.multi),
     );
-    return {
-      ...state,
+    return withSelection(state, {
       selectedGroupId: null,
       selectedTrackIds: sel.selectedTrackIds,
       selectedEffectIds: sel.selectedEffectIds,
       selectedSide: null,
-    };
+    });
   }
   if (action.type === "updateAtmosphere") {
     const nextApp: EditorAppState = {

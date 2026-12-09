@@ -296,8 +296,14 @@ export function DashboardPage() {
         }
         dispatch({ type: "clearSelection" });
       },
-      undo: () => dispatch({ type: "undo" }),
-      redo: () => dispatch({ type: "redo" }),
+      undo: () => {
+        setSelectedVertex(null);
+        dispatch({ type: "undo" });
+      },
+      redo: () => {
+        setSelectedVertex(null);
+        dispatch({ type: "redo" });
+      },
       group: () => dispatch({ type: "groupSelected" }),
       ungroup: () => dispatch({ type: "ungroupSelected" }),
       pause: () => setPaused((prev) => !prev),
@@ -329,8 +335,14 @@ export function DashboardPage() {
         canUndo={state.undoStack.length > 0}
         canRedo={state.redoStack.length > 0}
         onSelectTab={(tab) => dispatch({ type: "setTab", tab })}
-        onUndo={() => dispatch({ type: "undo" })}
-        onRedo={() => dispatch({ type: "redo" })}
+        onUndo={() => {
+          setSelectedVertex(null);
+          dispatch({ type: "undo" });
+        }}
+        onRedo={() => {
+          setSelectedVertex(null);
+          dispatch({ type: "redo" });
+        }}
         onOpenKeys={() => setKeysOpen(true)}
       />
 

@@ -269,7 +269,7 @@ const EFFECT_DEFAULTS: Record<
     prefix: "g",
     color: "#ffd28c",
     size: 18,
-    sag: 18,
+    sag: 0,
     itemCount: 36,
     jitter: 0,
     sparkle: 40,
@@ -347,14 +347,10 @@ export function createRandomGarland(trackKind: TrackKind = "path"): DecorEffect 
   eff.size = 16 + Math.floor(Math.random() * 5);
   eff.itemCount =
     trackKind === "edges" ? 32 + Math.floor(Math.random() * 9) : 18 + Math.floor(Math.random() * 7);
-  eff.sag = 12 + Math.floor(Math.random() * 9);
+  eff.sag = 0;
   eff.spansCount = trackKind === "edges" ? 2 : 1;
   eff.blinkMode = pick(["wave", "alternate", "random"] as const);
   eff.seed = 1 + Math.floor(Math.random() * 99);
-
-  if (trackKind === "edges") {
-    eff.sideOverrides = { "2": { sag: 0 } };
-  }
 
   return eff;
 }

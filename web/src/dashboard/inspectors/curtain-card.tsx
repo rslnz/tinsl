@@ -33,7 +33,7 @@ export function CurtainCard({ effect, side, onUpdate, onResetSideKey }: GarlandS
   const sag = readEffectValue(effect, side, "sag");
   const pctVal = fringePct.value ?? 0;
   const bulbsVal = fringeBulbs.value ?? 4;
-  const sagVal = sag.value ?? 18;
+  const sagVal = sag.value ?? 0;
 
   return (
     <AccordionCard

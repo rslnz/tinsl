@@ -43,6 +43,7 @@ const MAX_HISTORY = 40;
 export interface EditorStoreState {
   app: EditorAppState;
   selectedTrackIds: string[];
+  selectedGroupId: string | null;
   selectedEffectIds: string[];
   selectedSide: number | null;
   clipboards: Partial<Record<EffectType, EffectParams>>;
@@ -96,6 +97,40 @@ function isValidAppState(val: unknown): val is EditorAppState {
   );
 }
 
+function resolveInitialSelection(app: EditorAppState) {
+  const tracks = app.widgets.decor.tracks;
+  const groups = app.widgets.decor.groups ?? [];
+  const persisted = loadUiSelection(
+    tracks,
+    groups.map((g) => g.id),
+  );
+  if (persisted?.selectedGroupId) {
+    return {
+      selectedGroupId: persisted.selectedGroupId,
+      selectedTrackIds: [] as string[],
+      selectedEffectIds: [] as string[],
+      selectedSide: persisted.selectedSide,
+    };
+  }
+  const firstTrack = tracks[tracks.length - 1];
+  const firstEffect = firstTrack?.effects[firstTrack.effects.length - 1];
+  return {
+    selectedGroupId: null,
+    selectedTrackIds:
+      persisted && persisted.selectedTrackIds.length > 0
+        ? persisted.selectedTrackIds
+        : firstTrack
+          ? [firstTrack.id]
+          : [],
+    selectedEffectIds: persisted
+      ? persisted.selectedEffectIds
+      : firstEffect
+        ? [firstEffect.id]
+        : [],
+    selectedSide: persisted?.selectedSide ?? null,
+  };
+}
+
 export function loadInitialStoreState(): EditorStoreState {
   let app = makeDefaultEditorApp();
   try {
@@ -108,23 +143,9 @@ export function loadInitialStoreState(): EditorStoreState {
     // Fall back to clean default state
   }
 
-  const persistedUi = loadUiSelection(app.widgets.decor.tracks);
-  const firstTrack = app.widgets.decor.tracks[app.widgets.decor.tracks.length - 1];
-  const firstEffect = firstTrack?.effects[firstTrack.effects.length - 1];
   return {
     app,
-    selectedTrackIds:
-      persistedUi && persistedUi.selectedTrackIds.length > 0
-        ? persistedUi.selectedTrackIds
-        : firstTrack
-          ? [firstTrack.id]
-          : [],
-    selectedEffectIds: persistedUi
-      ? persistedUi.selectedEffectIds
-      : firstEffect
-        ? [firstEffect.id]
-        : [],
-    selectedSide: persistedUi?.selectedSide ?? null,
+    ...resolveInitialSelection(app),
     clipboards: {},
     undoStack: [],
     redoStack: [],
@@ -145,10 +166,12 @@ export type EditorAction =
   | { type: "setSize"; size: StageSize; record?: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
   | { type: "selectGroup"; groupId: string }
+  | { type: "selectGroupLines"; groupId: string }
   | { type: "selectEffect"; trackId: string; effectId: string; multi?: boolean }
   | { type: "clearSelection" }
   | { type: "setSide"; side: number | null }
   | { type: "addTrack"; preset: "line" | "frame" | "circle" }
+  | { type: "addPresetToGroup"; groupId: string; preset: "line" | "frame" | "circle" }
   | { type: "groupSelected" }
   | { type: "ungroup"; groupId: string }
   | { type: "ungroupSelected" }
@@ -165,6 +188,7 @@ export type EditorAction =
       record?: boolean;
     }
   | { type: "deleteTrack"; trackId: string }
+  | { type: "deleteSelected" }
   | { type: "duplicateTrack"; trackId: string }
   | { type: "reorderTracks"; fromId: string; toId: string; position?: DropPosition }
   | { type: "moveTrack"; trackId: string; direction: "up" | "down" }
@@ -335,6 +359,18 @@ function reorderTrackState(
 }
 
 function ungroupSelectedState(state: EditorStoreState): EditorStoreState {
+  if (state.selectedGroupId) {
+    const gid = state.selectedGroupId;
+    const memberIds = state.app.widgets.decor.tracks
+      .filter((t) => t.groupId === gid)
+      .map((t) => t.id);
+    return withApp(
+      state,
+      updateDecor(state.app, (d) => ungroupById(d, gid)),
+      true,
+      { selectedGroupId: null, selectedTrackIds: memberIds },
+    );
+  }
   const groupIds = new Set(
     state.app.widgets.decor.tracks
       .filter((t) => state.selectedTrackIds.includes(t.id) && t.groupId)
@@ -352,18 +388,78 @@ function ungroupSelectedState(state: EditorStoreState): EditorStoreState {
   );
 }
 
+function addPresetToGroupState(
+  state: EditorStoreState,
+  groupId: string,
+  preset: "line" | "frame" | "circle",
+): EditorStoreState {
+  const created = createTrackPreset(preset, state.app.size, state.app.widgets.decor.tracks);
+  if (created.tracks.length === 0) return state;
+  const createdIds = created.tracks.map((t) => t.id);
+  const withGroup = addTracksToGroup(
+    { ...state.app.widgets.decor, tracks: [...state.app.widgets.decor.tracks, ...created.tracks] },
+    createdIds,
+    groupId,
+  );
+  const selectSingle = createdIds.length === 1;
+  return withApp(
+    state,
+    updateDecor(state.app, () => withGroup),
+    true,
+    {
+      selectedGroupId: selectSingle ? null : groupId,
+      selectedTrackIds: selectSingle ? createdIds : [],
+      selectedEffectIds: [],
+      selectedSide: null,
+    },
+  );
+}
+
+function ungroupByIdState(state: EditorStoreState, groupId: string): EditorStoreState {
+  const memberIds = state.app.widgets.decor.tracks
+    .filter((t) => t.groupId === groupId)
+    .map((t) => t.id);
+  return withApp(
+    state,
+    updateDecor(state.app, (d) => ungroupById(d, groupId)),
+    true,
+    state.selectedGroupId === groupId
+      ? { selectedGroupId: null, selectedTrackIds: memberIds }
+      : undefined,
+  );
+}
+
 function handleGroupActions(
   state: EditorStoreState,
   action: EditorAction,
 ): EditorStoreState | null {
   switch (action.type) {
     case "selectGroup": {
+      const hasMembers = state.app.widgets.decor.tracks.some((t) => t.groupId === action.groupId);
+      if (!hasMembers) return state;
+      return {
+        ...state,
+        selectedGroupId: action.groupId,
+        selectedTrackIds: [],
+        selectedEffectIds: [],
+        selectedSide: null,
+      };
+    }
+    case "selectGroupLines": {
       const memberIds = state.app.widgets.decor.tracks
         .filter((t) => t.groupId === action.groupId)
         .map((t) => t.id);
       if (memberIds.length === 0) return state;
-      return { ...state, selectedTrackIds: memberIds, selectedEffectIds: [], selectedSide: null };
+      return {
+        ...state,
+        selectedGroupId: null,
+        selectedTrackIds: memberIds,
+        selectedEffectIds: [],
+        selectedSide: null,
+      };
     }
+    case "addPresetToGroup":
+      return addPresetToGroupState(state, action.groupId, action.preset);
     case "groupSelected": {
       const res = createGroupFromTracks(state.app.widgets.decor, state.selectedTrackIds);
       if (!res) return state;
@@ -372,17 +468,15 @@ function handleGroupActions(
         updateDecor(state.app, () => res.decor),
         true,
         {
+          selectedGroupId: res.groupId,
+          selectedTrackIds: [],
           selectedEffectIds: [],
           selectedSide: null,
         },
       );
     }
     case "ungroup":
-      return withApp(
-        state,
-        updateDecor(state.app, (d) => ungroupById(d, action.groupId)),
-        true,
-      );
+      return ungroupByIdState(state, action.groupId);
     case "ungroupSelected":
       return ungroupSelectedState(state);
     case "addTrackToGroup":
@@ -411,6 +505,7 @@ function handleGroupActions(
         updateDecor(state.app, () => nextDecor),
         true,
         {
+          selectedGroupId: null,
           selectedTrackIds: fallback ? [fallback.id] : [],
           selectedEffectIds: fallback?.effects[0] ? [fallback.effects[0].id] : [],
           selectedSide: null,
@@ -425,7 +520,8 @@ function handleGroupActions(
         updateDecor(state.app, () => res.decor),
         true,
         {
-          selectedTrackIds: res.newTrackIds,
+          selectedGroupId: res.groupId,
+          selectedTrackIds: [],
           selectedEffectIds: [],
           selectedSide: null,
         },
@@ -442,27 +538,73 @@ function handleGroupActions(
   }
 }
 
+function deleteSelectedState(state: EditorStoreState): EditorStoreState {
+  if (state.selectedGroupId) {
+    const nextDecor = deleteGroup(state.app.widgets.decor, state.selectedGroupId);
+    const fallback = nextDecor.tracks[nextDecor.tracks.length - 1];
+    return withApp(
+      state,
+      updateDecor(state.app, () => nextDecor),
+      true,
+      {
+        selectedGroupId: null,
+        selectedTrackIds: fallback ? [fallback.id] : [],
+        selectedEffectIds: [],
+        selectedSide: null,
+      },
+    );
+  }
+  if (state.selectedEffectIds.length > 0) {
+    const effSet = new Set(state.selectedEffectIds);
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) => ({ ...t, effects: t.effects.filter((e) => !effSet.has(e.id)) })),
+    );
+    return withApp(state, nextApp, true, { selectedEffectIds: [], selectedSide: null });
+  }
+  if (state.selectedTrackIds.length > 0) {
+    const trackSet = new Set(state.selectedTrackIds);
+    const nextDecor = pruneEmptyGroups({
+      ...state.app.widgets.decor,
+      tracks: state.app.widgets.decor.tracks.filter((t) => !trackSet.has(t.id)),
+    });
+    const fallback = nextDecor.tracks[nextDecor.tracks.length - 1];
+    return withApp(
+      state,
+      updateDecor(state.app, () => nextDecor),
+      true,
+      {
+        selectedTrackIds: fallback ? [fallback.id] : [],
+        selectedEffectIds: [],
+        selectedSide: null,
+      },
+    );
+  }
+  return state;
+}
+
+function addTrackPresetState(
+  state: EditorStoreState,
+  preset: "line" | "frame" | "circle",
+): EditorStoreState {
+  const created = createTrackPreset(preset, state.app.size, state.app.widgets.decor.tracks);
+  const nextApp = updateDecor(state.app, (decor) => ({
+    ...decor,
+    groups: created.group ? [...(decor.groups ?? []), created.group] : decor.groups,
+    tracks: [...decor.tracks, ...created.tracks],
+  }));
+  return withApp(state, nextApp, true, {
+    selectedGroupId: created.group ? created.group.id : null,
+    selectedTrackIds: created.group ? [] : created.tracks.map((t) => t.id),
+    selectedEffectIds: [],
+    selectedSide: null,
+  });
+}
+
 function handleTrackActions(
   state: EditorStoreState,
   action: EditorAction,
 ): EditorStoreState | null {
-  if (action.type === "addTrack") {
-    const created = createTrackPreset(
-      action.preset,
-      state.app.size,
-      state.app.widgets.decor.tracks,
-    );
-    const nextApp = updateDecor(state.app, (decor) => ({
-      ...decor,
-      groups: created.group ? [...(decor.groups ?? []), created.group] : decor.groups,
-      tracks: [...decor.tracks, ...created.tracks],
-    }));
-    return withApp(state, nextApp, true, {
-      selectedTrackIds: created.tracks.map((t) => t.id),
-      selectedEffectIds: [],
-      selectedSide: null,
-    });
-  }
+  if (action.type === "addTrack") return addTrackPresetState(state, action.preset);
   if (action.type === "updateTrack") {
     const nextApp = updateDecorTracks(state.app, (tracks) =>
       tracks.map((t) => (t.id === action.trackId ? { ...t, ...action.patch } : t)),
@@ -496,6 +638,7 @@ function handleTrackActions(
       },
     );
   }
+  if (action.type === "deleteSelected") return deleteSelectedState(state);
   if (action.type === "duplicateTrack") return duplicateTrackState(state, action.trackId);
   if (action.type === "reorderTracks") {
     return reorderTrackState(state, action.fromId, action.toId, action.position);
@@ -768,6 +911,7 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
   if (action.type === "selectTrack") {
     return {
       ...state,
+      selectedGroupId: null,
       selectedTrackIds: toggleSelectionId(
         state.selectedTrackIds,
         action.trackId,
@@ -778,7 +922,13 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
     };
   }
   if (action.type === "clearSelection") {
-    return { ...state, selectedTrackIds: [], selectedEffectIds: [], selectedSide: null };
+    return {
+      ...state,
+      selectedGroupId: null,
+      selectedTrackIds: [],
+      selectedEffectIds: [],
+      selectedSide: null,
+    };
   }
   if (action.type === "selectEffect") {
     const sel = selectEffectsWithTypeGuard(
@@ -790,6 +940,7 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
     );
     return {
       ...state,
+      selectedGroupId: null,
       selectedTrackIds: sel.selectedTrackIds,
       selectedEffectIds: sel.selectedEffectIds,
       selectedSide: null,
@@ -819,11 +970,13 @@ export function editorReducer(state: EditorStoreState, action: EditorAction): Ed
     state;
   if (
     next.selectedTrackIds !== state.selectedTrackIds ||
+    next.selectedGroupId !== state.selectedGroupId ||
     next.selectedEffectIds !== state.selectedEffectIds ||
     next.selectedSide !== state.selectedSide
   ) {
     saveUiSelection({
       selectedTrackIds: next.selectedTrackIds,
+      selectedGroupId: next.selectedGroupId,
       selectedEffectIds: next.selectedEffectIds,
       selectedSide: next.selectedSide,
     });

@@ -116,19 +116,23 @@ export function DashboardPage() {
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
   const hasLocalAssets = useMemo(() => localAssetIds(activeWidget).length > 0, [activeWidget]);
 
+  const selectedGroup = useMemo(() => {
+    if (!state.selectedGroupId) return null;
+    return (app.widgets.decor.groups ?? []).find((g) => g.id === state.selectedGroupId) ?? null;
+  }, [app.widgets.decor.groups, state.selectedGroupId]);
+  const selectedGroupTracks = useMemo(() => {
+    if (!selectedGroup) return [];
+    return app.widgets.decor.tracks.filter((t) => t.groupId === selectedGroup.id);
+  }, [app.widgets.decor.tracks, selectedGroup]);
   const selectedTracks = app.widgets.decor.tracks.filter((t) =>
     state.selectedTrackIds.includes(t.id),
   );
+  const stageSelectedTrackIds = useMemo(
+    () => (selectedGroup ? selectedGroupTracks.map((t) => t.id) : state.selectedTrackIds),
+    [selectedGroup, selectedGroupTracks, state.selectedTrackIds],
+  );
   const selectedTrack = selectedTracks[0];
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
-  const selectedGroup = useMemo(() => {
-    const firstGid = selectedTracks[0]?.groupId;
-    if (!firstGid || selectedTracks.length < 2) return null;
-    if (!selectedTracks.every((t) => t.groupId === firstGid)) return null;
-    const totalInGroup = app.widgets.decor.tracks.filter((t) => t.groupId === firstGid).length;
-    if (totalInGroup !== selectedTracks.length) return null;
-    return (app.widgets.decor.groups ?? []).find((g) => g.id === firstGid) ?? null;
-  }, [app.widgets.decor.groups, app.widgets.decor.tracks, selectedTracks]);
 
   const appendAssets = useCallback(
     async (files: FileList, target: "effect" | "snow") => {
@@ -189,12 +193,21 @@ export function DashboardPage() {
   }, [obsUrl]);
 
   const deleteSelected = useCallback(() => {
-    if (app.activeTab !== "decor" || !selectedVertex) return;
-    const track = app.widgets.decor.tracks.find((t) => t.id === selectedVertex.trackId);
-    if (!track?.points || track.points.length <= 2) return;
-    const nextPts = track.points.filter((_, i) => i !== selectedVertex.index);
-    dispatch({ type: "updateTrack", trackId: track.id, patch: { points: nextPts }, record: true });
-    setSelectedVertex(null);
+    if (app.activeTab !== "decor") return;
+    if (selectedVertex) {
+      const track = app.widgets.decor.tracks.find((t) => t.id === selectedVertex.trackId);
+      if (!track?.points || track.points.length <= 2) return;
+      const nextPts = track.points.filter((_, i) => i !== selectedVertex.index);
+      dispatch({
+        type: "updateTrack",
+        trackId: track.id,
+        patch: { points: nextPts },
+        record: true,
+      });
+      setSelectedVertex(null);
+      return;
+    }
+    dispatch({ type: "deleteSelected" });
   }, [app.activeTab, app.widgets.decor.tracks, selectedVertex]);
 
   useEffect(() => {
@@ -247,7 +260,7 @@ export function DashboardPage() {
           size={app.size}
           pads={pads}
           images={images}
-          selectedTrackIds={state.selectedTrackIds}
+          selectedTrackIds={stageSelectedTrackIds}
           selectedVertex={selectedVertex}
           paused={paused}
           cleanPreview={cleanPreview}
@@ -282,6 +295,7 @@ export function DashboardPage() {
               tracks={app.widgets.decor.tracks}
               groups={app.widgets.decor.groups ?? []}
               selectedTrackIds={state.selectedTrackIds}
+              selectedGroupId={state.selectedGroupId}
               selectedEffectIds={state.selectedEffectIds}
               onSelectTrack={(trackId, multi) => {
                 setSelectedVertex(null);
@@ -290,6 +304,14 @@ export function DashboardPage() {
               onSelectGroup={(groupId) => {
                 setSelectedVertex(null);
                 dispatch({ type: "selectGroup", groupId });
+              }}
+              onSelectGroupLines={(groupId) => {
+                setSelectedVertex(null);
+                dispatch({ type: "selectGroupLines", groupId });
+              }}
+              onAddPresetToGroup={(groupId, preset) => {
+                setSelectedVertex(null);
+                dispatch({ type: "addPresetToGroup", groupId, preset });
               }}
               onSelectEffect={(trackId, effectId, multi) => {
                 setSelectedVertex(null);
@@ -364,6 +386,7 @@ export function DashboardPage() {
               selectedTrack={selectedTrack}
               selectedTracks={selectedTracks}
               selectedGroup={selectedGroup}
+              selectedGroupTracks={selectedGroupTracks}
               selectedEffect={selectedEffect}
               selectedEffectCount={state.selectedEffectIds.length}
               selectedVertex={selectedVertex}
@@ -379,6 +402,14 @@ export function DashboardPage() {
                 dispatch({ type: "batchUpdateTracks", updates, record })
               }
               onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
+              onSelectGroupLines={(groupId) => {
+                setSelectedVertex(null);
+                dispatch({ type: "selectGroupLines", groupId });
+              }}
+              onAddPresetToGroup={(groupId, preset) => {
+                setSelectedVertex(null);
+                dispatch({ type: "addPresetToGroup", groupId, preset });
+              }}
               onRenameEffect={(trackId, effectId, name) =>
                 dispatch({ type: "renameEffect", trackId, effectId, name })
               }

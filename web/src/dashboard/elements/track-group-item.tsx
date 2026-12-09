@@ -276,7 +276,7 @@ export function TrackGroupItem({
         onDrop(resolveDropPos(e));
       }}
     >
-      <div className={rowCls}>
+      <div className={rowCls} data-track-id={track.id}>
         <input
           type="checkbox"
           className={styles.rowCheck}

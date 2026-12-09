@@ -79,6 +79,7 @@ export function EffectRow({
   return (
     <li
       className={cls}
+      data-effect-id={eff.id}
       draggable={!renaming}
       onDragStart={(e) => {
         if (renaming) return;

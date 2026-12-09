@@ -79,7 +79,7 @@ export function GarlandInspector({
   const seed = readEffectValue(effect, selectedSide, "seed");
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.inspectorLayout}>
       <div className={styles.inspectorHeader}>
         <div className={styles.inspectorTitleRow}>
           <div className={styles.inspectorTitle}>
@@ -122,74 +122,76 @@ export function GarlandInspector({
         ) : null}
       </div>
 
-      <AccordionCard
-        title={isTinsel ? "Tinsel" : "Bulbs"}
-        icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
-        defaultOpen
-      >
-        <GarlandBodyControls
+      <div className={styles.inspectorBody}>
+        <AccordionCard
+          title={isTinsel ? "Tinsel" : "Bulbs"}
+          icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
+          defaultOpen
+        >
+          <GarlandBodyControls
+            effect={effect}
+            side={selectedSide}
+            isTinsel={isTinsel}
+            assetPreviews={assetPreviews}
+            onUpdate={onUpdate}
+            onResetSideKey={onResetSideKey}
+            onUploadFiles={onUploadFiles}
+            onAddUrl={onAddUrl}
+            onRemoveAsset={onRemoveAsset}
+          />
+
+          <ColorEditor
+            colors={colors.value ?? ["#ffd28c"]}
+            colorMode={colorMode.value ?? "seq"}
+            presets={COLOR_PRESETS}
+            onChangeColors={(next) => onUpdate({ colors: next }, true)}
+            onChangeMode={(mode) => onUpdate({ colorMode: mode }, true)}
+          />
+        </AccordionCard>
+
+        <WireCard
           effect={effect}
           side={selectedSide}
           isTinsel={isTinsel}
-          assetPreviews={assetPreviews}
           onUpdate={onUpdate}
           onResetSideKey={onResetSideKey}
-          onUploadFiles={onUploadFiles}
-          onAddUrl={onAddUrl}
-          onRemoveAsset={onRemoveAsset}
         />
 
-        <ColorEditor
-          colors={colors.value ?? ["#ffd28c"]}
-          colorMode={colorMode.value ?? "seq"}
-          presets={COLOR_PRESETS}
-          onChangeColors={(next) => onUpdate({ colors: next }, true)}
-          onChangeMode={(mode) => onUpdate({ colorMode: mode }, true)}
+        <SagCard
+          effect={effect}
+          side={selectedSide}
+          isTinsel={isTinsel}
+          onUpdate={onUpdate}
+          onResetSideKey={onResetSideKey}
         />
-      </AccordionCard>
 
-      <WireCard
-        effect={effect}
-        side={selectedSide}
-        isTinsel={isTinsel}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
+        {!isTinsel ? (
+          <>
+            <CurtainCard
+              effect={effect}
+              side={selectedSide}
+              onUpdate={onUpdate}
+              onResetSideKey={onResetSideKey}
+            />
+            <AnimationCard
+              effect={effect}
+              side={selectedSide}
+              onUpdate={onUpdate}
+              onResetSideKey={onResetSideKey}
+            />
+          </>
+        ) : null}
 
-      <SagCard
-        effect={effect}
-        side={selectedSide}
-        isTinsel={isTinsel}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
-
-      {!isTinsel ? (
-        <>
-          <CurtainCard
-            effect={effect}
-            side={selectedSide}
-            onUpdate={onUpdate}
-            onResetSideKey={onResetSideKey}
+        <AccordionCard title="Seed" icon={<IconDice size={ICON_SIZE.sm} />} defaultOpen={false}>
+          <SeedControl
+            value={seed.value ?? 0}
+            overridden={seed.overridden}
+            onChange={(v) => onUpdate({ seed: v }, false)}
+            onCommit={(v) => onUpdate({ seed: v }, true)}
+            onResetOverride={() => onResetSideKey("seed")}
           />
-          <AnimationCard
-            effect={effect}
-            side={selectedSide}
-            onUpdate={onUpdate}
-            onResetSideKey={onResetSideKey}
-          />
-        </>
-      ) : null}
-
-      <AccordionCard title="Seed" icon={<IconDice size={ICON_SIZE.sm} />} defaultOpen={false}>
-        <SeedControl
-          value={seed.value ?? 0}
-          overridden={seed.overridden}
-          onChange={(v) => onUpdate({ seed: v }, false)}
-          onCommit={(v) => onUpdate({ seed: v }, true)}
-          onResetOverride={() => onResetSideKey("seed")}
-        />
-      </AccordionCard>
+        </AccordionCard>
+      </div>
     </div>
   );
 }

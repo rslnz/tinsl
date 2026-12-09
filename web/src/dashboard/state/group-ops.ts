@@ -160,7 +160,7 @@ export function deleteGroup(decor: DecorWidget, groupId: string): DecorWidget {
 export function duplicateGroup(
   decor: DecorWidget,
   groupId: string,
-): { decor: DecorWidget; newTrackIds: string[] } | null {
+): { decor: DecorWidget; groupId: string; newTrackIds: string[] } | null {
   const srcGroup = (decor.groups ?? []).find((g) => g.id === groupId);
   const members = decor.tracks.filter((t) => t.groupId === groupId);
   if (!srcGroup || members.length === 0) return null;
@@ -183,6 +183,7 @@ export function duplicateGroup(
       groups: [...(decor.groups ?? []), copyGroup],
       tracks: [...decor.tracks, ...clones],
     },
+    groupId: copyGroup.id,
     newTrackIds: clones.map((t) => t.id),
   };
 }

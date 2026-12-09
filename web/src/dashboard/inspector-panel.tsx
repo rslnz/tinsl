@@ -11,6 +11,7 @@ import type {
 import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { GarlandInspector } from "./inspectors/garland-inspector.js";
+import { GroupInspector } from "./inspectors/group-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { VertexInspector } from "./inspectors/vertex-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
@@ -25,6 +26,7 @@ export interface InspectorPanelProps {
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
   selectedGroup: DecorGroup | null;
+  selectedGroupTracks: readonly DecorTrack[];
   selectedEffect: DecorEffect | undefined;
   selectedEffectCount: number;
   selectedVertex: SelectedVertex | null;
@@ -36,6 +38,8 @@ export interface InspectorPanelProps {
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onRenameGroup: (groupId: string, name: string) => void;
+  onSelectGroupLines: (groupId: string) => void;
+  onAddPresetToGroup: (groupId: string, preset: "line" | "frame" | "circle") => void;
   onRenameEffect: (trackId: string, effectId: string, name: string) => void;
   onAddEffect: (
     trackId: string,
@@ -78,6 +82,43 @@ function isActiveVertexForTrack(
   );
 }
 
+function renderSnowPanel(
+  snowWidget: AtmosphereWidget,
+  assetPreviews: Record<string, string>,
+  onUpdateAtmosphere: (patch: Partial<AtmosphereWidget>, record?: boolean) => void,
+  onUploadFiles: (files: FileList, target: "effect" | "snow") => void,
+) {
+  const snowShapes = snowWidget.flakeShapes ?? (snowWidget.assets?.length ? [] : ["dot"]);
+  return (
+    <AtmosphereInspector
+      widget={snowWidget}
+      assetPreviews={assetPreviews}
+      onUpdate={onUpdateAtmosphere}
+      onUploadFiles={(files) => onUploadFiles(files, "snow")}
+      onAddUrl={(url) =>
+        onUpdateAtmosphere(
+          {
+            assets: [...(snowWidget.assets ?? []), url],
+            poolOrder: appendPoolTokens(snowShapes, snowWidget.assets ?? [], snowWidget.poolOrder, [
+              `a:${url}`,
+            ]),
+          },
+          true,
+        )
+      }
+      onRemoveAsset={(id) =>
+        onUpdateAtmosphere(
+          {
+            assets: (snowWidget.assets ?? []).filter((a) => a !== id),
+            poolOrder: (snowWidget.poolOrder ?? []).filter((t) => t !== `a:${id}`),
+          },
+          true,
+        )
+      }
+    />
+  );
+}
+
 export function InspectorPanel({
   activeTab,
   size,
@@ -85,6 +126,7 @@ export function InspectorPanel({
   selectedTrack,
   selectedTracks,
   selectedGroup,
+  selectedGroupTracks,
   selectedEffect,
   selectedEffectCount,
   selectedVertex,
@@ -96,6 +138,8 @@ export function InspectorPanel({
   onUpdateTrack,
   onBatchUpdateTracks,
   onRenameGroup,
+  onSelectGroupLines,
+  onAddPresetToGroup,
   onRenameEffect,
   onAddEffect,
   onUpdateEffects,
@@ -108,38 +152,7 @@ export function InspectorPanel({
   onUploadFiles,
 }: InspectorPanelProps) {
   if (activeTab === "snow") {
-    const snowShapes = snowWidget.flakeShapes ?? (snowWidget.assets?.length ? [] : ["dot"]);
-    return (
-      <AtmosphereInspector
-        widget={snowWidget}
-        assetPreviews={assetPreviews}
-        onUpdate={onUpdateAtmosphere}
-        onUploadFiles={(files) => onUploadFiles(files, "snow")}
-        onAddUrl={(url) =>
-          onUpdateAtmosphere(
-            {
-              assets: [...(snowWidget.assets ?? []), url],
-              poolOrder: appendPoolTokens(
-                snowShapes,
-                snowWidget.assets ?? [],
-                snowWidget.poolOrder,
-                [`a:${url}`],
-              ),
-            },
-            true,
-          )
-        }
-        onRemoveAsset={(id) =>
-          onUpdateAtmosphere(
-            {
-              assets: (snowWidget.assets ?? []).filter((a) => a !== id),
-              poolOrder: (snowWidget.poolOrder ?? []).filter((t) => t !== `a:${id}`),
-            },
-            true,
-          )
-        }
-      />
-    );
+    return renderSnowPanel(snowWidget, assetPreviews, onUpdateAtmosphere, onUploadFiles);
   }
 
   if (selectedTrack && selectedEffect) {
@@ -210,6 +223,20 @@ export function InspectorPanel({
     );
   }
 
+  if (selectedGroup) {
+    return (
+      <GroupInspector
+        group={selectedGroup}
+        tracks={selectedGroupTracks}
+        size={size}
+        onRenameGroup={onRenameGroup}
+        onSelectGroupLines={onSelectGroupLines}
+        onAddPresetToGroup={onAddPresetToGroup}
+        onBatchUpdateTracks={onBatchUpdateTracks}
+      />
+    );
+  }
+
   if (selectedTrack) {
     if (isActiveVertexForTrack(selectedTrack, selectedTracks.length, selectedVertex)) {
       return (
@@ -228,11 +255,9 @@ export function InspectorPanel({
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
-        selectedGroup={selectedGroup}
         size={size}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
         onBatchUpdateTracks={onBatchUpdateTracks}
-        onRenameGroup={onRenameGroup}
         onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}
       />
     );

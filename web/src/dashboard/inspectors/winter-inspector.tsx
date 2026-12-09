@@ -83,7 +83,7 @@ export function WinterInspector({
   const baseColor = colors.value?.[0] ?? spec.defColor;
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.inspectorLayout}>
       <div className={styles.inspectorHeader}>
         <div className={styles.inspectorTitleRow}>
           <div className={styles.inspectorTitle}>
@@ -119,77 +119,79 @@ export function WinterInspector({
         ) : null}
       </div>
 
-      <Card title="Geometry" icon={<IconSize size={ICON_SIZE.sm} />}>
-        <ScrubBar
-          label={spec.sizeLabel}
-          icon={<IconSize size={ICON_SIZE.sm} />}
-          value={size.value ?? spec.defSize}
-          min={spec.minSize}
-          max={spec.maxSize}
-          unit="px"
-          defaultValue={spec.defSize}
-          overridden={size.overridden}
-          onChange={(v) => onUpdate({ size: v }, false)}
-          onCommit={(v) => onUpdate({ size: v }, true)}
-          onResetOverride={() => onResetSideKey("size")}
-        />
-
-        {isCap ? (
+      <div className={styles.inspectorBody}>
+        <Card title="Geometry" icon={<IconSize size={ICON_SIZE.sm} />}>
           <ScrubBar
-            label="Overhang"
-            icon={<IconWire size={ICON_SIZE.sm} />}
-            value={overhang.value ?? 35}
+            label={spec.sizeLabel}
+            icon={<IconSize size={ICON_SIZE.sm} />}
+            value={size.value ?? spec.defSize}
+            min={spec.minSize}
+            max={spec.maxSize}
+            unit="px"
+            defaultValue={spec.defSize}
+            overridden={size.overridden}
+            onChange={(v) => onUpdate({ size: v }, false)}
+            onCommit={(v) => onUpdate({ size: v }, true)}
+            onResetOverride={() => onResetSideKey("size")}
+          />
+
+          {isCap ? (
+            <ScrubBar
+              label="Overhang"
+              icon={<IconWire size={ICON_SIZE.sm} />}
+              value={overhang.value ?? 35}
+              min={0}
+              max={100}
+              unit="%"
+              defaultValue={35}
+              overridden={overhang.overridden}
+              onChange={(v) => onUpdate({ overhang: v }, false)}
+              onCommit={(v) => onUpdate({ overhang: v }, true)}
+              onResetOverride={() => onResetSideKey("overhang")}
+            />
+          ) : (
+            <IcicleControls
+              effect={effect}
+              side={selectedSide}
+              onUpdate={onUpdate}
+              onResetSideKey={onResetSideKey}
+            />
+          )}
+
+          <ScrubBar
+            label="Variation"
+            icon={<IconJitter size={ICON_SIZE.sm} />}
+            value={jitter.value ?? spec.defJitter}
             min={0}
             max={100}
             unit="%"
-            defaultValue={35}
-            overridden={overhang.overridden}
-            onChange={(v) => onUpdate({ overhang: v }, false)}
-            onCommit={(v) => onUpdate({ overhang: v }, true)}
-            onResetOverride={() => onResetSideKey("overhang")}
+            defaultValue={spec.defJitter}
+            overridden={jitter.overridden}
+            onChange={(v) => onUpdate({ jitter: v }, false)}
+            onCommit={(v) => onUpdate({ jitter: v }, true)}
+            onResetOverride={() => onResetSideKey("jitter")}
           />
-        ) : (
-          <IcicleControls
-            effect={effect}
-            side={selectedSide}
-            onUpdate={onUpdate}
-            onResetSideKey={onResetSideKey}
-          />
-        )}
+        </Card>
 
-        <ScrubBar
-          label="Variation"
-          icon={<IconJitter size={ICON_SIZE.sm} />}
-          value={jitter.value ?? spec.defJitter}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={spec.defJitter}
-          overridden={jitter.overridden}
-          onChange={(v) => onUpdate({ jitter: v }, false)}
-          onCommit={(v) => onUpdate({ jitter: v }, true)}
-          onResetOverride={() => onResetSideKey("jitter")}
-        />
-      </Card>
-
-      <Card title="Appearance" icon={<IconPalette size={ICON_SIZE.sm} />}>
-        <FieldRow label="Tint Color">
-          <input
-            type="color"
-            className={fieldRowStyles.colorInput}
-            aria-label="Tint color"
-            value={baseColor}
-            onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
+        <Card title="Appearance" icon={<IconPalette size={ICON_SIZE.sm} />}>
+          <FieldRow label="Tint Color">
+            <input
+              type="color"
+              className={fieldRowStyles.colorInput}
+              aria-label="Tint color"
+              value={baseColor}
+              onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
+            />
+          </FieldRow>
+          <SeedControl
+            value={seed.value ?? 0}
+            overridden={seed.overridden}
+            onChange={(v) => onUpdate({ seed: v }, false)}
+            onCommit={(v) => onUpdate({ seed: v }, true)}
+            onResetOverride={() => onResetSideKey("seed")}
           />
-        </FieldRow>
-        <SeedControl
-          value={seed.value ?? 0}
-          overridden={seed.overridden}
-          onChange={(v) => onUpdate({ seed: v }, false)}
-          onCommit={(v) => onUpdate({ seed: v }, true)}
-          onResetOverride={() => onResetSideKey("seed")}
-        />
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

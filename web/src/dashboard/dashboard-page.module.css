@@ -101,15 +101,16 @@
 }
 
 .panelTop {
-  padding: 8px 8px 0;
   flex: none;
+  border-bottom: 1px solid var(--line);
 }
 
 .inspectorScroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .emptyInspector {

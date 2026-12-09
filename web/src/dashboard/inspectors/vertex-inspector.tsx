@@ -56,7 +56,7 @@ export function VertexInspector({
   };
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.inspectorLayout}>
       <div className={styles.inspectorHeader}>
         <div className={styles.inspectorTitleRow}>
           <div className={styles.inspectorTitle}>
@@ -81,47 +81,49 @@ export function VertexInspector({
         </div>
       </div>
 
-      <Card title="Transform" icon={<IconSize size={ICON_SIZE.sm} />}>
-        <div className={styles.pairGrid}>
-          <ScrubBar
-            label="X"
-            value={xPx}
-            min={0}
-            max={size.w}
-            step={1}
-            unit="px"
-            onChange={(v) => updatePoint(roundNorm(v / Math.max(1, size.w)), activePt[1], false)}
-            onCommit={(v) => updatePoint(roundNorm(v / Math.max(1, size.w)), activePt[1], true)}
-          />
-          <ScrubBar
-            label="Y"
-            value={yPx}
-            min={0}
-            max={size.h}
-            step={1}
-            unit="px"
-            onChange={(v) => updatePoint(activePt[0], roundNorm(v / Math.max(1, size.h)), false)}
-            onCommit={(v) => updatePoint(activePt[0], roundNorm(v / Math.max(1, size.h)), true)}
-          />
-        </div>
-      </Card>
-
-      {track.smooth ? (
-        <Card title="Corner" icon={<IconSmoothCurve size={ICON_SIZE.sm} />}>
-          <ScrubBar
-            label="Roundness"
-            icon={<IconSmoothCurve size={ICON_SIZE.xs} />}
-            value={roundnessPct}
-            defaultValue={100}
-            min={0}
-            max={100}
-            step={1}
-            unit="%"
-            onChange={(v) => setRoundness(v, false)}
-            onCommit={(v) => setRoundness(v, true)}
-          />
+      <div className={styles.inspectorBody}>
+        <Card title="Transform" icon={<IconSize size={ICON_SIZE.sm} />}>
+          <div className={styles.pairGrid}>
+            <ScrubBar
+              label="X"
+              value={xPx}
+              min={0}
+              max={size.w}
+              step={1}
+              unit="px"
+              onChange={(v) => updatePoint(roundNorm(v / Math.max(1, size.w)), activePt[1], false)}
+              onCommit={(v) => updatePoint(roundNorm(v / Math.max(1, size.w)), activePt[1], true)}
+            />
+            <ScrubBar
+              label="Y"
+              value={yPx}
+              min={0}
+              max={size.h}
+              step={1}
+              unit="px"
+              onChange={(v) => updatePoint(activePt[0], roundNorm(v / Math.max(1, size.h)), false)}
+              onCommit={(v) => updatePoint(activePt[0], roundNorm(v / Math.max(1, size.h)), true)}
+            />
+          </div>
         </Card>
-      ) : null}
+
+        {track.smooth ? (
+          <Card title="Corner" icon={<IconSmoothCurve size={ICON_SIZE.sm} />}>
+            <ScrubBar
+              label="Roundness"
+              icon={<IconSmoothCurve size={ICON_SIZE.xs} />}
+              value={roundnessPct}
+              defaultValue={100}
+              min={0}
+              max={100}
+              step={1}
+              unit="%"
+              onChange={(v) => setRoundness(v, false)}
+              onCommit={(v) => setRoundness(v, true)}
+            />
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }

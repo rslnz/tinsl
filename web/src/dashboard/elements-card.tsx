@@ -1,6 +1,5 @@
 import type { DecorGroup, DecorTrack, WidgetKind } from "@tinsl/shared";
-import { type PointerEvent, useRef, useState } from "react";
-import { effectLabel } from "./elements/effect-icon.js";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { GroupFolderItem } from "./elements/group-folder-item.js";
 import { type TrackDropHint, TrackGroupItem } from "./elements/track-group-item.js";
 import styles from "./elements-card.module.css";
@@ -33,9 +32,12 @@ export interface ElementsCardProps {
   tracks: readonly DecorTrack[];
   groups: readonly DecorGroup[];
   selectedTrackIds: readonly string[];
+  selectedGroupId: string | null;
   selectedEffectIds: readonly string[];
   onSelectTrack: (trackId: string, multi: boolean) => void;
   onSelectGroup: (groupId: string) => void;
+  onSelectGroupLines: (groupId: string) => void;
+  onAddPresetToGroup: (groupId: string, preset: "line" | "frame" | "circle") => void;
   onSelectEffect: (trackId: string, effectId: string, multi: boolean) => void;
   onAddTrack: (preset: "line" | "frame" | "circle") => void;
   onGroupSelected: () => void;
@@ -128,24 +130,6 @@ function findSingleSelectedGroupId(
   return selected.length === groupSize ? firstGroupId : null;
 }
 
-function resolveBreadcrumb(
-  activeTab: WidgetKind,
-  tracks: readonly DecorTrack[],
-  selectedTrackIds: readonly string[],
-  selectedEffectIds: readonly string[],
-): string {
-  if (activeTab === "snow") return "Atmosphere";
-  if (selectedEffectIds.length > 1) return `Effects · ${selectedEffectIds.length}`;
-  if (selectedEffectIds.length === 0 && selectedTrackIds.length > 1) {
-    return `Lines · ${selectedTrackIds.length}`;
-  }
-  const track = tracks.find((t) => selectedTrackIds.includes(t.id));
-  if (!track) return "Elements";
-  const trackName = track.name || (track.kind === "edges" ? "Frame" : "Line");
-  const eff = track.effects.find((e) => selectedEffectIds.includes(e.id));
-  return eff ? `${trackName} › ${effectLabel(eff)}` : trackName;
-}
-
 function resolveTrackDropHints(dropTarget: DropTarget, trackId: string) {
   const trackDropHint =
     dropTarget?.kind === "track" && dropTarget.trackId === trackId ? dropTarget.pos : null;
@@ -162,6 +146,7 @@ export function ElementsCard(props: ElementsCardProps) {
     tracks,
     groups,
     selectedTrackIds,
+    selectedGroupId,
     selectedEffectIds,
     onAddTrack,
     onAddTrackToGroup,
@@ -173,16 +158,51 @@ export function ElementsCard(props: ElementsCardProps) {
   const [listHeight, setListHeight] = useState(() => loadElementsHeight(220));
   const [dragItem, setDragItem] = useState<DragItem>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
   const resizeRef = useRef<{ pointerId: number; startY: number; startH: number } | null>(null);
 
-  const breadcrumb = resolveBreadcrumb(activeTab, tracks, selectedTrackIds, selectedEffectIds);
   const selTracks = new Set(selectedTrackIds);
   const selEffects = new Set(selectedEffectIds);
   // Display front-most rendered track at top of list (reverse z-order)
   const reversedTracks = [...tracks].reverse();
   const entries = buildElementEntries(reversedTracks, groups);
-  const singleGroupId = findSingleSelectedGroupId(tracks, selectedTrackIds);
-  const canGroup = selectedTrackIds.length >= 2 && !singleGroupId;
+  const activeGroupId = selectedGroupId ?? findSingleSelectedGroupId(tracks, selectedTrackIds);
+  const canGroup = !selectedGroupId && selectedTrackIds.length >= 2 && !activeGroupId;
+
+  // Auto-expand a collapsed group when a specific child track/effect inside it is selected
+  useEffect(() => {
+    if (selectedGroupId || selectedTrackIds.length === 0) return;
+    const selSet = new Set(selectedTrackIds);
+    const neededGroups = groups
+      .filter((g) => tracks.some((t) => t.groupId === g.id && selSet.has(t.id)))
+      .map((g) => g.id);
+    if (neededGroups.length === 0) return;
+    setCollapsedGroups((prev) => {
+      if (!neededGroups.some((gid) => prev.has(gid))) return prev;
+      const next = new Set(prev);
+      for (const gid of neededGroups) next.delete(gid);
+      saveCollapsedGroups(next);
+      return next;
+    });
+  }, [groups, selectedGroupId, selectedTrackIds, tracks]);
+
+  // Keep the selected element visible inside the scrollable Elements tree
+  useEffect(() => {
+    if (collapsed) return;
+    const selector = selectedEffectIds[0]
+      ? `[data-effect-id="${CSS.escape(selectedEffectIds[0])}"]`
+      : selectedGroupId
+        ? `[data-group-id="${CSS.escape(selectedGroupId)}"]`
+        : selectedTrackIds[0]
+          ? `[data-track-id="${CSS.escape(selectedTrackIds[0])}"]`
+          : null;
+    if (!selector) return;
+    const raf = requestAnimationFrame(() => {
+      const el = listRef.current?.querySelector(selector);
+      el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [collapsed, selectedEffectIds, selectedGroupId, selectedTrackIds]);
 
   const setElementsCollapsed = (next: boolean) => {
     setCollapsed(next);
@@ -368,9 +388,7 @@ export function ElementsCard(props: ElementsCardProps) {
         >
           <DisclosureChevron open={!collapsed} />
           <IconLayers size={ICON_SIZE.sm} />
-          <span className={collapsed ? styles.breadcrumb : undefined}>
-            {collapsed ? breadcrumb : "Elements"}
-          </span>
+          <span>Elements</span>
         </button>
 
         {activeTab === "decor" ? (
@@ -379,10 +397,10 @@ export function ElementsCard(props: ElementsCardProps) {
               <IconButton title="Group selected (Ctrl/Cmd+G)" onClick={props.onGroupSelected}>
                 <IconGroup size={ICON_SIZE.sm} />
               </IconButton>
-            ) : singleGroupId ? (
+            ) : activeGroupId ? (
               <IconButton
                 title="Ungroup (Ctrl/Cmd+Shift+G)"
-                onClick={() => props.onUngroup(singleGroupId)}
+                onClick={() => props.onUngroup(activeGroupId)}
               >
                 <IconUngroup size={ICON_SIZE.sm} />
               </IconButton>
@@ -421,6 +439,7 @@ export function ElementsCard(props: ElementsCardProps) {
       {!collapsed ? (
         <>
           <ul
+            ref={listRef}
             className={styles.list}
             style={{ height: listHeight }}
             onDragLeave={(e) => {
@@ -440,11 +459,7 @@ export function ElementsCard(props: ElementsCardProps) {
               entries.map((entry) => {
                 if (entry.kind === "track") return renderTrackItem(entry.track);
                 const { group, tracks: groupTracks } = entry;
-                const isGroupSelected =
-                  selEffects.size === 0 &&
-                  groupTracks.length > 0 &&
-                  groupTracks.every((t) => selTracks.has(t.id)) &&
-                  selTracks.size === groupTracks.length;
+                const isGroupSelected = selectedGroupId === group.id;
                 return (
                   <GroupFolderItem
                     key={group.id}
@@ -455,6 +470,8 @@ export function ElementsCard(props: ElementsCardProps) {
                     dropInside={dropTarget?.kind === "group" && dropTarget.groupId === group.id}
                     onToggleExpand={() => toggleGroupExpand(group.id)}
                     onSelectGroup={() => props.onSelectGroup(group.id)}
+                    onSelectGroupLines={() => props.onSelectGroupLines(group.id)}
+                    onAddPresetToGroup={(preset) => props.onAddPresetToGroup(group.id, preset)}
                     onRenameGroup={(name) => props.onRenameGroup(group.id, name)}
                     onToggleVisible={() => props.onToggleGroupVisible(group.id)}
                     onDuplicateGroup={() => props.onDuplicateGroup(group.id)}

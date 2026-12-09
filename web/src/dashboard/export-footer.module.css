@@ -34,26 +34,65 @@
   gap: 4px;
 }
 
-.warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-ctrl);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: var(--font-sm);
-  line-height: 1.35;
-}
-
-.warning svg {
-  flex: none;
-  margin-top: 1px;
-}
-
 .actionsRow {
   display: flex;
   gap: 6px;
+}
+
+.copyWrapPrimary {
+  position: relative;
+  flex: 1;
+  display: flex;
+}
+
+.copyWrapSecondary {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+
+.copyWrapPrimary > button,
+.copyWrapSecondary > button {
+  width: 100%;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 240px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--stage-hud-border);
+  background: var(--card);
+  color: var(--accent-text);
+  font-size: var(--font-sm);
+  line-height: 1.35;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  pointer-events: none;
+  z-index: 20;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease,
+    visibility 0.12s ease;
+}
+
+.tooltip svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.copyWrapSecondary:hover .tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 .ctaBtn {

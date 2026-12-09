@@ -20,7 +20,7 @@ function getShortcuts(os: "mac" | "win"): ReadonlyArray<readonly [string, string
     ["Proportional group resize", "Shift + Drag"],
     ["Append path vertex", "Shift + Click"],
     ["Toggle sharp / smooth corner", "Double-Click vertex"],
-    ["Delete selected vertex", "Delete / Right-Click"],
+    ["Delete selected element / vertex", "Delete / Backspace"],
     ["Disable snap while dragging", `${alt} + Drag`],
     ["Fine slider drag", "Shift + Drag"],
     ["Reset slider to default", "Double-Click slider"],

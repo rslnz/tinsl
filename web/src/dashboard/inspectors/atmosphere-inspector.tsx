@@ -37,7 +37,7 @@ export function AtmosphereInspector({
   const shapes = widget.flakeShapes ?? (widget.assets?.length ? [] : ["dot"]);
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.inspectorBody}>
       <AtmospherePresetsCard onApplyPreset={(patch) => onUpdate(patch, true)} />
 
       <AccordionCard title="Particles" icon={<IconSparkles size={ICON_SIZE.sm} />} defaultOpen>

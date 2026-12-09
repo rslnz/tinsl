@@ -1,4 +1,4 @@
-import type { DecorGroup, DecorTrack, PathPoint, Point2D, StageSize } from "@tinsl/shared";
+import type { DecorTrack, PathPoint, Point2D, StageSize } from "@tinsl/shared";
 import type { TrackPatchEntry } from "../stage/handles-overlay.js";
 import { SIDE_LABELS } from "../state/presets.js";
 import { Card } from "../ui/card.js";
@@ -6,7 +6,6 @@ import { FieldRow } from "../ui/field-row.js";
 import {
   ICON_SIZE,
   IconBulb,
-  IconFolder,
   IconFrame,
   IconIcicle,
   IconLine,
@@ -26,11 +25,9 @@ import { TrackTransformCard } from "./track-transform-card.js";
 export interface TrackInspectorProps {
   track: DecorTrack;
   selectedTracks: readonly DecorTrack[];
-  selectedGroup: DecorGroup | null;
   size: StageSize;
   onUpdateTrack: (patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
-  onRenameGroup: (groupId: string, name: string) => void;
   onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") => void;
 }
 
@@ -230,7 +227,7 @@ function PathShapeControls({
   );
 }
 
-function SingleTrackSection({
+function SingleTrackHeader({
   track,
   onUpdateTrack,
 }: {
@@ -240,93 +237,92 @@ function SingleTrackSection({
   const isEdges = track.kind === "edges";
   const label = isEdges ? "Frame" : "Line";
   return (
-    <>
-      <div className={styles.inspectorHeader}>
-        <div className={styles.inspectorTitle}>
-          {isEdges ? <IconFrame size={ICON_SIZE.sm} /> : <IconLine size={ICON_SIZE.sm} />}
-          <InlineRename
-            value={track.name ?? ""}
-            placeholder={label}
-            onCommit={(name) => onUpdateTrack({ name }, true)}
-            ariaLabel="Element name"
-          />
-        </div>
+    <div className={styles.inspectorHeader}>
+      <div className={styles.inspectorTitle}>
+        {isEdges ? <IconFrame size={ICON_SIZE.sm} /> : <IconLine size={ICON_SIZE.sm} />}
+        <InlineRename
+          value={track.name ?? ""}
+          placeholder={label}
+          onCommit={(name) => onUpdateTrack({ name }, true)}
+          ariaLabel="Element name"
+        />
       </div>
+    </div>
+  );
+}
 
-      <Card
-        title="Shape"
-        icon={isEdges ? <IconFrame size={ICON_SIZE.sm} /> : <IconSmoothCurve size={ICON_SIZE.sm} />}
-      >
-        {isEdges ? (
-          <EdgeShapeControls edges={track.edges ?? 15} onUpdateTrack={onUpdateTrack} />
-        ) : (
-          <PathShapeControls track={track} onUpdateTrack={onUpdateTrack} />
-        )}
-      </Card>
-    </>
+function SingleTrackShapeCard({
+  track,
+  onUpdateTrack,
+}: {
+  track: DecorTrack;
+  onUpdateTrack: (patch: Partial<DecorTrack>, record?: boolean) => void;
+}) {
+  const isEdges = track.kind === "edges";
+  return (
+    <Card
+      title="Shape"
+      icon={isEdges ? <IconFrame size={ICON_SIZE.sm} /> : <IconSmoothCurve size={ICON_SIZE.sm} />}
+    >
+      {isEdges ? (
+        <EdgeShapeControls edges={track.edges ?? 15} onUpdateTrack={onUpdateTrack} />
+      ) : (
+        <PathShapeControls track={track} onUpdateTrack={onUpdateTrack} />
+      )}
+    </Card>
   );
 }
 
 export function TrackInspector({
   track,
   selectedTracks,
-  selectedGroup,
   size,
   onUpdateTrack,
   onBatchUpdateTracks,
-  onRenameGroup,
   onAddEffect,
 }: TrackInspectorProps) {
   const multiCount = selectedTracks.length;
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.inspectorLayout}>
       {multiCount > 1 ? (
         <div className={styles.inspectorHeader}>
           <div className={styles.inspectorTitle}>
-            {selectedGroup ? (
-              <>
-                <IconFolder size={ICON_SIZE.sm} />
-                <InlineRename
-                  value={selectedGroup.name}
-                  placeholder="Group"
-                  onCommit={(name) => onRenameGroup(selectedGroup.id, name)}
-                  ariaLabel="Group name"
-                />
-              </>
-            ) : (
-              <>
-                <IconLine size={ICON_SIZE.sm} />
-                <span>Selected lines · {multiCount}</span>
-              </>
-            )}
+            <IconLine size={ICON_SIZE.sm} />
+            <span>Selected lines · {multiCount}</span>
           </div>
         </div>
       ) : (
-        <SingleTrackSection track={track} onUpdateTrack={onUpdateTrack} />
+        <SingleTrackHeader track={track} onUpdateTrack={onUpdateTrack} />
       )}
 
-      <TrackTransformCard
-        tracks={selectedTracks}
-        size={size}
-        onBatchUpdateTracks={onBatchUpdateTracks}
-      />
+      <div className={styles.inspectorBody}>
+        {multiCount === 1 ? (
+          <SingleTrackShapeCard track={track} onUpdateTrack={onUpdateTrack} />
+        ) : null}
 
-      <Card title="Add Effect" icon={<IconPlus size={ICON_SIZE.sm} />}>
-        <div className={styles.addGrid}>
-          {EFFECT_BUTTONS.map(([kind, label, icon]) => (
-            <button
-              key={kind}
-              type="button"
-              className={styles.presetBtn}
-              onClick={() => onAddEffect(kind)}
-            >
-              {icon}
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
+        <TrackTransformCard
+          tracks={selectedTracks}
+          size={size}
+          onBatchUpdateTracks={onBatchUpdateTracks}
+        />
+
+        <Card title="Add Effect" icon={<IconPlus size={ICON_SIZE.sm} />}>
+          <div className={styles.addGrid}>
+            {EFFECT_BUTTONS.map(([kind, label, icon]) => (
+              <button
+                key={kind}
+                type="button"
+                className={styles.presetBtn}
+                onClick={() => onAddEffect(kind)}
+              >
+                {icon}
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

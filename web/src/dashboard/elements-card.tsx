@@ -130,43 +130,80 @@ export function ElementsCard(props: ElementsCardProps) {
     setDropTarget(null);
   };
 
-  const handleDragOverTrack = (targetTrackId: string, pos: DropPosition) => {
+  const resolveTrackDropPos = (fromId: string, toId: string): DropPosition => {
+    const fromIdx = reversedTracks.findIndex((t) => t.id === fromId);
+    const toIdx = reversedTracks.findIndex((t) => t.id === toId);
+    return fromIdx < toIdx ? "after" : "before";
+  };
+
+  const resolveEffectDropPos = (
+    fromTrackId: string,
+    fromEffectId: string,
+    toTrackId: string,
+    toEffectId: string,
+  ): DropPosition => {
+    if (fromTrackId !== toTrackId) return "before";
+    const tr = tracks.find((t) => t.id === toTrackId);
+    if (!tr) return "before";
+    const rev = [...tr.effects].reverse();
+    const fromIdx = rev.findIndex((e) => e.id === fromEffectId);
+    const toIdx = rev.findIndex((e) => e.id === toEffectId);
+    return fromIdx < toIdx ? "after" : "before";
+  };
+
+  const handleDragOverTrack = (targetTrackId: string) => {
     if (!dragItem) return;
     if (dragItem.kind === "track") {
       if (dragItem.trackId === targetTrackId) {
         setDropTarget(null);
         return;
       }
-      setDropTarget({ kind: "track", trackId: targetTrackId, pos });
+      setDropTarget({
+        kind: "track",
+        trackId: targetTrackId,
+        pos: resolveTrackDropPos(dragItem.trackId, targetTrackId),
+      });
     } else {
       setDropTarget({ kind: "track", trackId: targetTrackId, pos: "inside" });
     }
   };
 
-  const handleDragOverEffect = (
-    targetTrackId: string,
-    targetEffectId: string,
-    pos: DropPosition,
-  ) => {
+  const handleDragOverEffect = (targetTrackId: string, targetEffectId: string) => {
     if (dragItem?.kind !== "effect" || dragItem.effectId === targetEffectId) {
       setDropTarget(null);
       return;
     }
+    const pos = resolveEffectDropPos(
+      dragItem.trackId,
+      dragItem.effectId,
+      targetTrackId,
+      targetEffectId,
+    );
     setDropTarget({ kind: "effect", trackId: targetTrackId, effectId: targetEffectId, pos });
   };
 
-  const handleDropOnTrack = (targetTrackId: string, pos: DropPosition) => {
+  const handleDropOnTrack = (targetTrackId: string) => {
     if (!dragItem) return;
     if (dragItem.kind === "track" && dragItem.trackId !== targetTrackId) {
-      onReorderTracks(dragItem.trackId, targetTrackId, pos);
+      onReorderTracks(
+        dragItem.trackId,
+        targetTrackId,
+        resolveTrackDropPos(dragItem.trackId, targetTrackId),
+      );
     } else if (dragItem.kind === "effect") {
       onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId);
     }
     clearDrag();
   };
 
-  const handleDropOnEffect = (targetTrackId: string, targetEffectId: string, pos: DropPosition) => {
+  const handleDropOnEffect = (targetTrackId: string, targetEffectId: string) => {
     if (dragItem?.kind === "effect" && dragItem.effectId !== targetEffectId) {
+      const pos = resolveEffectDropPos(
+        dragItem.trackId,
+        dragItem.effectId,
+        targetTrackId,
+        targetEffectId,
+      );
       onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId, targetEffectId, pos);
     }
     clearDrag();
@@ -256,18 +293,14 @@ export function ElementsCard(props: ElementsCardProps) {
                     canMoveUp={revIdx > 0}
                     canMoveDown={revIdx < reversedTracks.length - 1}
                     onDragStart={() => setDragItem({ kind: "track", trackId: track.id })}
-                    onDragOver={(pos) => handleDragOverTrack(track.id, pos)}
+                    onDragOver={() => handleDragOverTrack(track.id)}
                     onDragEnd={clearDrag}
-                    onDrop={(pos) => handleDropOnTrack(track.id, pos)}
+                    onDrop={() => handleDropOnTrack(track.id)}
                     onDragEffectStart={(effectId) =>
                       setDragItem({ kind: "effect", trackId: track.id, effectId })
                     }
-                    onDragEffectOver={(effectId, pos) =>
-                      handleDragOverEffect(track.id, effectId, pos)
-                    }
-                    onDropEffect={(targetEffectId, pos) =>
-                      handleDropOnEffect(track.id, targetEffectId, pos)
-                    }
+                    onDragEffectOver={(effectId) => handleDragOverEffect(track.id, effectId)}
+                    onDropEffect={(targetEffectId) => handleDropOnEffect(track.id, targetEffectId)}
                     onSelectTrack={props.onSelectTrack}
                     onMoveTrack={props.onMoveTrack}
                     onMoveEffectOrder={props.onMoveEffectOrder}

@@ -1,5 +1,4 @@
 import { isUrlRef } from "@tinsl/shared";
-import type { DragEvent } from "react";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
 import { ICON_SIZE, IconClose } from "./icons.js";
@@ -17,15 +16,10 @@ export interface ShapePoolRowProps {
   dropPos: PoolDropPos | null;
   canRemove: boolean;
   onDragStart: () => void;
-  onDragOver: (pos: PoolDropPos) => void;
+  onDragOver: () => void;
   onDragEnd: () => void;
-  onDrop: (pos: PoolDropPos) => void;
+  onDrop: () => void;
   onRemove: () => void;
-}
-
-function resolvePos(e: DragEvent<HTMLElement>): PoolDropPos {
-  const rect = e.currentTarget.getBoundingClientRect();
-  return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
 }
 
 export function ShapePoolRow({
@@ -65,12 +59,12 @@ export function ShapePoolRow({
       }}
       onDragOver={(e) => {
         e.preventDefault();
-        onDragOver(resolvePos(e));
+        onDragOver();
       }}
       onDragEnd={onDragEnd}
       onDrop={(e) => {
         e.preventDefault();
-        onDrop(resolvePos(e));
+        onDrop();
       }}
     >
       {draggable ? (

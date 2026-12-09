@@ -80,27 +80,6 @@
   background: var(--control-hover);
 }
 
-.urlRow {
-  display: flex;
-  gap: 4px;
-}
-
-.urlInput {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
-  background: var(--control);
-  color: var(--text);
-  font-size: 12px;
-}
-
-.urlInput:focus {
-  outline: 1px solid var(--accent);
-}
-
 .poolList {
   display: flex;
   flex-direction: column;

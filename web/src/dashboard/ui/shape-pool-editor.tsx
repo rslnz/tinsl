@@ -1,9 +1,10 @@
 import { type ColorOrderMode, isUrlRef } from "@tinsl/shared";
 import { useRef, useState } from "react";
+import { AddImageUrlModal } from "./add-image-url-modal.js";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
 import { IconButton } from "./icon-button.js";
-import { ICON_SIZE, IconClose, IconLink, IconPlus, IconUpload } from "./icons.js";
+import { ICON_SIZE, IconLink, IconPlus, IconUpload } from "./icons.js";
 import { OrderToggle } from "./order-toggle.js";
 import { Popover } from "./popover.js";
 import styles from "./shape-pool-editor.module.css";
@@ -74,7 +75,6 @@ export function ShapePoolEditor({
 }: ShapePoolEditorProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [urlOpen, setUrlOpen] = useState(false);
-  const [urlValue, setUrlValue] = useState("");
   const [dragTok, setDragTok] = useState<string | null>(null);
   const [dropHint, setDropHint] = useState<{ tok: string; pos: PoolDropPos } | null>(null);
 
@@ -93,28 +93,22 @@ export function ShapePoolEditor({
     setDropHint(null);
   };
 
-  const handleDropOn = (targetTok: string, pos: PoolDropPos) => {
+  const handleDropOn = (targetTok: string) => {
     if (!dragTok || dragTok === targetTok || !onReorderPool) {
       clearDrag();
       return;
     }
-    const next = tokens.filter((t) => t !== dragTok);
-    const to = next.indexOf(targetTok);
-    if (to < 0) {
+    const fromIdx = tokens.indexOf(dragTok);
+    const toIdx = tokens.indexOf(targetTok);
+    if (fromIdx < 0 || toIdx < 0) {
       clearDrag();
       return;
     }
-    next.splice(pos === "after" ? to + 1 : to, 0, dragTok);
+    const next = [...tokens];
+    next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, dragTok);
     onReorderPool(next);
     clearDrag();
-  };
-
-  const submitUrl = () => {
-    const trimmed = urlValue.trim();
-    if (!trimmed || !/^https?:\/\//i.test(trimmed)) return;
-    onAddUrl?.(trimmed);
-    setUrlValue("");
-    setUrlOpen(false);
   };
 
   return (
@@ -207,28 +201,6 @@ export function ShapePoolEditor({
         </div>
       </div>
 
-      {urlOpen ? (
-        <div className={styles.urlRow}>
-          <input
-            type="url"
-            className={styles.urlInput}
-            placeholder="https://…/image.png"
-            value={urlValue}
-            onChange={(e) => setUrlValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.code === "Enter") submitUrl();
-              if (e.code === "Escape") setUrlOpen(false);
-            }}
-          />
-          <IconButton title="Add URL" onClick={submitUrl}>
-            <IconPlus size={ICON_SIZE.xs} />
-          </IconButton>
-          <IconButton title="Cancel" onClick={() => setUrlOpen(false)}>
-            <IconClose size={ICON_SIZE.xs} />
-          </IconButton>
-        </div>
-      ) : null}
-
       <ul
         className={styles.poolList}
         onDragLeave={(e) => {
@@ -250,11 +222,17 @@ export function ShapePoolEditor({
               dropPos={dropHint?.tok === tok ? dropHint.pos : null}
               canRemove={tokens.length > 1}
               onDragStart={() => setDragTok(tok)}
-              onDragOver={(pos) => {
-                if (dragTok && dragTok !== tok) setDropHint({ tok, pos });
+              onDragOver={() => {
+                if (!dragTok || dragTok === tok) {
+                  setDropHint(null);
+                  return;
+                }
+                const fromIdx = tokens.indexOf(dragTok);
+                const toIdx = tokens.indexOf(tok);
+                setDropHint({ tok, pos: fromIdx < toIdx ? "after" : "before" });
               }}
               onDragEnd={clearDrag}
-              onDrop={(pos) => handleDropOn(tok, pos)}
+              onDrop={() => handleDropOn(tok)}
               onRemove={() => {
                 if (isAsset) onRemoveAsset?.(id);
                 else toggleShape(id);
@@ -263,6 +241,10 @@ export function ShapePoolEditor({
           );
         })}
       </ul>
+
+      {urlOpen && onAddUrl ? (
+        <AddImageUrlModal onAdd={onAddUrl} onClose={() => setUrlOpen(false)} />
+      ) : null}
     </div>
   );
 }

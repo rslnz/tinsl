@@ -1,5 +1,5 @@
 import type { ColorOrderMode, ColorPreset } from "@tinsl/shared";
-import { type DragEvent, Fragment, useState } from "react";
+import { useState } from "react";
 import styles from "./color-editor.module.css";
 import { IconButton } from "./icon-button.js";
 import {
@@ -56,19 +56,12 @@ function normalizeHex(input: string): string | null {
   return null;
 }
 
-function swatchClassName(
-  canReorder: boolean,
-  isSelected: boolean,
-  isDragging: boolean,
-  dropPos: "before" | "after" | null,
-): string {
+function swatchClassName(canReorder: boolean, isSelected: boolean, isDragging: boolean): string {
   return [
     styles.swatch,
     canReorder ? styles.swatchDraggable : "",
     isSelected ? styles.swatchSelected : "",
     isDragging ? styles.swatchDragging : "",
-    dropPos === "before" ? styles.swatchDropBefore : "",
-    dropPos === "after" ? styles.swatchDropAfter : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -90,26 +83,19 @@ export function ColorEditor({
   const activeIdx = selectedIdx !== null && selectedIdx < safeColors.length ? selectedIdx : null;
   const activeColor = activeIdx !== null ? (safeColors[activeIdx] ?? "#ffd28c") : null;
 
-  const resolveSwatchPos = (e: DragEvent<HTMLButtonElement>): "before" | "after" => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return e.clientX < rect.left + rect.width / 2 ? "before" : "after";
-  };
-
   const clearSwatchDrag = () => {
     setDragIdx(null);
     setDropHint(null);
   };
 
-  const reorderColor = (fromIdx: number, toIdx: number, pos: "before" | "after") => {
+  const reorderColor = (fromIdx: number, toIdx: number) => {
     if (fromIdx === toIdx) return;
     const next = [...safeColors];
     const [moved] = next.splice(fromIdx, 1);
     if (!moved) return;
-    const adjTo = fromIdx < toIdx ? toIdx - 1 : toIdx;
-    const insertAt = pos === "after" ? adjTo + 1 : adjTo;
-    next.splice(insertAt, 0, moved);
+    next.splice(toIdx, 0, moved);
     onChangeColors(next);
-    if (activeIdx === fromIdx) setSelectedIdx(insertAt);
+    if (activeIdx === fromIdx) setSelectedIdx(toIdx);
   };
 
   const updateColorAt = (idx: number, hex: string) => {
@@ -198,18 +184,38 @@ export function ColorEditor({
         </div>
       </div>
 
-      <div className={styles.swatches}>
+      <ul className={styles.swatches}>
         {swatchEntries.map(({ hex, idx, key }) => {
           const canReorder = safeColors.length > 1 && colorMode === "seq";
           const dropPos = dropHint?.idx === idx ? dropHint.pos : null;
-          const swatchCls = swatchClassName(
-            canReorder,
-            activeIdx === idx,
-            dragIdx === idx,
-            dropPos,
-          );
+          const slotCls = [
+            styles.swatchSlot,
+            dropPos === "before" ? styles.swatchDropBefore : "",
+            dropPos === "after" ? styles.swatchDropAfter : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const swatchCls = swatchClassName(canReorder, activeIdx === idx, dragIdx === idx);
           return (
-            <Fragment key={key}>
+            <li
+              key={key}
+              className={slotCls}
+              onDragOver={(e) => {
+                if (!canReorder || dragIdx === null) return;
+                e.preventDefault();
+                if (dragIdx === idx) {
+                  setDropHint(null);
+                  return;
+                }
+                setDropHint({ idx, pos: dragIdx < idx ? "after" : "before" });
+              }}
+              onDrop={(e) => {
+                if (!canReorder) return;
+                e.preventDefault();
+                if (dragIdx !== null) reorderColor(dragIdx, idx);
+                clearSwatchDrag();
+              }}
+            >
               {canReorder && idx > 0 ? (
                 <span className={styles.seqArrow} aria-hidden="true">
                   ›
@@ -228,37 +234,26 @@ export function ColorEditor({
                   e.dataTransfer.effectAllowed = "move";
                   setDragIdx(idx);
                 }}
-                onDragOver={(e) => {
-                  if (!canReorder) return;
-                  e.preventDefault();
-                  if (dragIdx !== null && dragIdx !== idx) {
-                    setDropHint({ idx, pos: resolveSwatchPos(e) });
-                  }
-                }}
                 onDragEnd={clearSwatchDrag}
-                onDrop={(e) => {
-                  if (!canReorder) return;
-                  e.preventDefault();
-                  if (dragIdx !== null) reorderColor(dragIdx, idx, resolveSwatchPos(e));
-                  clearSwatchDrag();
-                }}
                 onClick={() => setSelectedIdx((prev) => (prev === idx ? null : idx))}
               />
-            </Fragment>
+            </li>
           );
         })}
         {safeColors.length < maxColors ? (
-          <button
-            type="button"
-            className={styles.addBtn}
-            title="Add color"
-            aria-label="Add color"
-            onClick={addColor}
-          >
-            <IconPlus size={ICON_SIZE.sm} />
-          </button>
+          <li className={styles.swatchSlot}>
+            <button
+              type="button"
+              className={styles.addBtn}
+              title="Add color"
+              aria-label="Add color"
+              onClick={addColor}
+            >
+              <IconPlus size={ICON_SIZE.sm} />
+            </button>
+          </li>
         ) : null}
-      </div>
+      </ul>
 
       {activeIdx !== null && activeColor !== null ? (
         <div className={styles.editBar}>

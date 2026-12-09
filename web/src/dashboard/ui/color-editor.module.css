@@ -27,7 +27,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.swatchSlot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px;
+}
+
+.swatchSlot:first-child {
+  padding-left: 0;
 }
 
 .swatch {
@@ -37,9 +51,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   cursor: pointer;
   flex: none;
-  transition:
-    transform 0.1s ease,
-    box-shadow 0.1s ease;
+  transition: box-shadow 0.1s ease;
 }
 
 .swatchDraggable {
@@ -55,12 +67,9 @@
   opacity: 0.55;
   font-size: 13px;
   line-height: 1;
+  margin-right: 6px;
   user-select: none;
   pointer-events: none;
-}
-
-.swatch:hover {
-  transform: scale(1.06);
 }
 
 .swatchSelected {
@@ -71,11 +80,6 @@
 
 .swatchDragging {
   opacity: 0.4;
-}
-
-.swatchDropBefore,
-.swatchDropAfter {
-  position: relative;
 }
 
 .swatchDropBefore::before,
@@ -92,11 +96,11 @@
 }
 
 .swatchDropBefore::before {
-  left: -5px;
+  left: -1px;
 }
 
 .swatchDropAfter::after {
-  right: -5px;
+  right: -1px;
 }
 
 .addBtn {

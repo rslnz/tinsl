@@ -39,21 +39,33 @@ export interface InspectorPanelProps {
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onRenameGroup: (groupId: string, name: string) => void;
   onSelectGroupLines: (groupId: string) => void;
-  onAddPresetToGroup: (groupId: string, preset: "line" | "frame" | "circle") => void;
+  onAddLineToGroup: (groupId: string) => void;
   onRenameEffect: (trackId: string, effectId: string, name: string) => void;
   onAddEffect: (
     trackId: string,
     kind: "lights" | "tinsel" | "cap" | "icicles",
     trackIds?: readonly string[],
   ) => void;
-  onUpdateEffects: (patch: Partial<EffectParams>, record?: boolean) => void;
+  onUpdateEffects: (
+    patch: Partial<EffectParams>,
+    record?: boolean,
+    effectIds?: readonly string[],
+  ) => void;
+  onToggleEffectsVisible: (effectIds: readonly string[]) => void;
+  onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
+  onDuplicateEffect: (trackId: string, effectId: string) => void;
+  onDeleteEffects: (effectIds: readonly string[]) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
   onResetSide: () => void;
   onResetAllSides: () => void;
   onCopyEffect: (effect: DecorEffect) => void;
-  onPasteEffect: (scope: PasteScope) => void;
+  onPasteEffect: (scope: PasteScope, effectIds?: readonly string[]) => void;
   onUpdateAtmosphere: (patch: Partial<AtmosphereWidget>, record?: boolean) => void;
-  onUploadFiles: (files: FileList, target: "effect" | "snow") => void;
+  onUploadFiles: (
+    files: FileList,
+    target: "effect" | "snow",
+    effectIds?: readonly string[],
+  ) => void;
 }
 
 function appendPoolTokens(
@@ -139,10 +151,14 @@ export function InspectorPanel({
   onBatchUpdateTracks,
   onRenameGroup,
   onSelectGroupLines,
-  onAddPresetToGroup,
+  onAddLineToGroup,
   onRenameEffect,
   onAddEffect,
   onUpdateEffects,
+  onToggleEffectsVisible,
+  onMoveEffectOrder,
+  onDuplicateEffect,
+  onDeleteEffects,
   onResetSideKey,
   onResetSide,
   onResetAllSides,
@@ -223,15 +239,42 @@ export function InspectorPanel({
     );
   }
 
+  const makeEffectsProps = (targetTracks: readonly DecorTrack[]) => {
+    const targetIds = targetTracks.map((t) => t.id);
+    const primaryId = targetIds[0] ?? "";
+    return {
+      clipboards,
+      assetPreviews,
+      onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") =>
+        onAddEffect(primaryId, kind, targetIds),
+      onUpdateEffects: (
+        effectIds: readonly string[],
+        patch: Partial<EffectParams>,
+        record?: boolean,
+      ) => onUpdateEffects(patch, record, effectIds),
+      onRenameEffect,
+      onToggleEffectsVisible,
+      onMoveEffectOrder,
+      onDuplicateEffect,
+      onDeleteEffects,
+      onCopyEffect,
+      onPasteEffect: (effectIds: readonly string[], scope: PasteScope) =>
+        onPasteEffect(scope, effectIds),
+      onUploadEffectFiles: (effectIds: readonly string[], files: FileList) =>
+        onUploadFiles(files, "effect", effectIds),
+    };
+  };
+
   if (selectedGroup) {
     return (
       <GroupInspector
         group={selectedGroup}
         tracks={selectedGroupTracks}
         size={size}
+        effectsProps={makeEffectsProps(selectedGroupTracks)}
         onRenameGroup={onRenameGroup}
         onSelectGroupLines={onSelectGroupLines}
-        onAddPresetToGroup={onAddPresetToGroup}
+        onAddLineToGroup={onAddLineToGroup}
         onBatchUpdateTracks={onBatchUpdateTracks}
       />
     );
@@ -250,22 +293,19 @@ export function InspectorPanel({
       );
     }
 
-    const targetIds = selectedTracks.map((t) => t.id);
     return (
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
         size={size}
+        effectsProps={makeEffectsProps(selectedTracks)}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
         onBatchUpdateTracks={onBatchUpdateTracks}
-        onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}
       />
     );
   }
 
   return (
-    <div className={styles.emptyInspector}>
-      Select an element or add a new Line, Frame, or Circle.
-    </div>
+    <div className={styles.emptyInspector}>Select a line or add a new one to start decorating.</div>
   );
 }

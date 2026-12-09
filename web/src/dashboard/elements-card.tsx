@@ -16,16 +16,12 @@ import { DisclosureChevron } from "./ui/disclosure-chevron.js";
 import { IconButton } from "./ui/icon-button.js";
 import {
   ICON_SIZE,
-  IconCircle,
   IconCloudSnow,
-  IconFrame,
   IconGroup,
   IconLayers,
-  IconLine,
   IconPlus,
   IconUngroup,
 } from "./ui/icons.js";
-import { Popover, popoverStyles } from "./ui/popover.js";
 
 export interface ElementsCardProps {
   activeTab: WidgetKind;
@@ -33,12 +29,10 @@ export interface ElementsCardProps {
   groups: readonly DecorGroup[];
   selectedTrackIds: readonly string[];
   selectedGroupId: string | null;
-  selectedEffectIds: readonly string[];
   onSelectTrack: (trackId: string, multi: boolean) => void;
   onSelectGroup: (groupId: string) => void;
   onSelectGroupLines: (groupId: string) => void;
-  onAddPresetToGroup: (groupId: string, preset: "line" | "frame" | "circle") => void;
-  onSelectEffect: (trackId: string, effectId: string, multi: boolean) => void;
+  onAddLineToGroup: (groupId: string) => void;
   onAddTrack: (preset: "line" | "frame" | "circle") => void;
   onGroupSelected: () => void;
   onUngroup: (groupId: string) => void;
@@ -54,36 +48,13 @@ export interface ElementsCardProps {
   onDeleteTrack: (trackId: string) => void;
   onReorderTracks: (fromId: string, toId: string, position: DropPosition) => void;
   onMoveTrack: (trackId: string, direction: "up" | "down") => void;
-  onMoveEffect: (
-    fromTrackId: string,
-    effectId: string,
-    toTrackId: string,
-    targetEffectId?: string,
-    position?: DropPosition,
-  ) => void;
-  onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
-  onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
-  onRenameEffect: (trackId: string, effectId: string, name: string) => void;
-  onToggleEffectVisible: (trackId: string, effectId: string) => void;
-  onDuplicateEffect: (trackId: string, effectId: string) => void;
-  onDeleteEffect: (trackId: string, effectId: string) => void;
 }
 
-const ADD_TRACK_ITEMS = [
-  ["line", "Line", <IconLine key="l" size={ICON_SIZE.sm} />],
-  ["frame", "Frame", <IconFrame key="f" size={ICON_SIZE.sm} />],
-  ["circle", "Circle", <IconCircle key="c" size={ICON_SIZE.sm} />],
-] as const;
-
-type DragItem =
-  | { kind: "track"; trackId: string }
-  | { kind: "effect"; trackId: string; effectId: string }
-  | null;
+type DragItem = { kind: "track"; trackId: string } | null;
 
 type DropTarget =
   | { kind: "track"; trackId: string; pos: TrackDropHint }
   | { kind: "group"; groupId: string }
-  | { kind: "effect"; trackId: string; effectId: string; pos: DropPosition }
   | null;
 
 type ElementEntry =
@@ -130,16 +101,6 @@ function findSingleSelectedGroupId(
   return selected.length === groupSize ? firstGroupId : null;
 }
 
-function resolveTrackDropHints(dropTarget: DropTarget, trackId: string) {
-  const trackDropHint =
-    dropTarget?.kind === "track" && dropTarget.trackId === trackId ? dropTarget.pos : null;
-  const effectDropHint =
-    dropTarget?.kind === "effect" && dropTarget.trackId === trackId
-      ? { effectId: dropTarget.effectId, pos: dropTarget.pos }
-      : null;
-  return { trackDropHint, effectDropHint };
-}
-
 export function ElementsCard(props: ElementsCardProps) {
   const {
     activeTab,
@@ -147,11 +108,9 @@ export function ElementsCard(props: ElementsCardProps) {
     groups,
     selectedTrackIds,
     selectedGroupId,
-    selectedEffectIds,
     onAddTrack,
     onAddTrackToGroup,
     onReorderTracks,
-    onMoveEffect,
   } = props;
   const [collapsed, setCollapsed] = useState(loadElementsCollapsed);
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(loadCollapsedGroups);
@@ -162,7 +121,6 @@ export function ElementsCard(props: ElementsCardProps) {
   const resizeRef = useRef<{ pointerId: number; startY: number; startH: number } | null>(null);
 
   const selTracks = new Set(selectedTrackIds);
-  const selEffects = new Set(selectedEffectIds);
   // Display front-most rendered track at top of list (reverse z-order)
   const reversedTracks = [...tracks].reverse();
   const entries = buildElementEntries(reversedTracks, groups);
@@ -189,20 +147,18 @@ export function ElementsCard(props: ElementsCardProps) {
   // Keep the selected element visible inside the scrollable Elements tree
   useEffect(() => {
     if (collapsed) return;
-    const selector = selectedEffectIds[0]
-      ? `[data-effect-id="${CSS.escape(selectedEffectIds[0])}"]`
-      : selectedGroupId
-        ? `[data-group-id="${CSS.escape(selectedGroupId)}"]`
-        : selectedTrackIds[0]
-          ? `[data-track-id="${CSS.escape(selectedTrackIds[0])}"]`
-          : null;
+    const selector = selectedGroupId
+      ? `[data-group-id="${CSS.escape(selectedGroupId)}"]`
+      : selectedTrackIds[0]
+        ? `[data-track-id="${CSS.escape(selectedTrackIds[0])}"]`
+        : null;
     if (!selector) return;
     const raf = requestAnimationFrame(() => {
       const el = listRef.current?.querySelector(selector);
       el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
     return () => cancelAnimationFrame(raf);
-  }, [collapsed, selectedEffectIds, selectedGroupId, selectedTrackIds]);
+  }, [collapsed, selectedGroupId, selectedTrackIds]);
 
   const setElementsCollapsed = (next: boolean) => {
     setCollapsed(next);
@@ -248,86 +204,36 @@ export function ElementsCard(props: ElementsCardProps) {
     return fromIdx < toIdx ? "after" : "before";
   };
 
-  const resolveEffectDropPos = (
-    fromTrackId: string,
-    fromEffectId: string,
-    toTrackId: string,
-    toEffectId: string,
-  ): DropPosition => {
-    if (fromTrackId !== toTrackId) return "before";
-    const tr = tracks.find((t) => t.id === toTrackId);
-    if (!tr) return "before";
-    const rev = [...tr.effects].reverse();
-    const fromIdx = rev.findIndex((e) => e.id === fromEffectId);
-    const toIdx = rev.findIndex((e) => e.id === toEffectId);
-    return fromIdx < toIdx ? "after" : "before";
-  };
-
   const handleDragOverTrack = (targetTrackId: string) => {
-    if (!dragItem) return;
-    if (dragItem.kind === "track") {
-      if (dragItem.trackId === targetTrackId) {
-        setDropTarget(null);
-        return;
-      }
-      setDropTarget({
-        kind: "track",
-        trackId: targetTrackId,
-        pos: resolveTrackDropPos(dragItem.trackId, targetTrackId),
-      });
-    } else {
-      setDropTarget({ kind: "track", trackId: targetTrackId, pos: "inside" });
-    }
-  };
-
-  const handleDragOverEffect = (targetTrackId: string, targetEffectId: string) => {
-    if (dragItem?.kind !== "effect" || dragItem.effectId === targetEffectId) {
+    if (!dragItem || dragItem.trackId === targetTrackId) {
       setDropTarget(null);
       return;
     }
-    const pos = resolveEffectDropPos(
-      dragItem.trackId,
-      dragItem.effectId,
-      targetTrackId,
-      targetEffectId,
-    );
-    setDropTarget({ kind: "effect", trackId: targetTrackId, effectId: targetEffectId, pos });
+    setDropTarget({
+      kind: "track",
+      trackId: targetTrackId,
+      pos: resolveTrackDropPos(dragItem.trackId, targetTrackId),
+    });
   };
 
   const handleDropOnTrack = (targetTrackId: string) => {
-    if (!dragItem) return;
-    if (dragItem.kind === "track" && dragItem.trackId !== targetTrackId) {
+    if (dragItem && dragItem.trackId !== targetTrackId) {
       onReorderTracks(
         dragItem.trackId,
         targetTrackId,
         resolveTrackDropPos(dragItem.trackId, targetTrackId),
       );
-    } else if (dragItem.kind === "effect") {
-      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId);
-    }
-    clearDrag();
-  };
-
-  const handleDropOnEffect = (targetTrackId: string, targetEffectId: string) => {
-    if (dragItem?.kind === "effect" && dragItem.effectId !== targetEffectId) {
-      const pos = resolveEffectDropPos(
-        dragItem.trackId,
-        dragItem.effectId,
-        targetTrackId,
-        targetEffectId,
-      );
-      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId, targetEffectId, pos);
     }
     clearDrag();
   };
 
   const handleDragOverGroup = (groupId: string) => {
-    if (dragItem?.kind !== "track") return;
+    if (!dragItem) return;
     setDropTarget({ kind: "group", groupId });
   };
 
   const handleDropOnGroup = (groupId: string) => {
-    if (dragItem?.kind === "track") {
+    if (dragItem) {
       onAddTrackToGroup(dragItem.trackId, groupId);
     }
     clearDrag();
@@ -335,44 +241,30 @@ export function ElementsCard(props: ElementsCardProps) {
 
   const renderTrackItem = (track: DecorTrack) => {
     const revIdx = reversedTracks.findIndex((t) => t.id === track.id);
-    const { trackDropHint, effectDropHint } = resolveTrackDropHints(dropTarget, track.id);
+    const trackDropHint =
+      dropTarget?.kind === "track" && dropTarget.trackId === track.id ? dropTarget.pos : null;
     return (
       <TrackGroupItem
         key={track.id}
         track={track}
         groups={groups}
-        selected={selTracks.has(track.id) && selEffects.size === 0}
-        selEffects={selEffects}
-        isDraggingTrack={dragItem?.kind === "track" && dragItem.trackId === track.id}
+        selected={selTracks.has(track.id)}
+        isDraggingTrack={dragItem?.trackId === track.id}
         trackDropHint={trackDropHint}
-        draggingEffectId={dragItem?.kind === "effect" ? dragItem.effectId : null}
-        effectDropHint={effectDropHint}
         canMoveUp={revIdx > 0}
         canMoveDown={revIdx >= 0 && revIdx < reversedTracks.length - 1}
         onDragStart={() => setDragItem({ kind: "track", trackId: track.id })}
         onDragOver={() => handleDragOverTrack(track.id)}
         onDragEnd={clearDrag}
         onDrop={() => handleDropOnTrack(track.id)}
-        onDragEffectStart={(effectId) =>
-          setDragItem({ kind: "effect", trackId: track.id, effectId })
-        }
-        onDragEffectOver={(effectId) => handleDragOverEffect(track.id, effectId)}
-        onDropEffect={(targetEffectId) => handleDropOnEffect(track.id, targetEffectId)}
         onSelectTrack={props.onSelectTrack}
         onMoveTrack={props.onMoveTrack}
-        onMoveEffectOrder={props.onMoveEffectOrder}
         onToggleTrackVisible={props.onToggleTrackVisible}
         onRenameTrack={props.onRenameTrack}
         onDuplicateTrack={props.onDuplicateTrack}
         onDeleteTrack={props.onDeleteTrack}
         onAddTrackToGroup={props.onAddTrackToGroup}
         onRemoveTrackFromGroup={props.onRemoveTrackFromGroup}
-        onAddEffect={props.onAddEffect}
-        onSelectEffect={props.onSelectEffect}
-        onRenameEffect={props.onRenameEffect}
-        onToggleEffectVisible={props.onToggleEffectVisible}
-        onDuplicateEffect={props.onDuplicateEffect}
-        onDeleteEffect={props.onDeleteEffect}
       />
     );
   };
@@ -405,33 +297,15 @@ export function ElementsCard(props: ElementsCardProps) {
                 <IconUngroup size={ICON_SIZE.sm} />
               </IconButton>
             ) : null}
-            <Popover
-              trigger={
-                <IconButton title="Add element">
-                  <IconPlus size={ICON_SIZE.sm} />
-                </IconButton>
-              }
+            <IconButton
+              title="Add line"
+              onClick={() => {
+                onAddTrack("line");
+                setElementsCollapsed(false);
+              }}
             >
-              {(close) => (
-                <>
-                  {ADD_TRACK_ITEMS.map(([preset, label, icon]) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={popoverStyles.item}
-                      onClick={() => {
-                        onAddTrack(preset);
-                        setElementsCollapsed(false);
-                        close();
-                      }}
-                    >
-                      <span>{label}</span>
-                      {icon}
-                    </button>
-                  ))}
-                </>
-              )}
-            </Popover>
+              <IconPlus size={ICON_SIZE.sm} />
+            </IconButton>
           </div>
         ) : null}
       </div>
@@ -471,7 +345,7 @@ export function ElementsCard(props: ElementsCardProps) {
                     onToggleExpand={() => toggleGroupExpand(group.id)}
                     onSelectGroup={() => props.onSelectGroup(group.id)}
                     onSelectGroupLines={() => props.onSelectGroupLines(group.id)}
-                    onAddPresetToGroup={(preset) => props.onAddPresetToGroup(group.id, preset)}
+                    onAddLineToGroup={() => props.onAddLineToGroup(group.id)}
                     onRenameGroup={(name) => props.onRenameGroup(group.id, name)}
                     onToggleVisible={() => props.onToggleGroupVisible(group.id)}
                     onDuplicateGroup={() => props.onDuplicateGroup(group.id)}

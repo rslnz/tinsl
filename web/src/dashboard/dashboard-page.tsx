@@ -163,7 +163,7 @@ export function DashboardPage() {
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
 
   const appendAssets = useCallback(
-    async (files: FileList, target: "effect" | "snow") => {
+    async (files: FileList, target: "effect" | "snow", effectIds?: readonly string[]) => {
       const addedIds = await uploadFiles(files);
       if (!addedIds.length) return;
       const tokens = addedIds.map((id) => `a:${id}`);
@@ -187,23 +187,27 @@ export function DashboardPage() {
         return;
       }
 
-      if (!selectedEffect) return;
+      const targetEff = effectIds?.[0]
+        ? app.widgets.decor.tracks.flatMap((t) => t.effects).find((e) => e.id === effectIds[0])
+        : selectedEffect;
+      if (!targetEff) return;
       dispatch({
         type: "updateEffects",
+        effectIds,
         patch: {
-          assets: [...(selectedEffect.assets ?? []), ...addedIds],
+          assets: [...(targetEff.assets ?? []), ...addedIds],
           poolOrder: buildAppendedPoolOrder(
-            selectedEffect.bulbShapes,
+            targetEff.bulbShapes,
             "classic",
-            selectedEffect.assets,
-            selectedEffect.poolOrder,
+            targetEff.assets,
+            targetEff.poolOrder,
             tokens,
           ),
         },
         record: true,
       });
     },
-    [app.widgets.snow, selectedEffect, uploadFiles],
+    [app.widgets.decor.tracks, app.widgets.snow, selectedEffect, uploadFiles],
   );
 
   const handleCopyUrl = useCallback(() => {
@@ -393,7 +397,6 @@ export function DashboardPage() {
               groups={app.widgets.decor.groups ?? []}
               selectedTrackIds={state.selectedTrackIds}
               selectedGroupId={state.selectedGroupId}
-              selectedEffectIds={state.selectedEffectIds}
               onSelectTrack={(trackId, multi) => {
                 setSelectedVertex(null);
                 dispatch({ type: "selectTrack", trackId, multi });
@@ -406,13 +409,9 @@ export function DashboardPage() {
                 setSelectedVertex(null);
                 dispatch({ type: "selectGroupLines", groupId });
               }}
-              onAddPresetToGroup={(groupId, preset) => {
+              onAddLineToGroup={(groupId) => {
                 setSelectedVertex(null);
-                dispatch({ type: "addPresetToGroup", groupId, preset });
-              }}
-              onSelectEffect={(trackId, effectId, multi) => {
-                setSelectedVertex(null);
-                dispatch({ type: "selectEffect", trackId, effectId, multi });
+                dispatch({ type: "addPresetToGroup", groupId, preset: "line" });
               }}
               onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
               onGroupSelected={() => dispatch({ type: "groupSelected" })}
@@ -446,32 +445,6 @@ export function DashboardPage() {
               onMoveTrack={(trackId, direction) =>
                 dispatch({ type: "moveTrack", trackId, direction })
               }
-              onMoveEffect={(fromTrackId, effectId, toTrackId, targetEffectId, position) =>
-                dispatch({
-                  type: "moveEffect",
-                  fromTrackId,
-                  effectId,
-                  toTrackId,
-                  targetEffectId,
-                  position,
-                })
-              }
-              onMoveEffectOrder={(trackId, effectId, direction) =>
-                dispatch({ type: "moveEffectOrder", trackId, effectId, direction })
-              }
-              onAddEffect={(trackId, kind) => dispatch({ type: "addEffect", trackId, kind })}
-              onRenameEffect={(trackId, effectId, name) =>
-                dispatch({ type: "renameEffect", trackId, effectId, name })
-              }
-              onToggleEffectVisible={(trackId, effectId) =>
-                dispatch({ type: "toggleEffectVisible", trackId, effectId })
-              }
-              onDuplicateEffect={(trackId, effectId) =>
-                dispatch({ type: "duplicateEffect", trackId, effectId })
-              }
-              onDeleteEffect={(trackId, effectId) =>
-                dispatch({ type: "deleteEffect", trackId, effectId })
-              }
             />
           </div>
 
@@ -503,9 +476,9 @@ export function DashboardPage() {
                 setSelectedVertex(null);
                 dispatch({ type: "selectGroupLines", groupId });
               }}
-              onAddPresetToGroup={(groupId, preset) => {
+              onAddLineToGroup={(groupId) => {
                 setSelectedVertex(null);
-                dispatch({ type: "addPresetToGroup", groupId, preset });
+                dispatch({ type: "addPresetToGroup", groupId, preset: "line" });
               }}
               onRenameEffect={(trackId, effectId, name) =>
                 dispatch({ type: "renameEffect", trackId, effectId, name })
@@ -513,18 +486,32 @@ export function DashboardPage() {
               onAddEffect={(trackId, kind, trackIds) =>
                 dispatch({ type: "addEffect", trackId, kind, trackIds })
               }
-              onUpdateEffects={(patch, record) =>
-                dispatch({ type: "updateEffects", patch, record })
+              onUpdateEffects={(patch, record, effectIds) =>
+                dispatch({ type: "updateEffects", patch, record, effectIds })
               }
+              onToggleEffectsVisible={(effectIds) =>
+                dispatch({ type: "toggleEffectsVisible", effectIds })
+              }
+              onMoveEffectOrder={(trackId, effectId, direction) =>
+                dispatch({ type: "moveEffectOrder", trackId, effectId, direction })
+              }
+              onDuplicateEffect={(trackId, effectId) =>
+                dispatch({ type: "duplicateEffect", trackId, effectId })
+              }
+              onDeleteEffects={(effectIds) => dispatch({ type: "deleteEffectsByIds", effectIds })}
               onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
               onResetSide={() => dispatch({ type: "resetSingleSide" })}
               onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
               onCopyEffect={(effect) => dispatch({ type: "copyEffect", effect })}
-              onPasteEffect={(scope) => dispatch({ type: "pasteEffect", scope })}
+              onPasteEffect={(scope, effectIds) =>
+                dispatch({ type: "pasteEffect", scope, effectIds })
+              }
               onUpdateAtmosphere={(patch, record) =>
                 dispatch({ type: "updateAtmosphere", patch, record })
               }
-              onUploadFiles={(files, target) => void appendAssets(files, target)}
+              onUploadFiles={(files, target, effectIds) =>
+                void appendAssets(files, target, effectIds)
+              }
             />
           </div>
 

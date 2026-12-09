@@ -113,7 +113,6 @@ function resolveInitialSelection(app: EditorAppState) {
     };
   }
   const firstTrack = tracks[tracks.length - 1];
-  const firstEffect = firstTrack?.effects[firstTrack.effects.length - 1];
   return {
     selectedGroupId: null,
     selectedTrackIds:
@@ -122,11 +121,7 @@ function resolveInitialSelection(app: EditorAppState) {
         : firstTrack
           ? [firstTrack.id]
           : [],
-    selectedEffectIds: persisted
-      ? persisted.selectedEffectIds
-      : firstEffect
-        ? [firstEffect.id]
-        : [],
+    selectedEffectIds: [],
     selectedSide: persisted?.selectedSide ?? null,
   };
 }
@@ -210,16 +205,23 @@ export type EditorAction =
       trackIds?: readonly string[];
       kind: "lights" | "tinsel" | "cap" | "icicles";
     }
-  | { type: "updateEffects"; patch: Partial<EffectParams>; record?: boolean }
+  | {
+      type: "updateEffects";
+      patch: Partial<EffectParams>;
+      record?: boolean;
+      effectIds?: readonly string[];
+    }
   | { type: "resetSideKey"; key: keyof EffectParams }
   | { type: "resetSingleSide" }
   | { type: "resetAllSideOverrides" }
   | { type: "deleteEffect"; trackId: string; effectId: string }
+  | { type: "deleteEffectsByIds"; effectIds: readonly string[] }
   | { type: "duplicateEffect"; trackId: string; effectId: string }
   | { type: "toggleEffectVisible"; trackId: string; effectId: string }
+  | { type: "toggleEffectsVisible"; effectIds: readonly string[] }
   | { type: "renameEffect"; trackId: string; effectId: string; name: string }
   | { type: "copyEffect"; effect: DecorEffect }
-  | { type: "pasteEffect"; scope: PasteScope }
+  | { type: "pasteEffect"; scope: PasteScope; effectIds?: readonly string[] }
   | { type: "updateAtmosphere"; patch: Partial<AtmosphereWidget>; record?: boolean }
   | { type: "undo" }
   | { type: "redo" };
@@ -340,17 +342,26 @@ function removeSideKey(eff: DecorEffect, side: number, key: keyof EffectParams):
   return { ...eff, sideOverrides: Object.keys(nextOvs).length ? nextOvs : undefined };
 }
 
+function mapEffectIds(
+  app: EditorAppState,
+  effectIds: readonly string[],
+  mapper: (eff: DecorEffect) => DecorEffect,
+): EditorAppState {
+  const idSet = new Set(effectIds);
+  if (idSet.size === 0) return app;
+  return updateDecorTracks(app, (tracks) =>
+    tracks.map((t) => ({
+      ...t,
+      effects: t.effects.map((e) => (idSet.has(e.id) ? mapper(e) : e)),
+    })),
+  );
+}
+
 function mapSelectedEffects(
   state: EditorStoreState,
   mapper: (eff: DecorEffect) => DecorEffect,
 ): EditorAppState {
-  const selectedSet = new Set(state.selectedEffectIds);
-  return updateDecorTracks(state.app, (tracks) =>
-    tracks.map((t) => ({
-      ...t,
-      effects: t.effects.map((e) => (selectedSet.has(e.id) ? mapper(e) : e)),
-    })),
-  );
+  return mapEffectIds(state.app, state.selectedEffectIds, mapper);
 }
 
 function duplicateTrackState(state: EditorStoreState, trackId: string): EditorStoreState {
@@ -719,14 +730,16 @@ function duplicateEffectState(
   const nextApp = updateDecorTracks(state.app, (tracks) =>
     tracks.map((t) => (t.id === trackId ? { ...t, effects: [...t.effects, copy] } : t)),
   );
-  return withApp(state, nextApp, true, {
-    selectedTrackIds: [trackId],
-    selectedEffectIds: [copy.id],
-  });
+  return withApp(state, nextApp, true);
 }
 
-function pasteEffectState(state: EditorStoreState, scope: PasteScope): EditorStoreState {
-  const nextApp = mapSelectedEffects(state, (e) => {
+function pasteEffectState(
+  state: EditorStoreState,
+  scope: PasteScope,
+  targetIds?: readonly string[],
+): EditorStoreState {
+  const ids = targetIds ?? state.selectedEffectIds;
+  const nextApp = mapEffectIds(state.app, ids, (e) => {
     const src = state.clipboards[e.type] as Record<string, unknown> | undefined;
     if (!src) return e;
     const keys =
@@ -749,10 +762,31 @@ function handleEffectEditActions(
   action: EditorAction,
 ): EditorStoreState | null {
   if (action.type === "updateEffects") {
-    const nextApp = mapSelectedEffects(state, (e) =>
+    const ids = action.effectIds ?? state.selectedEffectIds;
+    const nextApp = mapEffectIds(state.app, ids, (e) =>
       applyPatchToEffect(e, action.patch, state.selectedSide),
     );
     return withApp(state, nextApp, action.record ?? true);
+  }
+  if (action.type === "toggleEffectsVisible") {
+    const idSet = new Set(action.effectIds);
+    const matched = state.app.widgets.decor.tracks
+      .flatMap((t) => t.effects)
+      .filter((e) => idSet.has(e.id));
+    if (matched.length === 0) return state;
+    const nextVisible = matched.some((e) => e.visible === false);
+    const nextApp = mapEffectIds(state.app, action.effectIds, (e) => ({
+      ...e,
+      visible: nextVisible,
+    }));
+    return withApp(state, nextApp, true);
+  }
+  if (action.type === "deleteEffectsByIds") {
+    const idSet = new Set(action.effectIds);
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) => ({ ...t, effects: t.effects.filter((e) => !idSet.has(e.id)) })),
+    );
+    return withApp(state, nextApp, true);
   }
   if (action.type === "resetSideKey" && state.selectedSide !== null) {
     const side = state.selectedSide;
@@ -785,7 +819,7 @@ function handleEffectEditActions(
     } = structuredClone(action.effect);
     return { ...state, clipboards: { ...state.clipboards, [effType]: params } };
   }
-  if (action.type === "pasteEffect") return pasteEffectState(state, action.scope);
+  if (action.type === "pasteEffect") return pasteEffectState(state, action.scope, action.effectIds);
   return null;
 }
 
@@ -799,7 +833,6 @@ function handleEffectListActions(
     );
     const template = createEffectPreset(action.kind);
     const addedEffectIds: string[] = [];
-    const affectedTrackIds: string[] = [];
     const nextApp = updateDecorTracks(state.app, (tracks) =>
       tracks.map((t) => {
         if (!targetIds.has(t.id)) return t;
@@ -811,14 +844,12 @@ function handleEffectListActions(
           eff.sag = 0;
         }
         addedEffectIds.push(eff.id);
-        affectedTrackIds.push(t.id);
         return { ...t, effects: [...t.effects, eff] };
       }),
     );
     if (addedEffectIds.length === 0) return state;
     return withApp(state, nextApp, true, {
-      selectedTrackIds: affectedTrackIds,
-      selectedEffectIds: addedEffectIds,
+      selectedEffectIds: [],
       selectedSide: null,
     });
   }

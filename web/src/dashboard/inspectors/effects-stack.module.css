@@ -1,0 +1,154 @@
+.tabBar {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0 -12px -8px;
+  padding: 0 8px 0 12px;
+}
+
+.tabScroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  height: 30px;
+  padding: 0 2px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  transition:
+    color 0.1s ease,
+    border-color 0.1s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tabActive {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.tabActive svg {
+  color: var(--accent);
+}
+
+.tabHidden {
+  opacity: 0.45;
+}
+
+.tabBadge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--control);
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.addTabBtn {
+  height: 24px;
+  padding: 0 7px;
+  margin-bottom: 3px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  cursor: pointer;
+}
+
+.addTabBtn:hover {
+  background: var(--control-hover);
+}
+
+.effectToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 2px;
+}
+
+.effectToolbarTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
+.effectToolbarHidden {
+  opacity: 0.5;
+}
+
+.slotBadge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--control);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.slotActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.slotBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-ctrl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+}
+
+.slotBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.effectPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -4,15 +4,12 @@ import styles from "../elements-card.module.css";
 import { DisclosureChevron } from "../ui/disclosure-chevron.js";
 import {
   ICON_SIZE,
-  IconCircle,
   IconDuplicate,
   IconEdit,
   IconEye,
   IconEyeOff,
   IconFolder,
-  IconFrame,
   IconLayers,
-  IconLine,
   IconMore,
   IconPlus,
   IconTrash,
@@ -20,12 +17,6 @@ import {
 } from "../ui/icons.js";
 import { InlineRename } from "../ui/inline-rename.js";
 import { Popover, popoverStyles } from "../ui/popover.js";
-
-const ADD_PRESET_ITEMS = [
-  ["line", "Line", <IconLine key="l" size={ICON_SIZE.sm} />],
-  ["frame", "Frame", <IconFrame key="f" size={ICON_SIZE.sm} />],
-  ["circle", "Circle", <IconCircle key="c" size={ICON_SIZE.sm} />],
-] as const;
 
 export interface GroupFolderItemProps {
   group: DecorGroup;
@@ -36,7 +27,7 @@ export interface GroupFolderItemProps {
   onToggleExpand: () => void;
   onSelectGroup: () => void;
   onSelectGroupLines: () => void;
-  onAddPresetToGroup: (preset: "line" | "frame" | "circle") => void;
+  onAddLineToGroup: () => void;
   onRenameGroup: (name: string) => void;
   onToggleVisible: () => void;
   onDuplicateGroup: () => void;
@@ -56,7 +47,7 @@ export function GroupFolderItem({
   onToggleExpand,
   onSelectGroup,
   onSelectGroupLines,
-  onAddPresetToGroup,
+  onAddLineToGroup,
   onRenameGroup,
   onToggleVisible,
   onDuplicateGroup,
@@ -123,32 +114,14 @@ export function GroupFolderItem({
         </button>
 
         <div className={styles.rowActions}>
-          <Popover
-            trigger={
-              <span className={styles.miniBtn} title="Add element to group">
-                <IconPlus size={ICON_SIZE.xs} />
-              </span>
-            }
+          <button
+            type="button"
+            className={styles.miniBtn}
+            title="Add line to group"
+            onClick={onAddLineToGroup}
           >
-            {(close) => (
-              <>
-                {ADD_PRESET_ITEMS.map(([preset, label, icon]) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={popoverStyles.item}
-                    onClick={() => {
-                      onAddPresetToGroup(preset);
-                      close();
-                    }}
-                  >
-                    <span>{label}</span>
-                    {icon}
-                  </button>
-                ))}
-              </>
-            )}
-          </Popover>
+            <IconPlus size={ICON_SIZE.xs} />
+          </button>
           <button
             type="button"
             className={styles.miniBtn}

@@ -6,13 +6,14 @@ import {
   translateMoveGroup,
 } from "../stage/stage-geometry.js";
 import { AccordionCard } from "../ui/accordion-card.js";
-import { ICON_SIZE, IconSize } from "../ui/icons.js";
+import { ICON_SIZE, IconTransform } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import styles from "./inspectors.module.css";
 
 export interface TrackTransformCardProps {
   tracks: readonly DecorTrack[];
   size: StageSize;
+  defaultOpen?: boolean;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
 }
 
@@ -42,7 +43,12 @@ function scaleAxis(
   return updates;
 }
 
-export function TrackTransformCard({ tracks, size, onBatchUpdateTracks }: TrackTransformCardProps) {
+export function TrackTransformCard({
+  tracks,
+  size,
+  defaultOpen = true,
+  onBatchUpdateTracks,
+}: TrackTransformCardProps) {
   const pathTracks = tracks.filter((t) => t.kind === "path" && t.points?.length);
   const bounds = computeTracksBounds(pathTracks, size.w, size.h);
   if (!bounds || pathTracks.length === 0) return null;
@@ -78,7 +84,11 @@ export function TrackTransformCard({ tracks, size, onBatchUpdateTracks }: TrackT
   };
 
   return (
-    <AccordionCard title="Transform" icon={<IconSize size={ICON_SIZE.sm} />}>
+    <AccordionCard
+      title="Transform"
+      icon={<IconTransform size={ICON_SIZE.sm} />}
+      defaultOpen={defaultOpen}
+    >
       <div className={styles.pairGrid}>
         <ScrubBar
           label="X"

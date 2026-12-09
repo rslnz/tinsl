@@ -318,6 +318,16 @@ export const IconSize = (p: IconProps) => (
   </Svg>
 );
 
+export const IconTransform = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="4" height="4" rx="0.5" />
+    <rect x="17" y="3" width="4" height="4" rx="0.5" />
+    <rect x="3" y="17" width="4" height="4" rx="0.5" />
+    <rect x="17" y="17" width="4" height="4" rx="0.5" />
+    <path d="M7 5h10M7 19h10M5 7v10M19 7v10" />
+  </Svg>
+);
+
 export const IconWidth = (p: IconProps) => (
   <Svg {...p}>
     <path d="M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18" />

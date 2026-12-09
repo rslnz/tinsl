@@ -1,4 +1,4 @@
-import type { DecorGroup, DecorTrack } from "@tinsl/shared";
+import type { DecorEffect, DecorGroup, DecorTrack } from "@tinsl/shared";
 import { type DragEvent, useState } from "react";
 import styles from "../elements-card.module.css";
 import type { DropPosition } from "../state/layer-ops.js";
@@ -14,7 +14,6 @@ import {
   IconFolder,
   IconIcicle,
   IconMore,
-  IconPlus,
   IconSnowCap,
   IconTinsel,
   IconTrash,
@@ -22,7 +21,6 @@ import {
 } from "../ui/icons.js";
 import { InlineRename } from "../ui/inline-rename.js";
 import { Popover, popoverStyles } from "../ui/popover.js";
-import { EffectRow } from "./effect-row.js";
 import { TrackIcon } from "./track-icon.js";
 
 export type TrackDropHint = DropPosition | "inside" | null;
@@ -31,43 +29,30 @@ export interface TrackGroupItemProps {
   track: DecorTrack;
   groups: readonly DecorGroup[];
   selected: boolean;
-  selEffects: ReadonlySet<string>;
   isDraggingTrack: boolean;
   trackDropHint: TrackDropHint;
-  draggingEffectId: string | null;
-  effectDropHint: { effectId: string; pos: DropPosition } | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onDragStart: () => void;
   onDragOver: (pos: DropPosition) => void;
   onDragEnd: () => void;
   onDrop: (pos: DropPosition) => void;
-  onDragEffectStart: (effectId: string) => void;
-  onDragEffectOver: (effectId: string, pos: DropPosition) => void;
-  onDropEffect: (targetEffectId: string, pos: DropPosition) => void;
   onSelectTrack: (trackId: string, multi: boolean) => void;
   onMoveTrack: (trackId: string, direction: "up" | "down") => void;
-  onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onToggleTrackVisible: (trackId: string, visible: boolean) => void;
   onRenameTrack: (trackId: string, name: string) => void;
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
   onAddTrackToGroup: (trackId: string, groupId: string) => void;
   onRemoveTrackFromGroup: (trackId: string) => void;
-  onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
-  onSelectEffect: (trackId: string, effectId: string, multi: boolean) => void;
-  onRenameEffect: (trackId: string, effectId: string, name: string) => void;
-  onToggleEffectVisible: (trackId: string, effectId: string) => void;
-  onDuplicateEffect: (trackId: string, effectId: string) => void;
-  onDeleteEffect: (trackId: string, effectId: string) => void;
 }
 
-const ADD_EFFECT_ITEMS = [
-  ["lights", "Lights", <IconBulb key="b" size={ICON_SIZE.sm} />],
-  ["tinsel", "Tinsel", <IconTinsel key="t" size={ICON_SIZE.sm} />],
-  ["cap", "Snow Cap", <IconSnowCap key="c" size={ICON_SIZE.sm} />],
-  ["icicles", "Icicles", <IconIcicle key="i" size={ICON_SIZE.sm} />],
-] as const;
+function renderEffectBadgeIcon(eff: DecorEffect) {
+  if (eff.type === "cap") return <IconSnowCap size={ICON_SIZE.xs} />;
+  if (eff.type === "icicles") return <IconIcicle size={ICON_SIZE.xs} />;
+  if (eff.type === "tinsel" || eff.kind === "tinsel") return <IconTinsel size={ICON_SIZE.xs} />;
+  return <IconBulb size={ICON_SIZE.xs} />;
+}
 
 function TrackMenuContent({
   track,
@@ -201,35 +186,22 @@ export function TrackGroupItem({
   track,
   groups,
   selected,
-  selEffects,
   isDraggingTrack,
   trackDropHint,
-  draggingEffectId,
-  effectDropHint,
   canMoveUp,
   canMoveDown,
   onDragStart,
   onDragOver,
   onDragEnd,
   onDrop,
-  onDragEffectStart,
-  onDragEffectOver,
-  onDropEffect,
   onSelectTrack,
   onMoveTrack,
-  onMoveEffectOrder,
   onToggleTrackVisible,
   onRenameTrack,
   onDuplicateTrack,
   onDeleteTrack,
   onAddTrackToGroup,
   onRemoveTrackFromGroup,
-  onAddEffect,
-  onSelectEffect,
-  onRenameEffect,
-  onToggleEffectVisible,
-  onDuplicateEffect,
-  onDeleteEffect,
 }: TrackGroupItemProps) {
   const [renaming, setRenaming] = useState(false);
   const hidden = track.visible === false;
@@ -252,8 +224,8 @@ export function TrackGroupItem({
     .filter(Boolean)
     .join(" ");
 
-  // Display top-most rendered effect first (reverse z-order)
-  const reversedEffects = [...track.effects].reverse();
+  const shownBadges = track.effects.slice(0, 4);
+  const extraCount = track.effects.length - shownBadges.length;
 
   return (
     <li
@@ -287,7 +259,7 @@ export function TrackGroupItem({
         <button
           type="button"
           className={styles.rowMain}
-          onClick={(e) => onSelectTrack(track.id, e.metaKey || e.ctrlKey)}
+          onClick={(e) => onSelectTrack(track.id, e.metaKey || e.ctrlKey || e.shiftKey)}
           onDoubleClick={(e) => {
             e.stopPropagation();
             setRenaming(true);
@@ -303,35 +275,22 @@ export function TrackGroupItem({
             onCommit={(name) => onRenameTrack(track.id, name)}
             ariaLabel="Element name"
           />
+          {!renaming && shownBadges.length > 0 ? (
+            <span className={styles.effectBadges} aria-hidden="true">
+              {shownBadges.map((eff) => (
+                <span
+                  key={eff.id}
+                  className={`${styles.effectBadge} ${eff.visible === false ? styles.effectBadgeHidden : ""}`}
+                >
+                  {renderEffectBadgeIcon(eff)}
+                </span>
+              ))}
+              {extraCount > 0 ? <span className={styles.groupCount}>+{extraCount}</span> : null}
+            </span>
+          ) : null}
         </button>
 
         <div className={styles.rowActions}>
-          <Popover
-            trigger={
-              <span className={styles.miniBtn} title="Add effect">
-                <IconPlus size={ICON_SIZE.xs} />
-              </span>
-            }
-          >
-            {(close) => (
-              <>
-                {ADD_EFFECT_ITEMS.map(([kind, text, icon]) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={popoverStyles.item}
-                    onClick={() => {
-                      onAddEffect(track.id, kind);
-                      close();
-                    }}
-                  >
-                    <span>{text}</span>
-                    {icon}
-                  </button>
-                ))}
-              </>
-            )}
-          </Popover>
           <button
             type="button"
             className={styles.miniBtn}
@@ -365,33 +324,6 @@ export function TrackGroupItem({
           </Popover>
         </div>
       </div>
-
-      {reversedEffects.length > 0 ? (
-        <ul className={styles.effectList}>
-          {reversedEffects.map((eff, revIdx) => (
-            <EffectRow
-              key={eff.id}
-              trackId={track.id}
-              eff={eff}
-              selected={selEffects.has(eff.id)}
-              isDragging={draggingEffectId === eff.id}
-              dropPosition={effectDropHint?.effectId === eff.id ? effectDropHint.pos : null}
-              canMoveUp={revIdx > 0}
-              canMoveDown={revIdx < reversedEffects.length - 1}
-              onDragStart={() => onDragEffectStart(eff.id)}
-              onDragOver={(pos) => onDragEffectOver(eff.id, pos)}
-              onDragEnd={onDragEnd}
-              onDrop={(pos) => onDropEffect(eff.id, pos)}
-              onSelect={onSelectEffect}
-              onRename={onRenameEffect}
-              onMoveOrder={onMoveEffectOrder}
-              onToggleVisible={onToggleEffectVisible}
-              onDuplicate={onDuplicateEffect}
-              onDelete={onDeleteEffect}
-            />
-          ))}
-        </ul>
-      ) : null}
     </li>
   );
 }

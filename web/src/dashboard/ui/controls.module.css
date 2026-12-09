@@ -1,0 +1,214 @@
+.card {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+}
+
+.cardTitleBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  flex: 1;
+  text-align: left;
+}
+
+.cardTitleBtn:hover {
+  color: var(--text);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.rowLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.iconBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--control);
+  color: var(--text-2);
+  flex: none;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.iconBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.iconBtnActive {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.iconBtnActive:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.iconBtnDanger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.switch {
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--control);
+  position: relative;
+  transition: background 0.15s ease;
+  flex: none;
+}
+
+.switchOn {
+  background: var(--accent);
+}
+
+.switchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s ease;
+}
+
+.switchOn .switchThumb {
+  transform: translateX(14px);
+}
+
+.segmented {
+  display: grid;
+  gap: 4px;
+}
+
+.segBtn {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.segBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.segBtnActive {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.segBtnActive:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.popoverWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.popoverMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 164px;
+  background: var(--card);
+  border: 1px solid var(--stage-hud-border);
+  border-radius: var(--radius-card);
+  padding: 4px;
+  z-index: 40;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.popoverLeft {
+  right: auto;
+  left: 0;
+}
+
+.popoverItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctrl);
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.popoverItem:hover {
+  background: var(--control-hover);
+}

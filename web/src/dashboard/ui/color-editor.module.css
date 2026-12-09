@@ -1,0 +1,123 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex: none;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+}
+
+.swatch:hover {
+  transform: scale(1.06);
+}
+
+.swatchSelected {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--accent);
+}
+
+.addBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--line);
+}
+
+.addBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.editBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+}
+
+.colorInput {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-ctrl);
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+
+.hexInput {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--rail);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hexInput:focus {
+  outline: 1px solid var(--accent);
+}
+
+.footerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.templateTrigger {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.templateTrigger:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.presetDots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.presetDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}

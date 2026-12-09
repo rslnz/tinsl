@@ -1,0 +1,109 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.shapeBtn {
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.shapeBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.shapeBtnActive {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.urlInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--line);
+  background: var(--rail);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.urlInput:focus {
+  outline: 1px solid var(--accent);
+}
+
+.poolList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.poolChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text);
+  font-size: 11px;
+  cursor: grab;
+  user-select: none;
+}
+
+.poolChip:active {
+  cursor: grabbing;
+}
+
+.poolThumb {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+.chipRemove {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+  border-radius: 2px;
+}
+
+.chipRemove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.hiddenInput {
+  display: none;
+}

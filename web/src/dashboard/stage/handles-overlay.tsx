@@ -1,13 +1,17 @@
 import type { DecorTrack, PathPoint, Point2D } from "@tinsl/shared";
 import { type PointerEvent, useRef, useState } from "react";
 import { FrameHandles } from "./frame-handles.js";
+import { GroupTransformBox } from "./group-transform-box.js";
 import { PathHandles } from "./path-handles.js";
 import styles from "./stage.module.css";
 import {
-  findLinkedVertices,
+  buildMoveGroupSnapshot,
+  type MoveGroupSnapshot,
+  type ResizeHandle,
   type SelectedVertex,
+  scaleMoveGroup,
   snapPathPoint,
-  type VertexRef,
+  translateMoveGroup,
 } from "./stage-geometry.js";
 
 export interface TrackPatchEntry {
@@ -31,9 +35,11 @@ export interface HandlesOverlayProps {
 interface DragState {
   pointerId: number;
   trackId: string;
-  kind: "path" | "corner";
+  kind: "path" | "corner" | "move" | "resize";
   index: number;
-  linked: VertexRef[];
+  startNorm?: Point2D;
+  moveSnapshot?: MoveGroupSnapshot;
+  resizeHandle?: ResizeHandle;
 }
 
 function replacePointAt(
@@ -43,32 +49,6 @@ function replacePointAt(
   y: number,
 ): PathPoint[] {
   return points.map((pt, i) => (i !== index ? pt : pt[2] ? [x, y, pt[2]] : [x, y]));
-}
-
-function buildLinkedTrackUpdates(
-  tracks: readonly DecorTrack[],
-  targets: readonly VertexRef[],
-  x: number,
-  y: number,
-): TrackPatchEntry[] {
-  const byTrack = new Map<string, number[]>();
-  for (const ref of targets) {
-    const list = byTrack.get(ref.trackId) ?? [];
-    list.push(ref.index);
-    byTrack.set(ref.trackId, list);
-  }
-
-  const updates: TrackPatchEntry[] = [];
-  for (const [trackId, indices] of byTrack) {
-    const track = tracks.find((t) => t.id === trackId);
-    if (!track?.points) continue;
-    let nextPts = track.points;
-    for (const idx of indices) {
-      nextPts = replacePointAt(nextPts, idx, x, y);
-    }
-    updates.push({ trackId, patch: { points: nextPts } });
-  }
-  return updates;
 }
 
 export function HandlesOverlay({
@@ -103,13 +83,20 @@ export function HandlesOverlay({
     bypass: boolean,
     record: boolean,
   ) => {
-    const targets: VertexRef[] = bypass
-      ? [{ trackId: drag.trackId, index: drag.index }]
-      : drag.linked;
-    const snap = snapPathPoint(rawX, rawY, frameW, frameH, tracks, targets, bypass);
+    const target = { trackId: drag.trackId, index: drag.index };
+    const snap = snapPathPoint(rawX, rawY, frameW, frameH, tracks, [target], bypass);
     setGuides(record ? { x: null, y: null } : { x: snap.guideX, y: snap.guideY });
 
-    const updates = buildLinkedTrackUpdates(tracks, targets, snap.x, snap.y);
+    const track = tracks.find((t) => t.id === drag.trackId);
+    if (!track?.points) return;
+    onUpdateTrack(
+      drag.trackId,
+      { points: replacePointAt(track.points, drag.index, snap.x, snap.y) },
+      record,
+    );
+  };
+
+  const commitUpdates = (updates: readonly TrackPatchEntry[], record: boolean) => {
     if (updates.length === 1 && updates[0]) {
       onUpdateTrack(updates[0].trackId, updates[0].patch, record);
     } else if (updates.length > 1) {
@@ -117,11 +104,55 @@ export function HandlesOverlay({
     }
   };
 
+  const applyMoveDrag = (drag: DragState, rawX: number, rawY: number, record: boolean) => {
+    if (!drag.startNorm || !drag.moveSnapshot) return;
+    const moved = translateMoveGroup(
+      drag.moveSnapshot,
+      rawX - drag.startNorm[0],
+      rawY - drag.startNorm[1],
+    );
+    commitUpdates(
+      moved.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
+      record,
+    );
+  };
+
+  const applyResizeDrag = (
+    drag: DragState,
+    rawX: number,
+    rawY: number,
+    keepAspect: boolean,
+    record: boolean,
+  ) => {
+    if (!drag.moveSnapshot || !drag.resizeHandle) return;
+    const scaled = scaleMoveGroup(
+      drag.moveSnapshot,
+      drag.resizeHandle,
+      rawX,
+      rawY,
+      frameW,
+      frameH,
+      keepAspect,
+    );
+    commitUpdates(
+      scaled.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
+      record,
+    );
+  };
+
   const applyDrag = (e: PointerEvent<SVGSVGElement>, record: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
 
     const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
+    if (drag.kind === "move") {
+      applyMoveDrag(drag, rawX, rawY, record);
+      return;
+    }
+    if (drag.kind === "resize") {
+      applyResizeDrag(drag, rawX, rawY, e.shiftKey, record);
+      return;
+    }
     if (drag.kind === "path") {
       applyPathDrag(drag, rawX, rawY, e.altKey, record);
       return;
@@ -155,11 +186,45 @@ export function HandlesOverlay({
     if (!selectedTrackIds.includes(trackId)) onSelectTrack(trackId);
     if (kind === "path") onSelectVertex({ trackId, index });
     svgRef.current?.setPointerCapture(e.pointerId);
-    const linked =
-      kind === "path" && !e.altKey
-        ? findLinkedVertices(tracks, trackId, index)
-        : [{ trackId, index }];
-    dragRef.current = { pointerId: e.pointerId, trackId, kind, index, linked };
+    dragRef.current = { pointerId: e.pointerId, trackId, kind, index };
+    onDragStateChange?.(true);
+  };
+
+  const startMoveTracks = (e: PointerEvent<SVGElement>, trackIds: readonly string[]) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds);
+    if (!moveSnapshot) return;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      trackId: trackIds[0] ?? "",
+      kind: "move",
+      index: -1,
+      startNorm: pointerToNorm(e.clientX, e.clientY),
+      moveSnapshot,
+    };
+    onDragStateChange?.(true);
+  };
+
+  const startResizeTracks = (
+    e: PointerEvent<SVGElement>,
+    trackIds: readonly string[],
+    handle: ResizeHandle,
+  ) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds);
+    if (!moveSnapshot) return;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      trackId: trackIds[0] ?? "",
+      kind: "resize",
+      index: -1,
+      moveSnapshot,
+      resizeHandle: handle,
+    };
     onDragStateChange?.(true);
   };
 
@@ -182,7 +247,6 @@ export function HandlesOverlay({
       trackId: track.id,
       kind: "path",
       index: newIndex,
-      linked: [{ trackId: track.id, index: newIndex }],
     };
     onDragStateChange?.(true);
   };
@@ -230,6 +294,11 @@ export function HandlesOverlay({
   };
 
   const selectedSet = new Set(selectedTrackIds);
+  const selectedPathTracks = tracks.filter(
+    (t) => t.visible !== false && selectedSet.has(t.id) && t.kind === "path",
+  );
+  const showGroupBox = selectedPathTracks.length >= 2;
+  const groupTrackIds = selectedPathTracks.map((t) => t.id);
 
   return (
     <svg
@@ -266,18 +335,28 @@ export function HandlesOverlay({
         />
       ) : null}
 
+      {showGroupBox ? (
+        <GroupTransformBox
+          tracks={selectedPathTracks}
+          frameW={frameW}
+          frameH={frameH}
+          onStartMove={(e) => startMoveTracks(e, groupTrackIds)}
+          onStartResize={(e, handle) => startResizeTracks(e, groupTrackIds, handle)}
+        />
+      ) : null}
+
       {tracks.map((track) => {
         if (track.visible === false || !selectedSet.has(track.id)) return null;
-        if (track.kind === "path") {
+        if (track.kind === "path" && !showGroupBox) {
           return (
             <PathHandles
               key={track.id}
               track={track}
-              allTracks={tracks}
               frameW={frameW}
               frameH={frameH}
               selectedVertex={selectedVertex}
               onStartDrag={(e, idx) => startDrag(e, track.id, "path", idx)}
+              onStartMoveTrack={(e) => startMoveTracks(e, [track.id])}
               onInsertAndDrag={(e, segIdx, nx, ny) => insertAndDragPoint(e, track, segIdx, nx, ny)}
               onToggleSharp={(idx) => toggleSharpCorner(track, idx)}
               onRemove={(idx) => removePathPoint(track, idx)}

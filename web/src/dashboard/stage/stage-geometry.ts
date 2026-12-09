@@ -25,62 +25,191 @@ export interface SegmentMidpoint {
   segLenPx: number;
 }
 
-export const LINK_DISTANCE_NORM = 0.006;
+export interface GroupBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+export interface MoveGroupSnapshot {
+  tracks: Map<string, PathPoint[]>;
+  bounds: GroupBounds;
+}
+
 export const MIN_MIDPOINT_SEGMENT_PX = 30;
 
 const AXIS_SNAP_TARGETS = [0, 0.25, 0.5, 0.75, 1] as const;
 const VERTEX_SNAP_PX = 11;
 const AXIS_SNAP_PX = 8;
+const MIN_BOX_NORM = 0.02;
 
 function roundNorm(value: number): number {
   return Number(Math.max(0, Math.min(1, value)).toFixed(4));
 }
 
-export function findLinkedVertices(
-  tracks: readonly DecorTrack[],
-  sourceTrackId: string,
-  sourceIndex: number,
-): VertexRef[] {
-  const sourceTrack = tracks.find((t) => t.id === sourceTrackId);
-  const pt = sourceTrack?.points?.[sourceIndex];
-  if (!pt) return [{ trackId: sourceTrackId, index: sourceIndex }];
-
-  const [sx, sy] = pt;
-  const linked: VertexRef[] = [];
-
-  for (const track of tracks) {
-    if (track.visible === false || track.kind !== "path" || !track.points) continue;
-    for (let i = 0; i < track.points.length; i++) {
-      const candidate = track.points[i];
-      if (!candidate) continue;
-      if (Math.hypot(candidate[0] - sx, candidate[1] - sy) <= LINK_DISTANCE_NORM) {
-        linked.push({ trackId: track.id, index: i });
-      }
+function computePointsBounds(pointsList: Iterable<readonly PathPoint[]>): GroupBounds | null {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const pts of pointsList) {
+    for (const [x, y] of pts) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
     }
   }
-
-  return linked.length > 0 ? linked : [{ trackId: sourceTrackId, index: sourceIndex }];
+  return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
 }
 
-export function isVertexLinked(
-  tracks: readonly DecorTrack[],
-  sourceTrackId: string,
-  sourceIndex: number,
-): boolean {
-  const sourceTrack = tracks.find((t) => t.id === sourceTrackId);
-  const pt = sourceTrack?.points?.[sourceIndex];
-  if (!pt) return false;
-
-  const [sx, sy] = pt;
+export function computeTracksBounds(tracks: readonly DecorTrack[]): GroupBounds | null {
+  const lists: Array<readonly PathPoint[]> = [];
   for (const track of tracks) {
-    if (track.visible === false || track.kind !== "path" || track.id === sourceTrackId) continue;
-    for (const candidate of track.points ?? []) {
-      if (Math.hypot(candidate[0] - sx, candidate[1] - sy) <= LINK_DISTANCE_NORM) {
-        return true;
-      }
+    if (track.visible !== false && track.kind === "path" && track.points?.length) {
+      lists.push(track.points);
     }
   }
-  return false;
+  return computePointsBounds(lists);
+}
+
+export function buildMoveGroupSnapshot(
+  tracks: readonly DecorTrack[],
+  trackIds: readonly string[],
+): MoveGroupSnapshot | null {
+  const idSet = new Set(trackIds);
+  const map = new Map<string, PathPoint[]>();
+
+  for (const track of tracks) {
+    if (!idSet.has(track.id) || track.kind !== "path" || !track.points?.length) continue;
+    map.set(
+      track.id,
+      track.points.map((p) => [...p] as PathPoint),
+    );
+  }
+
+  const bounds = computePointsBounds(map.values());
+  if (!bounds || map.size === 0) return null;
+  return { tracks: map, bounds };
+}
+
+export function translateMoveGroup(
+  snapshot: MoveGroupSnapshot,
+  dx: number,
+  dy: number,
+): Array<{ trackId: string; points: PathPoint[] }> {
+  const { minX, maxX, minY, maxY } = snapshot.bounds;
+  const cdx = Math.max(-minX, Math.min(1 - maxX, dx));
+  const cdy = Math.max(-minY, Math.min(1 - maxY, dy));
+
+  const out: Array<{ trackId: string; points: PathPoint[] }> = [];
+  for (const [trackId, pts] of snapshot.tracks) {
+    out.push({
+      trackId,
+      points: pts.map((pt) => {
+        const nx = roundNorm(pt[0] + cdx);
+        const ny = roundNorm(pt[1] + cdy);
+        return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+      }),
+    });
+  }
+  return out;
+}
+
+function clampAspectBox(
+  bounds: GroupBounds,
+  handle: ResizeHandle,
+  rawX: number,
+  rawY: number,
+  frameW: number,
+  frameH: number,
+): GroupBounds {
+  const spanX = bounds.maxX - bounds.minX;
+  const spanY = bounds.maxY - bounds.minY;
+  const isWest = handle.includes("w");
+  const isNorth = handle.includes("n");
+  const anchorX = isWest ? bounds.maxX : bounds.minX;
+  const anchorY = isNorth ? bounds.maxY : bounds.minY;
+  const dirX = isWest ? -1 : 1;
+  const dirY = isNorth ? -1 : 1;
+
+  const reqScaleX = ((rawX - anchorX) * dirX * frameW) / Math.max(1, spanX * frameW);
+  const reqScaleY = ((rawY - anchorY) * dirY * frameH) / Math.max(1, spanY * frameH);
+  const maxScaleX = (isWest ? anchorX : 1 - anchorX) / spanX;
+  const maxScaleY = (isNorth ? anchorY : 1 - anchorY) / spanY;
+  const minScale = Math.max(MIN_BOX_NORM / spanX, MIN_BOX_NORM / spanY);
+  const scale = Math.max(minScale, Math.min(maxScaleX, maxScaleY, Math.max(reqScaleX, reqScaleY)));
+
+  const nextW = spanX * scale;
+  const nextH = spanY * scale;
+  return {
+    minX: isWest ? anchorX - nextW : anchorX,
+    maxX: isWest ? anchorX : anchorX + nextW,
+    minY: isNorth ? anchorY - nextH : anchorY,
+    maxY: isNorth ? anchorY : anchorY + nextH,
+  };
+}
+
+function computeNextResizeBox(
+  bounds: GroupBounds,
+  handle: ResizeHandle,
+  rawX: number,
+  rawY: number,
+  frameW: number,
+  frameH: number,
+  keepAspect: boolean,
+): GroupBounds {
+  const isCorner = handle.length === 2;
+  const hasArea = bounds.maxX - bounds.minX > 0.001 && bounds.maxY - bounds.minY > 0.001;
+  if (keepAspect && isCorner && hasArea) {
+    return clampAspectBox(bounds, handle, rawX, rawY, frameW, frameH);
+  }
+
+  const cx = Math.max(0, Math.min(1, rawX));
+  const cy = Math.max(0, Math.min(1, rawY));
+  let { minX, maxX, minY, maxY } = bounds;
+
+  if (handle.includes("w")) minX = Math.min(cx, maxX - MIN_BOX_NORM);
+  if (handle.includes("e")) maxX = Math.max(cx, minX + MIN_BOX_NORM);
+  if (handle.includes("n")) minY = Math.min(cy, maxY - MIN_BOX_NORM);
+  if (handle.includes("s")) maxY = Math.max(cy, minY + MIN_BOX_NORM);
+
+  return { minX, maxX, minY, maxY };
+}
+
+export function scaleMoveGroup(
+  snapshot: MoveGroupSnapshot,
+  handle: ResizeHandle,
+  rawX: number,
+  rawY: number,
+  frameW: number,
+  frameH: number,
+  keepAspect: boolean,
+): Array<{ trackId: string; points: PathPoint[] }> {
+  const old = snapshot.bounds;
+  const next = computeNextResizeBox(old, handle, rawX, rawY, frameW, frameH, keepAspect);
+  const oldW = old.maxX - old.minX;
+  const oldH = old.maxY - old.minY;
+  const nextW = next.maxX - next.minX;
+  const nextH = next.maxY - next.minY;
+
+  const out: Array<{ trackId: string; points: PathPoint[] }> = [];
+  for (const [trackId, pts] of snapshot.tracks) {
+    out.push({
+      trackId,
+      points: pts.map((pt) => {
+        const nx = oldW > 1e-5 ? next.minX + ((pt[0] - old.minX) / oldW) * nextW : pt[0];
+        const ny = oldH > 1e-5 ? next.minY + ((pt[1] - old.minY) / oldH) * nextH : pt[1];
+        const rx = roundNorm(nx);
+        const ry = roundNorm(ny);
+        return pt[2] ? [rx, ry, pt[2]] : [rx, ry];
+      }),
+    });
+  }
+  return out;
 }
 
 function collectOtherVertices(

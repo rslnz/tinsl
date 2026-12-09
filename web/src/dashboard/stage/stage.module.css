@@ -111,6 +111,11 @@
   cursor: copy;
 }
 
+.moveHit {
+  pointer-events: stroke;
+  cursor: move;
+}
+
 .emptyOverlay {
   position: absolute;
   inset: 0;

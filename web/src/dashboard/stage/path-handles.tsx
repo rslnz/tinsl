@@ -4,18 +4,17 @@ import styles from "./stage.module.css";
 import {
   buildPathGuidePoints,
   computeSegmentMidpoint,
-  isVertexLinked,
   MIN_MIDPOINT_SEGMENT_PX,
   type SelectedVertex,
 } from "./stage-geometry.js";
 
 export interface PathHandlesProps {
   track: DecorTrack;
-  allTracks: readonly DecorTrack[];
   frameW: number;
   frameH: number;
   selectedVertex: SelectedVertex | null;
   onStartDrag: (e: PointerEvent<SVGElement>, index: number) => void;
+  onStartMoveTrack: (e: PointerEvent<SVGElement>) => void;
   onInsertAndDrag: (
     e: PointerEvent<SVGElement>,
     afterIndex: number,
@@ -34,11 +33,11 @@ const HIT_RADIUS = 11;
 
 export function PathHandles({
   track,
-  allTracks,
   frameW,
   frameH,
   selectedVertex,
   onStartDrag,
+  onStartMoveTrack,
   onInsertAndDrag,
   onToggleSharp,
   onRemove,
@@ -63,21 +62,43 @@ export function PathHandles({
   return (
     <g>
       {closed && !smooth ? (
-        <polygon
-          points={polyPoints}
-          fill="none"
-          stroke={GUIDE_STROKE}
-          strokeWidth={1.2}
-          strokeDasharray="4 4"
-        />
+        <>
+          <polygon
+            points={polyPoints}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={14}
+            className={styles.moveHit}
+            onPointerDown={onStartMoveTrack}
+          />
+          <polygon
+            points={polyPoints}
+            fill="none"
+            stroke={GUIDE_STROKE}
+            strokeWidth={1.2}
+            strokeDasharray="4 4"
+            pointerEvents="none"
+          />
+        </>
       ) : (
-        <polyline
-          points={polyPoints}
-          fill="none"
-          stroke={GUIDE_STROKE}
-          strokeWidth={1.2}
-          strokeDasharray="4 4"
-        />
+        <>
+          <polyline
+            points={polyPoints}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={14}
+            className={styles.moveHit}
+            onPointerDown={onStartMoveTrack}
+          />
+          <polyline
+            points={polyPoints}
+            fill="none"
+            stroke={GUIDE_STROKE}
+            strokeWidth={1.2}
+            strokeDasharray="4 4"
+            pointerEvents="none"
+          />
+        </>
       )}
 
       {Array.from({ length: segCount }, (_, segIdx) => {
@@ -108,7 +129,6 @@ export function PathHandles({
         const cy = pt[1] * frameH;
         const isSharp = smooth && Boolean(pt[2]);
         const isSelected = selectedVertex?.trackId === track.id && selectedVertex.index === idx;
-        const linked = isVertexLinked(allTracks, track.id, idx);
 
         return (
           <g
@@ -129,17 +149,6 @@ export function PathHandles({
             }}
           >
             <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />
-            {linked ? (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={VERTEX_RADIUS + 3.5}
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth={1.2}
-                strokeOpacity={0.55}
-              />
-            ) : null}
             {isSelected ? (
               <circle
                 cx={cx}

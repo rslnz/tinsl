@@ -9,8 +9,14 @@ const WidgetPage = lazy(() =>
   import("./widget/widget-page").then((mod) => ({ default: mod.WidgetPage })),
 );
 
-function isWidgetRoute(pathname: string): boolean {
-  return pathname === "/w" || pathname.startsWith("/w/");
+function hasWidgetParam(search: string, hash: string): boolean {
+  const fromHash = new URLSearchParams(hash.replace(/^#/, "")).has("w");
+  return fromHash || new URLSearchParams(search).has("w");
+}
+
+function isWidgetRoute(location: Location): boolean {
+  const { pathname, search, hash } = location;
+  return pathname === "/w" || pathname.startsWith("/w/") || hasWidgetParam(search, hash);
 }
 
 const rootElement = document.getElementById("root");
@@ -19,7 +25,7 @@ if (!rootElement) {
   throw new Error("Root element #root not found");
 }
 
-const Page = isWidgetRoute(window.location.pathname) ? WidgetPage : DashboardPage;
+const Page = isWidgetRoute(window.location) ? WidgetPage : DashboardPage;
 
 createRoot(rootElement).render(
   <StrictMode>

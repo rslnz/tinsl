@@ -1,43 +1,59 @@
 export function SideMaskIcon({ mask }: { mask: number }) {
-  const dim = "rgba(255,255,255,0.25)";
+  const dim = "rgba(255,255,255,0.22)";
   return (
-    <svg width={16} height={14} viewBox="0 0 18 14" fill="none" aria-hidden="true">
-      <line
-        x1="2"
-        y1="2"
-        x2="16"
-        y2="2"
-        stroke={mask & 1 ? "currentColor" : dim}
-        strokeWidth={mask & 1 ? 2.4 : 1.3}
-        strokeLinecap="round"
-      />
-      <line
-        x1="16"
-        y1="2"
-        x2="16"
-        y2="12"
-        stroke={mask & 2 ? "currentColor" : dim}
-        strokeWidth={mask & 2 ? 2.4 : 1.3}
-        strokeLinecap="round"
-      />
-      <line
-        x1="2"
-        y1="12"
-        x2="16"
-        y2="12"
-        stroke={mask & 4 ? "currentColor" : dim}
-        strokeWidth={mask & 4 ? 2.4 : 1.3}
-        strokeLinecap="round"
-      />
-      <line
-        x1="2"
-        y1="2"
-        x2="2"
-        y2="12"
-        stroke={mask & 8 ? "currentColor" : dim}
-        strokeWidth={mask & 8 ? 2.4 : 1.3}
-        strokeLinecap="round"
-      />
+    <svg
+      width={14}
+      height={12}
+      viewBox="0 0 14 12"
+      fill="none"
+      style={{ flex: "none" }}
+      aria-hidden="true"
+    >
+      <rect x="2" y="2" width="10" height="8" rx="1" stroke={dim} strokeWidth={1.2} />
+      {mask & 1 ? (
+        <line
+          x1="2"
+          y1="2"
+          x2="12"
+          y2="2"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      ) : null}
+      {mask & 2 ? (
+        <line
+          x1="12"
+          y1="2"
+          x2="12"
+          y2="10"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      ) : null}
+      {mask & 4 ? (
+        <line
+          x1="2"
+          y1="10"
+          x2="12"
+          y2="10"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      ) : null}
+      {mask & 8 ? (
+        <line
+          x1="2"
+          y1="2"
+          x2="2"
+          y2="10"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      ) : null}
     </svg>
   );
 }

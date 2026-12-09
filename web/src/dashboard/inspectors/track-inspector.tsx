@@ -18,6 +18,7 @@ import {
 } from "../ui/icons.js";
 import { InlineRename } from "../ui/inline-rename.js";
 import { SideMaskIcon } from "../ui/side-mask-icon.js";
+import { SideRingPicker } from "../ui/side-ring-picker.js";
 import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
 import { TrackVertexCard } from "./track-vertex-card.js";
@@ -40,40 +41,44 @@ const EFFECT_BUTTONS = [
   ["icicles", "Icicles", <IconIcicle key="i" size={ICON_SIZE.sm} />],
 ] as const;
 
-const LINE_POS_PRESETS: ReadonlyArray<readonly [string, number, PathPoint[]]> = [
+// Indexed 0=Top, 1=Right, 2=Bottom, 3=Left matching SideRingPicker
+const LINE_POS_PRESETS: readonly PathPoint[][] = [
   [
-    "Top",
-    1,
-    [
-      [0, 0],
-      [1, 0],
-    ],
+    [0, 0],
+    [1, 0],
   ],
   [
-    "Bottom",
-    4,
-    [
-      [0, 1],
-      [1, 1],
-    ],
+    [1, 0],
+    [1, 1],
   ],
   [
-    "Left",
-    8,
-    [
-      [0, 0],
-      [0, 1],
-    ],
+    [0, 1],
+    [1, 1],
   ],
   [
-    "Right",
-    2,
-    [
-      [1, 0],
-      [1, 1],
-    ],
+    [0, 0],
+    [0, 1],
   ],
 ];
+
+function detectLinePosMask(pts: readonly PathPoint[]): number {
+  if (pts.length !== 2) return 0;
+  const [a, b] = pts;
+  if (!a || !b) return 0;
+  for (let i = 0; i < LINE_POS_PRESETS.length; i++) {
+    const preset = LINE_POS_PRESETS[i];
+    if (!preset?.[0] || !preset[1]) continue;
+    const [p0, p1] = preset;
+    const same =
+      Math.hypot(a[0] - p0[0], a[1] - p0[1]) < 0.01 &&
+      Math.hypot(b[0] - p1[0], b[1] - p1[1]) < 0.01;
+    const rev =
+      Math.hypot(a[0] - p1[0], a[1] - p1[1]) < 0.01 &&
+      Math.hypot(b[0] - p0[0], b[1] - p0[1]) < 0.01;
+    if (same || rev) return 1 << i;
+  }
+  return 0;
+}
 
 const RECT_CORNERS: Point2D[] = [
   [0, 0],
@@ -195,37 +200,29 @@ function PathShapeControls({
 
   return (
     <>
-      <div className={styles.fieldGroup}>
-        <FieldRow label="Position" />
-        <div className={styles.sideBarFour}>
-          {LINE_POS_PRESETS.map(([label, mask, presetPts]) => (
-            <button
-              key={label}
-              type="button"
-              title={label}
-              className={styles.sideBtn}
-              onClick={() => onUpdateTrack({ points: presetPts, closed: false }, true)}
-            >
-              <SideMaskIcon mask={mask} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+      <div className={styles.centeredControl}>
+        <SideRingPicker
+          activeMask={detectLinePosMask(pts)}
+          onPick={(idx) => {
+            const presetPts = LINE_POS_PRESETS[idx];
+            if (presetPts) onUpdateTrack({ points: presetPts, closed: false }, true);
+          }}
+        />
       </div>
       <div className={styles.sliderStack}>
+        <FieldRow label="Smooth Curve">
+          <Switch
+            label="Smooth curve"
+            checked={Boolean(track.smooth)}
+            onChange={handleToggleSmooth}
+          />
+        </FieldRow>
         <FieldRow label="Closed Loop">
           <Switch
             label="Closed loop"
             checked={Boolean(track.closed)}
             disabled={!canClose}
             onChange={(closed) => onUpdateTrack({ closed }, true)}
-          />
-        </FieldRow>
-        <FieldRow label="Smooth Curve">
-          <Switch
-            label="Smooth curve"
-            checked={Boolean(track.smooth)}
-            onChange={handleToggleSmooth}
           />
         </FieldRow>
       </div>

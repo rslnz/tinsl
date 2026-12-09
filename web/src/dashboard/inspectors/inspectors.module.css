@@ -36,6 +36,11 @@
   gap: 8px;
 }
 
+.centeredControl {
+  display: flex;
+  justify-content: center;
+}
+
 .fieldGroup {
   display: flex;
   flex-direction: column;
@@ -104,12 +109,17 @@
 }
 
 .sideBtn {
-  height: 26px;
+  height: 28px;
+  padding: 0 4px;
   border-radius: var(--radius-ctrl);
   background: var(--control);
   color: var(--text-2);
   font-size: var(--font-sm);
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   position: relative;
 }
 

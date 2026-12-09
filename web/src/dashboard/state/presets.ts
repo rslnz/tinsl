@@ -285,7 +285,7 @@ function findAvailableLineY(existingTracks: readonly DecorTrack[]): number {
 
 export function createTrackPreset(
   preset: "line" | "frame" | "circle",
-  size: StageSize = { w: 640, h: 480 },
+  size: StageSize = { w: 1920, h: 1080 },
   existingTracks: readonly DecorTrack[] = [],
 ): TrackPresetResult {
   if (preset === "frame") {
@@ -333,8 +333,8 @@ export function createTrackPreset(
 
   if (preset === "circle") {
     const group: DecorGroup = { id: shortId("g"), name: "Circle" };
-    const bw = Math.max(1, size.w || 640);
-    const bh = Math.max(1, size.h || 480);
+    const bw = Math.max(1, size.w || 1920);
+    const bh = Math.max(1, size.h || 1080);
     const rPx = Math.min(bw, bh) * 0.48;
     const rx = rPx / bw;
     const ry = rPx / bh;

@@ -13,6 +13,7 @@ export interface StageProps {
   widget: WidgetConfig;
   size: StageSize;
   pads: FramePads;
+  allowOverflow: boolean;
   images: ImageMap;
   selectedTrackIds: readonly string[];
   selectedVertex: SelectedVertex | null;
@@ -45,6 +46,7 @@ function computeStageLayout(
   widget: WidgetConfig,
   size: StageSize,
   pads: FramePads,
+  allowOverflow: boolean,
   avail: { w: number; h: number },
   frozenScale: number | null,
 ) {
@@ -52,10 +54,11 @@ function computeStageLayout(
   const [pt, pr, pb, pl] = effectivePads;
   const fullW = size.w + pl + pr;
   const fullH = size.h + pt + pb;
-  // Reserve a steady pad budget and freeze scale during drag so the inner OBS frame stays still
+  // Reserve a steady pad budget when overflow expansion is enabled so the inner frame stays still
   // while the outer dashed OBS bounds expand in real time
-  const budgetW = Math.max(fullW, size.w + PAD_BUDGET * 2);
-  const budgetH = Math.max(fullH, size.h + PAD_BUDGET * 2);
+  const reservePad = widget.type === "decor" && allowOverflow ? PAD_BUDGET * 2 : 0;
+  const budgetW = Math.max(fullW, size.w + reservePad);
+  const budgetH = Math.max(fullH, size.h + reservePad);
   const liveScale = Math.min(1, avail.w / budgetW, avail.h / budgetH);
   const scale = frozenScale ?? liveScale;
   return {
@@ -75,6 +78,7 @@ export function Stage({
   widget,
   size,
   pads,
+  allowOverflow,
   images,
   selectedTrackIds,
   selectedVertex,
@@ -115,7 +119,7 @@ export function Stage({
   }, []);
 
   const { effectivePads, pt, pl, fullW, fullH, liveScale, scale, frameW, frameH } =
-    computeStageLayout(widget, size, pads, avail, frozenScale);
+    computeStageLayout(widget, size, pads, allowOverflow, avail, frozenScale);
   const renderWidget: WidgetConfig =
     widget.type === "decor" ? { ...widget, pads: effectivePads } : widget;
 

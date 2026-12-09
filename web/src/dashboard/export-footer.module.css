@@ -8,6 +8,19 @@
   gap: 8px;
 }
 
+.overflowRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.overflowLabel {
+  font-size: var(--font-sm);
+  color: var(--text-2);
+  cursor: help;
+}
+
 .metaRow {
   display: flex;
   align-items: center;

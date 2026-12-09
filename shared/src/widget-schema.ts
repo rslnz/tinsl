@@ -159,6 +159,7 @@ export interface StageSize {
 export interface EditorAppState {
   activeTab: WidgetKind;
   size: StageSize;
+  allowOverflow?: boolean;
   widgets: {
     decor: DecorWidget;
     snow: AtmosphereWidget;
@@ -383,7 +384,8 @@ export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack
 export function createDefaultAppState(): EditorAppState {
   return {
     activeTab: "decor",
-    size: { w: 640, h: 480 },
+    size: { w: 1920, h: 1080 },
+    allowOverflow: false,
     widgets: {
       decor: {
         id: "decor",

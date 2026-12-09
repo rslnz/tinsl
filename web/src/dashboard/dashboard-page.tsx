@@ -107,10 +107,12 @@ export function DashboardPage() {
     [bgImageUrl, clearBgImage],
   );
 
+  const allowOverflow = Boolean(app.allowOverflow);
+
   const pads: FramePads = useMemo(() => {
-    if (activeWidget.type !== "decor") return [0, 0, 0, 0];
+    if (activeWidget.type !== "decor" || !allowOverflow) return [0, 0, 0, 0];
     return autoFramePads(activeWidget, app.size.w, app.size.h);
-  }, [activeWidget, app.size.w, app.size.h]);
+  }, [activeWidget, allowOverflow, app.size.w, app.size.h]);
 
   const encodedParam = useMemo(() => encodeWidgetUrl(activeWidget, pads), [activeWidget, pads]);
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
@@ -259,6 +261,7 @@ export function DashboardPage() {
           widget={activeWidget}
           size={app.size}
           pads={pads}
+          allowOverflow={allowOverflow}
           images={images}
           selectedTrackIds={stageSelectedTrackIds}
           selectedVertex={selectedVertex}
@@ -434,11 +437,16 @@ export function DashboardPage() {
           <ExportFooter
             size={app.size}
             pads={pads}
+            showOverflowToggle={activeWidget.type === "decor"}
+            allowOverflow={allowOverflow}
             hasLocalAssets={hasLocalAssets}
             urlTooLong={obsUrl.length > 4000}
             canUndo={state.undoStack.length > 0}
             canRedo={state.redoStack.length > 0}
             copied={copied}
+            onChangeAllowOverflow={(value) =>
+              dispatch({ type: "setAllowOverflow", allowOverflow: value })
+            }
             onUndo={() => dispatch({ type: "undo" })}
             onRedo={() => dispatch({ type: "redo" })}
             onCopyUrl={handleCopyUrl}

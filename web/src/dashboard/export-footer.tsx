@@ -2,15 +2,19 @@ import type { FramePads, StageSize } from "@tinsl/shared";
 import styles from "./export-footer.module.css";
 import { IconButton } from "./ui/icon-button.js";
 import { ICON_SIZE, IconAlert, IconCopy, IconDownload, IconRedo, IconUndo } from "./ui/icons.js";
+import { Switch } from "./ui/switch.js";
 
 export interface ExportFooterProps {
   size: StageSize;
   pads: FramePads;
+  showOverflowToggle: boolean;
+  allowOverflow: boolean;
   hasLocalAssets: boolean;
   urlTooLong: boolean;
   canUndo: boolean;
   canRedo: boolean;
   copied: boolean;
+  onChangeAllowOverflow: (allowOverflow: boolean) => void;
   onUndo: () => void;
   onRedo: () => void;
   onCopyUrl: () => void;
@@ -20,11 +24,14 @@ export interface ExportFooterProps {
 export function ExportFooter({
   size,
   pads,
+  showOverflowToggle,
+  allowOverflow,
   hasLocalAssets,
   urlTooLong,
   canUndo,
   canRedo,
   copied,
+  onChangeAllowOverflow,
   onUndo,
   onRedo,
   onCopyUrl,
@@ -42,6 +49,22 @@ export function ExportFooter({
 
   return (
     <footer className={styles.footer}>
+      {showOverflowToggle ? (
+        <div className={styles.overflowRow}>
+          <span
+            className={styles.overflowLabel}
+            title="Expand OBS Browser Source beyond canvas size so edge glow and bulbs aren't clipped (useful for webcam frames)"
+          >
+            Allow edge overflow
+          </span>
+          <Switch
+            checked={allowOverflow}
+            label="Allow edge overflow"
+            onChange={onChangeAllowOverflow}
+          />
+        </div>
+      ) : null}
+
       <div className={styles.metaRow}>
         <div className={styles.sizeInfo}>
           <span className={styles.obsSize}>

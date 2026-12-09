@@ -164,6 +164,7 @@ export function persistAppState(app: EditorAppState): void {
 export type EditorAction =
   | { type: "setTab"; tab: WidgetKind }
   | { type: "setSize"; size: StageSize; record?: boolean }
+  | { type: "setAllowOverflow"; allowOverflow: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
   | { type: "selectGroup"; groupId: string }
   | { type: "selectGroupLines"; groupId: string }
@@ -906,6 +907,9 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
   }
   if (action.type === "setSize") {
     return withApp(state, { ...state.app, size: action.size }, action.record ?? true);
+  }
+  if (action.type === "setAllowOverflow") {
+    return withApp(state, { ...state.app, allowOverflow: action.allowOverflow }, true);
   }
   if (action.type === "setSide") return { ...state, selectedSide: action.side };
   if (action.type === "selectTrack") {

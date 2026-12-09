@@ -2,6 +2,8 @@ import type { DecorTrack } from "@tinsl/shared";
 import styles from "../elements-card.module.css";
 import {
   ICON_SIZE,
+  IconArrowDown,
+  IconArrowUp,
   IconBulb,
   IconDuplicate,
   IconEye,
@@ -20,9 +22,15 @@ export interface TrackGroupItemProps {
   track: DecorTrack;
   selected: boolean;
   selEffects: ReadonlySet<string>;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   onDragStart: () => void;
   onDrop: () => void;
+  onDragEffectStart: (effectId: string) => void;
+  onDropEffect: (targetEffectId?: string) => void;
   onSelectTrack: (trackId: string, multi: boolean) => void;
+  onMoveTrack: (trackId: string, direction: "up" | "down") => void;
+  onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onToggleTrackVisible: (trackId: string, visible: boolean) => void;
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
@@ -44,9 +52,15 @@ export function TrackGroupItem({
   track,
   selected,
   selEffects,
+  canMoveUp,
+  canMoveDown,
   onDragStart,
   onDrop,
+  onDragEffectStart,
+  onDropEffect,
   onSelectTrack,
+  onMoveTrack,
+  onMoveEffectOrder,
   onToggleTrackVisible,
   onDuplicateTrack,
   onDeleteTrack,
@@ -57,9 +71,13 @@ export function TrackGroupItem({
   onDeleteEffect,
 }: TrackGroupItemProps) {
   const hidden = track.visible === false;
+  const label = track.name || (track.kind === "edges" ? "Frame" : "Line");
   const rowCls = [styles.row, selected ? styles.rowActive : "", hidden ? styles.rowHidden : ""]
     .filter(Boolean)
     .join(" ");
+
+  // Display top-most rendered effect first (reverse z-order)
+  const reversedEffects = [...track.effects].reverse();
 
   return (
     <li
@@ -70,18 +88,43 @@ export function TrackGroupItem({
       onDrop={onDrop}
     >
       <div className={rowCls}>
+        <input
+          type="checkbox"
+          className={styles.rowCheck}
+          checked={selected}
+          aria-label={`Select ${label}`}
+          onChange={() => onSelectTrack(track.id, true)}
+        />
         <button
           type="button"
           className={styles.rowMain}
           onClick={(e) => onSelectTrack(track.id, e.metaKey || e.ctrlKey)}
         >
           <TrackIcon track={track} />
-          <span className={styles.rowName}>
-            {track.name || (track.kind === "edges" ? "Frame" : "Line")}
-          </span>
+          <span className={styles.rowName}>{label}</span>
         </button>
 
         <div className={styles.rowActions}>
+          {canMoveUp ? (
+            <button
+              type="button"
+              className={styles.miniBtn}
+              title="Bring forward (])"
+              onClick={() => onMoveTrack(track.id, "up")}
+            >
+              <IconArrowUp size={ICON_SIZE.xs} />
+            </button>
+          ) : null}
+          {canMoveDown ? (
+            <button
+              type="button"
+              className={styles.miniBtn}
+              title="Send backward ([)"
+              onClick={() => onMoveTrack(track.id, "down")}
+            >
+              <IconArrowDown size={ICON_SIZE.xs} />
+            </button>
+          ) : null}
           <Popover
             trigger={
               <span className={styles.miniBtn} title="Add effect">
@@ -91,7 +134,7 @@ export function TrackGroupItem({
           >
             {(close) => (
               <>
-                {ADD_EFFECT_ITEMS.map(([kind, label, icon]) => (
+                {ADD_EFFECT_ITEMS.map(([kind, text, icon]) => (
                   <button
                     key={kind}
                     type="button"
@@ -101,7 +144,7 @@ export function TrackGroupItem({
                       close();
                     }}
                   >
-                    <span>{label}</span>
+                    <span>{text}</span>
                     {icon}
                   </button>
                 ))}
@@ -135,18 +178,27 @@ export function TrackGroupItem({
         </div>
       </div>
 
-      {track.effects.map((eff) => (
-        <EffectRow
-          key={eff.id}
-          trackId={track.id}
-          eff={eff}
-          selected={selEffects.has(eff.id)}
-          onSelect={onSelectEffect}
-          onToggleVisible={onToggleEffectVisible}
-          onDuplicate={onDuplicateEffect}
-          onDelete={onDeleteEffect}
-        />
-      ))}
+      {reversedEffects.length > 0 ? (
+        <ul className={styles.effectList}>
+          {reversedEffects.map((eff, revIdx) => (
+            <EffectRow
+              key={eff.id}
+              trackId={track.id}
+              eff={eff}
+              selected={selEffects.has(eff.id)}
+              canMoveUp={revIdx > 0}
+              canMoveDown={revIdx < reversedEffects.length - 1}
+              onDragStart={() => onDragEffectStart(eff.id)}
+              onDrop={() => onDropEffect(eff.id)}
+              onSelect={onSelectEffect}
+              onMoveOrder={onMoveEffectOrder}
+              onToggleVisible={onToggleEffectVisible}
+              onDuplicate={onDuplicateEffect}
+              onDelete={onDeleteEffect}
+            />
+          ))}
+        </ul>
+      ) : null}
     </li>
   );
 }

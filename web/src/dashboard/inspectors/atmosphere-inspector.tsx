@@ -5,6 +5,7 @@ import { ColorEditor } from "../ui/color-editor.js";
 import {
   ICON_SIZE,
   IconCount,
+  IconJitter,
   IconOpacity,
   IconPalette,
   IconSize,
@@ -56,33 +57,35 @@ export function AtmosphereInspector({
           onAddUrl={onAddUrl}
           onRemoveAsset={onRemoveAsset}
           onReorderPool={(nextOrder) => onUpdate({ poolOrder: nextOrder }, true)}
-          onChangeMode={(shapeMode) => onUpdate({ shapeMode }, true)}
         />
 
-        <ScrubBar
-          label="Density"
-          icon={<IconCount size={ICON_SIZE.sm} />}
-          value={widget.density}
-          min={0}
-          max={1200}
-          step={5}
-          defaultValue={120}
-          onChange={(v) => onUpdate({ density: v }, false)}
-          onCommit={(v) => onUpdate({ density: v }, true)}
-        />
-        <ScrubBar
-          label="Size"
-          icon={<IconSize size={ICON_SIZE.sm} />}
-          value={widget.size}
-          min={1}
-          max={80}
-          unit="px"
-          defaultValue={7}
-          onChange={(v) => onUpdate({ size: v }, false)}
-          onCommit={(v) => onUpdate({ size: v }, true)}
-        />
+        <div className={styles.pairGrid}>
+          <ScrubBar
+            label="Count"
+            icon={<IconCount size={ICON_SIZE.sm} />}
+            value={widget.density}
+            min={10}
+            max={2000}
+            step={1}
+            defaultValue={120}
+            onChange={(v) => onUpdate({ density: v }, false)}
+            onCommit={(v) => onUpdate({ density: v }, true)}
+          />
+          <ScrubBar
+            label="Size"
+            icon={<IconSize size={ICON_SIZE.sm} />}
+            value={widget.size}
+            min={2}
+            max={48}
+            unit="px"
+            defaultValue={7}
+            onChange={(v) => onUpdate({ size: v }, false)}
+            onCommit={(v) => onUpdate({ size: v }, true)}
+          />
+        </div>
         <ScrubBar
           label="Size Variation"
+          icon={<IconJitter size={ICON_SIZE.sm} />}
           value={widget.jitter}
           min={0}
           max={100}
@@ -101,7 +104,6 @@ export function AtmosphereInspector({
           colorMode={widget.colorMode ?? "random"}
           presets={SNOW_COLOR_PRESETS}
           onChangeColors={(colors) => onUpdate({ colors }, true)}
-          onChangeMode={(colorMode) => onUpdate({ colorMode }, true)}
         />
       </AccordionCard>
 
@@ -110,28 +112,31 @@ export function AtmosphereInspector({
         icon={<IconOpacity size={ICON_SIZE.sm} />}
         defaultOpen={false}
       >
-        <ScrubBar
-          label="Glow"
-          icon={<IconSparkles size={ICON_SIZE.sm} />}
-          value={widget.glow ?? 20}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={20}
-          onChange={(v) => onUpdate({ glow: v }, false)}
-          onCommit={(v) => onUpdate({ glow: v }, true)}
-        />
-        <ScrubBar
-          label="Opacity"
-          icon={<IconOpacity size={ICON_SIZE.sm} />}
-          value={widget.opacity ?? 100}
-          min={10}
-          max={100}
-          unit="%"
-          defaultValue={100}
-          onChange={(v) => onUpdate({ opacity: v }, false)}
-          onCommit={(v) => onUpdate({ opacity: v }, true)}
-        />
+        <div className={styles.pairGrid}>
+          <ScrubBar
+            label="Glow"
+            icon={<IconSparkles size={ICON_SIZE.sm} />}
+            value={widget.glow ?? 20}
+            min={0}
+            max={100}
+            step={20}
+            unit="%"
+            defaultValue={20}
+            onChange={(v) => onUpdate({ glow: v }, false)}
+            onCommit={(v) => onUpdate({ glow: v }, true)}
+          />
+          <ScrubBar
+            label="Opacity"
+            icon={<IconOpacity size={ICON_SIZE.sm} />}
+            value={widget.opacity ?? 100}
+            min={15}
+            max={100}
+            unit="%"
+            defaultValue={100}
+            onChange={(v) => onUpdate({ opacity: v }, false)}
+            onCommit={(v) => onUpdate({ opacity: v }, true)}
+          />
+        </div>
         <SeedControl
           value={widget.seed ?? 0}
           onChange={(v) => onUpdate({ seed: v }, false)}

@@ -1,17 +1,24 @@
 import type { BlinkMode } from "@tinsl/shared";
 import { AccordionCard } from "../ui/accordion-card.js";
-import { ICON_SIZE, IconSparkles, IconWave } from "../ui/icons.js";
+import {
+  ICON_SIZE,
+  IconAlternate,
+  IconBreathe,
+  IconSparkles,
+  IconSteady,
+  IconWave,
+} from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { Segmented } from "../ui/segmented.js";
 import { BlinkDetailControls } from "./blink-detail-controls.js";
 import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 
 const BLINK_MODES = [
-  { value: "off", label: "Off" },
-  { value: "wave", label: "Wave" },
-  { value: "alternate", label: "Alt" },
-  { value: "breathe", label: "Breathe" },
-  { value: "random", label: "Twinkle" },
+  { value: "off", label: "Steady", icon: <IconSteady size={ICON_SIZE.xs} /> },
+  { value: "wave", label: "Wave", icon: <IconWave size={ICON_SIZE.xs} /> },
+  { value: "alternate", label: "Alt", icon: <IconAlternate size={ICON_SIZE.xs} /> },
+  { value: "breathe", label: "Breathe", icon: <IconBreathe size={ICON_SIZE.xs} /> },
+  { value: "random", label: "Twinkle", icon: <IconSparkles size={ICON_SIZE.xs} /> },
 ] as const;
 
 export function AnimationCard({ effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps) {
@@ -22,15 +29,16 @@ export function AnimationCard({ effect, side, onUpdate, onResetSideKey }: Garlan
   const hasFringe = (fringePct.value ?? 0) > 0;
 
   return (
-    <AccordionCard title="Glow & Animation" icon={<IconWave size={ICON_SIZE.sm} />} defaultOpen>
+    <AccordionCard title="Glow & Motion" icon={<IconWave size={ICON_SIZE.sm} />} defaultOpen>
       <ScrubBar
         label="Glow"
         icon={<IconSparkles size={ICON_SIZE.sm} />}
-        value={glow.value ?? 70}
+        value={glow.value ?? 60}
         min={0}
-        max={200}
+        max={100}
+        step={20}
         unit="%"
-        defaultValue={70}
+        defaultValue={60}
         overridden={glow.overridden}
         onChange={(v) => onUpdate({ glow: v }, false)}
         onCommit={(v) => onUpdate({ glow: v }, true)}

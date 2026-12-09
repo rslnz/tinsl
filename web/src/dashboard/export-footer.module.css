@@ -78,10 +78,6 @@
   transition: background 0.1s ease;
 }
 
-.ctaBtn:hover {
-  background: var(--cta-hover);
-}
-
 .htmlBtn {
   height: 32px;
   padding: 0 10px;
@@ -97,6 +93,16 @@
   transition: background 0.1s ease;
 }
 
-.htmlBtn:hover {
+.ctaBtn:disabled,
+.htmlBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ctaBtn:hover:not(:disabled) {
+  background: var(--cta-hover);
+}
+
+.htmlBtn:hover:not(:disabled) {
   background: var(--control-hover);
 }

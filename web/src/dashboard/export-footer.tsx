@@ -71,11 +71,20 @@ export function ExportFooter({
       ) : null}
 
       <div className={styles.actionsRow}>
-        <button type="button" className={styles.ctaBtn} onClick={onCopyUrl}>
+        <button
+          type="button"
+          className={hasLocalAssets || urlTooLong ? styles.htmlBtn : styles.ctaBtn}
+          disabled={hasLocalAssets || urlTooLong}
+          onClick={onCopyUrl}
+        >
           <IconCopy size={ICON_SIZE.sm} />
           <span>{copied ? "Copied!" : "Copy OBS URL"}</span>
         </button>
-        <button type="button" className={styles.htmlBtn} onClick={onExportHtml}>
+        <button
+          type="button"
+          className={hasLocalAssets || urlTooLong ? styles.ctaBtn : styles.htmlBtn}
+          onClick={onExportHtml}
+        >
           <IconDownload size={ICON_SIZE.sm} />
           <span>HTML</span>
         </button>

@@ -13,7 +13,19 @@ export function Topbar({ activeTab, onSelectTab, onOpenKeys }: TopbarProps) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brandGroup}>
-        <span className={styles.wordmark}>tinsl</span>
+        <div className={styles.brand}>
+          <svg
+            className={styles.brandMark}
+            width={ICON_SIZE.md}
+            height={ICON_SIZE.md}
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2z" />
+          </svg>
+          <span className={styles.wordmark}>tinsl</span>
+        </div>
         <nav className={styles.tabs} aria-label="Widgets">
           <button
             type="button"

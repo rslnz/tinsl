@@ -11,35 +11,52 @@ import {
   shortId,
   type WidgetKind,
 } from "@tinsl/shared";
+import {
+  isBottomOrSmoothTrack,
+  isVerticalPath,
+  loadUiSelection,
+  moveEffectAcrossTracks,
+  saveUiSelection,
+  selectEffectsWithTypeGuard,
+  shiftItemInArray,
+  shiftSelectedLayers,
+} from "./layer-ops.js";
 import { createEffectPreset, createTrackPreset, makeDefaultEditorApp } from "./presets.js";
 
 const STORAGE_KEY = "tinsl-editor-v1";
 const LEGACY_STORAGE_KEY = "obs-widgets-v2";
 const MAX_HISTORY = 40;
 
-export interface EffectClipboard {
-  type: EffectType;
-  params: EffectParams;
-}
-
 export interface EditorStoreState {
   app: EditorAppState;
   selectedTrackIds: string[];
   selectedEffectIds: string[];
   selectedSide: number | null;
-  clipboard: EffectClipboard | null;
+  clipboards: Partial<Record<EffectType, EffectParams>>;
   undoStack: string[];
   redoStack: string[];
 }
 
-export type PasteScope = "all" | "style" | "wire" | "curtain" | "blink";
+export type PasteScope =
+  | "all"
+  | "style"
+  | "bulbs"
+  | "palette"
+  | "wire"
+  | "curtain"
+  | "blink"
+  | "winterShape"
+  | "winterColor";
 
 export const PASTE_SCOPE_KEYS: Record<PasteScope, readonly (keyof EffectParams)[]> = {
   all: GARLAND_ALL_KEYS,
   style: GARLAND_STYLE_KEYS,
+  bulbs: ["kind", "bulbShapes", "assets", "poolOrder", "shapeMode", "size", "itemCount"],
+  palette: ["colors", "colorMode"],
   wire: ["sag", "spansCount", "wireStyle", "wireShape", "wireColor", "wireOpacity"],
   curtain: ["fringePct", "fringeBulbs", "fringeMix", "fringeAlign"],
   blink: [
+    "glow",
     "blinkMode",
     "blinkSmooth",
     "blinkDuty",
@@ -49,6 +66,8 @@ export const PASTE_SCOPE_KEYS: Record<PasteScope, readonly (keyof EffectParams)[
     "cycles",
     "depth",
   ],
+  winterShape: ["size", "overhang", "itemCount", "sparkle", "jitter"],
+  winterColor: ["colors", "seed"],
 };
 
 function isValidAppState(val: unknown): val is EditorAppState {
@@ -75,14 +94,24 @@ export function loadInitialStoreState(): EditorStoreState {
     // Fall back to clean default state
   }
 
-  const firstTrack = app.widgets.decor.tracks[0];
-  const firstEffect = firstTrack?.effects[0];
+  const persistedUi = loadUiSelection(app.widgets.decor.tracks);
+  const firstTrack = app.widgets.decor.tracks[app.widgets.decor.tracks.length - 1];
+  const firstEffect = firstTrack?.effects[firstTrack.effects.length - 1];
   return {
     app,
-    selectedTrackIds: firstTrack ? [firstTrack.id] : [],
-    selectedEffectIds: firstEffect ? [firstEffect.id] : [],
-    selectedSide: null,
-    clipboard: null,
+    selectedTrackIds:
+      persistedUi && persistedUi.selectedTrackIds.length > 0
+        ? persistedUi.selectedTrackIds
+        : firstTrack
+          ? [firstTrack.id]
+          : [],
+    selectedEffectIds: persistedUi
+      ? persistedUi.selectedEffectIds
+      : firstEffect
+        ? [firstEffect.id]
+        : [],
+    selectedSide: persistedUi?.selectedSide ?? null,
+    clipboards: {},
     undoStack: [],
     redoStack: [],
   };
@@ -104,12 +133,33 @@ export type EditorAction =
   | { type: "setSide"; side: number | null }
   | { type: "addTrack"; preset: "line" | "frame" | "circle" }
   | { type: "updateTrack"; trackId: string; patch: Partial<DecorTrack>; record?: boolean }
+  | {
+      type: "batchUpdateTracks";
+      updates: readonly { trackId: string; patch: Partial<DecorTrack> }[];
+      record?: boolean;
+    }
   | { type: "deleteTrack"; trackId: string }
   | { type: "duplicateTrack"; trackId: string }
   | { type: "reorderTracks"; fromId: string; toId: string }
-  | { type: "addEffect"; trackId: string; kind: "lights" | "tinsel" | "cap" | "icicles" }
+  | { type: "moveTrack"; trackId: string; direction: "up" | "down" }
+  | {
+      type: "moveEffect";
+      fromTrackId: string;
+      effectId: string;
+      toTrackId: string;
+      targetEffectId?: string;
+    }
+  | { type: "moveEffectOrder"; trackId: string; effectId: string; direction: "up" | "down" }
+  | { type: "moveLayer"; direction: "up" | "down" }
+  | {
+      type: "addEffect";
+      trackId: string;
+      trackIds?: readonly string[];
+      kind: "lights" | "tinsel" | "cap" | "icicles";
+    }
   | { type: "updateEffects"; patch: Partial<EffectParams>; record?: boolean }
   | { type: "resetSideKey"; key: keyof EffectParams }
+  | { type: "resetSingleSide" }
   | { type: "resetAllSideOverrides" }
   | { type: "deleteEffect"; trackId: string; effectId: string }
   | { type: "duplicateEffect"; trackId: string; effectId: string }
@@ -251,6 +301,16 @@ function handleTrackActions(
     );
     return withApp(state, nextApp, action.record ?? true);
   }
+  if (action.type === "batchUpdateTracks") {
+    const patchMap = new Map(action.updates.map((u) => [u.trackId, u.patch]));
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) => {
+        const patch = patchMap.get(t.id);
+        return patch ? { ...t, ...patch } : t;
+      }),
+    );
+    return withApp(state, nextApp, action.record ?? true);
+  }
   if (action.type === "deleteTrack") {
     const nextTracks = state.app.widgets.decor.tracks.filter((t) => t.id !== action.trackId);
     const fallback = nextTracks[0];
@@ -267,6 +327,28 @@ function handleTrackActions(
   }
   if (action.type === "duplicateTrack") return duplicateTrackState(state, action.trackId);
   if (action.type === "reorderTracks") return reorderTrackState(state, action.fromId, action.toId);
+  if (action.type === "moveTrack") {
+    const idx = state.app.widgets.decor.tracks.findIndex((t) => t.id === action.trackId);
+    const nextTracks = shiftItemInArray(state.app.widgets.decor.tracks, idx, action.direction);
+    return withApp(
+      state,
+      updateDecorTracks(state.app, () => nextTracks),
+      true,
+    );
+  }
+  if (action.type === "moveLayer") {
+    const nextTracks = shiftSelectedLayers(
+      state.app.widgets.decor.tracks,
+      state.selectedTrackIds,
+      state.selectedEffectIds,
+      action.direction,
+    );
+    return withApp(
+      state,
+      updateDecorTracks(state.app, () => nextTracks),
+      true,
+    );
+  }
   return null;
 }
 
@@ -289,17 +371,21 @@ function duplicateEffectState(
 }
 
 function pasteEffectState(state: EditorStoreState, scope: PasteScope): EditorStoreState {
-  if (!state.clipboard) return state;
-  const patch: Partial<EffectParams> = {};
-  const src = state.clipboard.params as Record<string, unknown>;
-  for (const k of PASTE_SCOPE_KEYS[scope]) {
-    if (src[k] !== undefined) {
-      (patch as Record<string, unknown>)[k] = structuredClone(src[k]);
+  const nextApp = mapSelectedEffects(state, (e) => {
+    const src = state.clipboards[e.type] as Record<string, unknown> | undefined;
+    if (!src) return e;
+    const keys =
+      scope === "all" && (e.type === "cap" || e.type === "icicles")
+        ? [...PASTE_SCOPE_KEYS.winterShape, ...PASTE_SCOPE_KEYS.winterColor]
+        : PASTE_SCOPE_KEYS[scope];
+    const patch: Partial<EffectParams> = {};
+    for (const k of keys) {
+      if (src[k] !== undefined) {
+        (patch as Record<string, unknown>)[k] = structuredClone(src[k]);
+      }
     }
-  }
-  const nextApp = mapSelectedEffects(state, (e) =>
-    applyPatchToEffect(e, patch, state.selectedSide),
-  );
+    return applyPatchToEffect(e, patch, state.selectedSide);
+  });
   return withApp(state, nextApp, true);
 }
 
@@ -321,6 +407,16 @@ function handleEffectEditActions(
       true,
     );
   }
+  if (action.type === "resetSingleSide" && state.selectedSide !== null) {
+    const sideKey = String(state.selectedSide);
+    const nextApp = mapSelectedEffects(state, (e) => {
+      if (!e.sideOverrides?.[sideKey]) return e;
+      const nextOv = { ...e.sideOverrides };
+      delete nextOv[sideKey];
+      return { ...e, sideOverrides: Object.keys(nextOv).length > 0 ? nextOv : undefined };
+    });
+    return withApp(state, nextApp, true);
+  }
   if (action.type === "resetAllSideOverrides") {
     const nextApp = mapSelectedEffects(state, (e) => ({ ...e, sideOverrides: undefined }));
     return withApp(state, nextApp, true, { selectedSide: null });
@@ -332,7 +428,7 @@ function handleEffectEditActions(
       sideOverrides: _ov,
       ...params
     } = structuredClone(action.effect);
-    return { ...state, clipboard: { type: effType, params } };
+    return { ...state, clipboards: { ...state.clipboards, [effType]: params } };
   }
   if (action.type === "pasteEffect") return pasteEffectState(state, action.scope);
   return null;
@@ -343,15 +439,60 @@ function handleEffectListActions(
   action: EditorAction,
 ): EditorStoreState | null {
   if (action.type === "addEffect") {
-    const eff = createEffectPreset(action.kind);
-    const nextApp = updateDecorTracks(state.app, (tracks) =>
-      tracks.map((t) => (t.id === action.trackId ? { ...t, effects: [...t.effects, eff] } : t)),
+    const targetIds = new Set(
+      action.trackIds && action.trackIds.length > 0 ? action.trackIds : [action.trackId],
     );
+    const addedEffectIds: string[] = [];
+    const affectedTrackIds: string[] = [];
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) => {
+        if (!targetIds.has(t.id)) return t;
+        if ((action.kind === "cap" || action.kind === "icicles") && isVerticalPath(t)) {
+          return t;
+        }
+        const eff = createEffectPreset(action.kind);
+        if (action.kind === "lights" && isBottomOrSmoothTrack(t)) {
+          eff.sag = 0;
+        }
+        addedEffectIds.push(eff.id);
+        affectedTrackIds.push(t.id);
+        return { ...t, effects: [...t.effects, eff] };
+      }),
+    );
+    if (addedEffectIds.length === 0) return state;
     return withApp(state, nextApp, true, {
-      selectedTrackIds: [action.trackId],
-      selectedEffectIds: [eff.id],
+      selectedTrackIds: affectedTrackIds,
+      selectedEffectIds: addedEffectIds,
       selectedSide: null,
     });
+  }
+  if (action.type === "moveEffect") {
+    const nextTracks = moveEffectAcrossTracks(
+      state.app.widgets.decor.tracks,
+      action.fromTrackId,
+      action.effectId,
+      action.toTrackId,
+      action.targetEffectId,
+    );
+    return withApp(
+      state,
+      updateDecorTracks(state.app, () => nextTracks),
+      true,
+      {
+        selectedTrackIds: [action.toTrackId],
+        selectedEffectIds: [action.effectId],
+      },
+    );
+  }
+  if (action.type === "moveEffectOrder") {
+    const nextApp = updateDecorTracks(state.app, (tracks) =>
+      tracks.map((t) => {
+        if (t.id !== action.trackId) return t;
+        const idx = t.effects.findIndex((e) => e.id === action.effectId);
+        return { ...t, effects: shiftItemInArray(t.effects, idx, action.direction) };
+      }),
+    );
+    return withApp(state, nextApp, true);
   }
   if (action.type === "deleteEffect") {
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -444,14 +585,17 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
     };
   }
   if (action.type === "selectEffect") {
+    const sel = selectEffectsWithTypeGuard(
+      state.app.widgets.decor.tracks,
+      state.selectedEffectIds,
+      action.trackId,
+      action.effectId,
+      Boolean(action.multi),
+    );
     return {
       ...state,
-      selectedTrackIds: [action.trackId],
-      selectedEffectIds: toggleSelectionId(
-        state.selectedEffectIds,
-        action.effectId,
-        Boolean(action.multi),
-      ),
+      selectedTrackIds: sel.selectedTrackIds,
+      selectedEffectIds: sel.selectedEffectIds,
       selectedSide: null,
     };
   }
@@ -469,12 +613,23 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
 }
 
 export function editorReducer(state: EditorStoreState, action: EditorAction): EditorStoreState {
-  return (
+  const next =
     handleViewActions(state, action) ??
     handleTrackActions(state, action) ??
     handleEffectListActions(state, action) ??
     handleEffectEditActions(state, action) ??
     handleHistoryActions(state, action) ??
-    state
-  );
+    state;
+  if (
+    next.selectedTrackIds !== state.selectedTrackIds ||
+    next.selectedEffectIds !== state.selectedEffectIds ||
+    next.selectedSide !== state.selectedSide
+  ) {
+    saveUiSelection({
+      selectedTrackIds: next.selectedTrackIds,
+      selectedEffectIds: next.selectedEffectIds,
+      selectedSide: next.selectedSide,
+    });
+  }
+  return next;
 }

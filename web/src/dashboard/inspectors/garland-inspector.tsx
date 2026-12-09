@@ -1,6 +1,7 @@
 import {
   COLOR_PRESETS,
   type DecorEffect,
+  type DecorTrack,
   type EffectParams,
   type GarlandKind,
 } from "@tinsl/shared";
@@ -21,14 +22,16 @@ import { SideScopeBar } from "./side-scope-bar.js";
 import { WireCard } from "./wire-card.js";
 
 export interface GarlandInspectorProps {
+  track: DecorTrack;
   effect: DecorEffect;
-  isEdgesTrack: boolean;
+  selectedEffectCount: number;
   selectedSide: number | null;
   hasClipboard: boolean;
   assetPreviews: Record<string, string>;
   onSelectSide: (side: number | null) => void;
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
+  onResetSide: () => void;
   onResetAllSides: () => void;
   onCopy: () => void;
   onPaste: (scope: PasteScope) => void;
@@ -43,14 +46,16 @@ const KIND_OPTIONS = [
 ] as const;
 
 export function GarlandInspector({
+  track,
   effect,
-  isEdgesTrack,
+  selectedEffectCount,
   selectedSide,
   hasClipboard,
   assetPreviews,
   onSelectSide,
   onUpdate,
   onResetSideKey,
+  onResetSide,
   onResetAllSides,
   onCopy,
   onPaste,
@@ -58,11 +63,14 @@ export function GarlandInspector({
   onAddUrl,
   onRemoveAsset,
 }: GarlandInspectorProps) {
+  const isEdgesTrack = track.kind === "edges";
   const kindVal: GarlandKind =
     effect.type === "tinsel" || readEffectValue(effect, selectedSide, "kind").value === "tinsel"
       ? "tinsel"
       : "bulbs";
   const isTinsel = kindVal === "tinsel";
+  const titleBase = isTinsel ? "Tinsel" : "Lights";
+  const title = selectedEffectCount > 1 ? `${titleBase} · ${selectedEffectCount}` : titleBase;
   const colors = readEffectValue(effect, selectedSide, "colors");
   const colorMode = readEffectValue(effect, selectedSide, "colorMode");
   const seed = readEffectValue(effect, selectedSide, "seed");
@@ -70,9 +78,16 @@ export function GarlandInspector({
   return (
     <div className={styles.stack}>
       <Card
-        title={isTinsel ? "Tinsel" : "Lights"}
+        title={title}
         icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
-        actions={<CopyPasteActions hasClipboard={hasClipboard} onCopy={onCopy} onPaste={onPaste} />}
+        actions={
+          <CopyPasteActions
+            effectType={effect.type}
+            hasClipboard={hasClipboard}
+            onCopy={onCopy}
+            onPaste={onPaste}
+          />
+        }
       >
         <Segmented<GarlandKind>
           value={kindVal}
@@ -82,13 +97,22 @@ export function GarlandInspector({
 
         {isEdgesTrack ? (
           <SideScopeBar
+            track={track}
             effect={effect}
             selectedSide={selectedSide}
             onSelectSide={onSelectSide}
+            onToggleSideVisible={(visible) => onUpdate({ visible }, true)}
+            onResetSide={onResetSide}
             onResetAllSides={onResetAllSides}
           />
         ) : null}
+      </Card>
 
+      <AccordionCard
+        title={isTinsel ? "Texture" : "Bulbs"}
+        icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
+        defaultOpen
+      >
         <GarlandBodyControls
           effect={effect}
           side={selectedSide}
@@ -100,7 +124,7 @@ export function GarlandInspector({
           onAddUrl={onAddUrl}
           onRemoveAsset={onRemoveAsset}
         />
-      </Card>
+      </AccordionCard>
 
       <AccordionCard title="Colors" icon={<IconPalette size={ICON_SIZE.sm} />} defaultOpen>
         <ColorEditor

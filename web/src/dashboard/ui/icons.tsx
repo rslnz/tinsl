@@ -54,6 +54,18 @@ export const IconChevronRight = (p: IconProps) => (
   </Svg>
 );
 
+export const IconArrowUp = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </Svg>
+);
+
+export const IconArrowDown = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5v14M19 12l-7 7-7-7" />
+  </Svg>
+);
+
 export const IconEye = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
@@ -336,5 +348,57 @@ export const IconAlert = (p: IconProps) => (
   <Svg {...p}>
     <path d="M10.3 3.9L1.8 18.5A2 2 0 003.5 21.5h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />
     <path d="M12 9v4M12 17h.01" />
+  </Svg>
+);
+
+export const IconArcs = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 10c2.5 6 7.5 6 10 0 2.5 6 7.5 6 10 0" />
+  </Svg>
+);
+
+export const IconSteady = (p: IconProps) => (
+  <Svg {...p}>
+    <line x1="4" y1="12" x2="20" y2="12" />
+  </Svg>
+);
+
+export const IconAlternate = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="7" cy="12" r="2.5" fill="currentColor" stroke="none" />
+    <circle cx="17" cy="12" r="2.5" />
+  </Svg>
+);
+
+export const IconBreathe = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="8" strokeDasharray="3 3" />
+  </Svg>
+);
+
+export const IconContrast = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconJitter = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 17l4-6 4 4 4-8 4 5" />
+  </Svg>
+);
+
+export const IconDuty = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 16h5V8h8v8h5" />
+  </Svg>
+);
+
+export const IconAngle = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 19h14M5 19L17 7" />
+    <path d="M11 19a6 6 0 00-1.8-4.2" />
   </Svg>
 );

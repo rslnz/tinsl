@@ -7,6 +7,7 @@ import { downloadWidgetHtml } from "./export-html.js";
 import { InspectorPanel } from "./inspector-panel.js";
 import { KeysModal } from "./keys-modal.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
+import type { SelectedVertex } from "./stage/stage-geometry.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
 import { useWidgetAssets } from "./state/use-widget-assets.js";
 import "./tokens.css";
@@ -14,10 +15,32 @@ import { Topbar } from "./topbar.js";
 import { UrlModal } from "./url-modal.js";
 
 function isEditableElement(el: HTMLElement | null): boolean {
-  return el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || Boolean(el?.isContentEditable);
+  return (
+    el?.tagName === "INPUT" ||
+    el?.tagName === "TEXTAREA" ||
+    el?.tagName === "SELECT" ||
+    Boolean(el?.isContentEditable)
+  );
 }
 
-type ShortcutAction = "escape" | "undo" | "redo" | "pause" | "keys" | "delete" | null;
+type ShortcutAction =
+  | "escape"
+  | "undo"
+  | "redo"
+  | "pause"
+  | "keys"
+  | "delete"
+  | "layerUp"
+  | "layerDown"
+  | null;
+
+const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
+  Space: "pause",
+  Delete: "delete",
+  Backspace: "delete",
+  BracketRight: "layerUp",
+  BracketLeft: "layerDown",
+};
 
 // Match physical key codes so shortcuts work on Cyrillic and other non-Latin layouts
 function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
@@ -28,25 +51,56 @@ function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
     if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
     return null;
   }
-  if (e.code === "Space") return "pause";
   if (e.key === "?") return "keys";
-  if (e.code === "Delete" || e.code === "Backspace") return "delete";
-  return null;
+  return CODE_SHORTCUTS[e.code] ?? null;
+}
+
+function buildAppendedPoolOrder(
+  shapes: readonly string[] | undefined,
+  defaultShape: string,
+  assets: readonly string[] | undefined,
+  existingOrder: readonly string[] | undefined,
+  newTokens: readonly string[],
+): string[] {
+  const safeAssets = assets ?? [];
+  const safeShapes = shapes ?? (safeAssets.length ? [] : [defaultShape]);
+  const baseOrder = existingOrder ?? [
+    ...safeShapes.map((s) => `s:${s}`),
+    ...safeAssets.map((a) => `a:${a}`),
+  ];
+  return [...baseOrder, ...newTokens];
 }
 
 export function DashboardPage() {
   const [state, dispatch] = useReducer(editorReducer, undefined, loadInitialStoreState);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(
+    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+  );
   const [cleanPreview, setCleanPreview] = useState(false);
-  const [bgMode, setBgMode] = useState<StageBgMode>("grid");
+  const [bgMode, setBgMode] = useState<StageBgMode>("dark");
+  const [selectedVertex, setSelectedVertex] = useState<SelectedVertex | null>(null);
   const [copied, setCopied] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
 
   const { app } = state;
   const activeWidget = app.widgets[app.activeTab];
-  const { images, assetPreviews, bgImageUrl, uploadFiles, uploadBgImage } =
+  const { images, assetPreviews, bgImageUrl, uploadFiles, uploadBgImage, clearBgImage } =
     useWidgetAssets(activeWidget);
+
+  useEffect(() => {
+    if (bgImageUrl) setBgMode("image");
+  }, [bgImageUrl]);
+
+  const handleChangeBgMode = useCallback(
+    (mode: StageBgMode) => {
+      if (mode !== "image" && bgImageUrl) {
+        void clearBgImage();
+      }
+      setBgMode(mode);
+    },
+    [bgImageUrl, clearBgImage],
+  );
 
   const pads: FramePads = useMemo(() => {
     if (activeWidget.type !== "decor") return [0, 0, 0, 0];
@@ -57,7 +111,10 @@ export function DashboardPage() {
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
   const hasLocalAssets = useMemo(() => localAssetIds(activeWidget).length > 0, [activeWidget]);
 
-  const selectedTrack = app.widgets.decor.tracks.find((t) => state.selectedTrackIds.includes(t.id));
+  const selectedTracks = app.widgets.decor.tracks.filter((t) =>
+    state.selectedTrackIds.includes(t.id),
+  );
+  const selectedTrack = selectedTracks[0];
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
 
   const appendAssets = useCallback(
@@ -67,11 +124,18 @@ export function DashboardPage() {
       const tokens = addedIds.map((id) => `a:${id}`);
 
       if (target === "snow") {
+        const snow = app.widgets.snow;
         dispatch({
           type: "updateAtmosphere",
           patch: {
-            assets: [...(app.widgets.snow.assets ?? []), ...addedIds],
-            poolOrder: [...(app.widgets.snow.poolOrder ?? []), ...tokens],
+            assets: [...(snow.assets ?? []), ...addedIds],
+            poolOrder: buildAppendedPoolOrder(
+              snow.flakeShapes,
+              "dot",
+              snow.assets,
+              snow.poolOrder,
+              tokens,
+            ),
           },
           record: true,
         });
@@ -83,12 +147,18 @@ export function DashboardPage() {
         type: "updateEffects",
         patch: {
           assets: [...(selectedEffect.assets ?? []), ...addedIds],
-          poolOrder: [...(selectedEffect.poolOrder ?? []), ...tokens],
+          poolOrder: buildAppendedPoolOrder(
+            selectedEffect.bulbShapes,
+            "classic",
+            selectedEffect.assets,
+            selectedEffect.poolOrder,
+            tokens,
+          ),
         },
         record: true,
       });
     },
-    [app.widgets.snow.assets, app.widgets.snow.poolOrder, selectedEffect, uploadFiles],
+    [app.widgets.snow, selectedEffect, uploadFiles],
   );
 
   const handleCopyUrl = useCallback(() => {
@@ -106,25 +176,28 @@ export function DashboardPage() {
   }, [obsUrl]);
 
   const deleteSelected = useCallback(() => {
-    if (app.activeTab !== "decor" || !selectedTrack) return;
-    if (selectedEffect) {
-      dispatch({ type: "deleteEffect", trackId: selectedTrack.id, effectId: selectedEffect.id });
-    } else {
-      dispatch({ type: "deleteTrack", trackId: selectedTrack.id });
-    }
-  }, [app.activeTab, selectedTrack, selectedEffect]);
+    if (app.activeTab !== "decor" || !selectedVertex) return;
+    const track = app.widgets.decor.tracks.find((t) => t.id === selectedVertex.trackId);
+    if (!track?.points || track.points.length <= 2) return;
+    const nextPts = track.points.filter((_, i) => i !== selectedVertex.index);
+    dispatch({ type: "updateTrack", trackId: track.id, patch: { points: nextPts }, record: true });
+    setSelectedVertex(null);
+  }, [app.activeTab, app.widgets.decor.tracks, selectedVertex]);
 
   useEffect(() => {
     const actions: Record<Exclude<ShortcutAction, null>, () => void> = {
       escape: () => {
         setKeysOpen(false);
         setUrlModalOpen(false);
+        setSelectedVertex(null);
       },
       undo: () => dispatch({ type: "undo" }),
       redo: () => dispatch({ type: "redo" }),
       pause: () => setPaused((prev) => !prev),
       keys: () => setKeysOpen((prev) => !prev),
       delete: deleteSelected,
+      layerUp: () => dispatch({ type: "moveLayer", direction: "up" }),
+      layerDown: () => dispatch({ type: "moveLayer", direction: "down" }),
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -153,6 +226,7 @@ export function DashboardPage() {
           pads={pads}
           images={images}
           selectedTrackIds={state.selectedTrackIds}
+          selectedVertex={selectedVertex}
           paused={paused}
           cleanPreview={cleanPreview}
           bgMode={bgMode}
@@ -160,14 +234,18 @@ export function DashboardPage() {
           onChangeSize={(size) => dispatch({ type: "setSize", size, record: true })}
           onTogglePaused={() => setPaused((prev) => !prev)}
           onToggleClean={() => setCleanPreview((prev) => !prev)}
-          onChangeBgMode={setBgMode}
+          onChangeBgMode={handleChangeBgMode}
           onUploadBgImage={(file) => {
             void uploadBgImage(file).then(() => setBgMode("image"));
           }}
           onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
           onSelectTrack={(trackId) => dispatch({ type: "selectTrack", trackId })}
+          onSelectVertex={setSelectedVertex}
           onUpdateTrack={(trackId, patch, record) =>
             dispatch({ type: "updateTrack", trackId, patch, record })
+          }
+          onBatchUpdateTracks={(updates, record) =>
+            dispatch({ type: "batchUpdateTracks", updates, record })
           }
         />
 
@@ -189,6 +267,21 @@ export function DashboardPage() {
               onDuplicateTrack={(trackId) => dispatch({ type: "duplicateTrack", trackId })}
               onDeleteTrack={(trackId) => dispatch({ type: "deleteTrack", trackId })}
               onReorderTracks={(fromId, toId) => dispatch({ type: "reorderTracks", fromId, toId })}
+              onMoveTrack={(trackId, direction) =>
+                dispatch({ type: "moveTrack", trackId, direction })
+              }
+              onMoveEffect={(fromTrackId, effectId, toTrackId, targetEffectId) =>
+                dispatch({
+                  type: "moveEffect",
+                  fromTrackId,
+                  effectId,
+                  toTrackId,
+                  targetEffectId,
+                })
+              }
+              onMoveEffectOrder={(trackId, effectId, direction) =>
+                dispatch({ type: "moveEffectOrder", trackId, effectId, direction })
+              }
               onAddEffect={(trackId, kind) => dispatch({ type: "addEffect", trackId, kind })}
               onToggleEffectVisible={(trackId, effectId) =>
                 dispatch({ type: "toggleEffectVisible", trackId, effectId })
@@ -207,19 +300,26 @@ export function DashboardPage() {
               activeTab={app.activeTab}
               snowWidget={app.widgets.snow}
               selectedTrack={selectedTrack}
+              selectedTracks={selectedTracks}
               selectedEffect={selectedEffect}
+              selectedEffectCount={state.selectedEffectIds.length}
+              selectedVertex={selectedVertex}
               selectedSide={state.selectedSide}
-              hasClipboard={state.clipboard !== null}
+              clipboards={state.clipboards}
               assetPreviews={assetPreviews}
+              onSelectVertex={setSelectedVertex}
               onSelectSide={(side) => dispatch({ type: "setSide", side })}
               onUpdateTrack={(trackId, patch, record) =>
                 dispatch({ type: "updateTrack", trackId, patch, record })
               }
-              onAddEffect={(trackId, kind) => dispatch({ type: "addEffect", trackId, kind })}
+              onAddEffect={(trackId, kind, trackIds) =>
+                dispatch({ type: "addEffect", trackId, kind, trackIds })
+              }
               onUpdateEffects={(patch, record) =>
                 dispatch({ type: "updateEffects", patch, record })
               }
               onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
+              onResetSide={() => dispatch({ type: "resetSingleSide" })}
               onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
               onCopyEffect={(effect) => dispatch({ type: "copyEffect", effect })}
               onPasteEffect={(scope) => dispatch({ type: "pasteEffect", scope })}

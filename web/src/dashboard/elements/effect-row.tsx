@@ -1,13 +1,26 @@
 import type { DecorEffect } from "@tinsl/shared";
 import styles from "../elements-card.module.css";
-import { ICON_SIZE, IconDuplicate, IconEye, IconEyeOff, IconTrash } from "../ui/icons.js";
+import {
+  ICON_SIZE,
+  IconArrowDown,
+  IconArrowUp,
+  IconDuplicate,
+  IconEye,
+  IconEyeOff,
+  IconTrash,
+} from "../ui/icons.js";
 import { EffectIcon, effectLabel } from "./effect-icon.js";
 
 export interface EffectRowProps {
   trackId: string;
   eff: DecorEffect;
   selected: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onDragStart: () => void;
+  onDrop: () => void;
   onSelect: (trackId: string, effectId: string, multi: boolean) => void;
+  onMoveOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onToggleVisible: (trackId: string, effectId: string) => void;
   onDuplicate: (trackId: string, effectId: string) => void;
   onDelete: (trackId: string, effectId: string) => void;
@@ -17,7 +30,12 @@ export function EffectRow({
   trackId,
   eff,
   selected,
+  canMoveUp,
+  canMoveDown,
+  onDragStart,
+  onDrop,
   onSelect,
+  onMoveOrder,
   onToggleVisible,
   onDuplicate,
   onDelete,
@@ -33,7 +51,29 @@ export function EffectRow({
     .join(" ");
 
   return (
-    <div className={cls}>
+    <li
+      className={cls}
+      draggable
+      onDragStart={(e) => {
+        e.stopPropagation();
+        onDragStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onDrop={(e) => {
+        e.stopPropagation();
+        onDrop();
+      }}
+    >
+      <input
+        type="checkbox"
+        className={styles.rowCheck}
+        checked={selected}
+        aria-label={`Select ${effectLabel(eff)}`}
+        onChange={() => onSelect(trackId, eff.id, true)}
+      />
       <button
         type="button"
         className={styles.rowMain}
@@ -44,6 +84,26 @@ export function EffectRow({
       </button>
 
       <div className={styles.rowActions}>
+        {canMoveUp ? (
+          <button
+            type="button"
+            className={styles.miniBtn}
+            title="Bring forward (])"
+            onClick={() => onMoveOrder(trackId, eff.id, "up")}
+          >
+            <IconArrowUp size={ICON_SIZE.xs} />
+          </button>
+        ) : null}
+        {canMoveDown ? (
+          <button
+            type="button"
+            className={styles.miniBtn}
+            title="Send backward ([)"
+            onClick={() => onMoveOrder(trackId, eff.id, "down")}
+          >
+            <IconArrowDown size={ICON_SIZE.xs} />
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.miniBtn}
@@ -69,6 +129,6 @@ export function EffectRow({
           <IconTrash size={ICON_SIZE.xs} />
         </button>
       </div>
-    </div>
+    </li>
   );
 }

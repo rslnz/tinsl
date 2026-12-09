@@ -6,11 +6,12 @@ export interface FrameHandlesProps {
   track: DecorTrack;
   frameW: number;
   frameH: number;
-  onStartDrag: (e: PointerEvent<SVGRectElement>, index: number) => void;
+  onStartDrag: (e: PointerEvent<SVGElement>, index: number) => void;
 }
 
 const CORNER_IDS = ["tl", "tr", "br", "bl"] as const;
 const CORNER_HALF = 5;
+const HIT_HALF = 11;
 const DEFAULT_CORNERS: readonly Point2D[] = [
   [0, 0],
   [1, 0],
@@ -31,20 +32,34 @@ export function FrameHandles({ track, frameW, frameH, onStartDrag }: FrameHandle
         strokeWidth={1.2}
         strokeDasharray="4 4"
       />
-      {corners.map(([nx, ny], idx) => (
-        <rect
-          key={`${track.id}-${CORNER_IDS[idx] ?? idx}`}
-          x={nx * frameW - CORNER_HALF}
-          y={ny * frameH - CORNER_HALF}
-          width={CORNER_HALF * 2}
-          height={CORNER_HALF * 2}
-          fill="var(--accent)"
-          stroke="var(--stage)"
-          strokeWidth={1.6}
-          className={styles.handleHit}
-          onPointerDown={(e) => onStartDrag(e, idx)}
-        />
-      ))}
+      {corners.map(([nx, ny], idx) => {
+        const cx = nx * frameW;
+        const cy = ny * frameH;
+        return (
+          <g
+            key={`${track.id}-${CORNER_IDS[idx] ?? idx}`}
+            className={styles.handleHit}
+            onPointerDown={(e) => onStartDrag(e, idx)}
+          >
+            <rect
+              x={cx - HIT_HALF}
+              y={cy - HIT_HALF}
+              width={HIT_HALF * 2}
+              height={HIT_HALF * 2}
+              fill="transparent"
+            />
+            <rect
+              x={cx - CORNER_HALF}
+              y={cy - CORNER_HALF}
+              width={CORNER_HALF * 2}
+              height={CORNER_HALF * 2}
+              fill="var(--accent)"
+              stroke="var(--stage)"
+              strokeWidth={1.6}
+            />
+          </g>
+        );
+      })}
     </g>
   );
 }

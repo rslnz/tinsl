@@ -1,27 +1,46 @@
+import { useState } from "react";
 import styles from "./keys-modal.module.css";
 import { Modal } from "./ui/modal.js";
+import { Segmented } from "./ui/segmented.js";
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform);
-const MOD = IS_MAC ? "⌘" : "Ctrl";
+const DEFAULT_OS: "mac" | "win" =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform) ? "mac" : "win";
 
-const SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
-  ["Play / Pause animation", "Space"],
-  ["Undo", `${MOD} + Z`],
-  ["Redo", `${MOD} + Shift + Z`],
-  ["Delete selected element", "Delete"],
-  ["Multi-select in list", `${MOD} + Click`],
-  ["Fine slider drag", "Shift + Drag"],
-  ["Reset slider to default", "Double-Click"],
-  ["Bypass stage snap", "Alt + Drag"],
-  ["Remove path vertex", "Right-Click"],
-  ["Toggle shortcuts", "?"],
-];
+function getShortcuts(os: "mac" | "win"): ReadonlyArray<readonly [string, string]> {
+  const mod = os === "mac" ? "⌘" : "Ctrl";
+  const alt = os === "mac" ? "⌥" : "Alt";
+  return [
+    ["Play / Pause animation", "Space"],
+    ["Undo", `${mod} + Z`],
+    ["Redo", os === "mac" ? `${mod} + Shift + Z` : `${mod} + Y / Shift + Z`],
+    ["Bring layer forward / backward", "] / ["],
+    ["Multi-select in list", `${mod} + Click`],
+    ["Append path vertex", "Shift + Click"],
+    ["Toggle sharp / smooth corner", "Double-Click vertex"],
+    ["Delete selected vertex", "Delete / Right-Click"],
+    ["Detach linked vertex / no snap", `${alt} + Drag`],
+    ["Fine slider drag", "Shift + Drag"],
+    ["Reset slider to default", "Double-Click slider"],
+    ["Toggle shortcuts", "?"],
+  ];
+}
 
 export function KeysModal({ onClose }: { onClose: () => void }) {
+  const [os, setOs] = useState<"mac" | "win">(DEFAULT_OS);
+  const shortcuts = getShortcuts(os);
+
   return (
     <Modal title="Keyboard Shortcuts" onClose={onClose}>
+      <Segmented<"win" | "mac">
+        value={os}
+        options={[
+          { value: "win", label: "Windows / Linux" },
+          { value: "mac", label: "macOS" },
+        ]}
+        onChange={setOs}
+      />
       <ul className={styles.list}>
-        {SHORTCUTS.map(([label, keys]) => (
+        {shortcuts.map(([label, keys]) => (
           <li key={label} className={styles.item}>
             <span>{label}</span>
             <kbd className={styles.kbd}>{keys}</kbd>

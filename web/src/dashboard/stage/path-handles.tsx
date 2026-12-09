@@ -1,32 +1,56 @@
 import type { DecorTrack } from "@tinsl/shared";
 import type { PointerEvent } from "react";
 import styles from "./stage.module.css";
+import {
+  buildPathGuidePoints,
+  computeSegmentMidpoint,
+  isVertexLinked,
+  MIN_MIDPOINT_SEGMENT_PX,
+  type SelectedVertex,
+} from "./stage-geometry.js";
 
 export interface PathHandlesProps {
   track: DecorTrack;
+  allTracks: readonly DecorTrack[];
   frameW: number;
   frameH: number;
-  onStartDrag: (e: PointerEvent<SVGCircleElement>, index: number) => void;
-  onInsert: (afterIndex: number) => void;
+  selectedVertex: SelectedVertex | null;
+  onStartDrag: (e: PointerEvent<SVGElement>, index: number) => void;
+  onInsertAndDrag: (
+    e: PointerEvent<SVGElement>,
+    afterIndex: number,
+    nx: number,
+    ny: number,
+  ) => void;
+  onToggleSharp: (index: number) => void;
   onRemove: (index: number) => void;
 }
 
 const GUIDE_STROKE = "rgba(232,122,53,0.45)";
 const MID_HALF = 4.5;
 const VERTEX_RADIUS = 5.5;
+const SHARP_HALF = 5;
+const HIT_RADIUS = 11;
 
 export function PathHandles({
   track,
+  allTracks,
   frameW,
   frameH,
+  selectedVertex,
   onStartDrag,
-  onInsert,
+  onInsertAndDrag,
+  onToggleSharp,
   onRemove,
 }: PathHandlesProps) {
   const pts = track.points ?? [];
   if (pts.length < 2) return null;
-  const segCount = track.closed ? pts.length : pts.length - 1;
-  const polyPoints = pts.map(([nx, ny]) => `${nx * frameW},${ny * frameH}`).join(" ");
+
+  const closed = Boolean(track.closed);
+  const smooth = Boolean(track.smooth);
+  const segCount = closed ? pts.length : pts.length - 1;
+  const guidePts = buildPathGuidePoints(pts, closed, smooth, frameW, frameH);
+  const polyPoints = guidePts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
   const seen = new Map<string, number>();
   const keyedPts = pts.map((pt, idx) => {
@@ -38,7 +62,7 @@ export function PathHandles({
 
   return (
     <g>
-      {track.closed ? (
+      {closed && !smooth ? (
         <polygon
           points={polyPoints}
           fill="none"
@@ -57,49 +81,98 @@ export function PathHandles({
       )}
 
       {Array.from({ length: segCount }, (_, segIdx) => {
+        const mid = computeSegmentMidpoint(pts, segIdx, closed, smooth, frameW, frameH);
+        if (!mid || mid.segLenPx < MIN_MIDPOINT_SEGMENT_PX) return null;
         const a = pts[segIdx];
         const b = pts[(segIdx + 1) % pts.length];
         if (!a || !b) return null;
-        const mx = ((a[0] + b[0]) / 2) * frameW;
-        const my = ((a[1] + b[1]) / 2) * frameH;
-        const diamond = `${mx},${my - MID_HALF} ${mx + MID_HALF},${my} ${mx},${my + MID_HALF} ${mx - MID_HALF},${my}`;
+        const diamond = `${mid.x},${mid.y - MID_HALF} ${mid.x + MID_HALF},${mid.y} ${mid.x},${mid.y + MID_HALF} ${mid.x - MID_HALF},${mid.y}`;
         return (
-          <polygon
+          <g
             key={`${track.id}-mid-${a[0]}-${a[1]}-${b[0]}-${b[1]}`}
-            points={diamond}
-            fill="var(--card)"
-            stroke="var(--accent)"
-            strokeWidth={1.3}
             className={styles.midHit}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();
-              onInsert(segIdx);
+              onInsertAndDrag(e, segIdx, mid.nx, mid.ny);
             }}
-          />
+          >
+            <circle cx={mid.x} cy={mid.y} r={HIT_RADIUS - 1} fill="transparent" />
+            <polygon points={diamond} fill="var(--card)" stroke="var(--accent)" strokeWidth={1.3} />
+          </g>
         );
       })}
 
-      {keyedPts.map(({ pt: [nx, ny], idx, key }) => (
-        <circle
-          key={key}
-          cx={nx * frameW}
-          cy={ny * frameH}
-          r={VERTEX_RADIUS}
-          fill="var(--accent)"
-          stroke="var(--stage)"
-          strokeWidth={1.8}
-          className={styles.handleHit}
-          onPointerDown={(e) => {
-            if (e.button === 2) {
-              e.stopPropagation();
-              onRemove(idx);
-              return;
-            }
-            onStartDrag(e, idx);
-          }}
-        />
-      ))}
+      {keyedPts.map(({ pt, idx, key }) => {
+        const cx = pt[0] * frameW;
+        const cy = pt[1] * frameH;
+        const isSharp = smooth && Boolean(pt[2]);
+        const isSelected = selectedVertex?.trackId === track.id && selectedVertex.index === idx;
+        const linked = isVertexLinked(allTracks, track.id, idx);
+
+        return (
+          <g
+            key={key}
+            className={styles.handleHit}
+            onPointerDown={(e) => {
+              if (e.button === 2) {
+                e.stopPropagation();
+                onRemove(idx);
+                return;
+              }
+              if (e.button === 0 && e.detail >= 2 && smooth) {
+                e.stopPropagation();
+                onToggleSharp(idx);
+                return;
+              }
+              onStartDrag(e, idx);
+            }}
+          >
+            <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />
+            {linked ? (
+              <circle
+                cx={cx}
+                cy={cy}
+                r={VERTEX_RADIUS + 3.5}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth={1.2}
+                strokeOpacity={0.55}
+              />
+            ) : null}
+            {isSelected ? (
+              <circle
+                cx={cx}
+                cy={cy}
+                r={VERTEX_RADIUS + 4}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth={1.5}
+              />
+            ) : null}
+            {isSharp ? (
+              <rect
+                x={cx - SHARP_HALF}
+                y={cy - SHARP_HALF}
+                width={SHARP_HALF * 2}
+                height={SHARP_HALF * 2}
+                fill={isSelected ? "#ffffff" : "var(--accent)"}
+                stroke="var(--stage)"
+                strokeWidth={1.8}
+              />
+            ) : (
+              <circle
+                cx={cx}
+                cy={cy}
+                r={VERTEX_RADIUS}
+                fill={isSelected ? "#ffffff" : "var(--accent)"}
+                stroke="var(--stage)"
+                strokeWidth={1.8}
+              />
+            )}
+          </g>
+        );
+      })}
     </g>
   );
 }

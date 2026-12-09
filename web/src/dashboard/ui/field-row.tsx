@@ -3,7 +3,7 @@ import styles from "./field-row.module.css";
 
 export interface FieldRowProps {
   label: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function FieldRow({ label, children }: FieldRowProps) {

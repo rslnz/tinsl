@@ -3,6 +3,7 @@ import type {
   DecorEffect,
   DecorTrack,
   EffectParams,
+  EffectType,
   WidgetKind,
 } from "@tinsl/shared";
 import styles from "./dashboard-page.module.css";
@@ -10,21 +11,31 @@ import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { GarlandInspector } from "./inspectors/garland-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
+import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
 
 export interface InspectorPanelProps {
   activeTab: WidgetKind;
   snowWidget: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
+  selectedTracks: readonly DecorTrack[];
   selectedEffect: DecorEffect | undefined;
+  selectedEffectCount: number;
+  selectedVertex: SelectedVertex | null;
   selectedSide: number | null;
-  hasClipboard: boolean;
+  clipboards: Partial<Record<EffectType, EffectParams>>;
   assetPreviews: Record<string, string>;
+  onSelectVertex: (vertex: SelectedVertex | null) => void;
   onSelectSide: (side: number | null) => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
-  onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
+  onAddEffect: (
+    trackId: string,
+    kind: "lights" | "tinsel" | "cap" | "icicles",
+    trackIds?: readonly string[],
+  ) => void;
   onUpdateEffects: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
+  onResetSide: () => void;
   onResetAllSides: () => void;
   onCopyEffect: (effect: DecorEffect) => void;
   onPasteEffect: (scope: PasteScope) => void;
@@ -32,19 +43,36 @@ export interface InspectorPanelProps {
   onUploadFiles: (files: FileList, target: "effect" | "snow") => void;
 }
 
+function appendPoolTokens(
+  shapes: readonly string[],
+  assets: readonly string[],
+  existingOrder: readonly string[] | undefined,
+  newTokens: readonly string[],
+): string[] {
+  const base = existingOrder
+    ? [...existingOrder]
+    : [...shapes.map((s) => `s:${s}`), ...assets.map((a) => `a:${a}`)];
+  return [...base, ...newTokens];
+}
+
 export function InspectorPanel({
   activeTab,
   snowWidget,
   selectedTrack,
+  selectedTracks,
   selectedEffect,
+  selectedEffectCount,
+  selectedVertex,
   selectedSide,
-  hasClipboard,
+  clipboards,
   assetPreviews,
+  onSelectVertex,
   onSelectSide,
   onUpdateTrack,
   onAddEffect,
   onUpdateEffects,
   onResetSideKey,
+  onResetSide,
   onResetAllSides,
   onCopyEffect,
   onPasteEffect,
@@ -52,6 +80,7 @@ export function InspectorPanel({
   onUploadFiles,
 }: InspectorPanelProps) {
   if (activeTab === "snow") {
+    const snowShapes = snowWidget.flakeShapes ?? (snowWidget.assets?.length ? [] : ["dot"]);
     return (
       <AtmosphereInspector
         widget={snowWidget}
@@ -62,7 +91,12 @@ export function InspectorPanel({
           onUpdateAtmosphere(
             {
               assets: [...(snowWidget.assets ?? []), url],
-              poolOrder: [...(snowWidget.poolOrder ?? []), `a:${url}`],
+              poolOrder: appendPoolTokens(
+                snowShapes,
+                snowWidget.assets ?? [],
+                snowWidget.poolOrder,
+                [`a:${url}`],
+              ),
             },
             true,
           )
@@ -81,30 +115,40 @@ export function InspectorPanel({
   }
 
   if (selectedTrack && selectedEffect) {
+    const hasClipboard = Boolean(clipboards[selectedEffect.type]);
     if (selectedEffect.type === "cap" || selectedEffect.type === "icicles") {
       return (
         <WinterInspector
+          track={selectedTrack}
           effect={selectedEffect}
-          isEdgesTrack={selectedTrack.kind === "edges"}
+          selectedEffectCount={selectedEffectCount}
           selectedSide={selectedSide}
+          hasClipboard={hasClipboard}
           onSelectSide={onSelectSide}
           onUpdate={onUpdateEffects}
           onResetSideKey={onResetSideKey}
+          onResetSide={onResetSide}
           onResetAllSides={onResetAllSides}
+          onCopy={() => onCopyEffect(selectedEffect)}
+          onPaste={onPasteEffect}
         />
       );
     }
 
+    const effShapes =
+      selectedEffect.bulbShapes ?? (selectedEffect.assets?.length ? [] : ["classic"]);
     return (
       <GarlandInspector
+        track={selectedTrack}
         effect={selectedEffect}
-        isEdgesTrack={selectedTrack.kind === "edges"}
+        selectedEffectCount={selectedEffectCount}
         selectedSide={selectedSide}
         hasClipboard={hasClipboard}
         assetPreviews={assetPreviews}
         onSelectSide={onSelectSide}
         onUpdate={onUpdateEffects}
         onResetSideKey={onResetSideKey}
+        onResetSide={onResetSide}
         onResetAllSides={onResetAllSides}
         onCopy={() => onCopyEffect(selectedEffect)}
         onPaste={onPasteEffect}
@@ -113,7 +157,12 @@ export function InspectorPanel({
           onUpdateEffects(
             {
               assets: [...(selectedEffect.assets ?? []), url],
-              poolOrder: [...(selectedEffect.poolOrder ?? []), `a:${url}`],
+              poolOrder: appendPoolTokens(
+                effShapes,
+                selectedEffect.assets ?? [],
+                selectedEffect.poolOrder,
+                [`a:${url}`],
+              ),
             },
             true,
           )
@@ -132,11 +181,15 @@ export function InspectorPanel({
   }
 
   if (selectedTrack) {
+    const targetIds = selectedTracks.map((t) => t.id);
     return (
       <TrackInspector
         track={selectedTrack}
+        selectedTracks={selectedTracks}
+        selectedVertex={selectedVertex}
+        onSelectVertex={onSelectVertex}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
-        onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind)}
+        onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}
       />
     );
   }

@@ -27,12 +27,13 @@ export interface StageToolbarProps {
   onUploadBgImage: (file: File) => void;
 }
 
-const MIN_DIM = 120;
+const MIN_W = 100;
+const MIN_H = 80;
 const MAX_DIM = 3840;
 
-function clampDim(raw: string, fallback: number): number {
+function clampDim(raw: string, fallback: number, min: number): number {
   const n = Math.round(Number(raw));
-  return Number.isFinite(n) ? Math.max(MIN_DIM, Math.min(MAX_DIM, n)) : fallback;
+  return Number.isFinite(n) ? Math.max(min, Math.min(MAX_DIM, n)) : fallback;
 }
 
 export function StageToolbar({
@@ -57,39 +58,47 @@ export function StageToolbar({
     setHDraft(String(size.h));
   }, [size.w, size.h]);
 
-  const commitW = () => onChangeSize({ w: clampDim(wDraft, size.w), h: size.h });
-  const commitH = () => onChangeSize({ w: size.w, h: clampDim(hDraft, size.h) });
+  const commitW = () => onChangeSize({ w: clampDim(wDraft, size.w, MIN_W), h: size.h });
+  const commitH = () => onChangeSize({ w: size.w, h: clampDim(hDraft, size.h, MIN_H) });
 
   return (
     <div className={styles.toolbar}>
       <div className={styles.toolGroup}>
-        <input
-          type="text"
-          inputMode="numeric"
-          className={styles.dimInput}
-          aria-label="Width"
-          value={wDraft}
-          onChange={(e) => setWDraft(e.target.value)}
-          onBlur={commitW}
-          onKeyDown={(e) => {
-            if (e.code === "Enter") commitW();
-          }}
-        />
+        <label className={styles.dimLabel}>
+          <span>W</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className={styles.dimInput}
+            aria-label="Width"
+            value={wDraft}
+            onChange={(e) => setWDraft(e.target.value)}
+            onBlur={commitW}
+            onKeyDown={(e) => {
+              if (e.code === "Enter") commitW();
+            }}
+          />
+        </label>
         <span className={styles.dimSep}>×</span>
-        <input
-          type="text"
-          inputMode="numeric"
-          className={styles.dimInput}
-          aria-label="Height"
-          value={hDraft}
-          onChange={(e) => setHDraft(e.target.value)}
-          onBlur={commitH}
-          onKeyDown={(e) => {
-            if (e.code === "Enter") commitH();
-          }}
-        />
+        <label className={styles.dimLabel}>
+          <span>H</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            className={styles.dimInput}
+            aria-label="Height"
+            value={hDraft}
+            onChange={(e) => setHDraft(e.target.value)}
+            onBlur={commitH}
+            onKeyDown={(e) => {
+              if (e.code === "Enter") commitH();
+            }}
+          />
+        </label>
         <span className={styles.zoomBadge}>{zoomPct}%</span>
       </div>
+
+      <span className={styles.toolDivider} aria-hidden="true" />
 
       <div className={styles.toolGroup}>
         <input
@@ -128,6 +137,8 @@ export function StageToolbar({
           <IconImage size={ICON_SIZE.sm} />
         </IconButton>
       </div>
+
+      <span className={styles.toolDivider} aria-hidden="true" />
 
       <div className={styles.toolGroup}>
         <IconButton title={paused ? "Play (Space)" : "Pause (Space)"} onClick={onTogglePaused}>

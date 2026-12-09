@@ -1,7 +1,7 @@
 import { collectWidgetUrls, localAssetIds, shortId, type WidgetConfig } from "@tinsl/shared";
 import { useCallback, useEffect, useState } from "react";
 import { type ImageMap, loadExternalImage } from "../../renderer/index.js";
-import { decodeBlobToImage, getAssetBlob, putAssetBlob } from "./asset-store.js";
+import { decodeBlobToImage, deleteAssetBlob, getAssetBlob, putAssetBlob } from "./asset-store.js";
 
 const PREVIEW_BG_KEY = "__previewBg__";
 
@@ -81,5 +81,13 @@ export function useWidgetAssets(activeWidget: WidgetConfig) {
     });
   }, []);
 
-  return { images, assetPreviews, bgImageUrl, uploadFiles, uploadBgImage };
+  const clearBgImage = useCallback(async (): Promise<void> => {
+    await deleteAssetBlob(PREVIEW_BG_KEY);
+    setBgImageUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }, []);
+
+  return { images, assetPreviews, bgImageUrl, uploadFiles, uploadBgImage, clearBgImage };
 }

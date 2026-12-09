@@ -52,15 +52,26 @@ export function ColorEditor({
   colors,
   colorMode = "seq",
   presets,
-  maxColors = 10,
+  maxColors = Number.POSITIVE_INFINITY,
   showOrderToggle = true,
   onChangeColors,
   onChangeMode,
 }: ColorEditorProps) {
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
   const activeIdx = selectedIdx !== null && selectedIdx < safeColors.length ? selectedIdx : null;
   const activeColor = activeIdx !== null ? (safeColors[activeIdx] ?? "#ffd28c") : null;
+
+  const reorderColor = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx) return;
+    const next = [...safeColors];
+    const [moved] = next.splice(fromIdx, 1);
+    if (!moved) return;
+    next.splice(toIdx, 0, moved);
+    onChangeColors(next);
+    if (activeIdx === fromIdx) setSelectedIdx(toIdx);
+  };
 
   const updateColorAt = (idx: number, hex: string) => {
     const next = [...safeColors];
@@ -99,11 +110,18 @@ export function ColorEditor({
           <button
             key={key}
             type="button"
+            draggable={safeColors.length > 1}
             className={`${styles.swatch} ${activeIdx === idx ? styles.swatchSelected : ""}`}
             style={{ background: hex }}
-            title={`Edit color ${hex}`}
+            title={`Edit color ${hex} (drag to reorder)`}
             aria-label={`Color ${idx + 1}: ${hex}`}
             aria-pressed={activeIdx === idx}
+            onDragStart={() => setDragIdx(idx)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => {
+              if (dragIdx !== null) reorderColor(dragIdx, idx);
+              setDragIdx(null);
+            }}
             onClick={() => setSelectedIdx((prev) => (prev === idx ? null : idx))}
           />
         ))}

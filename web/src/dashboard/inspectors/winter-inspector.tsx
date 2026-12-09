@@ -1,68 +1,120 @@
-import type { DecorEffect, EffectParams } from "@tinsl/shared";
+import type { DecorEffect, DecorTrack, EffectParams } from "@tinsl/shared";
+import type { PasteScope } from "../state/editor-store.js";
 import { Card } from "../ui/card.js";
 import { FieldRow, fieldRowStyles } from "../ui/field-row.js";
-import { ICON_SIZE, IconIcicle, IconPalette, IconSize, IconSnowCap } from "../ui/icons.js";
+import {
+  ICON_SIZE,
+  IconIcicle,
+  IconJitter,
+  IconPalette,
+  IconSize,
+  IconSnowCap,
+  IconWire,
+} from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
+import { CopyPasteActions } from "./copy-paste-actions.js";
 import { readEffectValue } from "./effect-value.js";
 import { IcicleControls } from "./icicle-controls.js";
 import styles from "./inspectors.module.css";
 import { SideScopeBar } from "./side-scope-bar.js";
 
 export interface WinterInspectorProps {
+  track: DecorTrack;
   effect: DecorEffect;
-  isEdgesTrack: boolean;
+  selectedEffectCount: number;
   selectedSide: number | null;
+  hasClipboard: boolean;
   onSelectSide: (side: number | null) => void;
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
+  onResetSide: () => void;
   onResetAllSides: () => void;
+  onCopy: () => void;
+  onPaste: (scope: PasteScope) => void;
 }
 
+const WINTER_SPEC = {
+  cap: {
+    title: "Snow Cap",
+    sizeLabel: "Depth",
+    defSize: 18,
+    minSize: 6,
+    maxSize: 200,
+    defJitter: 40,
+    defColor: "#f1f8ff",
+  },
+  icicles: {
+    title: "Icicles",
+    sizeLabel: "Length",
+    defSize: 48,
+    minSize: 12,
+    maxSize: 180,
+    defJitter: 55,
+    defColor: "#c8ecff",
+  },
+} as const;
+
 export function WinterInspector({
+  track,
   effect,
-  isEdgesTrack,
+  selectedEffectCount,
   selectedSide,
+  hasClipboard,
   onSelectSide,
   onUpdate,
   onResetSideKey,
+  onResetSide,
   onResetAllSides,
+  onCopy,
+  onPaste,
 }: WinterInspectorProps) {
   const isCap = effect.type === "cap";
+  const spec = isCap ? WINTER_SPEC.cap : WINTER_SPEC.icicles;
+  const title = selectedEffectCount > 1 ? `${spec.title} · ${selectedEffectCount}` : spec.title;
   const size = readEffectValue(effect, selectedSide, "size");
   const overhang = readEffectValue(effect, selectedSide, "overhang");
   const jitter = readEffectValue(effect, selectedSide, "jitter");
   const colors = readEffectValue(effect, selectedSide, "colors");
   const seed = readEffectValue(effect, selectedSide, "seed");
-  const defSize = isCap ? 18 : 48;
-  const defJitter = isCap ? 40 : 55;
-  const baseColor = colors.value?.[0] ?? (isCap ? "#f1f8ff" : "#c8ecff");
+  const baseColor = colors.value?.[0] ?? spec.defColor;
 
   return (
     <div className={styles.stack}>
-      {isEdgesTrack ? (
+      {track.kind === "edges" ? (
         <Card>
           <SideScopeBar
+            track={track}
             effect={effect}
             selectedSide={selectedSide}
             onSelectSide={onSelectSide}
+            onToggleSideVisible={(visible) => onUpdate({ visible }, true)}
+            onResetSide={onResetSide}
             onResetAllSides={onResetAllSides}
           />
         </Card>
       ) : null}
 
       <Card
-        title={isCap ? "Snow Cap" : "Icicles"}
+        title={title}
         icon={isCap ? <IconSnowCap size={ICON_SIZE.sm} /> : <IconIcicle size={ICON_SIZE.sm} />}
+        actions={
+          <CopyPasteActions
+            effectType={effect.type}
+            hasClipboard={hasClipboard}
+            onCopy={onCopy}
+            onPaste={onPaste}
+          />
+        }
       >
         <ScrubBar
-          label={isCap ? "Depth" : "Length"}
+          label={spec.sizeLabel}
           icon={<IconSize size={ICON_SIZE.sm} />}
-          value={size.value ?? defSize}
-          min={isCap ? 4 : 12}
-          max={isCap ? 120 : 180}
+          value={size.value ?? spec.defSize}
+          min={spec.minSize}
+          max={spec.maxSize}
           unit="px"
-          defaultValue={defSize}
+          defaultValue={spec.defSize}
           overridden={size.overridden}
           onChange={(v) => onUpdate({ size: v }, false)}
           onCommit={(v) => onUpdate({ size: v }, true)}
@@ -72,6 +124,7 @@ export function WinterInspector({
         {isCap ? (
           <ScrubBar
             label="Overhang"
+            icon={<IconWire size={ICON_SIZE.sm} />}
             value={overhang.value ?? 35}
             min={0}
             max={100}
@@ -93,11 +146,12 @@ export function WinterInspector({
 
         <ScrubBar
           label="Variation"
-          value={jitter.value ?? defJitter}
+          icon={<IconJitter size={ICON_SIZE.sm} />}
+          value={jitter.value ?? spec.defJitter}
           min={0}
           max={100}
           unit="%"
-          defaultValue={defJitter}
+          defaultValue={spec.defJitter}
           overridden={jitter.overridden}
           onChange={(v) => onUpdate({ jitter: v }, false)}
           onCommit={(v) => onUpdate({ jitter: v }, true)}

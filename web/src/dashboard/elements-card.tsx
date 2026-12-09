@@ -28,6 +28,14 @@ export interface ElementsCardProps {
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
   onReorderTracks: (fromId: string, toId: string) => void;
+  onMoveTrack: (trackId: string, direction: "up" | "down") => void;
+  onMoveEffect: (
+    fromTrackId: string,
+    effectId: string,
+    toTrackId: string,
+    targetEffectId?: string,
+  ) => void;
+  onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
   onToggleEffectVisible: (trackId: string, effectId: string) => void;
   onDuplicateEffect: (trackId: string, effectId: string) => void;
@@ -40,6 +48,11 @@ const ADD_TRACK_ITEMS = [
   ["circle", "Circle", <IconCircle key="c" size={ICON_SIZE.sm} />],
 ] as const;
 
+type DragItem =
+  | { kind: "track"; trackId: string }
+  | { kind: "effect"; trackId: string; effectId: string }
+  | null;
+
 function resolveBreadcrumb(
   activeTab: WidgetKind,
   tracks: readonly DecorTrack[],
@@ -47,6 +60,10 @@ function resolveBreadcrumb(
   selectedEffectIds: readonly string[],
 ): string {
   if (activeTab === "snow") return "Atmosphere";
+  if (selectedEffectIds.length > 1) return `Effects · ${selectedEffectIds.length}`;
+  if (selectedEffectIds.length === 0 && selectedTrackIds.length > 1) {
+    return `Lines · ${selectedTrackIds.length}`;
+  }
   const track = tracks.find((t) => selectedTrackIds.includes(t.id));
   if (!track) return "Elements";
   const trackName = track.name || (track.kind === "edges" ? "Frame" : "Line");
@@ -55,16 +72,25 @@ function resolveBreadcrumb(
 }
 
 export function ElementsCard(props: ElementsCardProps) {
-  const { activeTab, tracks, selectedTrackIds, selectedEffectIds, onAddTrack, onReorderTracks } =
-    props;
+  const {
+    activeTab,
+    tracks,
+    selectedTrackIds,
+    selectedEffectIds,
+    onAddTrack,
+    onReorderTracks,
+    onMoveEffect,
+  } = props;
   const [collapsed, setCollapsed] = useState(false);
   const [listHeight, setListHeight] = useState(148);
-  const [dragTrackId, setDragTrackId] = useState<string | null>(null);
+  const [dragItem, setDragItem] = useState<DragItem>(null);
   const resizeRef = useRef<{ pointerId: number; startY: number; startH: number } | null>(null);
 
   const breadcrumb = resolveBreadcrumb(activeTab, tracks, selectedTrackIds, selectedEffectIds);
   const selTracks = new Set(selectedTrackIds);
   const selEffects = new Set(selectedEffectIds);
+  // Display front-most rendered track at top of list (reverse z-order)
+  const reversedTracks = [...tracks].reverse();
 
   const onResizeDown = (e: PointerEvent<HTMLHRElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -74,11 +100,28 @@ export function ElementsCard(props: ElementsCardProps) {
   const onResizeMove = (e: PointerEvent<HTMLHRElement>) => {
     const r = resizeRef.current;
     if (!r || r.pointerId !== e.pointerId) return;
-    setListHeight(Math.max(76, Math.min(340, r.startH + (e.clientY - r.startY))));
+    setListHeight(Math.max(72, Math.min(380, r.startH + (e.clientY - r.startY))));
   };
 
   const onResizeUp = (e: PointerEvent<HTMLHRElement>) => {
     if (resizeRef.current?.pointerId === e.pointerId) resizeRef.current = null;
+  };
+
+  const handleDropOnTrack = (targetTrackId: string) => {
+    if (!dragItem) return;
+    if (dragItem.kind === "track" && dragItem.trackId !== targetTrackId) {
+      onReorderTracks(dragItem.trackId, targetTrackId);
+    } else if (dragItem.kind === "effect") {
+      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId);
+    }
+    setDragItem(null);
+  };
+
+  const handleDropOnEffect = (targetTrackId: string, targetEffectId?: string) => {
+    if (dragItem?.kind === "effect" && dragItem.effectId !== targetEffectId) {
+      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId, targetEffectId);
+    }
+    setDragItem(null);
   };
 
   return (
@@ -130,7 +173,7 @@ export function ElementsCard(props: ElementsCardProps) {
 
       {!collapsed ? (
         <>
-          <ul className={styles.list} style={{ maxHeight: listHeight }}>
+          <ul className={styles.list} style={{ height: listHeight }}>
             {activeTab === "snow" ? (
               <li className={`${styles.row} ${styles.rowActive}`}>
                 <div className={styles.rowMain}>
@@ -139,20 +182,23 @@ export function ElementsCard(props: ElementsCardProps) {
                 </div>
               </li>
             ) : (
-              tracks.map((track) => (
+              reversedTracks.map((track, revIdx) => (
                 <TrackGroupItem
                   key={track.id}
                   track={track}
                   selected={selTracks.has(track.id) && selEffects.size === 0}
                   selEffects={selEffects}
-                  onDragStart={() => setDragTrackId(track.id)}
-                  onDrop={() => {
-                    if (dragTrackId && dragTrackId !== track.id) {
-                      onReorderTracks(dragTrackId, track.id);
-                    }
-                    setDragTrackId(null);
-                  }}
+                  canMoveUp={revIdx > 0}
+                  canMoveDown={revIdx < reversedTracks.length - 1}
+                  onDragStart={() => setDragItem({ kind: "track", trackId: track.id })}
+                  onDrop={() => handleDropOnTrack(track.id)}
+                  onDragEffectStart={(effectId) =>
+                    setDragItem({ kind: "effect", trackId: track.id, effectId })
+                  }
+                  onDropEffect={(targetEffectId) => handleDropOnEffect(track.id, targetEffectId)}
                   onSelectTrack={props.onSelectTrack}
+                  onMoveTrack={props.onMoveTrack}
+                  onMoveEffectOrder={props.onMoveEffectOrder}
                   onToggleTrackVisible={props.onToggleTrackVisible}
                   onDuplicateTrack={props.onDuplicateTrack}
                   onDeleteTrack={props.onDeleteTrack}

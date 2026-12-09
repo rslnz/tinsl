@@ -2,10 +2,15 @@
   width: 32px;
   height: 18px;
   border-radius: 999px;
-  background: var(--control);
+  background: var(--control-hover);
   position: relative;
   transition: background 0.15s ease;
   flex: none;
+}
+
+.switch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .on {

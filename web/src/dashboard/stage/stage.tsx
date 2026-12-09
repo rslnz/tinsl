@@ -134,15 +134,7 @@ export function Stage({
 
   return (
     <div className={styles.stage}>
-      <div
-        ref={viewportRef}
-        className={styles.viewport}
-        onPointerDown={(e) => {
-          if (e.target !== viewportRef.current) return;
-          if (selectedVertex) onSelectVertex(null);
-          else if (selectedTrackIds.length > 0) onClearSelection();
-        }}
-      >
+      <div ref={viewportRef} className={styles.viewport}>
         <div
           className={`${styles.obsFrame} ${bgMode === "dark" ? styles.bgDark : styles.bgGrid}`}
           style={{ width: frameW, height: frameH }}
@@ -187,6 +179,7 @@ export function Stage({
               selectedVertex={selectedVertex}
               frameW={frameW}
               frameH={frameH}
+              viewportRef={viewportRef}
               onSelectTrack={onSelectTrack}
               onSelectTracks={onSelectTracks}
               onSelectVertex={onSelectVertex}

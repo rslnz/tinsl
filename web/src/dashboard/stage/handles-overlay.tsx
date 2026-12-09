@@ -1,5 +1,5 @@
 import type { DecorTrack, PathPoint, Point2D } from "@tinsl/shared";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { FrameHandles } from "./frame-handles.js";
 import { GroupBoundsFrame, GroupTransformBox } from "./group-transform-box.js";
 import { PathHandles } from "./path-handles.js";
@@ -29,6 +29,7 @@ export interface HandlesOverlayProps {
   selectedVertex: SelectedVertex | null;
   frameW: number;
   frameH: number;
+  viewportRef?: RefObject<HTMLDivElement | null>;
   onSelectTrack: (trackId: string, multi?: boolean) => void;
   onSelectTracks: (trackIds: readonly string[], additive?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
@@ -83,6 +84,7 @@ export function HandlesOverlay({
   selectedVertex,
   frameW,
   frameH,
+  viewportRef,
   onSelectTrack,
   onSelectTracks,
   onSelectVertex,
@@ -402,20 +404,44 @@ export function HandlesOverlay({
     return true;
   };
 
-  const handleBackgroundPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0 || appendPointAtPointer(e)) return;
-    svgRef.current?.setPointerCapture(e.pointerId);
+  const startMarquee = (pointerId: number, clientX: number, clientY: number, additive: boolean) => {
+    svgRef.current?.setPointerCapture(pointerId);
     dragRef.current = {
-      pointerId: e.pointerId,
+      pointerId,
       trackId: "",
       kind: "marquee",
       index: -1,
-      startNorm: pointerToNorm(e.clientX, e.clientY),
-      startClient: [e.clientX, e.clientY],
+      startNorm: pointerToNorm(clientX, clientY),
+      startClient: [clientX, clientY],
       moved: false,
-      additive: e.metaKey || e.ctrlKey || e.shiftKey,
+      additive,
     };
   };
+
+  const handleBackgroundPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0 || appendPointAtPointer(e)) return;
+    startMarquee(e.pointerId, e.clientX, e.clientY, e.metaKey || e.ctrlKey || e.shiftKey);
+  };
+
+  const startMarqueeRef = useRef(startMarquee);
+  startMarqueeRef.current = startMarquee;
+
+  // Allow starting marquee selection in the dark viewport margin outside the OBS frame
+  useEffect(() => {
+    const el = viewportRef?.current;
+    if (!el) return;
+    const onViewportDown = (e: globalThis.PointerEvent) => {
+      if (e.target !== el || e.button !== 0) return;
+      startMarqueeRef.current(
+        e.pointerId,
+        e.clientX,
+        e.clientY,
+        e.metaKey || e.ctrlKey || e.shiftKey,
+      );
+    };
+    el.addEventListener("pointerdown", onViewportDown);
+    return () => el.removeEventListener("pointerdown", onViewportDown);
+  }, [viewportRef]);
 
   const finishMarquee = (drag: DragState, e: PointerEvent<SVGSVGElement>) => {
     setMarquee(null);

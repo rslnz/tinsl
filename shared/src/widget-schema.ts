@@ -1,0 +1,350 @@
+export type Point2D = [number, number];
+export type PathPoint = [number, number] | [number, number, number];
+export type FramePads = [number, number, number, number];
+
+export type WidgetKind = "decor" | "snow";
+export type TrackKind = "edges" | "path" | "bar";
+export type EffectType = "garland" | "cap" | "icicles" | "fringe" | "tinsel";
+export type GarlandKind = "bulbs" | "tinsel";
+export type ColorOrderMode = "seq" | "random";
+export type WireStyle = "single" | "double" | "braid" | "none" | "wave";
+export type WireShape = "straight" | "wave" | "zigzag";
+export type BlinkMode =
+  | "off"
+  | "wave"
+  | "chase"
+  | "strobe"
+  | "breathe"
+  | "sync"
+  | "alternate"
+  | "sparkle"
+  | "random";
+export type BlinkDir = "right" | "left" | "down" | "up" | "diag";
+export type BlinkTarget = "strand" | "bulb";
+export type FringeMix = "strand" | "bulb" | "seq";
+export type FringeAlign = "sag" | "flat";
+
+export interface EffectParams {
+  kind?: GarlandKind;
+  visible?: boolean;
+  size?: number;
+  overhang?: number;
+  fringePct?: number;
+  fringeBulbs?: number;
+  fringeMix?: FringeMix;
+  fringeAlign?: FringeAlign;
+  bulbShape?: string;
+  bulbShapes?: string[];
+  shapeMode?: ColorOrderMode;
+  poolOrder?: string[];
+  glow?: number;
+  spansCount?: number;
+  sag?: number;
+  interval?: number;
+  wireStyle?: WireStyle;
+  wireShape?: WireShape;
+  wireColor?: string;
+  wireOpacity?: number;
+  itemCount?: number;
+  jitter?: number;
+  blinkMode?: BlinkMode;
+  blinkSmooth?: number;
+  blinkDuty?: number;
+  blinkDir?: BlinkDir;
+  blinkAngle?: number;
+  blinkTarget?: BlinkTarget;
+  cycles?: number;
+  depth?: number;
+  fullness?: number;
+  sparkle?: number;
+  color?: string;
+  colors?: string[];
+  colorMode?: ColorOrderMode;
+  asset?: string;
+  assets?: string[];
+  seed?: number;
+}
+
+export interface DecorEffect extends EffectParams {
+  id: string;
+  type: EffectType;
+  sideOverrides?: Record<string, EffectParams>;
+}
+
+export interface DecorTrack {
+  id: string;
+  kind: TrackKind;
+  name?: string;
+  visible?: boolean;
+  edges?: number;
+  corners?: Point2D[];
+  closed?: boolean;
+  smooth?: boolean;
+  angle?: number;
+  points?: PathPoint[];
+  effects: DecorEffect[];
+}
+
+export interface DecorWidget {
+  id: string;
+  type: "decor" | "frame";
+  pads?: FramePads;
+  tracks: DecorTrack[];
+  effects?: DecorEffect[];
+}
+
+export interface AtmosphereWidget {
+  id: string;
+  type: "snow";
+  density: number;
+  size: number;
+  speed: number;
+  wind: number;
+  gusts?: number;
+  swirl?: number;
+  sway?: number;
+  spin?: number;
+  windLines?: boolean;
+  glow?: number;
+  opacity?: number;
+  jitter: number;
+  flakeShapes?: string[];
+  poolOrder?: string[];
+  color?: string;
+  colors: string[];
+  colorMode?: ColorOrderMode;
+  asset?: string;
+  assets?: string[];
+  seed?: number;
+}
+
+export type WidgetConfig = DecorWidget | AtmosphereWidget;
+
+export interface StageSize {
+  w: number;
+  h: number;
+}
+
+export interface EditorAppState {
+  activeTab: WidgetKind;
+  size: StageSize;
+  widgets: {
+    decor: DecorWidget;
+    snow: AtmosphereWidget;
+  };
+}
+
+export type ColorPreset = readonly [string, readonly string[]];
+
+export const COLOR_PRESETS: readonly ColorPreset[] = [
+  ["Warm", ["#ffd28c", "#ff9e5e", "#fff2cc"]],
+  ["Classic", ["#ff6b6b", "#ffd28c", "#69db7c", "#74c0fc"]],
+  ["Ice", ["#e7f5ff", "#a5d8ff", "#74c0fc", "#ffffff"]],
+  ["Festive", ["#ff6b6b", "#f06595", "#cc5de8", "#ffd43b", "#63e6be"]],
+  ["Pine", ["#1d4d38", "#2d6a4f", "#40916c", "#143828"]],
+  ["Gold", ["#ffd88a", "#e6b84c", "#c8963e", "#fff3cc"]],
+];
+
+export const SNOW_COLOR_PRESETS: readonly ColorPreset[] = [
+  ["Snow", ["#ffffff", "#eef6ff", "#d8ecff"]],
+  ["Rain", ["#d0ebff", "#a5d8ff", "#74c0fc"]],
+  ["Confetti", ["#ff5c8a", "#ffd166", "#06d6a0", "#4cc9f0", "#b5179e"]],
+  ["Gold", ["#fff3c4", "#ffd166", "#f4b942", "#d99b26"]],
+  ["Sakura", ["#fff0f5", "#ffc2d1", "#ff8fab", "#ffb3c6"]],
+  ["Embers", ["#fff3b0", "#ff9f1c", "#ff595e", "#ffbf69"]],
+];
+
+export const GARLAND_ALL_KEYS: readonly (keyof EffectParams)[] = [
+  "kind",
+  "colors",
+  "colorMode",
+  "shapeMode",
+  "bulbShapes",
+  "assets",
+  "poolOrder",
+  "size",
+  "itemCount",
+  "sag",
+  "spansCount",
+  "wireStyle",
+  "wireShape",
+  "wireColor",
+  "wireOpacity",
+  "fringePct",
+  "fringeBulbs",
+  "fringeMix",
+  "fringeAlign",
+  "glow",
+  "blinkMode",
+  "blinkSmooth",
+  "blinkDuty",
+  "blinkDir",
+  "blinkAngle",
+  "blinkTarget",
+  "cycles",
+  "depth",
+  "fullness",
+  "sparkle",
+  "jitter",
+  "seed",
+];
+
+export const GARLAND_STYLE_KEYS: readonly (keyof EffectParams)[] = [
+  "kind",
+  "colors",
+  "colorMode",
+  "shapeMode",
+  "bulbShapes",
+  "assets",
+  "poolOrder",
+  "size",
+  "wireStyle",
+  "wireShape",
+  "wireColor",
+  "wireOpacity",
+  "glow",
+  "blinkMode",
+  "blinkSmooth",
+  "blinkDuty",
+  "blinkDir",
+  "blinkAngle",
+  "blinkTarget",
+  "cycles",
+  "depth",
+  "fullness",
+  "sparkle",
+  "jitter",
+];
+
+export function shortId(prefix: string): string {
+  const g = globalThis as { crypto?: { randomUUID?: () => string } };
+  const raw = g.crypto?.randomUUID
+    ? g.crypto.randomUUID()
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+  return `${prefix}-${raw.slice(0, 6)}`;
+}
+
+export function createEffect(type: "garland" | "cap" | "icicles", enabled = true): DecorEffect {
+  const defaultColors: Record<string, string> = {
+    garland: "#ffd28c",
+    cap: "#f1f8ff",
+    icicles: "#c8ecff",
+  };
+  const defaultSizes: Record<string, number> = {
+    garland: 18,
+    cap: 18,
+    icicles: 48,
+  };
+  const prefix = type === "cap" ? "c" : type === "icicles" ? "i" : "g";
+
+  return {
+    id: shortId(prefix),
+    type,
+    kind: type === "garland" ? "bulbs" : undefined,
+    visible: enabled,
+    size: defaultSizes[type] ?? 18,
+    overhang: 35,
+    fringePct: 0,
+    fringeBulbs: 4,
+    bulbShapes: ["classic"],
+    glow: 70,
+    spansCount: 2,
+    sag: type === "garland" ? 18 : 0,
+    itemCount: type === "icicles" ? 28 : 36,
+    jitter: type === "icicles" ? 55 : type === "cap" ? 40 : 0,
+    blinkMode: type === "garland" ? "wave" : "off",
+    cycles: 22,
+    depth: 56,
+    fullness: 100,
+    sparkle: type === "icicles" ? 30 : 35,
+    colors: [defaultColors[type] ?? "#ffd28c"],
+    colorMode: "seq",
+    assets: [],
+    seed: 0,
+  };
+}
+
+export function createRandomGarland(trackKind: TrackKind = "path"): DecorEffect {
+  const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
+  const eff = createEffect("garland", true);
+  const preset = pick(COLOR_PRESETS);
+
+  eff.colors = [...preset[1]];
+  eff.bulbShapes = [pick(["classic", "round", "star", "icicle", "lantern"] as const)];
+  eff.size = 16 + Math.floor(Math.random() * 5);
+  eff.itemCount =
+    trackKind === "edges" ? 32 + Math.floor(Math.random() * 9) : 18 + Math.floor(Math.random() * 7);
+  eff.sag = 12 + Math.floor(Math.random() * 9);
+  eff.spansCount = trackKind === "edges" ? 2 : 1;
+  eff.blinkMode = pick(["wave", "alternate", "random"] as const);
+  eff.seed = 1 + Math.floor(Math.random() * 99);
+
+  if (trackKind === "edges") {
+    eff.sideOverrides = { "2": { sag: 0 } };
+  }
+
+  return eff;
+}
+
+export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack {
+  return {
+    id: shortId("t"),
+    kind,
+    name,
+    visible: true,
+    edges: 15,
+    corners: [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    closed: false,
+    points: [
+      [0, 0],
+      [1, 0],
+    ],
+    effects: [],
+  };
+}
+
+export function createDefaultAppState(): EditorAppState {
+  return {
+    activeTab: "decor",
+    size: { w: 640, h: 480 },
+    widgets: {
+      decor: {
+        id: "decor",
+        type: "decor",
+        pads: [0, 0, 0, 0],
+        tracks: [],
+      },
+      snow: {
+        id: "snow",
+        type: "snow",
+        density: 110,
+        size: 7,
+        speed: 55,
+        wind: 0,
+        jitter: 50,
+        colors: ["#ffffff"],
+        colorMode: "random",
+        assets: [],
+        seed: 0,
+      },
+    },
+  };
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isWidgetConfig(value: unknown): value is WidgetConfig {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return value.type === "decor" || value.type === "frame" || value.type === "snow";
+}

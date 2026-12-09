@@ -11,10 +11,12 @@ import { type ImageMap, loadExternalImage } from "../renderer/index.js";
 import styles from "./dashboard-page.module.css";
 import { ElementsCard } from "./elements-card.js";
 import { ExportFooter } from "./export-footer.js";
+import { downloadWidgetHtml } from "./export-html.js";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { GarlandInspector } from "./inspectors/garland-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
+import { KeysModal, UrlModal } from "./modals.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
 import { decodeBlobToImage, getAssetBlob, putAssetBlob } from "./state/asset-store.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
@@ -23,6 +25,18 @@ import { IconButton } from "./ui/controls.js";
 import { IconCloudSnow, IconKeyboard, IconSparkles } from "./ui/icons.js";
 
 const PREVIEW_BG_KEY = "__previewBg__";
+
+function isEditableElement(el: HTMLElement | null): boolean {
+  return el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || Boolean(el?.isContentEditable);
+}
+
+function resolveHistoryShortcut(e: KeyboardEvent): "undo" | "redo" | null {
+  if (!(e.metaKey || e.ctrlKey)) return null;
+  const lower = e.key.toLowerCase();
+  if (lower === "y") return "redo";
+  if (lower === "z") return e.shiftKey ? "redo" : "undo";
+  return null;
+}
 
 export function DashboardPage() {
   const [state, dispatch] = useReducer(editorReducer, undefined, loadInitialStoreState);
@@ -33,6 +47,8 @@ export function DashboardPage() {
   const [bgMode, setBgMode] = useState<StageBgMode>("grid");
   const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [urlModalOpen, setUrlModalOpen] = useState(false);
 
   const { app } = state;
   const activeWidget = app.widgets[app.activeTab];
@@ -161,12 +177,47 @@ export function DashboardPage() {
   }, []);
 
   const handleCopyUrl = useCallback(() => {
-    navigator.clipboard?.writeText(obsUrl).catch(() => {
-      // Clipboard may be blocked in non-secure contexts
-    });
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    if (!navigator.clipboard?.writeText) {
+      setUrlModalOpen(true);
+      return;
+    }
+    navigator.clipboard
+      .writeText(obsUrl)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => setUrlModalOpen(true));
   }, [obsUrl]);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setKeysOpen(false);
+        setUrlModalOpen(false);
+        return;
+      }
+      if (isEditableElement(e.target as HTMLElement | null)) return;
+
+      const historyAction = resolveHistoryShortcut(e);
+      if (historyAction) {
+        e.preventDefault();
+        dispatch({ type: historyAction });
+        return;
+      }
+      if (e.key === " ") {
+        e.preventDefault();
+        setPaused((prev) => !prev);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setKeysOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const selectedTrack = app.widgets.decor.tracks.find((t) => state.selectedTrackIds.includes(t.id));
   const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
@@ -302,7 +353,7 @@ export function DashboardPage() {
           </nav>
         </div>
 
-        <IconButton title="Keyboard shortcuts (?)" onClick={() => undefined}>
+        <IconButton title="Keyboard shortcuts (?)" onClick={() => setKeysOpen(true)}>
           <IconKeyboard size={15} />
         </IconButton>
       </header>
@@ -374,10 +425,13 @@ export function DashboardPage() {
             onUndo={() => dispatch({ type: "undo" })}
             onRedo={() => dispatch({ type: "redo" })}
             onCopyUrl={handleCopyUrl}
-            onExportHtml={() => undefined}
+            onExportHtml={() => void downloadWidgetHtml(activeWidget, pads, window.location.origin)}
           />
         </aside>
       </div>
+
+      {keysOpen ? <KeysModal onClose={() => setKeysOpen(false)} /> : null}
+      {urlModalOpen ? <UrlModal url={obsUrl} onClose={() => setUrlModalOpen(false)} /> : null}
     </div>
   );
 }

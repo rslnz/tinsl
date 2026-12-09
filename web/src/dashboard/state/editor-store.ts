@@ -760,6 +760,7 @@ function handleEffectListActions(
     const targetIds = new Set(
       action.trackIds && action.trackIds.length > 0 ? action.trackIds : [action.trackId],
     );
+    const template = createEffectPreset(action.kind);
     const addedEffectIds: string[] = [];
     const affectedTrackIds: string[] = [];
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -768,7 +769,7 @@ function handleEffectListActions(
         if ((action.kind === "cap" || action.kind === "icicles") && isVerticalPath(t)) {
           return t;
         }
-        const eff = createEffectPreset(action.kind);
+        const eff: DecorEffect = { ...structuredClone(template), id: shortId("e") };
         if (action.kind === "lights" && isBottomOrSmoothTrack(t)) {
           eff.sag = 0;
         }

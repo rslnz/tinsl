@@ -1,4 +1,5 @@
-import type { DecorGroup, DecorTrack, PathPoint, Point2D } from "@tinsl/shared";
+import type { DecorGroup, DecorTrack, PathPoint, Point2D, StageSize } from "@tinsl/shared";
+import type { TrackPatchEntry } from "../stage/handles-overlay.js";
 import { SIDE_LABELS } from "../state/presets.js";
 import { Card } from "../ui/card.js";
 import { FieldRow } from "../ui/field-row.js";
@@ -20,12 +21,15 @@ import { SideMaskIcon } from "../ui/side-mask-icon.js";
 import { SideRingPicker } from "../ui/side-ring-picker.js";
 import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
+import { TrackTransformCard } from "./track-transform-card.js";
 
 export interface TrackInspectorProps {
   track: DecorTrack;
   selectedTracks: readonly DecorTrack[];
   selectedGroup: DecorGroup | null;
+  size: StageSize;
   onUpdateTrack: (patch: Partial<DecorTrack>, record?: boolean) => void;
+  onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onRenameGroup: (groupId: string, name: string) => void;
   onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") => void;
 }
@@ -267,7 +271,9 @@ export function TrackInspector({
   track,
   selectedTracks,
   selectedGroup,
+  size,
   onUpdateTrack,
+  onBatchUpdateTracks,
   onRenameGroup,
   onAddEffect,
 }: TrackInspectorProps) {
@@ -299,6 +305,12 @@ export function TrackInspector({
       ) : (
         <SingleTrackSection track={track} onUpdateTrack={onUpdateTrack} />
       )}
+
+      <TrackTransformCard
+        tracks={selectedTracks}
+        size={size}
+        onBatchUpdateTracks={onBatchUpdateTracks}
+      />
 
       <Card title="Add Effect" icon={<IconPlus size={ICON_SIZE.sm} />}>
         <div className={styles.addGrid}>

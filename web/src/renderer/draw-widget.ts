@@ -153,7 +153,7 @@ function buildPathRuns(
   ih: number,
 ): SmoothCurve[] {
   const pts: PathPoint[] = (track.points ?? []).map(([nx, ny, sh]) =>
-    sh ? [pl + nx * iw, pt + ny * ih, 1] : [pl + nx * iw, pt + ny * ih],
+    sh ? [pl + nx * iw, pt + ny * ih, sh] : [pl + nx * iw, pt + ny * ih],
   );
   if (track.smooth && pts.length >= 3) {
     const curved: SmoothCurve = smoothPolyline(pts, !!track.closed);

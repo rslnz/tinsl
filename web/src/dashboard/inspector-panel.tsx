@@ -14,6 +14,7 @@ import { GarlandInspector } from "./inspectors/garland-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { VertexInspector } from "./inspectors/vertex-inspector.js";
 import { WinterInspector } from "./inspectors/winter-inspector.js";
+import type { TrackPatchEntry } from "./stage/handles-overlay.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
 
@@ -33,6 +34,7 @@ export interface InspectorPanelProps {
   onSelectVertex: (vertex: SelectedVertex | null) => void;
   onSelectSide: (side: number | null) => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
+  onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onRenameGroup: (groupId: string, name: string) => void;
   onRenameEffect: (trackId: string, effectId: string, name: string) => void;
   onAddEffect: (
@@ -92,6 +94,7 @@ export function InspectorPanel({
   onSelectVertex,
   onSelectSide,
   onUpdateTrack,
+  onBatchUpdateTracks,
   onRenameGroup,
   onRenameEffect,
   onAddEffect,
@@ -226,7 +229,9 @@ export function InspectorPanel({
         track={selectedTrack}
         selectedTracks={selectedTracks}
         selectedGroup={selectedGroup}
+        size={size}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
+        onBatchUpdateTracks={onBatchUpdateTracks}
         onRenameGroup={onRenameGroup}
         onAddEffect={(kind) => onAddEffect(selectedTrack.id, kind, targetIds)}
       />

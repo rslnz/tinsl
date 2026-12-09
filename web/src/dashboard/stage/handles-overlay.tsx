@@ -53,6 +53,20 @@ function replacePointAt(
   return points.map((pt, i) => (i !== index ? pt : pt[2] ? [x, y, pt[2]] : [x, y]));
 }
 
+function withInheritedSharpness(x: number, y: number, sharpness?: number): PathPoint {
+  return sharpness && sharpness > 0 ? [x, y, sharpness] : [x, y];
+}
+
+function resolveExtendSide(
+  track: DecorTrack,
+  selectedVertex: SelectedVertex | null,
+): "start" | "end" | null {
+  if (track.kind !== "path" || !track.points) return null;
+  const selIdx = selectedVertex?.trackId === track.id ? selectedVertex.index : null;
+  if (selIdx === null || selIdx === track.points.length - 1) return "end";
+  return selIdx === 0 ? "start" : null;
+}
+
 export function HandlesOverlay({
   tracks,
   selectedTrackIds,
@@ -92,6 +106,7 @@ export function HandlesOverlay({
 
     const track = tracks.find((t) => t.id === drag.trackId);
     if (!track?.points) return;
+
     onUpdateTrack(
       drag.trackId,
       { points: replacePointAt(track.points, drag.index, snap.x, snap.y) },
@@ -186,8 +201,10 @@ export function HandlesOverlay({
   ) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+
     if (!selectedTrackIds.includes(trackId)) onSelectTrack(trackId);
     if (kind === "path") onSelectVertex({ trackId, index });
+
     svgRef.current?.setPointerCapture(e.pointerId);
     dragRef.current = { pointerId: e.pointerId, trackId, kind, index };
     onDragStateChange?.(true);
@@ -196,6 +213,7 @@ export function HandlesOverlay({
   const startMoveTracks = (e: PointerEvent<SVGElement>, trackIds: readonly string[]) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (selectedVertex) onSelectVertex(null);
     const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds, frameW, frameH);
     if (!moveSnapshot) return;
     svgRef.current?.setPointerCapture(e.pointerId);
@@ -217,6 +235,7 @@ export function HandlesOverlay({
   ) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (selectedVertex) onSelectVertex(null);
     const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds, frameW, frameH);
     if (!moveSnapshot) return;
     svgRef.current?.setPointerCapture(e.pointerId);
@@ -239,9 +258,12 @@ export function HandlesOverlay({
     ny: number,
   ) => {
     const pts = track.points ?? [];
+    const a = pts[afterIndex];
+    const b = pts[(afterIndex + 1) % pts.length];
+    const avgSharp = Number((((a?.[2] ?? 0) + (b?.[2] ?? 0)) / 2).toFixed(2));
     const newIndex = afterIndex + 1;
     const next = [...pts];
-    next.splice(newIndex, 0, [nx, ny]);
+    next.splice(newIndex, 0, withInheritedSharpness(nx, ny, avgSharp));
     onUpdateTrack(track.id, { points: next }, false);
     onSelectVertex({ trackId: track.id, index: newIndex });
     svgRef.current?.setPointerCapture(e.pointerId);
@@ -258,8 +280,9 @@ export function HandlesOverlay({
     const pts = track.points ?? [];
     const pt = pts[idx];
     if (!pt) return;
+    const isSharp = (pt[2] ?? 0) >= 0.99;
     const next: PathPoint[] = pts.map((p, i) =>
-      i !== idx ? p : p[2] ? [p[0], p[1]] : [p[0], p[1], 1],
+      i !== idx ? p : isSharp ? [p[0], p[1]] : [p[0], p[1], 1],
     );
     onUpdateTrack(track.id, { points: next }, true);
   };
@@ -273,26 +296,32 @@ export function HandlesOverlay({
     }
   };
 
+  const appendPointAtPointer = (e: PointerEvent<SVGSVGElement>): boolean => {
+    if (!e.shiftKey || selectedTrackIds.length !== 1) return false;
+    const track = tracks.find((t) => t.id === selectedTrackIds[0]);
+    const side = track ? resolveExtendSide(track, selectedVertex) : null;
+    if (!track?.points || !side) return false;
+
+    const pts = track.points;
+    const prepend = side === "start";
+    const sourcePt = prepend ? pts[0] : pts[pts.length - 1];
+    const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
+    const snap = snapPathPoint(rawX, rawY, frameW, frameH, tracks, [], e.altKey);
+    const newPt = withInheritedSharpness(snap.x, snap.y, sourcePt?.[2]);
+    const next: PathPoint[] = prepend ? [newPt, ...pts] : [...pts, newPt];
+
+    onUpdateTrack(track.id, { points: next }, true);
+    onSelectVertex({ trackId: track.id, index: prepend ? 0 : next.length - 1 });
+    return true;
+  };
+
   const handleBackgroundPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0) return;
-    if (e.shiftKey && selectedTrackIds.length === 1) {
-      const track = tracks.find((t) => t.id === selectedTrackIds[0]);
-      if (track?.kind === "path" && track.points) {
-        const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
-        const snap = snapPathPoint(rawX, rawY, frameW, frameH, tracks, [], e.altKey);
-        const next: PathPoint[] = [...track.points, [snap.x, snap.y]];
-        onUpdateTrack(track.id, { points: next }, true);
-        onSelectVertex({ trackId: track.id, index: next.length - 1 });
-        return;
-      }
-    }
+    if (e.button !== 0 || appendPointAtPointer(e)) return;
     if (selectedVertex) {
       onSelectVertex(null);
       return;
     }
-    if (selectedTrackIds.length > 0) {
-      onClearSelection();
-    }
+    if (selectedTrackIds.length > 0) onClearSelection();
   };
 
   const endDrag = (e: PointerEvent<SVGSVGElement>) => {

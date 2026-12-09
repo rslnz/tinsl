@@ -1,4 +1,4 @@
-import type { DecorTrack } from "@tinsl/shared";
+import { type DecorTrack, evaluateSmoothSegment, type PathPoint } from "@tinsl/shared";
 import type { PointerEvent } from "react";
 import styles from "./stage.module.css";
 import {
@@ -28,15 +28,56 @@ export interface PathHandlesProps {
   onRemove: (index: number) => void;
 }
 
-const GUIDE_STROKE = "rgba(232,122,53,0.85)";
+const GUIDE_STROKE = "rgba(232,122,53,0.9)";
+const CLOSING_BRIDGE_STROKE = "rgba(232,122,53,0.42)";
 const SCALE_BOX_STROKE = "rgba(232,122,53,0.38)";
 const SCALE_BOX_PAD = 12;
 const SCALE_HANDLE_SIZE = 7;
 const SCALE_HANDLE_HIT = 16;
 const MID_HALF = 4.5;
-const VERTEX_RADIUS = 5.5;
+const ENDPOINT_RADIUS = 6;
+const INNER_RADIUS = 4.8;
 const SHARP_HALF = 5;
+const INNER_SHARP_HALF = 4.2;
 const HIT_RADIUS = 11;
+
+function buildClosedPathPolys(
+  pts: readonly PathPoint[],
+  smooth: boolean,
+  frameW: number,
+  frameH: number,
+): { mainPoly: string; closingPoly: string } {
+  const scaled: PathPoint[] = pts.map(([nx, ny, sh]) =>
+    sh ? [nx * frameW, ny * frameH, sh] : [nx * frameW, ny * frameH],
+  );
+  const n = scaled.length;
+  const lastIdx = n - 1;
+  if (!smooth || n < 3) {
+    const main = scaled.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const start = scaled[lastIdx];
+    const end = scaled[0];
+    const closing =
+      start && end
+        ? `${start[0].toFixed(1)},${start[1].toFixed(1)} ${end[0].toFixed(1)},${end[1].toFixed(1)}`
+        : "";
+    return { mainPoly: main, closingPoly: closing };
+  }
+
+  const mainSamples: string[] = [];
+  for (let seg = 0; seg < lastIdx; seg++) {
+    const startK = seg === 0 ? 0 : 1;
+    for (let k = startK; k <= 16; k++) {
+      const [x, y] = evaluateSmoothSegment(scaled, seg, true, k / 16);
+      mainSamples.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+  }
+  const closingSamples: string[] = [];
+  for (let k = 0; k <= 20; k++) {
+    const [x, y] = evaluateSmoothSegment(scaled, lastIdx, true, k / 20);
+    closingSamples.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return { mainPoly: mainSamples.join(" "), closingPoly: closingSamples.join(" ") };
+}
 
 const CORNER_CURSORS: Record<"nw" | "ne" | "se" | "sw", string> = {
   nw: "nwse-resize",
@@ -115,6 +156,49 @@ function SinglePathScaleBox({
   );
 }
 
+function VertexDot({
+  cx,
+  cy,
+  isSharp,
+  isEndpoint,
+  isSelected,
+  onPointerDown,
+}: {
+  cx: number;
+  cy: number;
+  isSharp: boolean;
+  isEndpoint: boolean;
+  isSelected: boolean;
+  onPointerDown: (e: PointerEvent<SVGElement>) => void;
+}) {
+  const radius = isEndpoint ? ENDPOINT_RADIUS : INNER_RADIUS;
+  const half = isEndpoint ? SHARP_HALF : INNER_SHARP_HALF;
+  const fill = isSelected ? "#ffffff" : isEndpoint ? "var(--accent)" : "var(--card)";
+  const stroke = isEndpoint ? "var(--stage)" : "var(--accent)";
+
+  return (
+    <g className={styles.handleHit} onPointerDown={onPointerDown}>
+      <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />
+      {isSelected ? (
+        <circle cx={cx} cy={cy} r={radius + 4} fill="none" stroke="#ffffff" strokeWidth={1.5} />
+      ) : null}
+      {isSharp ? (
+        <rect
+          x={cx - half}
+          y={cy - half}
+          width={half * 2}
+          height={half * 2}
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={1.8}
+        />
+      ) : (
+        <circle cx={cx} cy={cy} r={radius} fill={fill} stroke={stroke} strokeWidth={1.8} />
+      )}
+    </g>
+  );
+}
+
 export function PathHandles({
   track,
   frameW,
@@ -133,8 +217,11 @@ export function PathHandles({
   const closed = Boolean(track.closed);
   const smooth = Boolean(track.smooth);
   const segCount = closed ? pts.length : pts.length - 1;
-  const guidePts = buildPathGuidePoints(pts, closed, smooth, frameW, frameH);
-  const polyPoints = guidePts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const fullGuidePts = buildPathGuidePoints(pts, closed, smooth, frameW, frameH);
+  const hitPoly = fullGuidePts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const { mainPoly, closingPoly } = closed
+    ? buildClosedPathPolys(pts, smooth, frameW, frameH)
+    : { mainPoly: hitPoly, closingPoly: "" };
 
   const seen = new Map<string, number>();
   const keyedPts = pts.map((pt, idx) => {
@@ -155,44 +242,43 @@ export function PathHandles({
         />
       ) : null}
       {closed && !smooth ? (
-        <>
-          <polygon
-            points={polyPoints}
-            fill="none"
-            stroke="transparent"
-            strokeWidth={14}
-            className={styles.moveHit}
-            onPointerDown={onStartMoveTrack}
-          />
-          <polygon
-            points={polyPoints}
-            fill="none"
-            stroke={GUIDE_STROKE}
-            strokeWidth={1.8}
-            strokeDasharray="5 4"
-            pointerEvents="none"
-          />
-        </>
+        <polygon
+          points={hitPoly}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={14}
+          className={styles.moveHit}
+          onPointerDown={onStartMoveTrack}
+        />
       ) : (
-        <>
-          <polyline
-            points={polyPoints}
-            fill="none"
-            stroke="transparent"
-            strokeWidth={14}
-            className={styles.moveHit}
-            onPointerDown={onStartMoveTrack}
-          />
-          <polyline
-            points={polyPoints}
-            fill="none"
-            stroke={GUIDE_STROKE}
-            strokeWidth={1.8}
-            strokeDasharray="5 4"
-            pointerEvents="none"
-          />
-        </>
+        <polyline
+          points={hitPoly}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={14}
+          className={styles.moveHit}
+          onPointerDown={onStartMoveTrack}
+        />
       )}
+
+      <polyline
+        points={mainPoly}
+        fill="none"
+        stroke={GUIDE_STROKE}
+        strokeWidth={1.8}
+        strokeDasharray="5 4"
+        pointerEvents="none"
+      />
+      {closed && closingPoly ? (
+        <polyline
+          points={closingPoly}
+          fill="none"
+          stroke={CLOSING_BRIDGE_STROKE}
+          strokeWidth={1.4}
+          strokeDasharray="2 4"
+          pointerEvents="none"
+        />
+      ) : null}
 
       {Array.from({ length: segCount }, (_, segIdx) => {
         const mid = computeSegmentMidpoint(pts, segIdx, closed, smooth, frameW, frameH);
@@ -217,64 +303,29 @@ export function PathHandles({
         );
       })}
 
-      {keyedPts.map(({ pt, idx, key }) => {
-        const cx = pt[0] * frameW;
-        const cy = pt[1] * frameH;
-        const isSharp = smooth && Boolean(pt[2]);
-        const isSelected = selectedVertex?.trackId === track.id && selectedVertex.index === idx;
-
-        return (
-          <g
-            key={key}
-            className={styles.handleHit}
-            onPointerDown={(e) => {
-              if (e.button === 2) {
-                e.stopPropagation();
-                onRemove(idx);
-                return;
-              }
-              if (e.button === 0 && e.detail >= 2 && smooth) {
-                e.stopPropagation();
-                onToggleSharp(idx);
-                return;
-              }
-              onStartDrag(e, idx);
-            }}
-          >
-            <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />
-            {isSelected ? (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={VERTEX_RADIUS + 4}
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth={1.5}
-              />
-            ) : null}
-            {isSharp ? (
-              <rect
-                x={cx - SHARP_HALF}
-                y={cy - SHARP_HALF}
-                width={SHARP_HALF * 2}
-                height={SHARP_HALF * 2}
-                fill={isSelected ? "#ffffff" : "var(--accent)"}
-                stroke="var(--stage)"
-                strokeWidth={1.8}
-              />
-            ) : (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={VERTEX_RADIUS}
-                fill={isSelected ? "#ffffff" : "var(--accent)"}
-                stroke="var(--stage)"
-                strokeWidth={1.8}
-              />
-            )}
-          </g>
-        );
-      })}
+      {keyedPts.map(({ pt, idx, key }) => (
+        <VertexDot
+          key={key}
+          cx={pt[0] * frameW}
+          cy={pt[1] * frameH}
+          isSharp={smooth && (pt[2] ?? 0) >= 0.99}
+          isEndpoint={idx === 0 || idx === pts.length - 1}
+          isSelected={selectedVertex?.trackId === track.id && selectedVertex.index === idx}
+          onPointerDown={(e) => {
+            if (e.button === 2) {
+              e.stopPropagation();
+              onRemove(idx);
+              return;
+            }
+            if (e.button === 0 && e.detail >= 2 && smooth) {
+              e.stopPropagation();
+              onToggleSharp(idx);
+              return;
+            }
+            onStartDrag(e, idx);
+          }}
+        />
+      ))}
     </g>
   );
 }

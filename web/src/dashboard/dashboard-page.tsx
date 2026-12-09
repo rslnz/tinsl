@@ -375,6 +375,9 @@ export function DashboardPage() {
               onUpdateTrack={(trackId, patch, record) =>
                 dispatch({ type: "updateTrack", trackId, patch, record })
               }
+              onBatchUpdateTracks={(updates, record) =>
+                dispatch({ type: "batchUpdateTracks", updates, record })
+              }
               onRenameGroup={(groupId, name) => dispatch({ type: "renameGroup", groupId, name })}
               onRenameEffect={(trackId, effectId, name) =>
                 dispatch({ type: "renameEffect", trackId, effectId, name })

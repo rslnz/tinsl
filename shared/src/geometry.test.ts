@@ -68,3 +68,26 @@ test("narrow squished 3-point arch stays smooth and bounded without ballooning",
     assert.ok(y >= -1 && y <= 201, `y out of bounds: ${y}`);
   }
 });
+
+test("partial vertex roundness interpolates smoothly between straight chord and circle", () => {
+  const fullPts: PathPoint[] = [
+    [100, 0],
+    [200, 100],
+    [100, 200],
+    [0, 100],
+  ];
+  const halfPts: PathPoint[] = [
+    [100, 0, 0.5],
+    [200, 100, 0.5],
+    [100, 200, 0.5],
+    [0, 100, 0.5],
+  ];
+  const fullCurve = smoothPolyline(fullPts, true);
+  const halfCurve = smoothPolyline(halfPts, true);
+  const midFull = fullCurve[Math.floor(fullCurve.length / 8)] as [number, number];
+  const midHalf = halfCurve[Math.floor(halfCurve.length / 8)] as [number, number];
+  const rFull = Math.hypot(midFull[0] - 100, midFull[1] - 100);
+  const rHalf = Math.hypot(midHalf[0] - 100, midHalf[1] - 100);
+  // Straight diamond midpoint has radius ~70.7, full circle has radius 100
+  assert.ok(rHalf > 75 && rHalf < rFull - 5, `expected intermediate radius, got ${rHalf}`);
+});

@@ -215,6 +215,10 @@ function sampleSubArc(arc: SubArc, t: number): Point2D {
   return [circ[0] * (1 - m) + para[0] * m, circ[1] * (1 - m) + para[1] * m];
 }
 
+function vertexRoundness(pt: readonly number[]): number {
+  return Math.max(0, Math.min(1, 1 - (pt[2] ?? 0)));
+}
+
 function resolveSegmentArcs(
   pts: readonly PathPoint[],
   i: number,
@@ -224,15 +228,15 @@ function resolveSegmentArcs(
   const p1 = pts[i] as PathPoint;
   const p2 = pts[(i + 1) % n] as PathPoint;
 
-  const prev = !p1[2] && (closed || i > 0) ? pts[(i - 1 + n) % n] : null;
-  const next = !p2[2] && (closed || i + 2 < n) ? pts[(i + 2) % n] : null;
+  const prev = vertexRoundness(p1) > 0 && (closed || i > 0) ? pts[(i - 1 + n) % n] : null;
+  const next = vertexRoundness(p2) > 0 && (closed || i + 2 < n) ? pts[(i + 2) % n] : null;
 
   const arcPrev = prev ? buildCircumArc(prev, p1, p2, "second") : null;
   const arcNext = next ? buildCircumArc(p1, p2, next, "first") : null;
   return [arcPrev, arcNext];
 }
 
-// Yuksel C2 circular-interpolating blend: exact circular arcs on 3-4 points, smooth C2 on N points
+// Yuksel C2 circular-interpolating blend with per-vertex roundness [0..1]
 function blendSegmentPoint(
   p1: readonly number[],
   p2: readonly number[],
@@ -240,17 +244,19 @@ function blendSegmentPoint(
   arcNext: SubArc | null,
   t: number,
 ): Point2D {
-  if (arcPrev && arcNext) {
-    const q1 = sampleSubArc(arcPrev, t);
-    const q2 = sampleSubArc(arcNext, t);
+  const lin = linearPoint(p1, p2, t);
+  const r1 = vertexRoundness(p1);
+  const r2 = vertexRoundness(p2);
+  const q1 = arcPrev ? linearPoint(lin, sampleSubArc(arcPrev, t), r1) : null;
+  const q2 = arcNext ? linearPoint(lin, sampleSubArc(arcNext, t), r2) : null;
+
+  if (q1 && q2) {
     const s = Math.sin(t * Math.PI * 0.5);
     const w2 = s * s;
     const w1 = 1 - w2;
     return [w1 * q1[0] + w2 * q2[0], w1 * q1[1] + w2 * q2[1]];
   }
-  if (arcPrev) return sampleSubArc(arcPrev, t);
-  if (arcNext) return sampleSubArc(arcNext, t);
-  return linearPoint(p1, p2, t);
+  return q1 ?? q2 ?? lin;
 }
 
 export function evaluateSmoothSegment(
@@ -262,7 +268,9 @@ export function evaluateSmoothSegment(
   const n = pts.length;
   const p1 = pts[segIdx] as PathPoint;
   const p2 = pts[(segIdx + 1) % n] as PathPoint;
-  if (n < 3 || (p1[2] && p2[2])) return linearPoint(p1, p2, t);
+  if (n < 3 || (vertexRoundness(p1) === 0 && vertexRoundness(p2) === 0)) {
+    return linearPoint(p1, p2, t);
+  }
   const [arcPrev, arcNext] = resolveSegmentArcs(pts, segIdx, closed);
   return blendSegmentPoint(p1, p2, arcPrev, arcNext, t);
 }
@@ -281,7 +289,7 @@ export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Poin
     const p1 = pts[i] as PathPoint;
     const p2 = pts[(i + 1) % n] as PathPoint;
 
-    if (p1[2] && p2[2]) {
+    if (vertexRoundness(p1) === 0 && vertexRoundness(p2) === 0) {
       out.push([p2[0], p2[1]]);
       continue;
     }

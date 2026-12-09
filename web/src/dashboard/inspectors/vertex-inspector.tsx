@@ -2,17 +2,8 @@ import type { DecorTrack, PathPoint, StageSize } from "@tinsl/shared";
 import type { SelectedVertex } from "../stage/stage-geometry.js";
 import { Card } from "../ui/card.js";
 import { IconButton } from "../ui/icon-button.js";
-import {
-  ICON_SIZE,
-  IconChevronLeft,
-  IconCorner,
-  IconScissors,
-  IconSize,
-  IconSmoothCurve,
-  IconTrash,
-} from "../ui/icons.js";
+import { ICON_SIZE, IconChevronLeft, IconSize, IconSmoothCurve, IconTrash } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { Segmented } from "../ui/segmented.js";
 import styles from "./inspectors.module.css";
 
 export interface VertexInspectorProps {
@@ -39,9 +30,9 @@ export function VertexInspector({
   if (!activePt) return null;
 
   const trackLabel = track.name?.trim() || "Line";
-  const canCut = Boolean(track.closed) && pts.length >= 3;
   const xPx = Math.round(activePt[0] * size.w);
   const yPx = Math.round(activePt[1] * size.h);
+  const roundnessPct = Math.round(Math.max(0, Math.min(1, 1 - (activePt[2] ?? 0))) * 100);
 
   const updatePoint = (nx: number, ny: number, record: boolean) => {
     const nextPts: PathPoint[] = pts.map((p, i) =>
@@ -50,21 +41,12 @@ export function VertexInspector({
     onUpdateTrack({ points: nextPts }, record);
   };
 
-  const setVertexSharp = (sharp: boolean) => {
+  const setRoundness = (pct: number, record: boolean) => {
+    const sharpness = Number(((100 - Math.max(0, Math.min(100, pct))) / 100).toFixed(2));
     const nextPts: PathPoint[] = pts.map((p, i) =>
-      i !== vertexIndex ? p : sharp ? [p[0], p[1], 1] : [p[0], p[1]],
+      i !== vertexIndex ? p : sharpness > 0 ? [p[0], p[1], sharpness] : [p[0], p[1]],
     );
-    onUpdateTrack({ points: nextPts }, true);
-  };
-
-  const cutLoopHere = () => {
-    if (!canCut) return;
-    const rotated = [...pts.slice(vertexIndex), ...pts.slice(0, vertexIndex)];
-    const first = rotated[0];
-    if (!first) return;
-    const endCopy: PathPoint = first[2] ? [first[0], first[1], first[2]] : [first[0], first[1]];
-    onUpdateTrack({ points: [...rotated, endCopy], closed: false }, true);
-    onSelectVertex({ trackId: track.id, index: 0 });
+    onUpdateTrack({ points: nextPts }, record);
   };
 
   const deleteVertex = () => {
@@ -86,35 +68,20 @@ export function VertexInspector({
             </span>
           </div>
 
-          {canCut || pts.length > 2 ? (
-            <div className={styles.headerActions}>
-              {canCut ? (
-                <button
-                  type="button"
-                  className={styles.smallBtn}
-                  title="Open closed loop at this vertex"
-                  onClick={cutLoopHere}
-                >
-                  <IconScissors size={ICON_SIZE.xs} />
-                  <span>Cut</span>
-                </button>
-              ) : null}
-              {pts.length > 2 ? (
-                <button
-                  type="button"
-                  className={styles.smallBtn}
-                  title="Delete vertex"
-                  onClick={deleteVertex}
-                >
-                  <IconTrash size={ICON_SIZE.xs} />
-                </button>
-              ) : null}
-            </div>
+          {pts.length > 2 ? (
+            <button
+              type="button"
+              className={styles.smallBtn}
+              title="Delete vertex"
+              onClick={deleteVertex}
+            >
+              <IconTrash size={ICON_SIZE.xs} />
+            </button>
           ) : null}
         </div>
       </div>
 
-      <Card title="Position" icon={<IconSize size={ICON_SIZE.sm} />}>
+      <Card title="Transform" icon={<IconSize size={ICON_SIZE.sm} />}>
         <div className={styles.pairGrid}>
           <ScrubBar
             label="X"
@@ -141,13 +108,17 @@ export function VertexInspector({
 
       {track.smooth ? (
         <Card title="Corner" icon={<IconSmoothCurve size={ICON_SIZE.sm} />}>
-          <Segmented<"smooth" | "corner">
-            value={activePt[2] ? "corner" : "smooth"}
-            options={[
-              { value: "smooth", label: "Smooth", icon: <IconSmoothCurve size={ICON_SIZE.xs} /> },
-              { value: "corner", label: "Corner", icon: <IconCorner size={ICON_SIZE.xs} /> },
-            ]}
-            onChange={(v) => setVertexSharp(v === "corner")}
+          <ScrubBar
+            label="Roundness"
+            icon={<IconSmoothCurve size={ICON_SIZE.xs} />}
+            value={roundnessPct}
+            defaultValue={100}
+            min={0}
+            max={100}
+            step={1}
+            unit="%"
+            onChange={(v) => setRoundness(v, false)}
+            onCommit={(v) => setRoundness(v, true)}
           />
         </Card>
       ) : null}

@@ -344,7 +344,7 @@ export function buildPathGuidePoints(
   frameH: number,
 ): Point2D[] {
   const scaled: PathPoint[] = pts.map(([nx, ny, sh]) =>
-    sh ? [nx * frameW, ny * frameH, 1] : [nx * frameW, ny * frameH],
+    sh ? [nx * frameW, ny * frameH, sh] : [nx * frameW, ny * frameH],
   );
   if (smooth && scaled.length >= 3) {
     return smoothPolyline(scaled, closed);
@@ -373,7 +373,7 @@ export function computeSegmentMidpoint(
 
   if (smooth && n >= 3) {
     const scaled: PathPoint[] = pts.map(([px, py, sh]) =>
-      sh ? [px * frameW, py * frameH, 1] : [px * frameW, py * frameH],
+      sh ? [px * frameW, py * frameH, sh] : [px * frameW, py * frameH],
     );
     const [mx, my] = evaluateSmoothSegment(scaled, segIdx, closed, 0.5);
     const rnx = roundNorm(mx / Math.max(1, frameW));

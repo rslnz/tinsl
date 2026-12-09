@@ -4,7 +4,9 @@ import styles from "./stage.module.css";
 import {
   buildPathGuidePoints,
   computeSegmentMidpoint,
+  computeTracksBounds,
   MIN_MIDPOINT_SEGMENT_PX,
+  type ResizeHandle,
   type SelectedVertex,
 } from "./stage-geometry.js";
 
@@ -15,6 +17,7 @@ export interface PathHandlesProps {
   selectedVertex: SelectedVertex | null;
   onStartDrag: (e: PointerEvent<SVGElement>, index: number) => void;
   onStartMoveTrack: (e: PointerEvent<SVGElement>) => void;
+  onStartResizeTrack: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
   onInsertAndDrag: (
     e: PointerEvent<SVGElement>,
     afterIndex: number,
@@ -25,11 +28,92 @@ export interface PathHandlesProps {
   onRemove: (index: number) => void;
 }
 
-const GUIDE_STROKE = "rgba(232,122,53,0.45)";
+const GUIDE_STROKE = "rgba(232,122,53,0.85)";
+const SCALE_BOX_STROKE = "rgba(232,122,53,0.38)";
+const SCALE_BOX_PAD = 12;
+const SCALE_HANDLE_SIZE = 7;
+const SCALE_HANDLE_HIT = 16;
 const MID_HALF = 4.5;
 const VERTEX_RADIUS = 5.5;
 const SHARP_HALF = 5;
 const HIT_RADIUS = 11;
+
+const CORNER_CURSORS: Record<"nw" | "ne" | "se" | "sw", string> = {
+  nw: "nwse-resize",
+  ne: "nesw-resize",
+  se: "nwse-resize",
+  sw: "nesw-resize",
+};
+
+function SinglePathScaleBox({
+  track,
+  frameW,
+  frameH,
+  onStartResize,
+}: {
+  track: DecorTrack;
+  frameW: number;
+  frameH: number;
+  onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
+}) {
+  const bounds = computeTracksBounds([track], frameW, frameH);
+  if (!bounds) return null;
+  const x = bounds.minX * frameW - SCALE_BOX_PAD;
+  const y = bounds.minY * frameH - SCALE_BOX_PAD;
+  const w = (bounds.maxX - bounds.minX) * frameW + SCALE_BOX_PAD * 2;
+  const h = (bounds.maxY - bounds.minY) * frameH + SCALE_BOX_PAD * 2;
+  const corners: Array<{ id: "nw" | "ne" | "se" | "sw"; hx: number; hy: number }> = [
+    { id: "nw", hx: x, hy: y },
+    { id: "ne", hx: x + w, hy: y },
+    { id: "se", hx: x + w, hy: y + h },
+    { id: "sw", hx: x, hy: y + h },
+  ];
+
+  return (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        fill="none"
+        stroke={SCALE_BOX_STROKE}
+        strokeWidth={1}
+        strokeDasharray="3 3"
+        pointerEvents="none"
+      />
+      {corners.map(({ id, hx, hy }) => (
+        <g
+          key={id}
+          style={{ cursor: CORNER_CURSORS[id] }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            onStartResize(e, id);
+          }}
+        >
+          <rect
+            x={hx - SCALE_HANDLE_HIT / 2}
+            y={hy - SCALE_HANDLE_HIT / 2}
+            width={SCALE_HANDLE_HIT}
+            height={SCALE_HANDLE_HIT}
+            fill="transparent"
+          />
+          <rect
+            x={hx - SCALE_HANDLE_SIZE / 2}
+            y={hy - SCALE_HANDLE_SIZE / 2}
+            width={SCALE_HANDLE_SIZE}
+            height={SCALE_HANDLE_SIZE}
+            rx={1.5}
+            fill="var(--card)"
+            stroke="var(--accent)"
+            strokeWidth={1.4}
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
 
 export function PathHandles({
   track,
@@ -38,6 +122,7 @@ export function PathHandles({
   selectedVertex,
   onStartDrag,
   onStartMoveTrack,
+  onStartResizeTrack,
   onInsertAndDrag,
   onToggleSharp,
   onRemove,
@@ -61,6 +146,14 @@ export function PathHandles({
 
   return (
     <g>
+      {pts.length >= 3 ? (
+        <SinglePathScaleBox
+          track={track}
+          frameW={frameW}
+          frameH={frameH}
+          onStartResize={onStartResizeTrack}
+        />
+      ) : null}
       {closed && !smooth ? (
         <>
           <polygon
@@ -75,8 +168,8 @@ export function PathHandles({
             points={polyPoints}
             fill="none"
             stroke={GUIDE_STROKE}
-            strokeWidth={1.2}
-            strokeDasharray="4 4"
+            strokeWidth={1.8}
+            strokeDasharray="5 4"
             pointerEvents="none"
           />
         </>
@@ -94,8 +187,8 @@ export function PathHandles({
             points={polyPoints}
             fill="none"
             stroke={GUIDE_STROKE}
-            strokeWidth={1.2}
-            strokeDasharray="4 4"
+            strokeWidth={1.8}
+            strokeDasharray="5 4"
             pointerEvents="none"
           />
         </>

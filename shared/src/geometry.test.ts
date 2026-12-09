@@ -54,3 +54,17 @@ test("sharp corners keep straight segments between sharp vertices", () => {
   assert.deepEqual(curve[0], [0, 0]);
   assert.deepEqual(curve[1], [100, 0]);
 });
+
+test("narrow squished 3-point arch stays smooth and bounded without ballooning", () => {
+  const pts: PathPoint[] = [
+    [0, 200],
+    [10, 0],
+    [20, 200],
+  ];
+  const curve = smoothPolyline(pts, false);
+  assert.ok(curve.length > 10);
+  for (const [x, y] of curve) {
+    assert.ok(x >= -1 && x <= 21, `x out of bounds: ${x}`);
+    assert.ok(y >= -1 && y <= 201, `y out of bounds: ${y}`);
+  }
+});

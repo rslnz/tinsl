@@ -109,7 +109,8 @@ export function catenarySpan(
 }
 
 const TAU = Math.PI * 2;
-const MAX_SUB_ARC_RAD = Math.PI * 0.92;
+const CIRCULAR_SAFE_RAD = Math.PI * 0.62;
+const CIRCULAR_MAX_RAD = Math.PI * 0.88;
 const MAX_ARC_RADIUS_RATIO = 1000;
 
 interface SubArc {
@@ -118,6 +119,12 @@ interface SubArc {
   r: number;
   startAngle: number;
   sweep: number;
+  // Smooth blend weight [0..1] toward parabolic fallback for narrow/squished bends
+  parabolaMix: number;
+  p0: Point2D;
+  p1: Point2D;
+  p2: Point2D;
+  which: "first" | "second";
 }
 
 function wrapPosAngle(angle: number): number {
@@ -128,6 +135,24 @@ function linearPoint(a: readonly number[], b: readonly number[], t: number): Poi
   const ax = a[0] ?? 0;
   const ay = a[1] ?? 0;
   return [ax + ((b[0] ?? 0) - ax) * t, ay + ((b[1] ?? 0) - ay) * t];
+}
+
+// Quadratic Bezier passing exactly through p0 (u=0), p1 (u=0.5), p2 (u=1)
+function sampleParabola(
+  p0: Point2D,
+  p1: Point2D,
+  p2: Point2D,
+  which: "first" | "second",
+  t: number,
+): Point2D {
+  const u = which === "first" ? 0.5 * t : 0.5 + 0.5 * t;
+  const inv = 1 - u;
+  const mx = 2 * p1[0] - 0.5 * (p0[0] + p2[0]);
+  const my = 2 * p1[1] - 0.5 * (p0[1] + p2[1]);
+  return [
+    inv * inv * p0[0] + 2 * inv * u * mx + u * u * p2[0],
+    inv * inv * p0[1] + 2 * inv * u * my + u * u * p2[1],
+  ];
 }
 
 // Compute the circular sub-arc along (a->b) or (b->c) of the circumcircle through (a, b, c)
@@ -143,6 +168,9 @@ function buildCircumArc(
   const y2 = b[1] ?? 0;
   const x3 = c[0] ?? 0;
   const y3 = c[1] ?? 0;
+  const p0: Point2D = [x1, y1];
+  const p1: Point2D = [x2, y2];
+  const p2: Point2D = [x3, y3];
 
   const span = Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2);
   const det = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
@@ -166,13 +194,25 @@ function buildCircumArc(
   const sweep =
     orient > 0 ? wrapPosAngle(endAngle - startAngle) : -wrapPosAngle(startAngle - endAngle);
 
-  if (Math.abs(sweep) > MAX_SUB_ARC_RAD) return null;
-  return { cx, cy, r, startAngle, sweep };
+  const absSweep = Math.abs(sweep);
+  const parabolaMix =
+    absSweep <= CIRCULAR_SAFE_RAD
+      ? 0
+      : Math.min(1, (absSweep - CIRCULAR_SAFE_RAD) / (CIRCULAR_MAX_RAD - CIRCULAR_SAFE_RAD));
+
+  return { cx, cy, r, startAngle, sweep, parabolaMix, p0, p1, p2, which };
 }
 
 function sampleSubArc(arc: SubArc, t: number): Point2D {
+  if (arc.parabolaMix >= 1) {
+    return sampleParabola(arc.p0, arc.p1, arc.p2, arc.which, t);
+  }
   const ang = arc.startAngle + arc.sweep * t;
-  return [arc.cx + Math.cos(ang) * arc.r, arc.cy + Math.sin(ang) * arc.r];
+  const circ: Point2D = [arc.cx + Math.cos(ang) * arc.r, arc.cy + Math.sin(ang) * arc.r];
+  if (arc.parabolaMix <= 0) return circ;
+  const para = sampleParabola(arc.p0, arc.p1, arc.p2, arc.which, t);
+  const m = arc.parabolaMix;
+  return [circ[0] * (1 - m) + para[0] * m, circ[1] * (1 - m) + para[1] * m];
 }
 
 function resolveSegmentArcs(

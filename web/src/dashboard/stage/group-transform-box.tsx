@@ -10,7 +10,7 @@ export interface GroupTransformBoxProps {
   onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
 }
 
-const GUIDE_STROKE = "rgba(232,122,53,0.35)";
+const GUIDE_STROKE = "rgba(232,122,53,0.65)";
 const HANDLE_SIZE = 9;
 const HANDLE_HIT = 18;
 const MIN_EDGE_HANDLE_SPAN = 28;
@@ -33,7 +33,7 @@ export function GroupTransformBox({
   onStartMove,
   onStartResize,
 }: GroupTransformBoxProps) {
-  const bounds = computeTracksBounds(tracks);
+  const bounds = computeTracksBounds(tracks, frameW, frameH);
   if (!bounds) return null;
 
   const x = bounds.minX * frameW;
@@ -75,24 +75,33 @@ export function GroupTransformBox({
             points={poly}
             fill="none"
             stroke={GUIDE_STROKE}
-            strokeWidth={1.2}
-            strokeDasharray="4 4"
+            strokeWidth={1.6}
+            strokeDasharray="5 4"
             pointerEvents="none"
           />
         );
       })}
 
       <rect
-        x={x}
-        y={y}
+        x={w < 12 ? cx - 6 : x}
+        y={h < 12 ? cy - 6 : y}
         width={Math.max(w, 12)}
         height={Math.max(h, 12)}
         fill="rgba(232,122,53,0.04)"
+        style={{ cursor: "move" }}
+        onPointerDown={onStartMove}
+      />
+
+      <rect
+        x={x}
+        y={y}
+        width={Math.max(w, 1)}
+        height={Math.max(h, 1)}
+        fill="none"
         stroke="var(--accent)"
         strokeWidth={1.2}
         strokeDasharray="4 3"
-        style={{ cursor: "move" }}
-        onPointerDown={onStartMove}
+        pointerEvents="none"
       />
 
       {handles.map(({ id, hx, hy }) => (

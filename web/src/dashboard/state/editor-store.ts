@@ -48,6 +48,7 @@ export interface EditorStoreState {
   clipboards: Partial<Record<EffectType, EffectParams>>;
   undoStack: string[];
   redoStack: string[];
+  pendingUndoSnap: string | null;
 }
 
 export type PasteScope =
@@ -127,6 +128,7 @@ export function loadInitialStoreState(): EditorStoreState {
     clipboards: {},
     undoStack: [],
     redoStack: [],
+    pendingUndoSnap: null,
   };
 }
 
@@ -144,6 +146,7 @@ export type EditorAction =
   | { type: "selectTrack"; trackId: string; multi?: boolean }
   | { type: "selectGroup"; groupId: string }
   | { type: "selectEffect"; trackId: string; effectId: string; multi?: boolean }
+  | { type: "clearSelection" }
   | { type: "setSide"; side: number | null }
   | { type: "addTrack"; preset: "line" | "frame" | "circle" }
   | { type: "groupSelected" }
@@ -205,14 +208,22 @@ function withApp(
   const nextSnap = JSON.stringify(nextApp);
   let undoStack = state.undoStack;
   let redoStack = state.redoStack;
+  let pendingUndoSnap = state.pendingUndoSnap;
 
-  if (record && prevSnap !== nextSnap) {
-    undoStack = [...state.undoStack, prevSnap].slice(-MAX_HISTORY);
-    redoStack = [];
+  if (record) {
+    // Record the pre-drag/pre-scrub baseline snapshot so Undo reverts the whole gesture
+    const baseSnap = pendingUndoSnap ?? prevSnap;
+    if (baseSnap !== nextSnap) {
+      undoStack = [...state.undoStack, baseSnap].slice(-MAX_HISTORY);
+      redoStack = [];
+    }
+    pendingUndoSnap = null;
+  } else if (prevSnap !== nextSnap && pendingUndoSnap === null) {
+    pendingUndoSnap = prevSnap;
   }
 
   persistAppState(nextApp);
-  return { ...state, ...extra, app: nextApp, undoStack, redoStack };
+  return { ...state, ...extra, app: nextApp, undoStack, redoStack, pendingUndoSnap };
 }
 
 function updateDecor(
@@ -720,6 +731,7 @@ function handleHistoryActions(
       app: nextApp,
       undoStack: state.undoStack.slice(0, -1),
       redoStack: [...state.redoStack, JSON.stringify(state.app)].slice(-MAX_HISTORY),
+      pendingUndoSnap: null,
     };
   }
   if (action.type === "redo" && state.redoStack.length > 0) {
@@ -732,6 +744,7 @@ function handleHistoryActions(
       app: nextApp,
       undoStack: [...state.undoStack, JSON.stringify(state.app)].slice(-MAX_HISTORY),
       redoStack: state.redoStack.slice(0, -1),
+      pendingUndoSnap: null,
     };
   }
   return null;
@@ -739,13 +752,14 @@ function handleHistoryActions(
 
 function toggleSelectionId(list: readonly string[], id: string, multi: boolean): string[] {
   if (!multi) return [id];
-  const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  return next.length ? next : [id];
+  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
 function handleViewActions(state: EditorStoreState, action: EditorAction): EditorStoreState | null {
   if (action.type === "setTab") {
-    return withApp(state, { ...state.app, activeTab: action.tab }, false);
+    const nextApp = { ...state.app, activeTab: action.tab };
+    persistAppState(nextApp);
+    return { ...state, app: nextApp };
   }
   if (action.type === "setSize") {
     return withApp(state, { ...state.app, size: action.size }, action.record ?? true);
@@ -762,6 +776,9 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       selectedEffectIds: [],
       selectedSide: null,
     };
+  }
+  if (action.type === "clearSelection") {
+    return { ...state, selectedTrackIds: [], selectedEffectIds: [], selectedSide: null };
   }
   if (action.type === "selectEffect") {
     const sel = selectEffectsWithTypeGuard(

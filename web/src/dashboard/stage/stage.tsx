@@ -26,8 +26,9 @@ export interface StageProps {
   onChangeBgMode: (mode: StageBgMode) => void;
   onUploadBgImage: (file: File) => void;
   onAddTrack: (preset: "line" | "frame" | "circle") => void;
-  onSelectTrack: (trackId: string) => void;
+  onSelectTrack: (trackId: string, multi?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
+  onClearSelection: () => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
 }
@@ -89,6 +90,7 @@ export function Stage({
   onAddTrack,
   onSelectTrack,
   onSelectVertex,
+  onClearSelection,
   onUpdateTrack,
   onBatchUpdateTracks,
 }: StageProps) {
@@ -126,7 +128,15 @@ export function Stage({
 
   return (
     <div className={styles.stage}>
-      <div ref={viewportRef} className={styles.viewport}>
+      <div
+        ref={viewportRef}
+        className={styles.viewport}
+        onPointerDown={(e) => {
+          if (e.target !== viewportRef.current) return;
+          if (selectedVertex) onSelectVertex(null);
+          else if (selectedTrackIds.length > 0) onClearSelection();
+        }}
+      >
         <div
           className={`${styles.obsFrame} ${bgMode === "dark" ? styles.bgDark : styles.bgGrid}`}
           style={{ width: frameW, height: frameH }}
@@ -173,6 +183,7 @@ export function Stage({
               frameH={frameH}
               onSelectTrack={onSelectTrack}
               onSelectVertex={onSelectVertex}
+              onClearSelection={onClearSelection}
               onUpdateTrack={onUpdateTrack}
               onBatchUpdateTracks={onBatchUpdateTracks}
               onDragStateChange={(dragging) => setFrozenScale(dragging ? liveScale : null)}

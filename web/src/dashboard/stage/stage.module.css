@@ -27,11 +27,11 @@
   position: relative;
 }
 
-/* Sharp 0px OBS Browser Source frame — never rounded */
+/* Sharp 0px OBS Browser Source frame — never rounded; outline avoids shrinking inner box */
 .obsFrame {
   position: relative;
   border-radius: 0;
-  border: 1px solid var(--line);
+  outline: 1px solid var(--line);
   flex: none;
   overflow: visible;
 }

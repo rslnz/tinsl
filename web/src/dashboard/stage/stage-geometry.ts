@@ -43,6 +43,7 @@ export type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 export interface MoveGroupSnapshot {
   tracks: Map<string, PathPoint[]>;
   bounds: GroupBounds;
+  vertexBounds: GroupBounds;
 }
 
 export const MIN_MIDPOINT_SEGMENT_PX = 30;
@@ -56,13 +57,17 @@ function roundNorm(value: number): number {
   return Number(Math.max(0, Math.min(1, value)).toFixed(4));
 }
 
-function computePointsBounds(pointsList: Iterable<readonly PathPoint[]>): GroupBounds | null {
+function computePointsBounds(
+  pointsList: Iterable<readonly (readonly number[])[]>,
+): GroupBounds | null {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const pts of pointsList) {
-    for (const [x, y] of pts) {
+    for (const pt of pts) {
+      const x = pt[0] ?? 0;
+      const y = pt[1] ?? 0;
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
       minY = Math.min(minY, y);
@@ -72,12 +77,24 @@ function computePointsBounds(pointsList: Iterable<readonly PathPoint[]>): GroupB
   return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
 }
 
-export function computeTracksBounds(tracks: readonly DecorTrack[]): GroupBounds | null {
-  const lists: Array<readonly PathPoint[]> = [];
+export function computeTracksBounds(
+  tracks: readonly DecorTrack[],
+  frameW: number,
+  frameH: number,
+): GroupBounds | null {
+  const lists: Point2D[][] = [];
+  const invW = 1 / Math.max(1, frameW);
+  const invH = 1 / Math.max(1, frameH);
   for (const track of tracks) {
-    if (track.visible !== false && track.kind === "path" && track.points?.length) {
-      lists.push(track.points);
-    }
+    if (track.visible === false || track.kind !== "path" || !track.points?.length) continue;
+    const guidePts = buildPathGuidePoints(
+      track.points,
+      Boolean(track.closed),
+      Boolean(track.smooth),
+      frameW,
+      frameH,
+    );
+    lists.push(guidePts.map(([px, py]) => [px * invW, py * invH]));
   }
   return computePointsBounds(lists);
 }
@@ -85,21 +102,26 @@ export function computeTracksBounds(tracks: readonly DecorTrack[]): GroupBounds 
 export function buildMoveGroupSnapshot(
   tracks: readonly DecorTrack[],
   trackIds: readonly string[],
+  frameW: number,
+  frameH: number,
 ): MoveGroupSnapshot | null {
   const idSet = new Set(trackIds);
   const map = new Map<string, PathPoint[]>();
+  const matched: DecorTrack[] = [];
 
   for (const track of tracks) {
     if (!idSet.has(track.id) || track.kind !== "path" || !track.points?.length) continue;
+    matched.push(track);
     map.set(
       track.id,
       track.points.map((p) => [...p] as PathPoint),
     );
   }
 
-  const bounds = computePointsBounds(map.values());
-  if (!bounds || map.size === 0) return null;
-  return { tracks: map, bounds };
+  const vertexBounds = computePointsBounds(map.values());
+  const bounds = computeTracksBounds(matched, frameW, frameH) ?? vertexBounds;
+  if (!bounds || !vertexBounds || map.size === 0) return null;
+  return { tracks: map, bounds, vertexBounds };
 }
 
 export function translateMoveGroup(
@@ -107,7 +129,7 @@ export function translateMoveGroup(
   dx: number,
   dy: number,
 ): Array<{ trackId: string; points: PathPoint[] }> {
-  const { minX, maxX, minY, maxY } = snapshot.bounds;
+  const { minX, maxX, minY, maxY } = snapshot.vertexBounds;
   const cdx = Math.max(-minX, Math.min(1 - maxX, dx));
   const cdy = Math.max(-minY, Math.min(1 - maxY, dy));
 

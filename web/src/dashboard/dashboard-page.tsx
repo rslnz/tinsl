@@ -200,9 +200,16 @@ export function DashboardPage() {
   useEffect(() => {
     const actions: Record<Exclude<ShortcutAction, null>, () => void> = {
       escape: () => {
-        setKeysOpen(false);
-        setUrlModalOpen(false);
-        setSelectedVertex(null);
+        if (keysOpen || urlModalOpen) {
+          setKeysOpen(false);
+          setUrlModalOpen(false);
+          return;
+        }
+        if (selectedVertex) {
+          setSelectedVertex(null);
+          return;
+        }
+        dispatch({ type: "clearSelection" });
       },
       undo: () => dispatch({ type: "undo" }),
       redo: () => dispatch({ type: "redo" }),
@@ -224,7 +231,7 @@ export function DashboardPage() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleteSelected]);
+  }, [deleteSelected, keysOpen, selectedVertex, urlModalOpen]);
 
   return (
     <div className={styles.shell}>
@@ -254,8 +261,12 @@ export function DashboardPage() {
             void uploadBgImage(file).then(() => setBgMode("image"));
           }}
           onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
-          onSelectTrack={(trackId) => dispatch({ type: "selectTrack", trackId })}
+          onSelectTrack={(trackId, multi) => {
+            setSelectedVertex(null);
+            dispatch({ type: "selectTrack", trackId, multi });
+          }}
           onSelectVertex={setSelectedVertex}
+          onClearSelection={() => dispatch({ type: "clearSelection" })}
           onUpdateTrack={(trackId, patch, record) =>
             dispatch({ type: "updateTrack", trackId, patch, record })
           }

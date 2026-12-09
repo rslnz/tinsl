@@ -13,6 +13,7 @@ import {
   snapPathPoint,
   translateMoveGroup,
 } from "./stage-geometry.js";
+import { UnselectedPaths } from "./unselected-paths.js";
 
 export interface TrackPatchEntry {
   trackId: string;
@@ -25,8 +26,9 @@ export interface HandlesOverlayProps {
   selectedVertex: SelectedVertex | null;
   frameW: number;
   frameH: number;
-  onSelectTrack: (trackId: string) => void;
+  onSelectTrack: (trackId: string, multi?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
+  onClearSelection: () => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onDragStateChange?: (dragging: boolean) => void;
@@ -59,6 +61,7 @@ export function HandlesOverlay({
   frameH,
   onSelectTrack,
   onSelectVertex,
+  onClearSelection,
   onUpdateTrack,
   onBatchUpdateTracks,
   onDragStateChange,
@@ -193,7 +196,7 @@ export function HandlesOverlay({
   const startMoveTracks = (e: PointerEvent<SVGElement>, trackIds: readonly string[]) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds);
+    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds, frameW, frameH);
     if (!moveSnapshot) return;
     svgRef.current?.setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -214,7 +217,7 @@ export function HandlesOverlay({
   ) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds);
+    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds, frameW, frameH);
     if (!moveSnapshot) return;
     svgRef.current?.setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -283,7 +286,13 @@ export function HandlesOverlay({
         return;
       }
     }
-    if (selectedVertex) onSelectVertex(null);
+    if (selectedVertex) {
+      onSelectVertex(null);
+      return;
+    }
+    if (selectedTrackIds.length > 0) {
+      onClearSelection();
+    }
   };
 
   const endDrag = (e: PointerEvent<SVGSVGElement>) => {
@@ -296,6 +305,9 @@ export function HandlesOverlay({
   const selectedSet = new Set(selectedTrackIds);
   const selectedPathTracks = tracks.filter(
     (t) => t.visible !== false && selectedSet.has(t.id) && t.kind === "path",
+  );
+  const unselectedPathTracks = tracks.filter(
+    (t) => t.visible !== false && !selectedSet.has(t.id) && t.kind === "path",
   );
   const showGroupBox = selectedPathTracks.length >= 2;
   const groupTrackIds = selectedPathTracks.map((t) => t.id);
@@ -335,6 +347,18 @@ export function HandlesOverlay({
         />
       ) : null}
 
+      {unselectedPathTracks.length > 0 ? (
+        <UnselectedPaths
+          tracks={unselectedPathTracks}
+          frameW={frameW}
+          frameH={frameH}
+          onSelectTrack={(trackId, multi) => {
+            onSelectVertex(null);
+            onSelectTrack(trackId, multi);
+          }}
+        />
+      ) : null}
+
       {showGroupBox ? (
         <GroupTransformBox
           tracks={selectedPathTracks}
@@ -357,6 +381,7 @@ export function HandlesOverlay({
               selectedVertex={selectedVertex}
               onStartDrag={(e, idx) => startDrag(e, track.id, "path", idx)}
               onStartMoveTrack={(e) => startMoveTracks(e, [track.id])}
+              onStartResizeTrack={(e, handle) => startResizeTracks(e, [track.id], handle)}
               onInsertAndDrag={(e, segIdx, nx, ny) => insertAndDragPoint(e, track, segIdx, nx, ny)}
               onToggleSharp={(idx) => toggleSharpCorner(track, idx)}
               onRemove={(idx) => removePathPoint(track, idx)}

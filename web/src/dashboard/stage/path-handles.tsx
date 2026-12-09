@@ -28,9 +28,12 @@ export interface PathHandlesProps {
   onRemove: (index: number) => void;
 }
 
+const GUIDE_CASING = "rgba(0,0,0,0.65)";
 const GUIDE_STROKE = "rgba(232,122,53,0.9)";
-const CLOSING_BRIDGE_STROKE = "rgba(232,122,53,0.42)";
-const SCALE_BOX_STROKE = "rgba(232,122,53,0.38)";
+const CLOSING_BRIDGE_CASING = "rgba(0,0,0,0.45)";
+const CLOSING_BRIDGE_STROKE = "rgba(232,122,53,0.48)";
+const SCALE_BOX_CASING = "rgba(0,0,0,0.45)";
+const SCALE_BOX_STROKE = "rgba(232,122,53,0.45)";
 const SCALE_BOX_PAD = 12;
 const SCALE_HANDLE_SIZE = 7;
 const SCALE_HANDLE_HIT = 16;
@@ -118,6 +121,17 @@ function SinglePathScaleBox({
         width={w}
         height={h}
         fill="none"
+        stroke={SCALE_BOX_CASING}
+        strokeWidth={2.4}
+        strokeDasharray="3 3"
+        pointerEvents="none"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        fill="none"
         stroke={SCALE_BOX_STROKE}
         strokeWidth={1}
         strokeDasharray="3 3"
@@ -180,7 +194,17 @@ function VertexDot({
     <g className={styles.handleHit} onPointerDown={onPointerDown}>
       <circle cx={cx} cy={cy} r={HIT_RADIUS} fill="transparent" />
       {isSelected ? (
-        <circle cx={cx} cy={cy} r={radius + 4} fill="none" stroke="#ffffff" strokeWidth={1.5} />
+        <>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius + 4}
+            fill="none"
+            stroke={GUIDE_CASING}
+            strokeWidth={3}
+          />
+          <circle cx={cx} cy={cy} r={radius + 4} fill="none" stroke="#ffffff" strokeWidth={1.5} />
+        </>
       ) : null}
       {isSharp ? (
         <rect
@@ -264,20 +288,38 @@ export function PathHandles({
       <polyline
         points={mainPoly}
         fill="none"
+        stroke={GUIDE_CASING}
+        strokeWidth={3.4}
+        strokeDasharray="5 4"
+        pointerEvents="none"
+      />
+      <polyline
+        points={mainPoly}
+        fill="none"
         stroke={GUIDE_STROKE}
         strokeWidth={1.8}
         strokeDasharray="5 4"
         pointerEvents="none"
       />
       {closed && closingPoly ? (
-        <polyline
-          points={closingPoly}
-          fill="none"
-          stroke={CLOSING_BRIDGE_STROKE}
-          strokeWidth={1.4}
-          strokeDasharray="2 4"
-          pointerEvents="none"
-        />
+        <>
+          <polyline
+            points={closingPoly}
+            fill="none"
+            stroke={CLOSING_BRIDGE_CASING}
+            strokeWidth={2.8}
+            strokeDasharray="2 4"
+            pointerEvents="none"
+          />
+          <polyline
+            points={closingPoly}
+            fill="none"
+            stroke={CLOSING_BRIDGE_STROKE}
+            strokeWidth={1.4}
+            strokeDasharray="2 4"
+            pointerEvents="none"
+          />
+        </>
       ) : null}
 
       {Array.from({ length: segCount }, (_, segIdx) => {

@@ -10,7 +10,8 @@ export interface GroupTransformBoxProps {
   onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
 }
 
-const GUIDE_STROKE = "rgba(232,122,53,0.65)";
+const GUIDE_CASING = "rgba(0,0,0,0.55)";
+const GUIDE_STROKE = "rgba(232,122,53,0.7)";
 const HANDLE_SIZE = 9;
 const HANDLE_HIT = 18;
 const MIN_EDGE_HANDLE_SPAN = 28;
@@ -70,15 +71,22 @@ export function GroupTransformBox({
         );
         const poly = guidePts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(" ");
         return (
-          <polyline
-            key={track.id}
-            points={poly}
-            fill="none"
-            stroke={GUIDE_STROKE}
-            strokeWidth={1.6}
-            strokeDasharray="5 4"
-            pointerEvents="none"
-          />
+          <g key={track.id} pointerEvents="none">
+            <polyline
+              points={poly}
+              fill="none"
+              stroke={GUIDE_CASING}
+              strokeWidth={3.2}
+              strokeDasharray="5 4"
+            />
+            <polyline
+              points={poly}
+              fill="none"
+              stroke={GUIDE_STROKE}
+              strokeWidth={1.6}
+              strokeDasharray="5 4"
+            />
+          </g>
         );
       })}
 
@@ -92,6 +100,17 @@ export function GroupTransformBox({
         onPointerDown={onStartMove}
       />
 
+      <rect
+        x={x}
+        y={y}
+        width={Math.max(w, 1)}
+        height={Math.max(h, 1)}
+        fill="none"
+        stroke={GUIDE_CASING}
+        strokeWidth={2.8}
+        strokeDasharray="4 3"
+        pointerEvents="none"
+      />
       <rect
         x={x}
         y={y}

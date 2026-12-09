@@ -55,6 +55,43 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  position: relative;
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.dropBefore,
+.dropAfter {
+  position: relative;
+}
+
+.dropBefore::before,
+.dropAfter::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dropBefore::before {
+  top: -2px;
+}
+
+.dropAfter::after {
+  bottom: -2px;
+}
+
+.dropInside {
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+  background: var(--accent-soft);
 }
 
 .row {
@@ -150,7 +187,7 @@
   gap: 6px;
   padding: 4px 0;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--font-md);
 }
 
 .rowName {

@@ -1,7 +1,7 @@
-import { FieldRow } from "./field-row.js";
+import { useEffect, useState } from "react";
 import { IconButton } from "./icon-button.js";
-import { ICON_SIZE, IconDice } from "./icons.js";
-import { ScrubBar } from "./scrub-bar.js";
+import { ICON_SIZE, IconChevronLeft, IconChevronRight, IconDice, IconReset } from "./icons.js";
+import styles from "./seed-control.module.css";
 
 export interface SeedControlProps {
   value: number;
@@ -11,6 +11,14 @@ export interface SeedControlProps {
   onResetOverride?: () => void;
 }
 
+const MIN_SEED = 0;
+const MAX_SEED = 99999;
+
+function clampSeed(raw: string, fallback: number): number {
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) ? Math.max(MIN_SEED, Math.min(MAX_SEED, n)) : fallback;
+}
+
 export function SeedControl({
   value,
   overridden = false,
@@ -18,27 +26,89 @@ export function SeedControl({
   onCommit,
   onResetOverride,
 }: SeedControlProps) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const step = (delta: number) => {
+    const next = Math.max(MIN_SEED, Math.min(MAX_SEED, value + delta));
+    setDraft(String(next));
+    onCommit(next);
+  };
+
+  const commitDraft = () => {
+    const next = clampSeed(draft, value);
+    setDraft(String(next));
+    onCommit(next);
+  };
+
   return (
-    <>
-      <FieldRow label="Randomize Pattern">
-        <IconButton
-          title="Randomize seed"
-          onClick={() => onCommit(Math.floor(Math.random() * 9999))}
+    <div className={styles.row}>
+      <div className={styles.stepper}>
+        <button
+          type="button"
+          className={styles.stepBtn}
+          title="Previous seed"
+          aria-label="Previous seed"
+          disabled={value <= MIN_SEED}
+          onClick={() => step(-1)}
         >
-          <IconDice size={ICON_SIZE.sm} />
+          <IconChevronLeft size={ICON_SIZE.xs} />
+        </button>
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label="Seed"
+          className={styles.input}
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (/^\d+$/.test(e.target.value)) {
+              onChange(clampSeed(e.target.value, value));
+            }
+          }}
+          onBlur={commitDraft}
+          onKeyDown={(e) => {
+            if (e.code === "Enter") commitDraft();
+            if (e.code === "ArrowUp") {
+              e.preventDefault();
+              step(1);
+            }
+            if (e.code === "ArrowDown") {
+              e.preventDefault();
+              step(-1);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={styles.stepBtn}
+          title="Next seed"
+          aria-label="Next seed"
+          disabled={value >= MAX_SEED}
+          onClick={() => step(1)}
+        >
+          <IconChevronRight size={ICON_SIZE.xs} />
+        </button>
+      </div>
+
+      <IconButton
+        title="Randomize seed"
+        onClick={() => {
+          const next = 1 + Math.floor(Math.random() * 999);
+          setDraft(String(next));
+          onCommit(next);
+        }}
+      >
+        <IconDice size={ICON_SIZE.sm} />
+      </IconButton>
+      {overridden && onResetOverride ? (
+        <IconButton title="Reset side override" onClick={onResetOverride}>
+          <IconReset size={ICON_SIZE.xs} />
         </IconButton>
-      </FieldRow>
-      <ScrubBar
-        label="Seed"
-        value={value}
-        min={0}
-        max={9999}
-        defaultValue={0}
-        overridden={overridden}
-        onChange={onChange}
-        onCommit={onCommit}
-        onResetOverride={onResetOverride}
-      />
-    </>
+      ) : null}
+    </div>
   );
 }

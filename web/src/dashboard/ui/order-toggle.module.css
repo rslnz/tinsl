@@ -1,0 +1,36 @@
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  border: none;
+  padding: 2px;
+  gap: 2px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+}
+
+.btn {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-2);
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.btn:hover {
+  color: var(--text);
+}
+
+.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}

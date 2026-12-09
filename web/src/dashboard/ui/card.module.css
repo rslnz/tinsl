@@ -1,10 +1,10 @@
 .card {
   background: var(--card);
   border-radius: var(--radius-card);
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .header {
@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
@@ -28,7 +28,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text);
   flex: 1;
@@ -42,5 +42,5 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
 }

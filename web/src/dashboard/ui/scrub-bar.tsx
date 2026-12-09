@@ -47,6 +47,18 @@ function computeFillStyle(
   return { left: "0%", width: `${Math.max(0, Math.min(100, pct))}%`, zeroPct: null };
 }
 
+function valueFromClientX(
+  clientX: number,
+  left: number,
+  width: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  const ratio = Math.max(0, Math.min(1, (clientX - left) / Math.max(1, width)));
+  return clampAndStep(min + ratio * (max - min), min, max, step);
+}
+
 export function ScrubBar({
   label,
   value,
@@ -65,37 +77,60 @@ export function ScrubBar({
 }: ScrubBarProps) {
   const dragRef = useRef<{
     pointerId: number;
-    startX: number;
-    startVal: number;
+    left: number;
     width: number;
+    anchorX: number;
+    anchorVal: number;
     lastVal: number;
-    moved: boolean;
+    changed: boolean;
   } | null>(null);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (disabled || e.button !== 0) return;
+    if (e.detail >= 2 && defaultValue !== undefined) {
+      const next = clampAndStep(defaultValue, min, max, step);
+      onChange(next);
+      onCommit?.(next);
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
+    const initialVal = e.shiftKey
+      ? value
+      : valueFromClientX(e.clientX, rect.left, rect.width, min, max, step);
+    const changed = initialVal !== value;
+    if (changed) onChange(initialVal);
+
     dragRef.current = {
       pointerId: e.pointerId,
-      startX: e.clientX,
-      startVal: value,
-      width: Math.max(80, rect.width),
-      lastVal: value,
-      moved: false,
+      left: rect.left,
+      width: Math.max(1, rect.width),
+      anchorX: e.clientX,
+      anchorVal: initialVal,
+      lastVal: initialVal,
+      changed,
     };
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const dx = e.clientX - drag.startX;
-    if (Math.abs(dx) > 1) drag.moved = true;
-    const sensitivity = e.shiftKey ? 0.2 : 1;
-    const delta = (dx / drag.width) * (max - min) * sensitivity;
-    const next = clampAndStep(drag.startVal + delta, min, max, step);
+
+    let next: number;
+    if (e.shiftKey) {
+      const dx = e.clientX - drag.anchorX;
+      const delta = (dx / Math.max(80, drag.width)) * (max - min) * 0.2;
+      next = clampAndStep(drag.anchorVal + delta, min, max, step);
+    } else {
+      next = valueFromClientX(e.clientX, drag.left, drag.width, min, max, step);
+      drag.anchorX = e.clientX;
+      drag.anchorVal = next;
+    }
+
     if (next !== drag.lastVal) {
       drag.lastVal = next;
+      drag.changed = true;
       onChange(next);
     }
   };
@@ -104,7 +139,7 @@ export function ScrubBar({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    if (drag.moved && onCommit) onCommit(drag.lastVal);
+    if (drag.changed && onCommit) onCommit(drag.lastVal);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

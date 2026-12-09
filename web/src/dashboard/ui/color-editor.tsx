@@ -1,8 +1,16 @@
 import type { ColorOrderMode, ColorPreset } from "@tinsl/shared";
-import { useState } from "react";
+import { type DragEvent, Fragment, useState } from "react";
 import styles from "./color-editor.module.css";
 import { IconButton } from "./icon-button.js";
-import { ICON_SIZE, IconChevronDown, IconDice, IconPlus, IconShuffle, IconTrash } from "./icons.js";
+import {
+  ICON_SIZE,
+  IconChevronDown,
+  IconDice,
+  IconPlus,
+  IconTemplates,
+  IconTrash,
+} from "./icons.js";
+import { OrderToggle } from "./order-toggle.js";
 import { Popover, popoverStyles } from "./popover.js";
 
 export interface ColorEditorProps {
@@ -48,6 +56,24 @@ function normalizeHex(input: string): string | null {
   return null;
 }
 
+function swatchClassName(
+  canReorder: boolean,
+  isSelected: boolean,
+  isDragging: boolean,
+  dropPos: "before" | "after" | null,
+): string {
+  return [
+    styles.swatch,
+    canReorder ? styles.swatchDraggable : "",
+    isSelected ? styles.swatchSelected : "",
+    isDragging ? styles.swatchDragging : "",
+    dropPos === "before" ? styles.swatchDropBefore : "",
+    dropPos === "after" ? styles.swatchDropAfter : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function ColorEditor({
   colors,
   colorMode = "seq",
@@ -60,17 +86,30 @@ export function ColorEditor({
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dropHint, setDropHint] = useState<{ idx: number; pos: "before" | "after" } | null>(null);
   const activeIdx = selectedIdx !== null && selectedIdx < safeColors.length ? selectedIdx : null;
   const activeColor = activeIdx !== null ? (safeColors[activeIdx] ?? "#ffd28c") : null;
 
-  const reorderColor = (fromIdx: number, toIdx: number) => {
+  const resolveSwatchPos = (e: DragEvent<HTMLButtonElement>): "before" | "after" => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+  };
+
+  const clearSwatchDrag = () => {
+    setDragIdx(null);
+    setDropHint(null);
+  };
+
+  const reorderColor = (fromIdx: number, toIdx: number, pos: "before" | "after") => {
     if (fromIdx === toIdx) return;
     const next = [...safeColors];
     const [moved] = next.splice(fromIdx, 1);
     if (!moved) return;
-    next.splice(toIdx, 0, moved);
+    const adjTo = fromIdx < toIdx ? toIdx - 1 : toIdx;
+    const insertAt = pos === "after" ? adjTo + 1 : adjTo;
+    next.splice(insertAt, 0, moved);
     onChangeColors(next);
-    if (activeIdx === fromIdx) setSelectedIdx(toIdx);
+    if (activeIdx === fromIdx) setSelectedIdx(insertAt);
   };
 
   const updateColorAt = (idx: number, hex: string) => {
@@ -105,26 +144,109 @@ export function ColorEditor({
 
   return (
     <div className={styles.wrap}>
+      <div className={styles.headRow}>
+        <span className={styles.headLabel}>Colors</span>
+        <div className={styles.headActions}>
+          {showOrderToggle && onChangeMode && safeColors.length > 1 ? (
+            <OrderToggle value={colorMode} label="Color order" onChange={onChangeMode} />
+          ) : null}
+          <Popover
+            trigger={
+              <span className={styles.templateTrigger}>
+                <IconTemplates size={ICON_SIZE.xs} />
+                <span>Templates</span>
+                <IconChevronDown size={ICON_SIZE.xs} />
+              </span>
+            }
+          >
+            {(close) => (
+              <>
+                {presets.map(([name, cols]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={popoverStyles.item}
+                    onClick={() => {
+                      onChangeColors([...cols]);
+                      setSelectedIdx(null);
+                      close();
+                    }}
+                  >
+                    <span>{name}</span>
+                    <span className={styles.presetDots}>
+                      {cols.slice(0, 5).map((c) => (
+                        <span key={c} className={styles.presetDot} style={{ background: c }} />
+                      ))}
+                    </span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={popoverStyles.item}
+                  onClick={() => {
+                    onChangeColors(randomHarmoniousPalette());
+                    setSelectedIdx(null);
+                    close();
+                  }}
+                >
+                  <span>Randomize</span>
+                  <IconDice size={ICON_SIZE.sm} />
+                </button>
+              </>
+            )}
+          </Popover>
+        </div>
+      </div>
+
       <div className={styles.swatches}>
-        {swatchEntries.map(({ hex, idx, key }) => (
-          <button
-            key={key}
-            type="button"
-            draggable={safeColors.length > 1}
-            className={`${styles.swatch} ${activeIdx === idx ? styles.swatchSelected : ""}`}
-            style={{ background: hex }}
-            title={`Edit color ${hex} (drag to reorder)`}
-            aria-label={`Color ${idx + 1}: ${hex}`}
-            aria-pressed={activeIdx === idx}
-            onDragStart={() => setDragIdx(idx)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {
-              if (dragIdx !== null) reorderColor(dragIdx, idx);
-              setDragIdx(null);
-            }}
-            onClick={() => setSelectedIdx((prev) => (prev === idx ? null : idx))}
-          />
-        ))}
+        {swatchEntries.map(({ hex, idx, key }) => {
+          const canReorder = safeColors.length > 1 && colorMode === "seq";
+          const dropPos = dropHint?.idx === idx ? dropHint.pos : null;
+          const swatchCls = swatchClassName(
+            canReorder,
+            activeIdx === idx,
+            dragIdx === idx,
+            dropPos,
+          );
+          return (
+            <Fragment key={key}>
+              {canReorder && idx > 0 ? (
+                <span className={styles.seqArrow} aria-hidden="true">
+                  ›
+                </span>
+              ) : null}
+              <button
+                type="button"
+                draggable={canReorder}
+                className={swatchCls}
+                style={{ background: hex }}
+                title={canReorder ? `Edit ${hex} · drag to reorder` : `Edit ${hex}`}
+                aria-label={`Color ${idx + 1}: ${hex}`}
+                aria-pressed={activeIdx === idx}
+                onDragStart={(e) => {
+                  if (!canReorder) return;
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragIdx(idx);
+                }}
+                onDragOver={(e) => {
+                  if (!canReorder) return;
+                  e.preventDefault();
+                  if (dragIdx !== null && dragIdx !== idx) {
+                    setDropHint({ idx, pos: resolveSwatchPos(e) });
+                  }
+                }}
+                onDragEnd={clearSwatchDrag}
+                onDrop={(e) => {
+                  if (!canReorder) return;
+                  e.preventDefault();
+                  if (dragIdx !== null) reorderColor(dragIdx, idx, resolveSwatchPos(e));
+                  clearSwatchDrag();
+                }}
+                onClick={() => setSelectedIdx((prev) => (prev === idx ? null : idx))}
+              />
+            </Fragment>
+          );
+        })}
         {safeColors.length < maxColors ? (
           <button
             type="button"
@@ -167,64 +289,6 @@ export function ColorEditor({
           </IconButton>
         </div>
       ) : null}
-
-      <div className={styles.footerRow}>
-        <Popover
-          align="left"
-          trigger={
-            <span className={styles.templateTrigger}>
-              <span>Templates</span>
-              <IconChevronDown size={ICON_SIZE.xs} />
-            </span>
-          }
-        >
-          {(close) => (
-            <>
-              {presets.map(([name, cols]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={popoverStyles.item}
-                  onClick={() => {
-                    onChangeColors([...cols]);
-                    setSelectedIdx(null);
-                    close();
-                  }}
-                >
-                  <span>{name}</span>
-                  <span className={styles.presetDots}>
-                    {cols.slice(0, 5).map((c) => (
-                      <span key={c} className={styles.presetDot} style={{ background: c }} />
-                    ))}
-                  </span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={popoverStyles.item}
-                onClick={() => {
-                  onChangeColors(randomHarmoniousPalette());
-                  setSelectedIdx(null);
-                  close();
-                }}
-              >
-                <span>Randomize</span>
-                <IconDice size={ICON_SIZE.sm} />
-              </button>
-            </>
-          )}
-        </Popover>
-
-        {showOrderToggle && onChangeMode ? (
-          <IconButton
-            title={colorMode === "random" ? "Shuffle colors: On" : "Shuffle colors: Off"}
-            active={colorMode === "random"}
-            onClick={() => onChangeMode(colorMode === "random" ? "seq" : "random")}
-          >
-            <IconShuffle size={ICON_SIZE.sm} />
-          </IconButton>
-        ) : null}
-      </div>
     </div>
   );
 }

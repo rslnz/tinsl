@@ -1,5 +1,7 @@
 import type { DecorTrack } from "@tinsl/shared";
+import type { DragEvent } from "react";
 import styles from "../elements-card.module.css";
+import type { DropPosition } from "../state/layer-ops.js";
 import {
   ICON_SIZE,
   IconArrowDown,
@@ -18,16 +20,25 @@ import { Popover, popoverStyles } from "../ui/popover.js";
 import { EffectRow } from "./effect-row.js";
 import { TrackIcon } from "./track-icon.js";
 
+export type TrackDropHint = DropPosition | "inside" | null;
+
 export interface TrackGroupItemProps {
   track: DecorTrack;
   selected: boolean;
   selEffects: ReadonlySet<string>;
+  isDraggingTrack: boolean;
+  trackDropHint: TrackDropHint;
+  draggingEffectId: string | null;
+  effectDropHint: { effectId: string; pos: DropPosition } | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onDragStart: () => void;
-  onDrop: () => void;
+  onDragOver: (pos: DropPosition) => void;
+  onDragEnd: () => void;
+  onDrop: (pos: DropPosition) => void;
   onDragEffectStart: (effectId: string) => void;
-  onDropEffect: (targetEffectId?: string) => void;
+  onDragEffectOver: (effectId: string, pos: DropPosition) => void;
+  onDropEffect: (targetEffectId: string, pos: DropPosition) => void;
   onSelectTrack: (trackId: string, multi: boolean) => void;
   onMoveTrack: (trackId: string, direction: "up" | "down") => void;
   onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
@@ -48,15 +59,27 @@ const ADD_EFFECT_ITEMS = [
   ["icicles", "Icicles", <IconIcicle key="i" size={ICON_SIZE.sm} />],
 ] as const;
 
+function resolveDropPos(e: DragEvent<HTMLElement>): DropPosition {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
 export function TrackGroupItem({
   track,
   selected,
   selEffects,
+  isDraggingTrack,
+  trackDropHint,
+  draggingEffectId,
+  effectDropHint,
   canMoveUp,
   canMoveDown,
   onDragStart,
+  onDragOver,
+  onDragEnd,
   onDrop,
   onDragEffectStart,
+  onDragEffectOver,
   onDropEffect,
   onSelectTrack,
   onMoveTrack,
@@ -72,7 +95,20 @@ export function TrackGroupItem({
 }: TrackGroupItemProps) {
   const hidden = track.visible === false;
   const label = track.name || (track.kind === "edges" ? "Frame" : "Line");
-  const rowCls = [styles.row, selected ? styles.rowActive : "", hidden ? styles.rowHidden : ""]
+  const groupCls = [
+    styles.trackGroup,
+    isDraggingTrack ? styles.dragging : "",
+    trackDropHint === "before" ? styles.dropBefore : "",
+    trackDropHint === "after" ? styles.dropAfter : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const rowCls = [
+    styles.row,
+    selected ? styles.rowActive : "",
+    hidden ? styles.rowHidden : "",
+    trackDropHint === "inside" ? styles.dropInside : "",
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -81,11 +117,21 @@ export function TrackGroupItem({
 
   return (
     <li
-      className={styles.trackGroup}
+      className={groupCls}
       draggable
-      onDragStart={onDragStart}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={onDrop}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        onDragOver(resolveDropPos(e));
+      }}
+      onDragEnd={onDragEnd}
+      onDrop={(e) => {
+        e.preventDefault();
+        onDrop(resolveDropPos(e));
+      }}
     >
       <div className={rowCls}>
         <input
@@ -186,10 +232,14 @@ export function TrackGroupItem({
               trackId={track.id}
               eff={eff}
               selected={selEffects.has(eff.id)}
+              isDragging={draggingEffectId === eff.id}
+              dropPosition={effectDropHint?.effectId === eff.id ? effectDropHint.pos : null}
               canMoveUp={revIdx > 0}
               canMoveDown={revIdx < reversedEffects.length - 1}
               onDragStart={() => onDragEffectStart(eff.id)}
-              onDrop={() => onDropEffect(eff.id)}
+              onDragOver={(pos) => onDragEffectOver(eff.id, pos)}
+              onDragEnd={onDragEnd}
+              onDrop={(pos) => onDropEffect(eff.id, pos)}
               onSelect={onSelectEffect}
               onMoveOrder={onMoveEffectOrder}
               onToggleVisible={onToggleEffectVisible}

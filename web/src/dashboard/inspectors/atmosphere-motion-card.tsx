@@ -14,75 +14,79 @@ export interface AtmosphereMotionCardProps {
 export function AtmosphereMotionCard({ widget, onUpdate }: AtmosphereMotionCardProps) {
   return (
     <AccordionCard title="Wind & Motion" icon={<IconWind size={ICON_SIZE.sm} />} defaultOpen>
-      <ScrubBar
-        label="Fall Speed"
-        icon={<IconSpeed size={ICON_SIZE.sm} />}
-        value={widget.speed}
-        min={-250}
-        max={400}
-        step={1}
-        defaultValue={55}
-        onChange={(v) => onUpdate({ speed: v }, false)}
-        onCommit={(v) => onUpdate({ speed: v }, true)}
-      />
-      <ScrubBar
-        label="Wind"
-        icon={<IconWind size={ICON_SIZE.sm} />}
-        value={widget.wind}
-        min={-450}
-        max={450}
-        step={1}
-        defaultValue={0}
-        onChange={(v) => onUpdate({ wind: v }, false)}
-        onCommit={(v) => onUpdate({ wind: v }, true)}
-      />
-      <div className={styles.pairGrid}>
+      <div className={styles.sliderStack}>
         <ScrubBar
-          label="Gusts"
-          icon={<IconWind size={ICON_SIZE.sm} />}
-          value={widget.gusts ?? 0}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={0}
-          onChange={(v) => onUpdate({ gusts: v }, false)}
-          onCommit={(v) => onUpdate({ gusts: v }, true)}
+          label="Fall Speed"
+          icon={<IconSpeed size={ICON_SIZE.sm} />}
+          value={widget.speed}
+          min={-250}
+          max={400}
+          step={1}
+          defaultValue={55}
+          onChange={(v) => onUpdate({ speed: v }, false)}
+          onCommit={(v) => onUpdate({ speed: v }, true)}
         />
         <ScrubBar
-          label="Swirl"
-          icon={<IconSwirl size={ICON_SIZE.sm} />}
-          value={widget.swirl ?? 0}
-          min={0}
-          max={100}
-          unit="%"
+          label="Wind"
+          icon={<IconWind size={ICON_SIZE.sm} />}
+          value={widget.wind}
+          min={-450}
+          max={450}
+          step={1}
           defaultValue={0}
-          onChange={(v) => onUpdate({ swirl: v }, false)}
-          onCommit={(v) => onUpdate({ swirl: v }, true)}
+          onChange={(v) => onUpdate({ wind: v }, false)}
+          onCommit={(v) => onUpdate({ wind: v }, true)}
         />
       </div>
-      <div className={styles.pairGrid}>
-        <ScrubBar
-          label="Sway"
-          icon={<IconWave size={ICON_SIZE.sm} />}
-          value={widget.sway ?? 50}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={50}
-          onChange={(v) => onUpdate({ sway: v }, false)}
-          onCommit={(v) => onUpdate({ sway: v }, true)}
-        />
-        <ScrubBar
-          label="Spin"
-          icon={<IconSwirl size={ICON_SIZE.sm} />}
-          value={widget.spin ?? 35}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={35}
-          onChange={(v) => onUpdate({ spin: v }, false)}
-          onCommit={(v) => onUpdate({ spin: v }, true)}
-        />
+      <div className={styles.sliderStack}>
+        <div className={styles.pairGrid}>
+          <ScrubBar
+            label="Gusts"
+            icon={<IconWind size={ICON_SIZE.sm} />}
+            value={widget.gusts ?? 0}
+            min={0}
+            max={100}
+            unit="%"
+            defaultValue={0}
+            onChange={(v) => onUpdate({ gusts: v }, false)}
+            onCommit={(v) => onUpdate({ gusts: v }, true)}
+          />
+          <ScrubBar
+            label="Swirl"
+            icon={<IconSwirl size={ICON_SIZE.sm} />}
+            value={widget.swirl ?? 0}
+            min={0}
+            max={100}
+            unit="%"
+            defaultValue={0}
+            onChange={(v) => onUpdate({ swirl: v }, false)}
+            onCommit={(v) => onUpdate({ swirl: v }, true)}
+          />
+        </div>
+        <div className={styles.pairGrid}>
+          <ScrubBar
+            label="Sway"
+            icon={<IconWave size={ICON_SIZE.sm} />}
+            value={widget.sway ?? 50}
+            min={0}
+            max={100}
+            unit="%"
+            defaultValue={50}
+            onChange={(v) => onUpdate({ sway: v }, false)}
+            onCommit={(v) => onUpdate({ sway: v }, true)}
+          />
+          <ScrubBar
+            label="Spin"
+            icon={<IconSwirl size={ICON_SIZE.sm} />}
+            value={widget.spin ?? 35}
+            min={0}
+            max={100}
+            unit="%"
+            defaultValue={35}
+            onChange={(v) => onUpdate({ spin: v }, false)}
+            onCommit={(v) => onUpdate({ spin: v }, true)}
+          />
+        </div>
       </div>
       <FieldRow label="Wind Streaks & Haze">
         <Switch

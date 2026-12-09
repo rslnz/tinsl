@@ -1,5 +1,13 @@
 import type { BlinkDir, BlinkMode, BlinkTarget } from "@tinsl/shared";
-import { ICON_SIZE, IconAngle, IconContrast, IconDuty, IconSpeed, IconWave } from "../ui/icons.js";
+import { FieldRow } from "../ui/field-row.js";
+import {
+  ICON_SIZE,
+  IconAngle,
+  IconArrowLeft,
+  IconArrowRight,
+  IconCheckerboard,
+  IconCurtain,
+} from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { Segmented } from "../ui/segmented.js";
 import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
@@ -11,13 +19,13 @@ export interface BlinkDetailControlsProps extends GarlandSubCardProps {
 }
 
 const DIR_OPTIONS = [
-  { value: "right", label: "Left → Right" },
-  { value: "left", label: "Right → Left" },
+  { value: "right", label: "Forward", icon: <IconArrowRight size={ICON_SIZE.xs} /> },
+  { value: "left", label: "Reverse", icon: <IconArrowLeft size={ICON_SIZE.xs} /> },
 ] as const;
 
 const TARGET_OPTIONS = [
-  { value: "strand", label: "Per Strand" },
-  { value: "bulb", label: "Checkerboard" },
+  { value: "strand", label: "Per Strand", icon: <IconCurtain size={ICON_SIZE.xs} /> },
+  { value: "bulb", label: "Checkerboard", icon: <IconCheckerboard size={ICON_SIZE.xs} /> },
 ] as const;
 
 function canPickBlinkTarget(modeVal: BlinkMode, hasFringe: boolean, fringeBulbs: number): boolean {
@@ -32,10 +40,6 @@ export function BlinkDetailControls({
   onUpdate,
   onResetSideKey,
 }: BlinkDetailControlsProps) {
-  const cycles = readEffectValue(effect, side, "cycles");
-  const depth = readEffectValue(effect, side, "depth");
-  const blinkSmooth = readEffectValue(effect, side, "blinkSmooth");
-  const blinkDuty = readEffectValue(effect, side, "blinkDuty");
   const blinkDir = readEffectValue(effect, side, "blinkDir");
   const blinkAngle = readEffectValue(effect, side, "blinkAngle");
   const blinkTarget = readEffectValue(effect, side, "blinkTarget");
@@ -45,70 +49,15 @@ export function BlinkDetailControls({
 
   return (
     <>
-      <div className={styles.pairGrid}>
-        <ScrubBar
-          label="Speed"
-          icon={<IconSpeed size={ICON_SIZE.sm} />}
-          value={cycles.value ?? 22}
-          min={4}
-          max={60}
-          unit="/min"
-          defaultValue={22}
-          overridden={cycles.overridden}
-          onChange={(v) => onUpdate({ cycles: v }, false)}
-          onCommit={(v) => onUpdate({ cycles: v }, true)}
-          onResetOverride={() => onResetSideKey("cycles")}
-        />
-        <ScrubBar
-          label="Contrast"
-          icon={<IconContrast size={ICON_SIZE.sm} />}
-          value={depth.value ?? 56}
-          min={10}
-          max={100}
-          unit="%"
-          defaultValue={56}
-          overridden={depth.overridden}
-          onChange={(v) => onUpdate({ depth: v }, false)}
-          onCommit={(v) => onUpdate({ depth: v }, true)}
-          onResetOverride={() => onResetSideKey("depth")}
-        />
-      </div>
-
-      <div className={styles.pairGrid}>
-        <ScrubBar
-          label="Smooth"
-          icon={<IconWave size={ICON_SIZE.sm} />}
-          value={blinkSmooth.value ?? 75}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={75}
-          overridden={blinkSmooth.overridden}
-          onChange={(v) => onUpdate({ blinkSmooth: v }, false)}
-          onCommit={(v) => onUpdate({ blinkSmooth: v }, true)}
-          onResetOverride={() => onResetSideKey("blinkSmooth")}
-        />
-        <ScrubBar
-          label="Duty"
-          icon={<IconDuty size={ICON_SIZE.sm} />}
-          value={blinkDuty.value ?? 50}
-          min={10}
-          max={90}
-          unit="%"
-          defaultValue={50}
-          overridden={blinkDuty.overridden}
-          onChange={(v) => onUpdate({ blinkDuty: v }, false)}
-          onCommit={(v) => onUpdate({ blinkDuty: v }, true)}
-          onResetOverride={() => onResetSideKey("blinkDuty")}
-        />
-      </div>
-
       {modeVal === "wave" && !hasFringe ? (
-        <Segmented<BlinkDir>
-          value={blinkDir.value ?? "right"}
-          options={DIR_OPTIONS}
-          onChange={(v) => onUpdate({ blinkDir: v }, true)}
-        />
+        <div className={styles.fieldGroup}>
+          <FieldRow label="Direction" />
+          <Segmented<BlinkDir>
+            value={blinkDir.value ?? "right"}
+            options={DIR_OPTIONS}
+            onChange={(v) => onUpdate({ blinkDir: v }, true)}
+          />
+        </div>
       ) : null}
 
       {modeVal === "wave" && hasFringe ? (
@@ -129,11 +78,14 @@ export function BlinkDetailControls({
       ) : null}
 
       {showTargetToggle ? (
-        <Segmented<BlinkTarget>
-          value={blinkTarget.value ?? defaultTarget}
-          options={TARGET_OPTIONS}
-          onChange={(v) => onUpdate({ blinkTarget: v }, true)}
-        />
+        <div className={styles.fieldGroup}>
+          <FieldRow label="Pattern" />
+          <Segmented<BlinkTarget>
+            value={blinkTarget.value ?? defaultTarget}
+            options={TARGET_OPTIONS}
+            onChange={(v) => onUpdate({ blinkTarget: v }, true)}
+          />
+        </div>
       ) : null}
     </>
   );

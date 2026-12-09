@@ -7,7 +7,6 @@ import {
   IconCount,
   IconJitter,
   IconOpacity,
-  IconPalette,
   IconSize,
   IconSparkles,
 } from "../ui/icons.js";
@@ -42,6 +41,43 @@ export function AtmosphereInspector({
       <AtmospherePresetsCard onApplyPreset={(patch) => onUpdate(patch, true)} />
 
       <AccordionCard title="Particles" icon={<IconSparkles size={ICON_SIZE.sm} />} defaultOpen>
+        <div className={styles.sliderStack}>
+          <div className={styles.pairGrid}>
+            <ScrubBar
+              label="Count"
+              icon={<IconCount size={ICON_SIZE.sm} />}
+              value={widget.density}
+              min={10}
+              max={2000}
+              step={1}
+              defaultValue={120}
+              onChange={(v) => onUpdate({ density: v }, false)}
+              onCommit={(v) => onUpdate({ density: v }, true)}
+            />
+            <ScrubBar
+              label="Size"
+              icon={<IconSize size={ICON_SIZE.sm} />}
+              value={widget.size}
+              min={2}
+              max={48}
+              unit="px"
+              defaultValue={7}
+              onChange={(v) => onUpdate({ size: v }, false)}
+              onCommit={(v) => onUpdate({ size: v }, true)}
+            />
+          </div>
+          <ScrubBar
+            label="Size Variation"
+            icon={<IconJitter size={ICON_SIZE.sm} />}
+            value={widget.jitter}
+            min={0}
+            max={100}
+            unit="%"
+            defaultValue={50}
+            onChange={(v) => onUpdate({ jitter: v }, false)}
+            onCommit={(v) => onUpdate({ jitter: v }, true)}
+          />
+        </div>
         <ShapePoolEditor
           kind="flake"
           options={FLAKE_SHAPE_OPTIONS}
@@ -58,47 +94,6 @@ export function AtmosphereInspector({
           onRemoveAsset={onRemoveAsset}
           onReorderPool={(nextOrder) => onUpdate({ poolOrder: nextOrder }, true)}
         />
-
-        <div className={styles.pairGrid}>
-          <ScrubBar
-            label="Count"
-            icon={<IconCount size={ICON_SIZE.sm} />}
-            value={widget.density}
-            min={10}
-            max={2000}
-            step={1}
-            defaultValue={120}
-            onChange={(v) => onUpdate({ density: v }, false)}
-            onCommit={(v) => onUpdate({ density: v }, true)}
-          />
-          <ScrubBar
-            label="Size"
-            icon={<IconSize size={ICON_SIZE.sm} />}
-            value={widget.size}
-            min={2}
-            max={48}
-            unit="px"
-            defaultValue={7}
-            onChange={(v) => onUpdate({ size: v }, false)}
-            onCommit={(v) => onUpdate({ size: v }, true)}
-          />
-        </div>
-        <ScrubBar
-          label="Size Variation"
-          icon={<IconJitter size={ICON_SIZE.sm} />}
-          value={widget.jitter}
-          min={0}
-          max={100}
-          unit="%"
-          defaultValue={50}
-          onChange={(v) => onUpdate({ jitter: v }, false)}
-          onCommit={(v) => onUpdate({ jitter: v }, true)}
-        />
-      </AccordionCard>
-
-      <AtmosphereMotionCard widget={widget} onUpdate={onUpdate} />
-
-      <AccordionCard title="Colors" icon={<IconPalette size={ICON_SIZE.sm} />} defaultOpen>
         <ColorEditor
           colors={widget.colors}
           colorMode={widget.colorMode ?? "random"}
@@ -106,6 +101,8 @@ export function AtmosphereInspector({
           onChangeColors={(colors) => onUpdate({ colors }, true)}
         />
       </AccordionCard>
+
+      <AtmosphereMotionCard widget={widget} onUpdate={onUpdate} />
 
       <AccordionCard
         title="Glow & Opacity"

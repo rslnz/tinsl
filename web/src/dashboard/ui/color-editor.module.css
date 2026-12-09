@@ -4,6 +4,25 @@
   gap: 8px;
 }
 
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.headLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .swatches {
   display: flex;
   flex-wrap: wrap;
@@ -23,6 +42,23 @@
     box-shadow 0.1s ease;
 }
 
+.swatchDraggable {
+  cursor: grab;
+}
+
+.swatchDraggable:active {
+  cursor: grabbing;
+}
+
+.seqArrow {
+  color: var(--text-2);
+  opacity: 0.55;
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+}
+
 .swatch:hover {
   transform: scale(1.06);
 }
@@ -33,9 +69,40 @@
     0 0 0 3.5px var(--accent);
 }
 
+.swatchDragging {
+  opacity: 0.4;
+}
+
+.swatchDropBefore,
+.swatchDropAfter {
+  position: relative;
+}
+
+.swatchDropBefore::before,
+.swatchDropAfter::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.swatchDropBefore::before {
+  left: -5px;
+}
+
+.swatchDropAfter::after {
+  right: -5px;
+}
+
 .addBtn {
   width: 28px;
   height: 28px;
+  margin-left: 6px;
   border-radius: var(--radius-ctrl);
   background: var(--control);
   color: var(--text-2);

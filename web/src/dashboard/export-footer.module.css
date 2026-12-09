@@ -48,7 +48,7 @@
   border-radius: var(--radius-ctrl);
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 11.5px;
+  font-size: var(--font-sm);
   line-height: 1.35;
 }
 
@@ -70,7 +70,7 @@
   background: var(--cta);
   color: var(--cta-ink);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--font-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -85,7 +85,7 @@
   background: var(--control);
   color: var(--text);
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--font-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;

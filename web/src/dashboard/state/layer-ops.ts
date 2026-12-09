@@ -128,12 +128,15 @@ export function shiftItemInArray<T>(
   return next;
 }
 
+export type DropPosition = "before" | "after";
+
 export function moveEffectAcrossTracks(
   tracks: readonly DecorTrack[],
   fromTrackId: string,
   effectId: string,
   toTrackId: string,
   targetEffectId?: string,
+  position: DropPosition = "before",
 ): DecorTrack[] {
   const source = tracks.find((t) => t.id === fromTrackId);
   const moved = source?.effects.find((e) => e.id === effectId);
@@ -149,7 +152,9 @@ export function moveEffectAcrossTracks(
     if (targetEffectId) {
       const idx = effects.findIndex((e) => e.id === targetEffectId);
       if (idx >= 0) {
-        effects = [...effects.slice(0, idx + 1), moved, ...effects.slice(idx + 1)];
+        // List is displayed in reverse z-order: visual "before" is higher array index (idx + 1)
+        const insertAt = position === "before" ? idx + 1 : idx;
+        effects = [...effects.slice(0, insertAt), moved, ...effects.slice(insertAt)];
         return { ...track, effects };
       }
     }

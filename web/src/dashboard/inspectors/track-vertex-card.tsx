@@ -1,7 +1,7 @@
 import type { DecorTrack, PathPoint } from "@tinsl/shared";
 import { Card } from "../ui/card.js";
 import { FieldRow } from "../ui/field-row.js";
-import { ICON_SIZE, IconLine, IconTrash } from "../ui/icons.js";
+import { ICON_SIZE, IconCorner, IconLine, IconSmoothCurve, IconTrash } from "../ui/icons.js";
 import { Segmented } from "../ui/segmented.js";
 import styles from "./inspectors.module.css";
 
@@ -52,8 +52,8 @@ export function TrackVertexCard({
         <Segmented<"smooth" | "corner">
           value={activePt[2] ? "corner" : "smooth"}
           options={[
-            { value: "smooth", label: "Smooth" },
-            { value: "corner", label: "Corner" },
+            { value: "smooth", label: "Smooth", icon: <IconSmoothCurve size={ICON_SIZE.xs} /> },
+            { value: "corner", label: "Corner", icon: <IconCorner size={ICON_SIZE.xs} /> },
           ]}
           onChange={(v) => setVertexSharp(v === "corner")}
         />

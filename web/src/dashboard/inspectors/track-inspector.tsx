@@ -14,6 +14,7 @@ import {
   IconSnowCap,
   IconTinsel,
 } from "../ui/icons.js";
+import { SideMaskIcon } from "../ui/side-mask-icon.js";
 import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
 import { TrackVertexCard } from "./track-vertex-card.js";
@@ -34,9 +35,10 @@ const EFFECT_BUTTONS = [
   ["icicles", "Icicles", <IconIcicle key="i" size={ICON_SIZE.sm} />],
 ] as const;
 
-const LINE_POS_PRESETS: ReadonlyArray<readonly [string, PathPoint[]]> = [
+const LINE_POS_PRESETS: ReadonlyArray<readonly [string, number, PathPoint[]]> = [
   [
     "Top",
+    1,
     [
       [0, 0],
       [1, 0],
@@ -44,6 +46,7 @@ const LINE_POS_PRESETS: ReadonlyArray<readonly [string, PathPoint[]]> = [
   ],
   [
     "Bottom",
+    4,
     [
       [0, 1],
       [1, 1],
@@ -51,6 +54,7 @@ const LINE_POS_PRESETS: ReadonlyArray<readonly [string, PathPoint[]]> = [
   ],
   [
     "Left",
+    8,
     [
       [0, 0],
       [0, 1],
@@ -58,6 +62,7 @@ const LINE_POS_PRESETS: ReadonlyArray<readonly [string, PathPoint[]]> = [
   ],
   [
     "Right",
+    2,
     [
       [1, 0],
       [1, 1],
@@ -142,46 +147,50 @@ export function TrackInspector({
 
           {isEdges ? (
             <>
-              <FieldRow label="Active Sides">
-                <div className={styles.headerActions}>
-                  <button
-                    type="button"
-                    className={styles.smallBtn}
-                    onClick={() => onUpdateTrack({ edges: 15 }, true)}
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.smallBtn}
-                    onClick={() => onUpdateTrack({ edges: 1 }, true)}
-                  >
-                    Top
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.smallBtn}
-                    onClick={() => onUpdateTrack({ edges: 10 }, true)}
-                  >
-                    Sides
-                  </button>
-                </div>
-              </FieldRow>
-              <div className={styles.sideBarFour}>
-                {SIDE_LABELS.map((label, idx) => {
-                  const active = Boolean(edges & (1 << idx));
-                  return (
+              <div className={styles.fieldGroup}>
+                <FieldRow label="Active Sides">
+                  <div className={styles.headerActions}>
                     <button
-                      key={label}
                       type="button"
-                      aria-pressed={active}
-                      className={`${styles.sideBtn} ${active ? styles.sideBtnActive : ""}`}
-                      onClick={() => toggleSide(idx)}
+                      className={styles.smallBtn}
+                      onClick={() => onUpdateTrack({ edges: 15 }, true)}
                     >
-                      {label}
+                      All
                     </button>
-                  );
-                })}
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => onUpdateTrack({ edges: 1 }, true)}
+                    >
+                      Top
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => onUpdateTrack({ edges: 10 }, true)}
+                    >
+                      Sides
+                    </button>
+                  </div>
+                </FieldRow>
+                <div className={styles.sideBarFour}>
+                  {SIDE_LABELS.map((label, idx) => {
+                    const active = Boolean(edges & (1 << idx));
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={active}
+                        className={`${styles.sideBtn} ${active ? styles.sideBtnActive : ""}`}
+                        onClick={() => toggleSide(idx)}
+                      >
+                        <SideMaskIcon mask={1 << idx} />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <FieldRow label="Frame Shape">
                 <div className={styles.headerActions}>
@@ -205,34 +214,40 @@ export function TrackInspector({
             </>
           ) : (
             <>
-              <FieldRow label="Position" />
-              <div className={styles.sideBarFour}>
-                {LINE_POS_PRESETS.map(([label, presetPts]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    className={styles.sideBtn}
-                    onClick={() => onUpdateTrack({ points: presetPts, closed: false }, true)}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className={styles.fieldGroup}>
+                <FieldRow label="Position" />
+                <div className={styles.sideBarFour}>
+                  {LINE_POS_PRESETS.map(([label, mask, presetPts]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      title={label}
+                      className={styles.sideBtn}
+                      onClick={() => onUpdateTrack({ points: presetPts, closed: false }, true)}
+                    >
+                      <SideMaskIcon mask={mask} />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <FieldRow label="Closed Loop">
-                <Switch
-                  label="Closed loop"
-                  checked={Boolean(track.closed)}
-                  disabled={!canClose}
-                  onChange={(closed) => onUpdateTrack({ closed }, true)}
-                />
-              </FieldRow>
-              <FieldRow label="Smooth Curve">
-                <Switch
-                  label="Smooth curve"
-                  checked={Boolean(track.smooth)}
-                  onChange={handleToggleSmooth}
-                />
-              </FieldRow>
+              <div className={styles.sliderStack}>
+                <FieldRow label="Closed Loop">
+                  <Switch
+                    label="Closed loop"
+                    checked={Boolean(track.closed)}
+                    disabled={!canClose}
+                    onChange={(closed) => onUpdateTrack({ closed }, true)}
+                  />
+                </FieldRow>
+                <FieldRow label="Smooth Curve">
+                  <Switch
+                    label="Smooth curve"
+                    checked={Boolean(track.smooth)}
+                    onChange={handleToggleSmooth}
+                  />
+                </FieldRow>
+              </div>
             </>
           )}
         </Card>

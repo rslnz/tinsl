@@ -25,7 +25,7 @@
   padding: 6px 8px;
   border-radius: var(--radius-ctrl);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--font-md);
   text-align: left;
   width: 100%;
 }

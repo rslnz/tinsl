@@ -1,5 +1,7 @@
 import type { DecorEffect } from "@tinsl/shared";
+import type { DragEvent } from "react";
 import styles from "../elements-card.module.css";
+import type { DropPosition } from "../state/layer-ops.js";
 import {
   ICON_SIZE,
   IconArrowDown,
@@ -15,10 +17,14 @@ export interface EffectRowProps {
   trackId: string;
   eff: DecorEffect;
   selected: boolean;
+  isDragging: boolean;
+  dropPosition: DropPosition | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onDragStart: () => void;
-  onDrop: () => void;
+  onDragOver: (pos: DropPosition) => void;
+  onDragEnd: () => void;
+  onDrop: (pos: DropPosition) => void;
   onSelect: (trackId: string, effectId: string, multi: boolean) => void;
   onMoveOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onToggleVisible: (trackId: string, effectId: string) => void;
@@ -26,13 +32,22 @@ export interface EffectRowProps {
   onDelete: (trackId: string, effectId: string) => void;
 }
 
+function resolveDropPos(e: DragEvent<HTMLElement>): DropPosition {
+  const rect = e.currentTarget.getBoundingClientRect();
+  return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
 export function EffectRow({
   trackId,
   eff,
   selected,
+  isDragging,
+  dropPosition,
   canMoveUp,
   canMoveDown,
   onDragStart,
+  onDragOver,
+  onDragEnd,
   onDrop,
   onSelect,
   onMoveOrder,
@@ -46,6 +61,9 @@ export function EffectRow({
     styles.rowEffect,
     selected ? styles.rowActive : "",
     hidden ? styles.rowHidden : "",
+    isDragging ? styles.dragging : "",
+    dropPosition === "before" ? styles.dropBefore : "",
+    dropPosition === "after" ? styles.dropAfter : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -56,15 +74,22 @@ export function EffectRow({
       draggable
       onDragStart={(e) => {
         e.stopPropagation();
+        e.dataTransfer.effectAllowed = "move";
         onDragStart();
       }}
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        onDragOver(resolveDropPos(e));
+      }}
+      onDragEnd={(e) => {
+        e.stopPropagation();
+        onDragEnd();
       }}
       onDrop={(e) => {
+        e.preventDefault();
         e.stopPropagation();
-        onDrop();
+        onDrop(resolveDropPos(e));
       }}
     >
       <input

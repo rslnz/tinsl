@@ -5,7 +5,7 @@ export interface CardProps {
   title?: string;
   icon?: ReactNode;
   actions?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
 }
 
@@ -21,7 +21,7 @@ export function Card({ title, icon, actions, children, className }: CardProps) {
           {actions}
         </div>
       ) : null}
-      <div className={styles.body}>{children}</div>
+      {children ? <div className={styles.body}>{children}</div> : null}
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import type { DecorTrack, WidgetKind } from "@tinsl/shared";
 import { type PointerEvent, useRef, useState } from "react";
 import { effectLabel } from "./elements/effect-icon.js";
-import { TrackGroupItem } from "./elements/track-group-item.js";
+import { type TrackDropHint, TrackGroupItem } from "./elements/track-group-item.js";
 import styles from "./elements-card.module.css";
+import type { DropPosition } from "./state/layer-ops.js";
 import { DisclosureChevron } from "./ui/disclosure-chevron.js";
 import { IconButton } from "./ui/icon-button.js";
 import {
@@ -27,13 +28,14 @@ export interface ElementsCardProps {
   onToggleTrackVisible: (trackId: string, visible: boolean) => void;
   onDuplicateTrack: (trackId: string) => void;
   onDeleteTrack: (trackId: string) => void;
-  onReorderTracks: (fromId: string, toId: string) => void;
+  onReorderTracks: (fromId: string, toId: string, position: DropPosition) => void;
   onMoveTrack: (trackId: string, direction: "up" | "down") => void;
   onMoveEffect: (
     fromTrackId: string,
     effectId: string,
     toTrackId: string,
     targetEffectId?: string,
+    position?: DropPosition,
   ) => void;
   onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onAddEffect: (trackId: string, kind: "lights" | "tinsel" | "cap" | "icicles") => void;
@@ -51,6 +53,11 @@ const ADD_TRACK_ITEMS = [
 type DragItem =
   | { kind: "track"; trackId: string }
   | { kind: "effect"; trackId: string; effectId: string }
+  | null;
+
+type DropTarget =
+  | { kind: "track"; trackId: string; pos: TrackDropHint }
+  | { kind: "effect"; trackId: string; effectId: string; pos: DropPosition }
   | null;
 
 function resolveBreadcrumb(
@@ -71,6 +78,16 @@ function resolveBreadcrumb(
   return eff ? `${trackName} › ${effectLabel(eff)}` : trackName;
 }
 
+function resolveTrackDropHints(dropTarget: DropTarget, trackId: string) {
+  const trackDropHint =
+    dropTarget?.kind === "track" && dropTarget.trackId === trackId ? dropTarget.pos : null;
+  const effectDropHint =
+    dropTarget?.kind === "effect" && dropTarget.trackId === trackId
+      ? { effectId: dropTarget.effectId, pos: dropTarget.pos }
+      : null;
+  return { trackDropHint, effectDropHint };
+}
+
 export function ElementsCard(props: ElementsCardProps) {
   const {
     activeTab,
@@ -84,6 +101,7 @@ export function ElementsCard(props: ElementsCardProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [listHeight, setListHeight] = useState(148);
   const [dragItem, setDragItem] = useState<DragItem>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget>(null);
   const resizeRef = useRef<{ pointerId: number; startY: number; startH: number } | null>(null);
 
   const breadcrumb = resolveBreadcrumb(activeTab, tracks, selectedTrackIds, selectedEffectIds);
@@ -107,21 +125,51 @@ export function ElementsCard(props: ElementsCardProps) {
     if (resizeRef.current?.pointerId === e.pointerId) resizeRef.current = null;
   };
 
-  const handleDropOnTrack = (targetTrackId: string) => {
+  const clearDrag = () => {
+    setDragItem(null);
+    setDropTarget(null);
+  };
+
+  const handleDragOverTrack = (targetTrackId: string, pos: DropPosition) => {
+    if (!dragItem) return;
+    if (dragItem.kind === "track") {
+      if (dragItem.trackId === targetTrackId) {
+        setDropTarget(null);
+        return;
+      }
+      setDropTarget({ kind: "track", trackId: targetTrackId, pos });
+    } else {
+      setDropTarget({ kind: "track", trackId: targetTrackId, pos: "inside" });
+    }
+  };
+
+  const handleDragOverEffect = (
+    targetTrackId: string,
+    targetEffectId: string,
+    pos: DropPosition,
+  ) => {
+    if (dragItem?.kind !== "effect" || dragItem.effectId === targetEffectId) {
+      setDropTarget(null);
+      return;
+    }
+    setDropTarget({ kind: "effect", trackId: targetTrackId, effectId: targetEffectId, pos });
+  };
+
+  const handleDropOnTrack = (targetTrackId: string, pos: DropPosition) => {
     if (!dragItem) return;
     if (dragItem.kind === "track" && dragItem.trackId !== targetTrackId) {
-      onReorderTracks(dragItem.trackId, targetTrackId);
+      onReorderTracks(dragItem.trackId, targetTrackId, pos);
     } else if (dragItem.kind === "effect") {
       onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId);
     }
-    setDragItem(null);
+    clearDrag();
   };
 
-  const handleDropOnEffect = (targetTrackId: string, targetEffectId?: string) => {
+  const handleDropOnEffect = (targetTrackId: string, targetEffectId: string, pos: DropPosition) => {
     if (dragItem?.kind === "effect" && dragItem.effectId !== targetEffectId) {
-      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId, targetEffectId);
+      onMoveEffect(dragItem.trackId, dragItem.effectId, targetTrackId, targetEffectId, pos);
     }
-    setDragItem(null);
+    clearDrag();
   };
 
   return (
@@ -173,7 +221,15 @@ export function ElementsCard(props: ElementsCardProps) {
 
       {!collapsed ? (
         <>
-          <ul className={styles.list} style={{ height: listHeight }}>
+          <ul
+            className={styles.list}
+            style={{ height: listHeight }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDropTarget(null);
+              }
+            }}
+          >
             {activeTab === "snow" ? (
               <li className={`${styles.row} ${styles.rowActive}`}>
                 <div className={styles.rowMain}>
@@ -182,33 +238,50 @@ export function ElementsCard(props: ElementsCardProps) {
                 </div>
               </li>
             ) : (
-              reversedTracks.map((track, revIdx) => (
-                <TrackGroupItem
-                  key={track.id}
-                  track={track}
-                  selected={selTracks.has(track.id) && selEffects.size === 0}
-                  selEffects={selEffects}
-                  canMoveUp={revIdx > 0}
-                  canMoveDown={revIdx < reversedTracks.length - 1}
-                  onDragStart={() => setDragItem({ kind: "track", trackId: track.id })}
-                  onDrop={() => handleDropOnTrack(track.id)}
-                  onDragEffectStart={(effectId) =>
-                    setDragItem({ kind: "effect", trackId: track.id, effectId })
-                  }
-                  onDropEffect={(targetEffectId) => handleDropOnEffect(track.id, targetEffectId)}
-                  onSelectTrack={props.onSelectTrack}
-                  onMoveTrack={props.onMoveTrack}
-                  onMoveEffectOrder={props.onMoveEffectOrder}
-                  onToggleTrackVisible={props.onToggleTrackVisible}
-                  onDuplicateTrack={props.onDuplicateTrack}
-                  onDeleteTrack={props.onDeleteTrack}
-                  onAddEffect={props.onAddEffect}
-                  onSelectEffect={props.onSelectEffect}
-                  onToggleEffectVisible={props.onToggleEffectVisible}
-                  onDuplicateEffect={props.onDuplicateEffect}
-                  onDeleteEffect={props.onDeleteEffect}
-                />
-              ))
+              reversedTracks.map((track, revIdx) => {
+                const { trackDropHint, effectDropHint } = resolveTrackDropHints(
+                  dropTarget,
+                  track.id,
+                );
+                return (
+                  <TrackGroupItem
+                    key={track.id}
+                    track={track}
+                    selected={selTracks.has(track.id) && selEffects.size === 0}
+                    selEffects={selEffects}
+                    isDraggingTrack={dragItem?.kind === "track" && dragItem.trackId === track.id}
+                    trackDropHint={trackDropHint}
+                    draggingEffectId={dragItem?.kind === "effect" ? dragItem.effectId : null}
+                    effectDropHint={effectDropHint}
+                    canMoveUp={revIdx > 0}
+                    canMoveDown={revIdx < reversedTracks.length - 1}
+                    onDragStart={() => setDragItem({ kind: "track", trackId: track.id })}
+                    onDragOver={(pos) => handleDragOverTrack(track.id, pos)}
+                    onDragEnd={clearDrag}
+                    onDrop={(pos) => handleDropOnTrack(track.id, pos)}
+                    onDragEffectStart={(effectId) =>
+                      setDragItem({ kind: "effect", trackId: track.id, effectId })
+                    }
+                    onDragEffectOver={(effectId, pos) =>
+                      handleDragOverEffect(track.id, effectId, pos)
+                    }
+                    onDropEffect={(targetEffectId, pos) =>
+                      handleDropOnEffect(track.id, targetEffectId, pos)
+                    }
+                    onSelectTrack={props.onSelectTrack}
+                    onMoveTrack={props.onMoveTrack}
+                    onMoveEffectOrder={props.onMoveEffectOrder}
+                    onToggleTrackVisible={props.onToggleTrackVisible}
+                    onDuplicateTrack={props.onDuplicateTrack}
+                    onDeleteTrack={props.onDeleteTrack}
+                    onAddEffect={props.onAddEffect}
+                    onSelectEffect={props.onSelectEffect}
+                    onToggleEffectVisible={props.onToggleEffectVisible}
+                    onDuplicateEffect={props.onDuplicateEffect}
+                    onDeleteEffect={props.onDeleteEffect}
+                  />
+                );
+              })
             )}
           </ul>
 

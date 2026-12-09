@@ -81,8 +81,20 @@ export function WinterInspector({
 
   return (
     <div className={styles.stack}>
-      {track.kind === "edges" ? (
-        <Card>
+      <div className={styles.inspectorHeader}>
+        <div className={styles.inspectorTitleRow}>
+          <div className={styles.inspectorTitle}>
+            {isCap ? <IconSnowCap size={ICON_SIZE.sm} /> : <IconIcicle size={ICON_SIZE.sm} />}
+            <span>{title}</span>
+          </div>
+          <CopyPasteActions
+            effectType={effect.type}
+            hasClipboard={hasClipboard}
+            onCopy={onCopy}
+            onPaste={onPaste}
+          />
+        </div>
+        {track.kind === "edges" ? (
           <SideScopeBar
             track={track}
             effect={effect}
@@ -92,21 +104,10 @@ export function WinterInspector({
             onResetSide={onResetSide}
             onResetAllSides={onResetAllSides}
           />
-        </Card>
-      ) : null}
+        ) : null}
+      </div>
 
-      <Card
-        title={title}
-        icon={isCap ? <IconSnowCap size={ICON_SIZE.sm} /> : <IconIcicle size={ICON_SIZE.sm} />}
-        actions={
-          <CopyPasteActions
-            effectType={effect.type}
-            hasClipboard={hasClipboard}
-            onCopy={onCopy}
-            onPaste={onPaste}
-          />
-        }
-      >
+      <Card title="Geometry" icon={<IconSize size={ICON_SIZE.sm} />}>
         <ScrubBar
           label={spec.sizeLabel}
           icon={<IconSize size={ICON_SIZE.sm} />}

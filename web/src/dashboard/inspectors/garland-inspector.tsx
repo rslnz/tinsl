@@ -7,9 +7,8 @@ import {
 } from "@tinsl/shared";
 import type { PasteScope } from "../state/editor-store.js";
 import { AccordionCard } from "../ui/accordion-card.js";
-import { Card } from "../ui/card.js";
 import { ColorEditor } from "../ui/color-editor.js";
-import { ICON_SIZE, IconBulb, IconDice, IconPalette, IconTinsel } from "../ui/icons.js";
+import { ICON_SIZE, IconBulb, IconDice, IconTinsel } from "../ui/icons.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { Segmented } from "../ui/segmented.js";
 import { AnimationCard } from "./animation-card.js";
@@ -18,6 +17,7 @@ import { CurtainCard } from "./curtain-card.js";
 import { readEffectValue } from "./effect-value.js";
 import { GarlandBodyControls } from "./garland-body-controls.js";
 import styles from "./inspectors.module.css";
+import { SagCard } from "./sag-card.js";
 import { SideScopeBar } from "./side-scope-bar.js";
 import { WireCard } from "./wire-card.js";
 
@@ -77,18 +77,20 @@ export function GarlandInspector({
 
   return (
     <div className={styles.stack}>
-      <Card
-        title={title}
-        icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
-        actions={
+      <div className={styles.inspectorHeader}>
+        <div className={styles.inspectorTitleRow}>
+          <div className={styles.inspectorTitle}>
+            {isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
+            <span>{title}</span>
+          </div>
           <CopyPasteActions
             effectType={effect.type}
             hasClipboard={hasClipboard}
             onCopy={onCopy}
             onPaste={onPaste}
           />
-        }
-      >
+        </div>
+
         <Segmented<GarlandKind>
           value={kindVal}
           options={KIND_OPTIONS}
@@ -106,10 +108,10 @@ export function GarlandInspector({
             onResetAllSides={onResetAllSides}
           />
         ) : null}
-      </Card>
+      </div>
 
       <AccordionCard
-        title={isTinsel ? "Texture" : "Bulbs"}
+        title={isTinsel ? "Tinsel" : "Bulbs"}
         icon={isTinsel ? <IconTinsel size={ICON_SIZE.sm} /> : <IconBulb size={ICON_SIZE.sm} />}
         defaultOpen
       >
@@ -124,9 +126,7 @@ export function GarlandInspector({
           onAddUrl={onAddUrl}
           onRemoveAsset={onRemoveAsset}
         />
-      </AccordionCard>
 
-      <AccordionCard title="Colors" icon={<IconPalette size={ICON_SIZE.sm} />} defaultOpen>
         <ColorEditor
           colors={colors.value ?? ["#ffd28c"]}
           colorMode={colorMode.value ?? "seq"}
@@ -137,6 +137,14 @@ export function GarlandInspector({
       </AccordionCard>
 
       <WireCard
+        effect={effect}
+        side={selectedSide}
+        isTinsel={isTinsel}
+        onUpdate={onUpdate}
+        onResetSideKey={onResetSideKey}
+      />
+
+      <SagCard
         effect={effect}
         side={selectedSide}
         isTinsel={isTinsel}

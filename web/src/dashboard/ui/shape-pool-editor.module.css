@@ -1,17 +1,37 @@
 .wrap {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.headRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.headActions {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 
+.headLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: 196px;
+}
+
 .shapeBtn {
-  height: 28px;
+  height: 32px;
   border-radius: var(--radius-ctrl);
   background: var(--control);
   color: var(--text-2);
@@ -33,9 +53,35 @@
   color: var(--accent-text);
 }
 
-.actionsRow {
-  display: flex;
+.pickerActions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.pickerActionBtn {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.pickerActionBtn:hover {
+  background: var(--control-hover);
+}
+
+.urlRow {
+  display: flex;
   gap: 4px;
 }
 
@@ -46,7 +92,7 @@
   padding: 0 8px;
   border-radius: var(--radius-ctrl);
   border: 1px solid var(--line);
-  background: var(--rail);
+  background: var(--control);
   color: var(--text);
   font-size: 12px;
 }
@@ -57,49 +103,104 @@
 
 .poolList {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.poolChip {
-  display: inline-flex;
+.poolRow {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 6px;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 6px;
   border-radius: var(--radius-ctrl);
   background: var(--control);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12.5px;
+}
+
+.poolRowDraggable {
   cursor: grab;
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.dropBefore,
+.dropAfter {
+  position: relative;
+}
+
+.dropBefore::before,
+.dropAfter::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dropBefore::before {
+  top: -3px;
+}
+
+.dropAfter::after {
+  bottom: -3px;
+}
+
+.poolGrip {
+  color: var(--text-2);
+  opacity: 0.55;
+  font-size: 11px;
+  line-height: 1;
   user-select: none;
 }
 
-.poolChip:active {
-  cursor: grabbing;
+.poolPreview {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-text);
+  flex: none;
 }
 
 .poolThumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
   border-radius: 2px;
 }
 
-.chipRemove {
-  width: 16px;
-  height: 16px;
+.poolName {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowRemove {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-ctrl);
+  color: var(--text-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-2);
-  border-radius: 2px;
+  flex: none;
 }
 
-.chipRemove:hover {
+.rowRemove:hover {
   background: var(--danger-soft);
   color: var(--danger);
 }

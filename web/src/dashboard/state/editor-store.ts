@@ -12,6 +12,7 @@ import {
   type WidgetKind,
 } from "@tinsl/shared";
 import {
+  type DropPosition,
   isBottomOrSmoothTrack,
   isVerticalPath,
   loadUiSelection,
@@ -140,7 +141,7 @@ export type EditorAction =
     }
   | { type: "deleteTrack"; trackId: string }
   | { type: "duplicateTrack"; trackId: string }
-  | { type: "reorderTracks"; fromId: string; toId: string }
+  | { type: "reorderTracks"; fromId: string; toId: string; position?: DropPosition }
   | { type: "moveTrack"; trackId: string; direction: "up" | "down" }
   | {
       type: "moveEffect";
@@ -148,6 +149,7 @@ export type EditorAction =
       effectId: string;
       toTrackId: string;
       targetEffectId?: string;
+      position?: DropPosition;
     }
   | { type: "moveEffectOrder"; trackId: string; effectId: string; direction: "up" | "down" }
   | { type: "moveLayer"; direction: "up" | "down" }
@@ -267,14 +269,19 @@ function reorderTrackState(
   state: EditorStoreState,
   fromId: string,
   toId: string,
+  position: DropPosition = "before",
 ): EditorStoreState {
   if (fromId === toId) return state;
   const tracks = [...state.app.widgets.decor.tracks];
   const fromIdx = tracks.findIndex((t) => t.id === fromId);
-  const toIdx = tracks.findIndex((t) => t.id === toId);
-  if (fromIdx < 0 || toIdx < 0) return state;
+  if (fromIdx < 0) return state;
   const [moved] = tracks.splice(fromIdx, 1);
-  if (moved) tracks.splice(toIdx, 0, moved);
+  if (!moved) return state;
+  const toIdx = tracks.findIndex((t) => t.id === toId);
+  if (toIdx < 0) return state;
+  // List is rendered in reverse z-order: visual "before" is higher array index (toIdx + 1)
+  const insertAt = position === "before" ? toIdx + 1 : toIdx;
+  tracks.splice(insertAt, 0, moved);
   return withApp(
     state,
     updateDecorTracks(state.app, () => tracks),
@@ -326,7 +333,9 @@ function handleTrackActions(
     );
   }
   if (action.type === "duplicateTrack") return duplicateTrackState(state, action.trackId);
-  if (action.type === "reorderTracks") return reorderTrackState(state, action.fromId, action.toId);
+  if (action.type === "reorderTracks") {
+    return reorderTrackState(state, action.fromId, action.toId, action.position);
+  }
   if (action.type === "moveTrack") {
     const idx = state.app.widgets.decor.tracks.findIndex((t) => t.id === action.trackId);
     const nextTracks = shiftItemInArray(state.app.widgets.decor.tracks, idx, action.direction);
@@ -473,6 +482,7 @@ function handleEffectListActions(
       action.effectId,
       action.toTrackId,
       action.targetEffectId,
+      action.position,
     );
     return withApp(
       state,

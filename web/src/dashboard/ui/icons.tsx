@@ -54,6 +54,12 @@ export const IconChevronRight = (p: IconProps) => (
   </Svg>
 );
 
+export const IconChevronLeft = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M15 6l-6 6 6 6" />
+  </Svg>
+);
+
 export const IconArrowUp = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 19V5M5 12l7-7 7 7" />
@@ -400,5 +406,81 @@ export const IconAngle = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 19h14M5 19L17 7" />
     <path d="M11 19a6 6 0 00-1.8-4.2" />
+  </Svg>
+);
+
+export const IconWireDouble = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 7h18M3 17h18" />
+  </Svg>
+);
+
+export const IconWireBraid = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 7c3 10 6 10 9 0s6-10 9 0" />
+    <path d="M3 17c3-10 6-10 9 0s6 10 9 0" />
+  </Svg>
+);
+
+export const IconNone = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <line x1="6.3" y1="6.3" x2="17.7" y2="17.7" />
+  </Svg>
+);
+
+export const IconZigzag = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="2 15 7 9 12 15 17 9 22 15" />
+  </Svg>
+);
+
+export const IconArrowRight = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Svg>
+);
+
+export const IconArrowLeft = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Svg>
+);
+
+export const IconAlignFlat = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 5h16M7 5v11M12 5v11M17 5v11M4 19h16" />
+  </Svg>
+);
+
+export const IconCheckerboard = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="6" height="6" fill="currentColor" stroke="none" />
+    <rect x="14" y="14" width="6" height="6" fill="currentColor" stroke="none" />
+    <rect x="14" y="4" width="6" height="6" />
+    <rect x="4" y="14" width="6" height="6" />
+  </Svg>
+);
+
+export const IconCorner = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="4 18 12 6 20 18" />
+    <rect x="9.5" y="3.5" width="5" height="5" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconSmoothCurve = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 18c4-12 12-12 16 0" />
+    <circle cx="12" cy="9" r="2.2" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconTemplates = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <rect x="14" y="14" width="7" height="7" rx="1" />
   </Svg>
 );

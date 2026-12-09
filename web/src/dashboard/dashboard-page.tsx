@@ -266,17 +266,20 @@ export function DashboardPage() {
               }
               onDuplicateTrack={(trackId) => dispatch({ type: "duplicateTrack", trackId })}
               onDeleteTrack={(trackId) => dispatch({ type: "deleteTrack", trackId })}
-              onReorderTracks={(fromId, toId) => dispatch({ type: "reorderTracks", fromId, toId })}
+              onReorderTracks={(fromId, toId, position) =>
+                dispatch({ type: "reorderTracks", fromId, toId, position })
+              }
               onMoveTrack={(trackId, direction) =>
                 dispatch({ type: "moveTrack", trackId, direction })
               }
-              onMoveEffect={(fromTrackId, effectId, toTrackId, targetEffectId) =>
+              onMoveEffect={(fromTrackId, effectId, toTrackId, targetEffectId, position) =>
                 dispatch({
                   type: "moveEffect",
                   fromTrackId,
                   effectId,
                   toTrackId,
                   targetEffectId,
+                  position,
                 })
               }
               onMoveEffectOrder={(trackId, effectId, direction) =>

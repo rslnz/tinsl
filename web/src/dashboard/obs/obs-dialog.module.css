@@ -9,19 +9,35 @@
   margin: 0;
 }
 
-.setupNote {
+.setupNote,
+.errorNote {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--accent-bar);
+  border: 1px solid;
   border-radius: var(--radius-ctrl);
+}
+
+.setupNote {
+  border-color: var(--accent-bar);
   background: var(--accent-soft);
 }
 
-.setupNote svg {
+.errorNote {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.setupNote svg,
+.errorNote svg {
   flex: none;
   margin-top: 2px;
+}
+
+.setupNote svg {
   color: var(--accent-text);
 }
 

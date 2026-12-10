@@ -151,7 +151,12 @@ export function ObsDialog({
             </button>
           </>
         )}
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? (
+          <p className={styles.errorNote} role="alert">
+            <IconAlert size={ICON_SIZE.sm} />
+            <span>{error}</span>
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

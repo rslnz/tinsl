@@ -1,6 +1,7 @@
 import type { FramePads, StageSize } from "@tinsl/shared";
 import styles from "./export-footer.module.css";
-import { ICON_SIZE, IconAlert, IconCopy, IconDownload } from "./ui/icons.js";
+import { ICON_SIZE, IconChevronDown, IconCopy, IconDownload } from "./ui/icons.js";
+import { Popover, popoverStyles } from "./ui/popover.js";
 import { Switch } from "./ui/switch.js";
 
 export interface ExportFooterProps {
@@ -42,7 +43,6 @@ export function ExportFooter({
     : urlTooLong
       ? "URL exceeds 4000 chars — long links don't work reliably in OBS. Use HTML export instead."
       : null;
-  const copyDisabled = Boolean(copyDisabledReason);
 
   return (
     <footer className={styles.footer}>
@@ -77,27 +77,39 @@ export function ExportFooter({
         <button type="button" className={styles.ctaBtn} onClick={onConnectObs}>
           {obsStatus ? "Manage OBS connection" : "Connect OBS"}
         </button>
-        <div className={styles.copyWrap}>
-          {copyDisabledReason ? (
-            <div className={styles.tooltip} role="tooltip">
-              <IconAlert size={ICON_SIZE.xs} />
-              <span>{copyDisabledReason}</span>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            className={styles.htmlBtn}
-            disabled={copyDisabled}
-            onClick={onCopyUrl}
-          >
-            <IconCopy size={ICON_SIZE.sm} />
-            <span>{copied ? "Copied!" : "Copy OBS URL"}</span>
-          </button>
-        </div>
-        <button type="button" className={styles.htmlBtn} onClick={onExportHtml}>
-          <IconDownload size={ICON_SIZE.sm} />
-          <span>Export HTML</span>
-        </button>
+        <Popover
+          trigger={<IconChevronDown size={ICON_SIZE.sm} />}
+          triggerClassName={styles.exportTrigger}
+          triggerLabel="Export options"
+        >
+          {(close) => (
+            <>
+              <button
+                type="button"
+                className={popoverStyles.item}
+                disabled={Boolean(copyDisabledReason)}
+                onClick={onCopyUrl}
+              >
+                <span>{copied ? "Copied!" : "Copy OBS URL"}</span>
+                <IconCopy size={ICON_SIZE.sm} />
+              </button>
+              {copyDisabledReason ? (
+                <p className={styles.exportNote}>{copyDisabledReason}</p>
+              ) : null}
+              <button
+                type="button"
+                className={popoverStyles.item}
+                onClick={() => {
+                  onExportHtml();
+                  close();
+                }}
+              >
+                <span>Export HTML</span>
+                <IconDownload size={ICON_SIZE.sm} />
+              </button>
+            </>
+          )}
+        </Popover>
       </div>
     </footer>
   );

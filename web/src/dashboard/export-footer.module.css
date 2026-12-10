@@ -37,57 +37,16 @@
 
 .actionsRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
 }
 
-.copyWrap {
-  position: relative;
-  display: flex;
-  min-width: 0;
-}
-
-.copyWrap > button {
-  width: 100%;
-}
-
-.tooltip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: 240px;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 7px 9px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--stage-hud-border);
-  background: var(--card);
-  color: var(--accent-text);
+.exportNote {
+  max-width: 220px;
+  margin: 0;
+  padding: 2px 8px 6px;
+  color: var(--text-2);
   font-size: var(--font-sm);
-  line-height: 1.35;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(3px);
-  pointer-events: none;
-  z-index: 20;
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease,
-    visibility 0.12s ease;
-}
-
-.tooltip svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--accent);
-}
-
-.copyWrap:hover .tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
 }
 
 .ctaBtn {
@@ -107,34 +66,26 @@
   transition: background 0.1s ease;
 }
 
-.htmlBtn {
-  width: 100%;
+.exportTrigger {
+  width: 36px;
   height: 32px;
-  padding: 0 10px;
   border-radius: var(--radius-ctrl);
+  display: grid;
+  place-items: center;
   background: var(--control);
   color: var(--text);
-  font-weight: 500;
-  font-size: var(--font-md);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background 0.1s ease;
 }
 
-.ctaBtn:disabled,
-.htmlBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.exportTrigger svg {
+  transform: rotate(180deg);
 }
 
-.ctaBtn:hover:not(:disabled) {
+.ctaBtn:hover {
   background: var(--cta-hover);
 }
 
-.htmlBtn:hover:not(:disabled) {
+.exportTrigger:hover,
+.exportTrigger[aria-expanded="true"] {
   background: var(--control-hover);
 }
 
@@ -142,8 +93,4 @@
   color: var(--text-2);
   font-size: var(--font-sm);
   overflow-wrap: anywhere;
-}
-
-.actionsRow > .ctaBtn:first-child {
-  grid-column: 1 / -1;
 }

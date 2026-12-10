@@ -15,7 +15,6 @@ export function useObsWidget(app: EditorAppState) {
   const { target, sourceLinked, scene, attach, rebind, unlink, recovery } = useObsPlacement(
     sources,
     widget,
-    app,
   );
 
   const sourceMissing = Boolean(target && !sourceLinked && !target.duplicates?.length);

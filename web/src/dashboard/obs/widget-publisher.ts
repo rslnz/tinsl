@@ -1,4 +1,4 @@
-import { type EditorAppState, type EditorWidget, isRecord, localAssetIds } from "@tinsl/shared";
+import { type EditorWidget, isRecord, localAssetIds } from "@tinsl/shared";
 import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
 import { LiveAssets } from "./live-assets.js";
 import { type Binding, nextRevision, widgetUrl } from "./obs-bindings.js";
@@ -12,7 +12,6 @@ interface Target {
 
 interface Update {
   widget: EditorWidget;
-  app: EditorAppState;
   target: Target;
 }
 
@@ -21,9 +20,9 @@ function sameUpdate(previous: Update | undefined, next: Update): boolean {
     previous?.widget.config === next.widget.config &&
     previous.target.binding.id === next.target.binding.id &&
     previous.target.inputName === next.target.inputName &&
-    previous.app.size.w === next.app.size.w &&
-    previous.app.size.h === next.app.size.h &&
-    previous.app.allowOverflow === next.app.allowOverflow
+    previous.widget.size.w === next.widget.size.w &&
+    previous.widget.size.h === next.widget.size.h &&
+    previous.widget.allowOverflow === next.widget.allowOverflow
   );
 }
 
@@ -90,9 +89,9 @@ export class WidgetPublisher {
     }
   }
 
-  private async publish({ widget, app, target }: Update, full: boolean): Promise<void> {
+  private async publish({ widget, target }: Update, full: boolean): Promise<void> {
     const { client, address } = this.session;
-    const { pads, width, height } = widgetSize(widget.config, app);
+    const { pads, width, height } = widgetSize(widget);
     const snapshot = sanitizeForExport(widget.config, pads);
 
     const assets = localAssetIds(snapshot);

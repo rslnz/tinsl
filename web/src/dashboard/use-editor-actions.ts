@@ -5,7 +5,7 @@ import {
   type SelectedVertex,
   translateMoveGroup,
 } from "./stage/stage-geometry.js";
-import { decorConfig, snowConfig } from "./state/editor-project.js";
+import { decorConfig, selectedWidget } from "./state/editor-project.js";
 import type { EditorAction, EditorStoreState } from "./state/editor-store.js";
 
 function nudgePointAt(
@@ -22,75 +22,24 @@ function nudgePointAt(
   });
 }
 
-function buildAppendedPoolOrder(
-  shapes: readonly string[] | undefined,
-  defaultShape: string,
-  assets: readonly string[] | undefined,
-  existingOrder: readonly string[] | undefined,
-  newTokens: readonly string[],
-): string[] {
-  const safeAssets = assets ?? [];
-  const safeShapes = shapes ?? (safeAssets.length ? [] : [defaultShape]);
-  const baseOrder = existingOrder ?? [
-    ...safeShapes.map((s) => `s:${s}`),
-    ...safeAssets.map((a) => `a:${a}`),
-  ];
-  return [...baseOrder, ...newTokens];
-}
-
 export function useAppendAssets(
-  app: EditorStoreState["app"],
+  widgetId: string,
   uploadFiles: (files: FileList) => Promise<string[]>,
   dispatch: Dispatch<EditorAction>,
 ) {
-  const decor = decorConfig(app);
-  const snow = snowConfig(app);
-
   return useCallback(
     async (files: FileList, target: "effect" | "snow", effectIds?: readonly string[]) => {
-      const addedIds = await uploadFiles(files);
-      if (!addedIds.length) return;
-      const tokens = addedIds.map((id) => `a:${id}`);
+      const ids = await uploadFiles(files);
+      if (!ids.length) return;
 
-      if (target === "snow") {
-        dispatch({
-          type: "updateAtmosphere",
-          patch: {
-            assets: [...(snow.assets ?? []), ...addedIds],
-            poolOrder: buildAppendedPoolOrder(
-              snow.flakeShapes,
-              "dot",
-              snow.assets,
-              snow.poolOrder,
-              tokens,
-            ),
-          },
-          record: true,
-        });
-        return;
-      }
-
-      const targetEff = effectIds?.[0]
-        ? decor.tracks.flatMap((t) => t.effects).find((e) => e.id === effectIds[0])
-        : undefined;
-      if (!targetEff) return;
       dispatch({
-        type: "updateEffects",
-        effectIds,
-        patch: {
-          assets: [...(targetEff.assets ?? []), ...addedIds],
-          poolOrder: buildAppendedPoolOrder(
-            targetEff.bulbShapes,
-            "classic",
-            targetEff.assets,
-            targetEff.poolOrder,
-            tokens,
-          ),
-        },
-        record: true,
+        type: "appendWidgetAssets",
+        widgetId,
+        ids,
+        effectIds: target === "effect" ? (effectIds ?? []) : undefined,
       });
     },
-    [decor.tracks, dispatch, snow, uploadFiles],
+    [dispatch, uploadFiles, widgetId],
   );
 }
 
@@ -103,6 +52,7 @@ export function useSelectionEdits(
 ) {
   const { app } = state;
   const decor = decorConfig(app);
+  const { size } = selectedWidget(app);
   const deleteSelected = useCallback(() => {
     if (activeTab !== "decor") return;
 
@@ -127,8 +77,8 @@ export function useSelectionEdits(
     (dxPx: number, dyPx: number) => {
       if (activeTab !== "decor") return;
 
-      const dx = dxPx / Math.max(1, app.size.w);
-      const dy = dyPx / Math.max(1, app.size.h);
+      const dx = dxPx / Math.max(1, size.w);
+      const dy = dyPx / Math.max(1, size.h);
 
       if (selectedVertex) {
         const track = decor.tracks.find((t) => t.id === selectedVertex.trackId);
@@ -143,12 +93,7 @@ export function useSelectionEdits(
       }
 
       if (state.selectedTrackIds.length === 0) return;
-      const snap = buildMoveGroupSnapshot(
-        decor.tracks,
-        state.selectedTrackIds,
-        app.size.w,
-        app.size.h,
-      );
+      const snap = buildMoveGroupSnapshot(decor.tracks, state.selectedTrackIds, size.w, size.h);
       if (!snap) return;
       const moved = translateMoveGroup(snap, dx, dy);
       if (moved.length === 0) return;
@@ -158,15 +103,7 @@ export function useSelectionEdits(
         record: true,
       });
     },
-    [
-      activeTab,
-      app.size.h,
-      app.size.w,
-      decor.tracks,
-      dispatch,
-      selectedVertex,
-      state.selectedTrackIds,
-    ],
+    [activeTab, size.h, size.w, decor.tracks, dispatch, selectedVertex, state.selectedTrackIds],
   );
 
   return { deleteSelected, nudgeSelected };

@@ -11,7 +11,15 @@ import {
   type StageSize,
   shortId,
 } from "@tinsl/shared";
-import { decorConfig, readEditorProject, snowConfig, widgetOfKind } from "./editor-project.js";
+import { decorConfig, readEditorProject, selectedWidget, widgetOfKind } from "./editor-project.js";
+import {
+  editWidgetList,
+  type RemovedWidget,
+  restoreRemovedWidget,
+  updateWidget,
+  type WidgetListAction,
+  withUniqueWidgetName,
+} from "./editor-widgets.js";
 import {
   type DropPosition,
   isBottomOrSmoothTrack,
@@ -22,19 +30,19 @@ import {
   shiftSelectedLayers,
 } from "./layer-ops.js";
 import { createEffectPreset, createTrackPreset, makeDefaultEditorApp } from "./presets.js";
+import { appendWidgetAssets } from "./widget-assets.js";
+import { recordWidgetEdit, stepWidgetHistory, type WidgetHistory } from "./widget-history.js";
 
 const STORAGE_KEY = "tinsl-editor-v1";
 const LEGACY_STORAGE_KEY = "obs-widgets-v2";
-const MAX_HISTORY = 40;
 
 export interface EditorStoreState {
   app: EditorAppState;
   selectedTrackIds: string[];
   clipboards: Partial<Record<EffectType, EffectParams>>;
   trackClipboard: DecorTrack[];
-  undoStack: string[];
-  redoStack: string[];
-  pendingUndoSnap: string | null;
+  widgetHistory: Map<string, WidgetHistory>;
+  removedWidgets: RemovedWidget[];
 }
 
 export type PasteScope =
@@ -70,9 +78,10 @@ export const PASTE_SCOPE_KEYS: Record<PasteScope, readonly (keyof EffectParams)[
   winterColor: ["colors", "seed"],
 };
 
-function resolveInitialSelection(app: EditorAppState) {
-  const tracks = decorConfig(app).tracks;
-  const persisted = loadUiSelection(tracks);
+function resolveInitialSelection(app: EditorAppState, readLegacy = false) {
+  const config = selectedWidget(app).config;
+  const tracks = config.type === "decor" ? config.tracks : [];
+  const persisted = loadUiSelection(app.activeWidgetId, tracks, readLegacy);
   const firstTrack = tracks[tracks.length - 1];
   return {
     selectedTrackIds:
@@ -98,12 +107,11 @@ export function loadInitialStoreState(): EditorStoreState {
 
   return {
     app,
-    ...resolveInitialSelection(app),
+    ...resolveInitialSelection(app, true),
     clipboards: {},
     trackClipboard: [],
-    undoStack: [],
-    redoStack: [],
-    pendingUndoSnap: null,
+    widgetHistory: new Map(),
+    removedWidgets: [],
   };
 }
 
@@ -117,6 +125,14 @@ export function persistAppState(app: EditorAppState): boolean {
 }
 
 export type EditorAction =
+  | WidgetListAction
+  | { type: "restoreDeletedWidget" }
+  | {
+      type: "appendWidgetAssets";
+      widgetId: string;
+      ids: readonly string[];
+      effectIds?: readonly string[];
+    }
   | { type: "selectWidget"; id: string }
   | { type: "setSize"; size: StageSize; record?: boolean }
   | { type: "setAllowOverflow"; allowOverflow: boolean }
@@ -161,36 +177,23 @@ export type EditorAction =
   | { type: "undo" }
   | { type: "redo" };
 
-interface HistorySelection {
-  selectedTrackIds: string[];
+function saveWidgetHistory(
+  histories: EditorStoreState["widgetHistory"],
+  widgetId: string,
+  history: WidgetHistory,
+): EditorStoreState["widgetHistory"] {
+  if (histories.get(widgetId) === history) return histories;
+  if (!histories.has(widgetId) && !history.undo.length && !history.redo.length && !history.pending)
+    return histories;
+
+  return new Map(histories).set(widgetId, history);
 }
 
-interface HistoryEntry {
-  app: EditorAppState;
-  selection: HistorySelection;
-}
-
-function snapshotState(state: Pick<EditorStoreState, "app" | "selectedTrackIds">): string {
-  const entry: HistoryEntry = {
-    app: state.app,
-    selection: {
-      selectedTrackIds: state.selectedTrackIds,
-    },
-  };
-  return JSON.stringify(entry);
-}
-
-function withSelection(state: EditorStoreState, next: Partial<HistorySelection>): EditorStoreState {
-  const candidate = { ...state, ...next };
-  const prevSnap = snapshotState(state);
-  const nextSnap = snapshotState(candidate);
-  if (prevSnap === nextSnap) return state;
-  return {
-    ...candidate,
-    undoStack: [...state.undoStack, prevSnap].slice(-MAX_HISTORY),
-    redoStack: [],
-    pendingUndoSnap: null,
-  };
+function withSelection(
+  state: EditorStoreState,
+  next: Pick<EditorStoreState, "selectedTrackIds">,
+): EditorStoreState {
+  return { ...state, ...next };
 }
 
 function withApp(
@@ -198,28 +201,33 @@ function withApp(
   nextApp: EditorAppState,
   record = true,
   extra?: Partial<EditorStoreState>,
+  widgetId = state.app.activeWidgetId,
 ): EditorStoreState {
-  const prevSnap = snapshotState(state);
-  const candidate = { ...state, ...extra, app: nextApp };
-  const nextSnap = snapshotState(candidate);
-  let undoStack = state.undoStack;
-  let redoStack = state.redoStack;
-  let pendingUndoSnap = state.pendingUndoSnap;
+  const before = state.app.widgets.find((widget) => widget.id === widgetId);
+  const after = nextApp.widgets.find((widget) => widget.id === widgetId);
+  if (!before || !after) return state;
 
-  if (record) {
-    // Record the pre-drag/pre-scrub baseline snapshot so Undo reverts the whole gesture
-    const baseSnap = pendingUndoSnap ?? prevSnap;
-    if (baseSnap !== nextSnap) {
-      undoStack = [...state.undoStack, baseSnap].slice(-MAX_HISTORY);
-      redoStack = [];
-    }
+  const entry = recordWidgetEdit(state.widgetHistory.get(widgetId), before, after, record);
+  return {
+    ...state,
+    ...extra,
+    app: nextApp,
+    widgetHistory: saveWidgetHistory(state.widgetHistory, widgetId, entry),
+  };
+}
 
-    pendingUndoSnap = null;
-  } else if (prevSnap !== nextSnap && pendingUndoSnap === null) {
-    pendingUndoSnap = prevSnap;
-  }
+function switchProjectView(state: EditorStoreState, app: EditorAppState): EditorStoreState {
+  if (app.activeWidgetId === state.app.activeWidgetId) return { ...state, app };
 
-  return { ...candidate, undoStack, redoStack, pendingUndoSnap };
+  const previous = selectedWidget(state.app);
+  const history = recordWidgetEdit(state.widgetHistory.get(previous.id), previous, previous, true);
+
+  return {
+    ...state,
+    app,
+    ...resolveInitialSelection(app),
+    widgetHistory: saveWidgetHistory(state.widgetHistory, previous.id, history),
+  };
 }
 
 function updateDecor(
@@ -229,7 +237,7 @@ function updateDecor(
   return {
     ...app,
     widgets: app.widgets.map((widget) =>
-      widget.id === widgetOfKind(app, "decor").id && widget.config.type === "decor"
+      widget.id === widgetOfKind(app, "decor")?.id && widget.config.type === "decor"
         ? { ...widget, config: updater(widget.config) }
         : widget,
     ),
@@ -359,7 +367,11 @@ function deleteSelectedState(state: EditorStoreState): EditorStoreState {
 }
 
 function addTrackPresetState(state: EditorStoreState, preset: "line"): EditorStoreState {
-  const created = createTrackPreset(preset, state.app.size, decorConfig(state.app).tracks);
+  const created = createTrackPreset(
+    preset,
+    selectedWidget(state.app).size,
+    decorConfig(state.app).tracks,
+  );
   const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...created.tracks]);
   return withApp(state, nextApp, true, {
     selectedTrackIds: created.tracks.map((t) => t.id),
@@ -591,37 +603,52 @@ function handleHistoryActions(
   state: EditorStoreState,
   action: EditorAction,
 ): EditorStoreState | null {
-  if (action.type === "undo" && state.undoStack.length > 0) {
-    const prev = state.undoStack[state.undoStack.length - 1];
-    if (!prev) return state;
-    const entry = JSON.parse(prev) as HistoryEntry;
+  if (action.type !== "undo" && action.type !== "redo") return null;
 
-    return {
-      ...state,
-      app: entry.app,
-      ...entry.selection,
-      undoStack: state.undoStack.slice(0, -1),
-      redoStack: [...state.redoStack, snapshotState(state)].slice(-MAX_HISTORY),
-      pendingUndoSnap: null,
-    };
-  }
+  const widget = selectedWidget(state.app);
+  const result = stepWidgetHistory(state.widgetHistory.get(widget.id), widget, action.type);
+  if (!result) return state;
 
-  if (action.type === "redo" && state.redoStack.length > 0) {
-    const next = state.redoStack[state.redoStack.length - 1];
-    if (!next) return state;
-    const entry = JSON.parse(next) as HistoryEntry;
+  const app = updateWidget(state.app, widget.id, () =>
+    withUniqueWidgetName(state.app, result.widget),
+  );
+  const config = result.widget.config;
+  const trackIds = new Set(config.type === "decor" ? config.tracks.map(({ id }) => id) : []);
+  return {
+    ...state,
+    app,
+    selectedTrackIds: state.selectedTrackIds.filter((id) => trackIds.has(id)),
+    widgetHistory: saveWidgetHistory(state.widgetHistory, widget.id, result.history),
+  };
+}
 
-    return {
-      ...state,
-      app: entry.app,
-      ...entry.selection,
-      undoStack: [...state.undoStack, snapshotState(state)].slice(-MAX_HISTORY),
-      redoStack: state.redoStack.slice(0, -1),
-      pendingUndoSnap: null,
-    };
-  }
+function handleWidgetListActions(
+  state: EditorStoreState,
+  action: WidgetListAction,
+): EditorStoreState {
+  const { app } = state;
+  const next = editWidgetList(app, action);
+  if (next === app) return state;
+  if (action.type === "renameWidget") return withApp(state, next, true, undefined, action.id);
 
-  return null;
+  const updated = switchProjectView(state, next);
+  if (action.type !== "deleteWidget") return updated;
+
+  const index = app.widgets.findIndex(({ id }) => id === action.id);
+  const widget = app.widgets[index];
+  return widget
+    ? { ...updated, removedWidgets: [...state.removedWidgets, { widget, index }] }
+    : updated;
+}
+
+function restoreLastDeleted(state: EditorStoreState): EditorStoreState {
+  const removed = state.removedWidgets.at(-1);
+  if (!removed) return state;
+
+  const app = restoreRemovedWidget(state.app, removed);
+  if (app === state.app) return state;
+
+  return { ...switchProjectView(state, app), removedWidgets: state.removedWidgets.slice(0, -1) };
 }
 
 function toggleSelectionId(list: readonly string[], id: string, multi: boolean): string[] {
@@ -629,28 +656,62 @@ function toggleSelectionId(list: readonly string[], id: string, multi: boolean):
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
+function handleWidgetActions(
+  state: EditorStoreState,
+  action: EditorAction,
+): EditorStoreState | null {
+  const { app } = state;
+  switch (action.type) {
+    case "addWidget":
+    case "duplicateWidget":
+    case "renameWidget":
+    case "deleteWidget":
+      return handleWidgetListActions(state, action);
+    case "restoreDeletedWidget":
+      return restoreLastDeleted(state);
+    case "selectWidget": {
+      if (!app.widgets.some(({ id }) => id === action.id) || app.activeWidgetId === action.id)
+        return state;
+
+      return switchProjectView(state, { ...app, activeWidgetId: action.id });
+    }
+
+    case "setSize":
+      return withApp(
+        state,
+        updateWidget(app, app.activeWidgetId, (widget) => ({ ...widget, size: action.size })),
+        action.record ?? true,
+      );
+    case "setAllowOverflow":
+      return withApp(
+        state,
+        updateWidget(app, app.activeWidgetId, (widget) => ({
+          ...widget,
+          allowOverflow: action.allowOverflow,
+        })),
+      );
+    case "updateAtmosphere": {
+      const next = updateWidget(app, app.activeWidgetId, (widget) =>
+        widget.config.type === "snow"
+          ? { ...widget, config: { ...widget.config, ...action.patch } }
+          : widget,
+      );
+      return withApp(state, next, action.record ?? true);
+    }
+
+    case "appendWidgetAssets": {
+      const next = updateWidget(app, action.widgetId, (widget) =>
+        appendWidgetAssets(widget, action.ids, action.effectIds),
+      );
+      return next === app ? state : withApp(state, next, true, undefined, action.widgetId);
+    }
+
+    default:
+      return null;
+  }
+}
+
 function handleViewActions(state: EditorStoreState, action: EditorAction): EditorStoreState | null {
-  if (action.type === "selectWidget") {
-    if (!state.app.widgets.some(({ id }) => id === action.id)) return state;
-
-    const nextApp = { ...state.app, activeWidgetId: action.id };
-    const changedDecor = decorConfig(nextApp) !== decorConfig(state.app);
-
-    return {
-      ...state,
-      app: nextApp,
-      ...(changedDecor ? resolveInitialSelection(nextApp) : {}),
-    };
-  }
-
-  if (action.type === "setSize") {
-    return withApp(state, { ...state.app, size: action.size }, action.record ?? true);
-  }
-
-  if (action.type === "setAllowOverflow") {
-    return withApp(state, { ...state.app, allowOverflow: action.allowOverflow }, true);
-  }
-
   if (action.type === "selectTrack") {
     return withSelection(state, {
       selectedTrackIds: toggleSelectionId(
@@ -676,31 +737,23 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
     });
   }
 
-  if (action.type === "updateAtmosphere") {
-    const nextApp: EditorAppState = {
-      ...state.app,
-      widgets: state.app.widgets.map((widget) =>
-        widget.id === widgetOfKind(state.app, "snow").id && widget.config.type === "snow"
-          ? { ...widget, config: { ...snowConfig(state.app), ...action.patch } }
-          : widget,
-      ),
-    };
-    return withApp(state, nextApp, action.record ?? true);
-  }
-
   return null;
 }
 
 export function editorReducer(state: EditorStoreState, action: EditorAction): EditorStoreState {
   const next =
+    handleWidgetActions(state, action) ??
     handleViewActions(state, action) ??
     handleTrackActions(state, action) ??
     handleEffectListActions(state, action) ??
     handleEffectEditActions(state, action) ??
     handleHistoryActions(state, action) ??
     state;
-  if (next.selectedTrackIds !== state.selectedTrackIds) {
-    saveUiSelection({ selectedTrackIds: next.selectedTrackIds });
+  if (
+    next.selectedTrackIds !== state.selectedTrackIds ||
+    next.app.activeWidgetId !== state.app.activeWidgetId
+  ) {
+    saveUiSelection(next.app.activeWidgetId, { selectedTrackIds: next.selectedTrackIds });
   }
 
   return next;

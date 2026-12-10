@@ -21,6 +21,14 @@ it("migrates the old tabs without changing configs, local asset IDs, or selectio
     ],
   );
   assert.equal(project.activeWidgetId, "snow");
+  assert.deepEqual(
+    project.widgets.map(({ size }) => size),
+    [
+      { w: 1280, h: 720 },
+      { w: 1280, h: 720 },
+    ],
+  );
+  assert(project.widgets.every(({ allowOverflow }) => allowOverflow));
   assert.deepEqual(readEditorProject(JSON.parse(JSON.stringify(project))), project);
 });
 
@@ -36,8 +44,8 @@ it("selects the correct instance when two widgets share a type", () => {
     ],
   });
 
-  assert.equal(selectedWidget(project), secondDecor);
-  assert.equal(widgetOfKind(project, "decor"), secondDecor);
+  assert.equal(selectedWidget(project).id, secondDecor.id);
+  assert.equal(widgetOfKind(project, "decor").id, secondDecor.id);
 });
 
 it("rejects duplicate instance IDs", () => {
@@ -51,4 +59,17 @@ it("rejects duplicate instance IDs", () => {
   });
 
   assert.equal(project, null);
+});
+
+it("loads a one-widget project with its own dimensions and overflow setting", () => {
+  const widget = {
+    id: "zone",
+    name: "Zone",
+    config: decor,
+    size: { w: 640, h: 480 },
+    allowOverflow: true,
+  };
+  const project = { activeWidgetId: "zone", widgets: [widget] };
+
+  assert.deepEqual(readEditorProject(project), project);
 });

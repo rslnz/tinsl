@@ -2,7 +2,9 @@ const PREFS_KEY = "tinsl-ui-prefs-v1";
 
 interface UiPrefs {
   elementsCollapsed?: boolean;
+  widgetsCollapsed?: boolean;
   elementsHeight?: number;
+  widgetListHeight?: number;
   collapsedCards?: Record<string, boolean>;
 }
 
@@ -34,13 +36,31 @@ export function saveElementsCollapsed(collapsed: boolean): void {
   writePrefs({ elementsCollapsed: collapsed });
 }
 
-export function loadElementsHeight(fallback: number): number {
-  const val = readPrefs().elementsHeight;
-  return typeof val === "number" && val >= 72 && val <= 480 ? val : fallback;
+export function loadWidgetsCollapsed(): boolean {
+  return readPrefs().widgetsCollapsed === true;
 }
 
-export function saveElementsHeight(height: number): void {
-  writePrefs({ elementsHeight: Math.round(height) });
+export function saveWidgetsCollapsed(collapsed: boolean): void {
+  writePrefs({ widgetsCollapsed: collapsed });
+}
+
+export const MIN_WIDGET_LIST_HEIGHT = 48;
+export const MAX_WIDGET_LIST_HEIGHT = 480;
+
+export function loadWidgetListHeight(): number | undefined {
+  const { widgetListHeight, elementsHeight } = readPrefs();
+  const height = widgetListHeight ?? elementsHeight;
+  if (
+    typeof height === "number" &&
+    height >= MIN_WIDGET_LIST_HEIGHT &&
+    height <= MAX_WIDGET_LIST_HEIGHT
+  ) {
+    return height;
+  }
+}
+
+export function saveWidgetListHeight(height: number): void {
+  writePrefs({ widgetListHeight: Math.round(height) });
 }
 
 export function loadCardOpen(title: string, defaultOpen: boolean): boolean {

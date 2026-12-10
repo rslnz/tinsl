@@ -16,7 +16,6 @@ function closePublisher(publishers: Publishers, id: string): void {
 function queueWidget(
   publisher: WidgetPublisher,
   widget: EditorWidget,
-  app: EditorAppState,
   target: ResolvedBinding,
   full = false,
 ): void {
@@ -25,7 +24,6 @@ function queueWidget(
   publisher.queue(
     {
       widget,
-      app,
       target: { binding: target.binding, inputName: target.inputName },
     },
     full,
@@ -49,7 +47,7 @@ function syncPublishers(
       new WidgetPublisher(sources.session, (status) => report(widget.id, status));
     publishers.set(widget.id, publisher);
     linked.add(widget.id);
-    queueWidget(publisher, widget, app, target);
+    queueWidget(publisher, widget, target);
   }
 
   for (const id of publishers.keys()) {
@@ -90,7 +88,7 @@ export function useObsPublishers(
     stop: (id: string) => closePublisher(publishers.current, id),
     resend(widget: EditorWidget, target?: ResolvedBinding) {
       const publisher = publishers.current.get(widget.id);
-      if (publisher && target) queueWidget(publisher, widget, app, target, true);
+      if (publisher && target) queueWidget(publisher, widget, target, true);
     },
   };
 }

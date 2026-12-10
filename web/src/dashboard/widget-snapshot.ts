@@ -1,10 +1,4 @@
-import {
-  autoFramePads,
-  type EditorAppState,
-  type EditorWidget,
-  type FramePads,
-  type WidgetConfig,
-} from "@tinsl/shared";
+import { autoFramePads, type EditorWidget, type FramePads, type WidgetConfig } from "@tinsl/shared";
 
 export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): WidgetConfig {
   const clean = structuredClone(widget) as WidgetConfig & {
@@ -34,9 +28,9 @@ export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): Widget
   return clean;
 }
 
-export function widgetSize(config: EditorWidget["config"], app: EditorAppState) {
-  const { w, h } = app.size;
+export function widgetSize({ config, size, allowOverflow }: EditorWidget) {
+  const { w, h } = size;
   const pads: FramePads =
-    config.type === "decor" && app.allowOverflow ? autoFramePads(config, w, h) : [0, 0, 0, 0];
+    config.type === "decor" && allowOverflow ? autoFramePads(config, w, h) : [0, 0, 0, 0];
   return { pads, width: w + pads[1] + pads[3], height: h + pads[0] + pads[2] };
 }

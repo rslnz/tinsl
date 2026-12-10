@@ -62,6 +62,8 @@ interface DashboardShortcuts {
   activeTab: WidgetKind;
   dispatch: Dispatch<EditorAction>;
   keysOpen: boolean;
+  closeWidgetDialog?: () => void;
+  closeSidebar?: () => void;
   urlModalOpen: boolean;
   selectedVertex: SelectedVertex | null;
   setSelectedVertex: (vertex: SelectedVertex | null) => void;
@@ -76,6 +78,8 @@ export function useDashboardShortcuts({
   activeTab,
   dispatch,
   keysOpen,
+  closeWidgetDialog,
+  closeSidebar,
   urlModalOpen,
   selectedVertex,
   setSelectedVertex,
@@ -87,20 +91,22 @@ export function useDashboardShortcuts({
 }: DashboardShortcuts): void {
   useEffect(() => {
     const actions: Record<Exclude<ShortcutAction, null>, (e: KeyboardEvent) => void> = {
-      escape: () => {
-        if (keysOpen || urlModalOpen) {
-          setKeysOpen(false);
-          setUrlModalOpen(false);
-          return;
-        }
+      escape:
+        closeSidebar ??
+        (() => {
+          if (keysOpen || urlModalOpen) {
+            setKeysOpen(false);
+            setUrlModalOpen(false);
+            return;
+          }
 
-        if (selectedVertex) {
-          setSelectedVertex(null);
-          return;
-        }
+          if (selectedVertex) {
+            setSelectedVertex(null);
+            return;
+          }
 
-        dispatch({ type: "clearSelection" });
-      },
+          dispatch({ type: "clearSelection" });
+        }),
       undo: () => {
         setSelectedVertex(null);
         dispatch({ type: "undo" });
@@ -130,6 +136,11 @@ export function useDashboardShortcuts({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (closeWidgetDialog) {
+        if (e.key === "Escape") closeWidgetDialog();
+        return;
+      }
+
       const shortcut = resolveShortcutAction(e);
       if (!shortcut) return;
       if (shortcut !== "escape") e.preventDefault();
@@ -140,6 +151,8 @@ export function useDashboardShortcuts({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     activeTab,
+    closeSidebar,
+    closeWidgetDialog,
     deleteSelected,
     dispatch,
     keysOpen,

@@ -1,105 +1,70 @@
-import type { StageSize } from "@tinsl/shared";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { IconButton } from "../ui/icon-button.js";
 import {
   ICON_SIZE,
   IconClean,
   IconGrid,
-  IconHeight,
   IconImage,
   IconMoon,
   IconPause,
   IconPlay,
-  IconWidth,
+  IconRedo,
+  IconUndo,
 } from "../ui/icons.js";
 import type { StageBgMode } from "./stage.js";
 import styles from "./stage.module.css";
 
+export interface ToolbarHistory {
+  canUndo: boolean;
+  canRedo: boolean;
+  step: (direction: "undo" | "redo") => void;
+}
+
+function HistoryControls({ canUndo, canRedo, step }: ToolbarHistory) {
+  return (
+    <fieldset
+      className={`${styles.toolGroup} ${styles.toolbarHistory}`}
+      aria-label="Widget history"
+    >
+      <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={() => step("undo")}>
+        <IconUndo size={ICON_SIZE.sm} />
+      </IconButton>
+      <IconButton title="Redo (Cmd/Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => step("redo")}>
+        <IconRedo size={ICON_SIZE.sm} />
+      </IconButton>
+    </fieldset>
+  );
+}
+
 export interface StageToolbarProps {
-  size: StageSize;
   zoomPct: number;
   paused: boolean;
+  history: ToolbarHistory;
   cleanPreview: boolean;
   bgMode: StageBgMode;
   bgImageUrl: string | null;
-  onChangeSize: (size: StageSize) => void;
   onTogglePaused: () => void;
   onToggleClean: () => void;
   onChangeBgMode: (mode: StageBgMode) => void;
   onUploadBgImage: (file: File) => void;
 }
 
-const MIN_W = 100;
-const MIN_H = 80;
-const MAX_DIM = 3840;
-
-function clampDim(raw: string, fallback: number, min: number): number {
-  const n = Math.round(Number(raw));
-  return Number.isFinite(n) ? Math.max(min, Math.min(MAX_DIM, n)) : fallback;
-}
-
 export function StageToolbar({
-  size,
   zoomPct,
   paused,
+  history,
   cleanPreview,
   bgMode,
   bgImageUrl,
-  onChangeSize,
   onTogglePaused,
   onToggleClean,
   onChangeBgMode,
   onUploadBgImage,
 }: StageToolbarProps) {
   const bgFileRef = useRef<HTMLInputElement | null>(null);
-  const [wDraft, setWDraft] = useState(String(size.w));
-  const [hDraft, setHDraft] = useState(String(size.h));
-
-  useEffect(() => {
-    setWDraft(String(size.w));
-    setHDraft(String(size.h));
-  }, [size.w, size.h]);
-
-  const commitW = () => onChangeSize({ w: clampDim(wDraft, size.w, MIN_W), h: size.h });
-  const commitH = () => onChangeSize({ w: size.w, h: clampDim(hDraft, size.h, MIN_H) });
-
   return (
     <div className={styles.toolbar}>
-      <div className={styles.toolGroup}>
-        <label className={styles.dimLabel} title="Width">
-          <IconWidth size={ICON_SIZE.sm} />
-          <input
-            type="text"
-            inputMode="numeric"
-            className={styles.dimInput}
-            aria-label="Width"
-            value={wDraft}
-            onChange={(e) => setWDraft(e.target.value)}
-            onBlur={commitW}
-            onKeyDown={(e) => {
-              if (e.code === "Enter") commitW();
-            }}
-          />
-        </label>
-        <span className={styles.dimSep}>×</span>
-        <label className={styles.dimLabel} title="Height">
-          <IconHeight size={ICON_SIZE.sm} />
-          <input
-            type="text"
-            inputMode="numeric"
-            className={styles.dimInput}
-            aria-label="Height"
-            value={hDraft}
-            onChange={(e) => setHDraft(e.target.value)}
-            onBlur={commitH}
-            onKeyDown={(e) => {
-              if (e.code === "Enter") commitH();
-            }}
-          />
-        </label>
-        <span className={styles.zoomBadge}>{zoomPct}%</span>
-      </div>
-
+      <HistoryControls {...history} />
       <span className={styles.toolDivider} aria-hidden="true" />
 
       <div className={styles.toolGroup}>
@@ -154,6 +119,8 @@ export function StageToolbar({
           <IconClean size={ICON_SIZE.sm} />
         </IconButton>
       </div>
+      <span className={styles.toolDivider} aria-hidden="true" />
+      <span className={styles.zoomBadge}>{zoomPct}%</span>
     </div>
   );
 }

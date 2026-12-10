@@ -1,39 +1,30 @@
-import type { EditorWidget } from "@tinsl/shared";
+import type { EditorAppState } from "@tinsl/shared";
+import { BackupMenu } from "./backup-menu.js";
 import styles from "./dashboard-page.module.css";
 import { IconButton } from "./ui/icon-button.js";
-import {
-  ICON_SIZE,
-  IconCloudSnow,
-  IconKeyboard,
-  IconRedo,
-  IconSparkles,
-  IconUndo,
-} from "./ui/icons.js";
+import { ICON_SIZE, IconKeyboard, IconMenu } from "./ui/icons.js";
 
 export interface TopbarProps {
-  widgets: EditorWidget[];
-  activeWidgetId: string;
-  canUndo: boolean;
-  canRedo: boolean;
-  onSelectWidget: (id: string) => void;
-  onUndo: () => void;
-  onRedo: () => void;
+  app: EditorAppState;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   onOpenKeys: () => void;
 }
 
-export function Topbar({
-  widgets,
-  activeWidgetId,
-  canUndo,
-  canRedo,
-  onSelectWidget,
-  onUndo,
-  onRedo,
-  onOpenKeys,
-}: TopbarProps) {
+export function Topbar({ app, sidebarOpen, onToggleSidebar, onOpenKeys }: TopbarProps) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brandGroup}>
+        <IconButton
+          title="Widget panel"
+          quiet
+          className={styles.sidebarToggle}
+          aria-controls="dashboard-sidebar"
+          aria-expanded={sidebarOpen}
+          onClick={onToggleSidebar}
+        >
+          <IconMenu size={ICON_SIZE.md} />
+        </IconButton>
         <div className={styles.brand}>
           <svg
             className={styles.brandMark}
@@ -47,35 +38,11 @@ export function Topbar({
           </svg>
           <h1 className={styles.wordmark}>tinsl</h1>
         </div>
-        <nav className={styles.tabs} aria-label="Widgets">
-          {widgets.map(({ id, name, config }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={id === activeWidgetId}
-              className={`${styles.tabBtn} ${id === activeWidgetId ? styles.tabBtnActive : ""}`}
-              onClick={() => onSelectWidget(id)}
-            >
-              {config.type === "snow" ? (
-                <IconCloudSnow size={ICON_SIZE.sm} />
-              ) : (
-                <IconSparkles size={ICON_SIZE.sm} />
-              )}
-              <span>{name}</span>
-            </button>
-          ))}
-        </nav>
       </div>
 
       <div className={styles.topbarActions}>
-        <IconButton title="Undo (Cmd/Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>
-          <IconUndo size={ICON_SIZE.sm} />
-        </IconButton>
-        <IconButton title="Redo (Cmd/Ctrl+Shift+Z)" disabled={!canRedo} onClick={onRedo}>
-          <IconRedo size={ICON_SIZE.sm} />
-        </IconButton>
-        <span className={styles.topbarDivider} aria-hidden="true" />
-        <IconButton title="Keyboard shortcuts (?)" onClick={onOpenKeys}>
+        <BackupMenu app={app} />
+        <IconButton quiet title="Keyboard shortcuts (?)" onClick={onOpenKeys}>
           <IconKeyboard size={ICON_SIZE.sm} />
         </IconButton>
       </div>

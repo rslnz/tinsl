@@ -1,4 +1,4 @@
-import type { EditorAppState, EditorWidget } from "@tinsl/shared";
+import type { EditorWidget } from "@tinsl/shared";
 import { useState } from "react";
 import { widgetSize } from "../widget-snapshot.js";
 import { claimLegacy, createBinding, saveBinding } from "./obs-bindings.js";
@@ -16,12 +16,11 @@ interface Placement {
 interface PlacementRequest {
   session: ObsSession;
   widget: EditorWidget;
-  app: EditorAppState;
   target?: ResolvedBinding;
 }
 
 async function attachWidget(
-  { session, widget, app, target }: PlacementRequest,
+  { session, widget, target }: PlacementRequest,
   scene: string,
   preferred?: string,
 ): Promise<void> {
@@ -33,7 +32,7 @@ async function attachWidget(
   // Persist a new URL before issuing a request that could succeed after its reply is lost.
   if (!existing) saveBinding(address, widget.id, binding);
 
-  const { width, height } = widgetSize(widget.config, app);
+  const { width, height } = widgetSize(widget);
   const inputName = await attachSource(
     client,
     binding,
@@ -61,7 +60,6 @@ async function replaceWidget(
 function placementActions(
   sources: ReturnType<typeof useObsSources>,
   widget: EditorWidget,
-  app: EditorAppState,
   setPlacement: (placement?: Placement) => void,
 ) {
   const { ready, setError, refreshSources, setSources } = sources;
@@ -76,7 +74,7 @@ function placementActions(
       setError("");
 
       try {
-        await attachWidget({ session: ready.session, widget, app, target }, scene, preferred);
+        await attachWidget({ session: ready.session, widget, target }, scene, preferred);
         setPlacement({ session: ready.session, widgetId: widget.id, scene });
 
         return true;
@@ -115,14 +113,10 @@ function placementActions(
   };
 }
 
-export function useObsPlacement(
-  sources: ReturnType<typeof useObsSources>,
-  widget: EditorWidget,
-  app: EditorAppState,
-) {
+export function useObsPlacement(sources: ReturnType<typeof useObsSources>, widget: EditorWidget) {
   const [placement, setPlacement] = useState<Placement>();
 
-  const actions = placementActions(sources, widget, app, setPlacement);
+  const actions = placementActions(sources, widget, setPlacement);
   const sourceLinked = Boolean(actions.target?.inputName);
   const scene =
     sourceLinked &&

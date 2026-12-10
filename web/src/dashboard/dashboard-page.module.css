@@ -22,29 +22,24 @@
 
 .brandGroup {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 16px;
 }
 
 .topbarActions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
 }
 
-.topbarDivider {
-  width: 1px;
-  height: 16px;
-  background: var(--line);
-  margin: 0 4px;
-}
-
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding-right: 12px;
-  border-right: 1px solid var(--line);
 }
 
 .brandMark {
@@ -54,70 +49,101 @@
 
 .wordmark {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-lg);
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
   color: var(--text);
 }
 
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tabBtn {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-ctrl);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-  transition:
-    background 0.1s ease,
-    color 0.1s ease;
-}
-
-.tabBtn:hover {
-  background: var(--control);
-  color: var(--text);
-}
-
-.tabBtnActive {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.tabBtnActive:hover {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+.sidebarToggle,
+.sidebarClose,
+.sidebarBackdrop {
+  display: none;
 }
 
 .body {
+  --inspector-width: 348px;
+  --sidebar-width: clamp(224px, calc(100% - var(--inspector-width) - 360px), 288px);
+
   flex: 1;
   min-height: 0;
   display: flex;
   overflow: hidden;
 }
 
+.sidebar,
 .panel {
-  width: 348px;
   flex: none;
+}
+
+.sidebar {
+  position: relative;
+  width: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--rail);
+  border-right: 1px solid var(--line);
+}
+
+.sidebarBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebarFooter {
+  position: relative;
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+
+.sidebarNotifications {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 8px;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.deletedWidget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.deletedWidget {
+  pointer-events: auto;
+}
+
+.deletedWidget p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: var(--font-sm);
+}
+
+.panel {
+  width: var(--inspector-width);
   display: flex;
   flex-direction: column;
   background: var(--rail);
   border-left: 1px solid var(--line);
   min-height: 0;
-}
-
-.panelTop {
-  flex: none;
-  border-bottom: 1px solid var(--line);
 }
 
 .inspectorScroll {
@@ -128,14 +154,7 @@
   overflow: hidden;
 }
 
-.emptyInspector {
-  padding: 20px 12px;
-  text-align: center;
-  color: var(--text-2);
-  font-size: 12.5px;
-}
-
-@media (max-width: 900px) {
+@media (max-width: 936px) {
   .shell {
     height: auto;
     min-height: 100dvh;
@@ -147,9 +166,73 @@
     overflow: visible;
   }
 
+  .sidebarToggle {
+    display: inline-flex;
+  }
+
+  .sidebar {
+    display: none;
+    position: fixed;
+    z-index: 36;
+    inset: 44px auto 0 0;
+    width: min(288px, 88vw);
+  }
+
+  .sidebarOpen {
+    display: flex;
+  }
+
+  .sidebarClose {
+    display: flex;
+    justify-content: flex-end;
+    padding: 6px 8px 0;
+    flex: none;
+  }
+
+  .sidebarBackdrop {
+    display: block;
+    position: fixed;
+    z-index: 35;
+    inset: 44px 0 0;
+    background: rgba(0, 0, 0, 0.54);
+  }
+
   .panel {
     width: 100%;
     border-left: none;
     border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .brandGroup {
+    gap: 4px;
+  }
+}
+
+.backupMenu {
+  position: relative;
+}
+
+.backupLabel {
+  white-space: nowrap;
+}
+
+.backupError {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 42;
+  width: min(250px, 80vw);
+}
+
+@media (max-width: 380px) {
+  .backupLabel {
+    display: none;
   }
 }

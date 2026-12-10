@@ -2,6 +2,7 @@ import type { DecorEffect, DecorTrack } from "@tinsl/shared";
 import { type DragEvent, useState } from "react";
 import styles from "../elements-card.module.css";
 import type { DropPosition } from "../state/layer-ops.js";
+import { IconButton } from "../ui/icon-button.js";
 import {
   ICON_SIZE,
   IconArrowDown,
@@ -18,7 +19,9 @@ import {
   IconTrash,
 } from "../ui/icons.js";
 import { InlineRename } from "../ui/inline-rename.js";
+import listStyles from "../ui/list.module.css";
 import { Popover, popoverStyles } from "../ui/popover.js";
+import reorderStyles from "../ui/reorder.module.css";
 import { TrackIcon } from "./track-icon.js";
 
 export type TrackDropHint = DropPosition | "inside" | null;
@@ -161,17 +164,9 @@ export function TrackGroupItem({
   const hidden = track.visible === false;
   const fallbackLabel = track.kind === "edges" ? "Frame" : "Line";
   const label = track.name || fallbackLabel;
-  const groupCls = [
-    styles.trackGroup,
-    isDraggingTrack ? styles.dragging : "",
-    trackDropHint === "before" ? styles.dropBefore : "",
-    trackDropHint === "after" ? styles.dropAfter : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
   const rowCls = [
     styles.row,
-    selected ? styles.rowActive : "",
+    listStyles.selectable,
     hidden ? styles.rowHidden : "",
     trackDropHint === "inside" ? styles.dropInside : "",
   ]
@@ -183,7 +178,9 @@ export function TrackGroupItem({
 
   return (
     <li
-      className={groupCls}
+      className={`${styles.trackGroup} ${reorderStyles.target}`}
+      data-drop={trackDropHint ?? undefined}
+      data-dragging={isDraggingTrack || undefined}
       draggable={!renaming}
       onDragStart={(e) => {
         if (renaming) return;
@@ -202,7 +199,7 @@ export function TrackGroupItem({
         onDrop(resolveDropPos(e));
       }}
     >
-      <div className={rowCls} data-track-id={track.id}>
+      <div className={rowCls} data-selected={selected} data-track-id={track.id}>
         <input
           type="checkbox"
           className={styles.rowCheck}
@@ -245,20 +242,18 @@ export function TrackGroupItem({
         </button>
 
         <div className={styles.rowActions}>
-          <button
-            type="button"
-            className={styles.miniBtn}
+          <IconButton
+            quiet
             title={hidden ? "Show element" : "Hide element"}
             onClick={() => onToggleTrackVisible(track.id, hidden)}
           >
-            {hidden ? <IconEyeOff size={ICON_SIZE.xs} /> : <IconEye size={ICON_SIZE.xs} />}
-          </button>
+            {hidden ? <IconEyeOff size={ICON_SIZE.sm} /> : <IconEye size={ICON_SIZE.sm} />}
+          </IconButton>
           <Popover
-            trigger={
-              <span className={styles.miniBtn} title="More actions">
-                <IconMore size={ICON_SIZE.xs} />
-              </span>
-            }
+            triggerIcon
+            triggerQuiet
+            triggerLabel="Element options"
+            trigger={<IconMore size={ICON_SIZE.sm} />}
           >
             {(close) => (
               <TrackMenuContent

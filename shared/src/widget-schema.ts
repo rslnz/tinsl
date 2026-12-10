@@ -153,12 +153,12 @@ export interface EditorWidget {
   id: string;
   name: string;
   config: DecorWidget | AtmosphereWidget;
+  size: StageSize;
+  allowOverflow: boolean;
 }
 
 export interface EditorAppState {
   activeWidgetId: string;
-  size: StageSize;
-  allowOverflow?: boolean;
   widgets: EditorWidget[];
 }
 
@@ -373,35 +373,39 @@ export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack
   };
 }
 
+function defaultAtmosphere(id: string): AtmosphereWidget {
+  return {
+    id,
+    type: "snow",
+    density: 110,
+    size: 7,
+    speed: 55,
+    wind: 0,
+    jitter: 50,
+    colors: ["#ffffff"],
+    colorMode: "random",
+    assets: [],
+    seed: 0,
+  };
+}
+
+export function createEditorWidget(kind: WidgetKind, id: string): EditorWidget {
+  const config: EditorWidget["config"] =
+    kind === "snow" ? defaultAtmosphere(id) : { id, type: "decor", pads: [0, 0, 0, 0], tracks: [] };
+
+  return {
+    id,
+    name: kind === "snow" ? "Atmosphere" : "Decor",
+    config,
+    size: { w: 1920, h: 1080 },
+    allowOverflow: false,
+  };
+}
+
 export function createDefaultAppState(decorId: string, snowId: string): EditorAppState {
   return {
     activeWidgetId: decorId,
-    size: { w: 1920, h: 1080 },
-    allowOverflow: false,
-    widgets: [
-      {
-        id: decorId,
-        name: "Decor",
-        config: { id: decorId, type: "decor", pads: [0, 0, 0, 0], tracks: [] },
-      },
-      {
-        id: snowId,
-        name: "Atmosphere",
-        config: {
-          id: snowId,
-          type: "snow",
-          density: 110,
-          size: 7,
-          speed: 55,
-          wind: 0,
-          jitter: 50,
-          colors: ["#ffffff"],
-          colorMode: "random",
-          assets: [],
-          seed: 0,
-        },
-      },
-    ],
+    widgets: [createEditorWidget("decor", decorId), createEditorWidget("snow", snowId)],
   };
 }
 

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
+import { CanvasSettings } from "./canvas-settings.js";
+import { DashboardElements } from "./dashboard-elements.js";
 import { DashboardInspector } from "./dashboard-inspector.js";
+import { DashboardObsDialog, DashboardOutput } from "./dashboard-output.js";
 import styles from "./dashboard-page.module.css";
-import { ExportFooter } from "./export-footer.js";
-import { downloadWidgetHtml } from "./export-html.js";
+import { DashboardSidebar } from "./dashboard-sidebar.js";
+import { DashboardStage } from "./dashboard-stage.js";
 import { KeysModal } from "./keys-modal.js";
-import { ObsDialog } from "./obs/obs-dialog.js";
-import { Stage } from "./stage/stage.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import { selectedWidget } from "./state/editor-project.js";
 import { editorReducer, loadInitialStoreState, persistAppState } from "./state/editor-store.js";
@@ -16,6 +17,8 @@ import { useDashboardExport } from "./use-dashboard-export.js";
 import { useDashboardPreview } from "./use-dashboard-preview.js";
 import { useDashboardShortcuts } from "./use-dashboard-shortcuts.js";
 import { useAppendAssets, useSelectionEdits } from "./use-editor-actions.js";
+import { useWidgetCommands } from "./use-widget-commands.js";
+import { WidgetDialog } from "./widget-dialog.js";
 import { widgetSize } from "./widget-snapshot.js";
 
 export function DashboardPage() {
@@ -25,9 +28,11 @@ export function DashboardPage() {
   );
   const [selectedVertex, setSelectedVertex] = useState<SelectedVertex | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const { app } = state;
-  const activeWidget = selectedWidget(app).config;
+  const widget = selectedWidget(app);
+  const { config: activeWidget } = widget;
   const activeTab = activeWidget.type === "snow" ? "snow" : "decor";
 
   useEffect(() => {
@@ -36,23 +41,13 @@ export function DashboardPage() {
 
   const preview = useDashboardPreview(activeWidget);
 
-  const allowOverflow = Boolean(app.allowOverflow);
-
-  const { pads } = useMemo(() => widgetSize(activeWidget, app), [activeWidget, app]);
-
-  const {
-    obs,
-    obsOpen,
-    setObsOpen,
-    obsUrl,
-    hasLocalAssets,
-    copied,
-    urlModalOpen,
-    setUrlModalOpen,
-    handleCopyUrl,
-  } = useDashboardExport(app, activeWidget, pads);
-
-  const appendAssets = useAppendAssets(app, preview.uploadFiles, dispatch);
+  const { pads, width, height } = useMemo(() => widgetSize(widget), [widget]);
+  const output = useDashboardExport(app, activeWidget, pads);
+  const widgets = useWidgetCommands(app, dispatch, () => setSelectedVertex(null));
+  const deletedWidget = state.removedWidgets.find(
+    ({ widget }) => widget.id === widgets.lastDeletedId,
+  )?.widget;
+  const appendAssets = useAppendAssets(widget.id, preview.uploadFiles, dispatch);
 
   const { deleteSelected, nudgeSelected } = useSelectionEdits(
     state,
@@ -66,11 +61,14 @@ export function DashboardPage() {
     activeTab,
     dispatch,
     keysOpen,
-    urlModalOpen,
+    urlModalOpen: output.urlModalOpen,
+    closeWidgetDialog: widgets.dialog ? widgets.close : undefined,
+    closeSidebar:
+      sidebarOpen && !keysOpen && !output.urlModalOpen ? () => setSidebarOpen(false) : undefined,
     selectedVertex,
     setSelectedVertex,
     setKeysOpen,
-    setUrlModalOpen,
+    setUrlModalOpen: output.setUrlModalOpen,
     setPaused,
     deleteSelected,
     nudgeSelected,
@@ -79,64 +77,54 @@ export function DashboardPage() {
   return (
     <div className={styles.shell}>
       <Topbar
-        widgets={app.widgets}
-        activeWidgetId={app.activeWidgetId}
-        canUndo={state.undoStack.length > 0}
-        canRedo={state.redoStack.length > 0}
-        onSelectWidget={(id) => {
-          setSelectedVertex(null);
-          dispatch({ type: "selectWidget", id });
-        }}
-        onUndo={() => {
-          setSelectedVertex(null);
-          dispatch({ type: "undo" });
-        }}
-        onRedo={() => {
-          setSelectedVertex(null);
-          dispatch({ type: "redo" });
-        }}
+        app={app}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((open) => !open)}
         onOpenKeys={() => setKeysOpen(true)}
       />
 
       <main className={styles.body}>
-        <Stage
-          widget={activeWidget}
-          size={app.size}
+        <DashboardSidebar
+          widgets={app.widgets}
+          activeWidgetId={widget.id}
+          commands={widgets.commands}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          widgetOutput={<DashboardOutput widget={widget} pads={pads} output={output} />}
+          deletedWidget={deletedWidget}
+          onRestoreDeleted={() => {
+            setSelectedVertex(null);
+            dispatch({ type: "restoreDeletedWidget" });
+          }}
+        >
+          <CanvasSettings
+            key={`canvas-${widget.id}`}
+            widget={widget}
+            width={width}
+            height={height}
+            dispatch={dispatch}
+          />
+          <DashboardElements
+            key={`elements-${widget.id}`}
+            state={state}
+            activeTab={activeTab}
+            clearVertex={() => setSelectedVertex(null)}
+            dispatch={dispatch}
+          />
+        </DashboardSidebar>
+
+        <DashboardStage
+          widget={widget}
           pads={pads}
-          allowOverflow={allowOverflow}
-          images={preview.images}
+          preview={preview}
           selectedTrackIds={state.selectedTrackIds}
           selectedVertex={selectedVertex}
+          setSelectedVertex={setSelectedVertex}
           paused={paused}
-          cleanPreview={preview.cleanPreview}
-          bgMode={preview.bgMode}
-          bgImageUrl={preview.bgImageUrl}
-          onChangeSize={(size) => dispatch({ type: "setSize", size, record: true })}
-          onTogglePaused={() => setPaused((prev) => !prev)}
-          onToggleClean={() => preview.setCleanPreview((prev) => !prev)}
-          onChangeBgMode={preview.handleChangeBgMode}
-          onUploadBgImage={(file) => {
-            void preview.uploadBgImage(file).then(() => preview.setBgMode("image"));
-          }}
-          onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
-          onSelectTrack={(trackId, multi) => {
-            setSelectedVertex(null);
-            dispatch({ type: "selectTrack", trackId, multi });
-          }}
-          onSelectTracks={(trackIds, additive) => {
-            setSelectedVertex(null);
-            dispatch({ type: "selectTracks", trackIds, additive });
-          }}
-          onSelectVertex={setSelectedVertex}
-          onClearSelection={() => dispatch({ type: "clearSelection" })}
-          onUpdateTrack={(trackId, patch, record) =>
-            dispatch({ type: "updateTrack", trackId, patch, record })
-          }
-          onBatchUpdateTracks={(updates, record) =>
-            dispatch({ type: "batchUpdateTracks", updates, record })
-          }
+          widgetHistory={state.widgetHistory.get(widget.id)}
+          setPaused={setPaused}
+          dispatch={dispatch}
         />
-
         <aside className={styles.panel}>
           <DashboardInspector
             state={state}
@@ -147,33 +135,23 @@ export function DashboardPage() {
             dispatch={dispatch}
             appendAssets={appendAssets}
           />
-
-          <ExportFooter
-            project={app}
-            onConnectObs={() => {
-              obs.openSettings();
-              setObsOpen(true);
-            }}
-            obsStatus={obs.summary}
-            size={app.size}
-            pads={pads}
-            showOverflowToggle={activeWidget.type === "decor"}
-            allowOverflow={allowOverflow}
-            hasLocalAssets={hasLocalAssets}
-            urlTooLong={obsUrl.length > 4000}
-            copied={copied}
-            onChangeAllowOverflow={(value) =>
-              dispatch({ type: "setAllowOverflow", allowOverflow: value })
-            }
-            onCopyUrl={handleCopyUrl}
-            onExportHtml={() => void downloadWidgetHtml(activeWidget, pads)}
-          />
         </aside>
       </main>
 
-      {obsOpen ? <ObsDialog obs={obs} onClose={() => setObsOpen(false)} /> : null}
-      {keysOpen ? <KeysModal onClose={() => setKeysOpen(false)} /> : null}
-      {urlModalOpen ? <UrlModal url={obsUrl} onClose={() => setUrlModalOpen(false)} /> : null}
+      <DashboardObsDialog output={output} />
+      {widgets.dialog && (
+        <WidgetDialog
+          key={widgets.dialog.widget.id}
+          {...widgets.dialog}
+          widgets={app.widgets}
+          onConfirm={widgets.confirm}
+          onClose={widgets.close}
+        />
+      )}
+      {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} />}
+      {output.urlModalOpen && (
+        <UrlModal url={output.obsUrl} onClose={() => output.setUrlModalOpen(false)} />
+      )}
     </div>
   );
 }

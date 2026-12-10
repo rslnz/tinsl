@@ -6,9 +6,15 @@ export interface PersistedUiSelection {
   selectedTrackIds: string[];
 }
 
-export function loadUiSelection(tracks: readonly DecorTrack[]): PersistedUiSelection | null {
+export function loadUiSelection(
+  widgetId: string,
+  tracks: readonly DecorTrack[],
+  readLegacy: boolean,
+): PersistedUiSelection | null {
   try {
-    const raw = localStorage.getItem(UI_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(`${UI_STORAGE_KEY}:${widgetId}`) ??
+      (readLegacy ? localStorage.getItem(UI_STORAGE_KEY) : null);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedUiSelection>;
     const trackIds = new Set(tracks.map((t) => t.id));
@@ -21,9 +27,9 @@ export function loadUiSelection(tracks: readonly DecorTrack[]): PersistedUiSelec
   }
 }
 
-export function saveUiSelection(sel: PersistedUiSelection): void {
+export function saveUiSelection(widgetId: string, sel: PersistedUiSelection): void {
   try {
-    localStorage.setItem(UI_STORAGE_KEY, JSON.stringify(sel));
+    localStorage.setItem(`${UI_STORAGE_KEY}:${widgetId}`, JSON.stringify(sel));
   } catch {
     // Ignore storage errors
   }

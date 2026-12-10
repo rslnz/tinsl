@@ -8,7 +8,7 @@
   position: relative;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 936px) {
   .stage {
     flex: none;
     height: 48dvh;
@@ -66,7 +66,7 @@
   position: absolute;
   bottom: calc(100% + 4px);
   left: 0;
-  font-size: 11px;
+  font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
   opacity: 0.7;
@@ -90,7 +90,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-2);
   opacity: 0.55;
   pointer-events: none;
@@ -127,33 +127,6 @@
   background: rgba(24, 24, 27, 0.55);
 }
 
-.emptyTitle {
-  font-size: 13px;
-  color: var(--text-2);
-}
-
-.emptyBtns {
-  display: flex;
-  gap: 6px;
-}
-
-.emptyBtn {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.emptyBtn:hover {
-  background: var(--control-hover);
-}
-
 /* Compact flat floating Stage HUD matching tinsl-concept-final */
 .toolbar {
   position: absolute;
@@ -161,13 +134,17 @@
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  justify-content: center;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 4px 8px;
   border-radius: 6px;
-  border: 1px solid var(--stage-hud-border);
-  background: var(--stage-hud-bg);
-  font-size: 12px;
+  border: 1px solid var(--surface-border);
+  background: var(--card);
+  font-size: var(--font-sm);
   z-index: 10;
 }
 
@@ -184,39 +161,17 @@
   flex: none;
 }
 
-.dimLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-2);
-}
-
-.dimInput {
-  width: 56px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: var(--radius-ctrl);
-  border: none;
-  background: var(--control);
-  color: var(--text);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.dimInput:focus {
-  outline: 1px solid var(--accent);
-}
-
-.dimSep {
-  color: var(--text-2);
-  font-size: 12px;
-}
-
 .zoomBadge {
-  font-size: 12px;
+  font-size: var(--font-sm);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   min-width: 38px;
   text-align: right;
+}
+
+.toolbarHistory {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
 }

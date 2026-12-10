@@ -15,10 +15,9 @@ export function DashboardOutput({ widget, pads, output }: OutputProps) {
     <ExportFooter
       onConnectObs={() => {
         output.obs.openSettings();
-        output.setObsOpen(true);
+        output.setObsDialog("widget");
       }}
-      obsStatus={output.obs.summary}
-      sourceLinked={output.obs.sourceLinked}
+      obsAction={output.obs.action}
       hasLocalAssets={output.hasLocalAssets}
       urlTooLong={output.obsUrl.length > 4000}
       copied={output.copied}
@@ -29,7 +28,14 @@ export function DashboardOutput({ widget, pads, output }: OutputProps) {
 }
 
 export function DashboardObsDialog({ output }: Pick<OutputProps, "output">) {
-  if (!output.obsOpen) return null;
+  if (!output.obsDialog) return null;
 
-  return <ObsDialog obs={output.obs} onClose={() => output.setObsOpen(false)} />;
+  return (
+    <ObsDialog
+      key={output.obsDialog}
+      mode={output.obsDialog}
+      obs={output.obs}
+      onClose={() => output.setObsDialog(undefined)}
+    />
+  );
 }

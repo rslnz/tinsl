@@ -1,17 +1,28 @@
 import type { EditorAppState } from "@tinsl/shared";
 import { BackupMenu } from "./backup-menu.js";
 import styles from "./dashboard-page.module.css";
+import type { useObsConnection } from "./obs/use-obs-connection.js";
+import { Button } from "./ui/button.js";
 import { IconButton } from "./ui/icon-button.js";
-import { ICON_SIZE, IconKeyboard, IconMenu } from "./ui/icons.js";
+import { ICON_SIZE, IconKeyboard, IconLink, IconMenu } from "./ui/icons.js";
 
 export interface TopbarProps {
   app: EditorAppState;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
+  obsStatus: ReturnType<typeof useObsConnection>["status"];
+  onOpenObsConnection: () => void;
   onOpenKeys: () => void;
 }
 
-export function Topbar({ app, sidebarOpen, onToggleSidebar, onOpenKeys }: TopbarProps) {
+export function Topbar({
+  app,
+  sidebarOpen,
+  onToggleSidebar,
+  obsStatus,
+  onOpenObsConnection,
+  onOpenKeys,
+}: TopbarProps) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brandGroup}>
@@ -41,6 +52,17 @@ export function Topbar({ app, sidebarOpen, onToggleSidebar, onOpenKeys }: Topbar
       </div>
 
       <div className={styles.topbarActions}>
+        <Button
+          quiet
+          className={styles.obsConnection}
+          aria-label="OBS connection"
+          title={obsStatus === "connected" ? "OBS connection · Connected" : "OBS connection"}
+          data-connected={obsStatus === "connected"}
+          onClick={onOpenObsConnection}
+        >
+          <IconLink size={ICON_SIZE.sm} />
+          <span className={styles.obsConnectionLabel}>OBS</span>
+        </Button>
         <BackupMenu app={app} />
         <IconButton quiet title="Keyboard shortcuts (?)" onClick={onOpenKeys}>
           <IconKeyboard size={ICON_SIZE.sm} />

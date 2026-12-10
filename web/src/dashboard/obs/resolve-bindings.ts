@@ -33,8 +33,11 @@ export function resolveBindings(
     try {
       const inputName = findInput(inputs, widgetUrl(binding), binding.inputName) ?? undefined;
       if (legacy && inputName) {
-        saveBinding(address, id, { ...binding, inputName });
+        const migrated = { ...binding, inputName };
+        saveBinding(address, id, migrated);
         claimLegacy(id);
+        result.set(id, { binding: migrated, inputName });
+        continue;
       }
 
       result.set(id, { binding, inputName, legacy: legacy && !inputName });

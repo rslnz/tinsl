@@ -1,6 +1,6 @@
 import type { EditorAppState } from "@tinsl/shared";
 import { useEffect, useRef, useState } from "react";
-import { loadBindings, loadLegacyBindings, widgetUrl } from "./obs-bindings.js";
+import { widgetUrl } from "./obs-bindings.js";
 import { type BrowserInput, isLiveInput, listBrowserInputs, listScenes } from "./obs-sources.js";
 import { type ResolvedBinding, resolveBindings } from "./resolve-bindings.js";
 import type { ObsSession, useObsConnection } from "./use-obs-connection.js";
@@ -8,7 +8,7 @@ import type { ObsSession, useObsConnection } from "./use-obs-connection.js";
 interface Sources {
   session: ObsSession;
   inputs: BrowserInput[];
-  scenes: string[];
+  scenes: Awaited<ReturnType<typeof listScenes>>;
   bindings: Map<string, ResolvedBinding>;
 }
 
@@ -26,13 +26,12 @@ async function readSources(session: ObsSession) {
   return { session, inputs, scenes };
 }
 
-export function recoverableInputs(session: ObsSession, inputs: BrowserInput[]): BrowserInput[] {
-  const bindings = [
-    ...Object.values(loadBindings(session.address)),
-    ...Object.values(loadLegacyBindings()),
-  ];
+export function recoverableInputs(
+  bindings: ReadonlyMap<string, ResolvedBinding>,
+  inputs: BrowserInput[],
+): BrowserInput[] {
+  const claimed = new Set([...bindings.values()].map(({ binding }) => widgetUrl(binding)));
 
-  const claimed = new Set(bindings.map(widgetUrl));
   return inputs.filter((input) => isLiveInput(input) && !claimed.has(input.url));
 }
 
@@ -40,7 +39,7 @@ export function useObsSources(connection: Connection, widgets: EditorAppState["w
   const { session, sourceVersion, collectionChanging } = connection;
   const [sources, setSources] = useState<Sources | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [error, setError] = useState("");
+  const [lookupError, setLookupError] = useState("");
 
   const latest = useRef(widgets);
   const widgetIds = JSON.stringify(widgets.map(({ id }) => id));
@@ -53,6 +52,7 @@ export function useObsSources(connection: Connection, widgets: EditorAppState["w
   useEffect(() => {
     if (!session || collectionChanging) {
       setSources(null);
+      setLookupError("");
       return;
     }
 
@@ -63,9 +63,11 @@ export function useObsSources(connection: Connection, widgets: EditorAppState["w
 
         const bindings = resolveBindings(session.address, latest.current, current.inputs);
         setSources({ ...current, bindings });
+        setLookupError("");
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Unable to list OBS sources");
+        if (active)
+          setLookupError(cause instanceof Error ? cause.message : "Unable to list OBS sources");
       });
     return () => {
       active = false;
@@ -77,8 +79,7 @@ export function useObsSources(connection: Connection, widgets: EditorAppState["w
   return {
     ready,
     setSources,
-    error,
-    setError,
+    lookupError,
     refreshSources: () => setRefresh((version) => version + 1),
   };
 }

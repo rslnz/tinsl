@@ -1,9 +1,12 @@
 import type { EditorAppState } from "@tinsl/shared";
 import { selectedWidget } from "../state/editor-project.js";
+import { type ObsSourceState, placementFromScenes, presentObsAction } from "./obs-action.js";
+import { loadSavedBinding } from "./obs-bindings.js";
 import { useObsConnection } from "./use-obs-connection.js";
 import { useObsPlacement } from "./use-obs-placement.js";
 import { useObsPublishers } from "./use-obs-publishers.js";
 import { useObsSources } from "./use-obs-sources.js";
+import { useSceneMembership } from "./use-scene-membership.js";
 
 export function useObsWidget(app: EditorAppState) {
   const connection = useObsConnection();
@@ -12,44 +15,68 @@ export function useObsWidget(app: EditorAppState) {
   const publishers = useObsPublishers(session, sources.ready, app);
 
   const widget = selectedWidget(app);
-  const { target, sourceLinked, scene, attach, rebind, unlink, recovery } = useObsPlacement(
+  const { target, sourceLinked, attach, rebind, recovery, error, clearError } = useObsPlacement(
     sources,
     widget,
   );
 
-  const sourceMissing = Boolean(target && !sourceLinked && !target.duplicates?.length);
+  const saved = sources.ready ? undefined : loadSavedBinding(connection.address, widget.id);
+  const source = widgetSourceState(target, Boolean(saved));
+  const deliveryError = sourceLinked ? publishers.errors[widget.id] : undefined;
+  const dialogError = error || sources.lookupError || connection.error || deliveryError;
+  const scenes = sources.ready?.scenes;
+  const sceneInputs = target?.inputName ? [target.inputName] : (target?.duplicates ?? []);
+  const membership = useSceneMembership({
+    session: sources.ready?.session,
+    address: connection.address,
+    widgetId: widget.id,
+    scenes: scenes?.names,
+    inputs: sceneInputs,
+    version: connection.sourceVersion,
+  });
+  const placed =
+    placementFromScenes(membership.checked, scenes?.names) ??
+    Boolean((target?.binding ?? saved)?.inputName);
+  const action = presentObsAction({
+    connection: connection.status,
+    source,
+    placed,
+    error: dialogError,
+  });
 
   return {
     ...connection,
-    dialogError: sources.error || connection.error,
-    delivery: sourceLinked ? publishers.delivery[widget.id] : undefined,
+    action,
+    dialogError,
     sourceLinked,
-    sourceMissing,
-    legacyMissing: Boolean(target?.legacy && !target.duplicates?.length),
-    summary: obsSummary(connection.status, sourceMissing, scene),
-    scenes: sources.ready?.scenes ?? [],
-    duplicates: target?.duplicates ?? [],
+    lookupError: sources.lookupError,
+    refreshSources: sources.refreshSources,
+    scenes,
+    sceneMembership: membership.checked,
+    refreshSceneMembership: membership.refresh,
+    sceneSession: sources.ready?.session,
+    sceneBinding: target?.binding,
+    sceneInputs,
     recovery,
-    canUnlink: Boolean(target && !target.legacy),
     openSettings() {
-      sources.setError("");
+      clearError();
       sources.refreshSources();
+      membership.refresh();
     },
     attach,
     rebind,
     resend: () => publishers.resend(widget, target),
-    unlink: () => unlink(() => publishers.stop(widget.id)),
   };
 }
 
-function obsSummary(
-  status: ReturnType<typeof useObsConnection>["status"],
-  sourceMissing: boolean,
-  scene?: string,
-): string {
-  if (status === "reconnecting") return "Reconnecting to OBS…";
-  if (status === "failed") return "OBS connection failed";
-  if (sourceMissing) return "OBS source not found";
-  if (scene) return `Widget added to “${scene}”.`;
-  return status === "connected" ? "OBS connected" : "";
+function widgetSourceState(
+  target: ReturnType<typeof useObsPlacement>["target"],
+  saved: boolean,
+): ObsSourceState {
+  if (target?.inputName) return "linked";
+  if (target?.duplicates?.length) return "duplicates";
+  if (target) return "missing";
+  if (saved) return "unknown";
+
+  return "unbound";
 }

@@ -80,6 +80,8 @@ export function DashboardPage() {
         app={app}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
+        obsStatus={output.obs.status}
+        onOpenObsConnection={() => output.setObsDialog("connection")}
         onOpenKeys={() => setKeysOpen(true)}
       />
 

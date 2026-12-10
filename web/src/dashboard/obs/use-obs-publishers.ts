@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ResolvedBinding } from "./resolve-bindings.js";
 import type { ObsSession } from "./use-obs-connection.js";
 import type { useObsSources } from "./use-obs-sources.js";
-import { WidgetPublisher } from "./widget-publisher.js";
+import { WidgetPublisher, type WidgetUpdate } from "./widget-publisher.js";
 
 type Publishers = Map<string, WidgetPublisher>;
 type Sources = NonNullable<ReturnType<typeof useObsSources>["ready"]>;
@@ -13,41 +13,30 @@ function closePublisher(publishers: Publishers, id: string): void {
   publishers.delete(id);
 }
 
-function queueWidget(
-  publisher: WidgetPublisher,
-  widget: EditorWidget,
-  target: ResolvedBinding,
-  full = false,
-): void {
-  if (!target.inputName) return;
+function widgetUpdate(widget: EditorWidget, target?: ResolvedBinding): WidgetUpdate | undefined {
+  if (!target?.inputName) return;
 
-  publisher.queue(
-    {
-      widget,
-      target: { binding: target.binding, inputName: target.inputName },
-    },
-    full,
-  );
+  return { widget, target: { binding: target.binding, inputName: target.inputName } };
 }
 
 function syncPublishers(
   publishers: Publishers,
   sources: Sources,
   app: EditorAppState,
-  report: (id: string, status: string) => void,
+  report: (id: string, error?: string) => void,
 ): void {
   const linked = new Set<string>();
 
   for (const widget of app.widgets) {
-    const target = sources.bindings.get(widget.id);
-    if (!target?.inputName) continue;
+    const update = widgetUpdate(widget, sources.bindings.get(widget.id));
+    if (!update) continue;
 
     const publisher =
       publishers.get(widget.id) ??
-      new WidgetPublisher(sources.session, (status) => report(widget.id, status));
+      new WidgetPublisher(sources.session, (error) => report(widget.id, error));
     publishers.set(widget.id, publisher);
     linked.add(widget.id);
-    queueWidget(publisher, widget, target);
+    publisher.queue(update);
   }
 
   for (const id of publishers.keys()) {
@@ -61,7 +50,7 @@ export function useObsPublishers(
   app: EditorAppState,
 ) {
   const publishers = useRef<Publishers>(new Map());
-  const [delivery, setDelivery] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
   useEffect(() => {
     if (!session) return;
@@ -71,24 +60,26 @@ export function useObsPublishers(
     return () => {
       for (const publisher of current.values()) publisher.close();
       current.clear();
-      setDelivery({});
+      setErrors({});
     };
   }, [session]);
 
   useEffect(() => {
     if (!sources) return;
 
-    syncPublishers(publishers.current, sources, app, (id, status) => {
-      setDelivery((previous) => ({ ...previous, [id]: status }));
+    syncPublishers(publishers.current, sources, app, (id, error) => {
+      setErrors((previous) => (previous[id] === error ? previous : { ...previous, [id]: error }));
     });
   }, [sources, app]);
 
   return {
-    delivery,
-    stop: (id: string) => closePublisher(publishers.current, id),
-    resend(widget: EditorWidget, target?: ResolvedBinding) {
+    errors,
+    async resend(widget: EditorWidget, target?: ResolvedBinding) {
       const publisher = publishers.current.get(widget.id);
-      if (publisher && target) queueWidget(publisher, widget, target, true);
+      const update = widgetUpdate(widget, target);
+      if (!publisher || !update) throw new Error("OBS source is unavailable.");
+
+      await publisher.resend(update);
     },
   };
 }

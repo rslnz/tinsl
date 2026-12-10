@@ -28,6 +28,9 @@ const SOURCE_EVENTS = new Set([
   "InputNameChanged",
   "SceneListChanged",
   "SceneNameChanged",
+  "CurrentProgramSceneChanged",
+  "SceneItemCreated",
+  "SceneItemRemoved",
 ]);
 
 interface ConnectionEvents {

@@ -1,6 +1,6 @@
 import { requestObsNetworkAccess } from "./obs-network.js";
 
-const OBS_EVENTS = (1 << 1) | (1 << 2) | (1 << 3); // Config, scenes, inputs
+const OBS_EVENTS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 7); // Config, scenes, inputs, scene items
 
 export class ObsPasswordError extends Error {
   constructor() {
@@ -53,6 +53,7 @@ export function parseAddress(address: string): URL {
 export class ObsClient {
   private socket: WebSocket | null = null;
   private pending = new Map<string, PendingRequest>();
+  private removedInputs = new Map<string, string | undefined>();
   private onDisconnect: (() => void) | null = null;
   private probe: AbortController | null = null;
 
@@ -147,9 +148,17 @@ export class ObsClient {
     const socket = this.socket;
     this.socket = null;
     this.onDisconnect = null;
+    this.removedInputs.clear();
 
     socket?.close();
     this.rejectPending();
+  }
+
+  inputWasRemoved(name: string, uuid?: string): boolean {
+    if (!this.removedInputs.has(name)) return false;
+
+    const removedUuid = this.removedInputs.get(name);
+    return !uuid || !removedUuid || uuid === removedUuid;
   }
 
   private async identify(socket: WebSocket, raw: string, password: string): Promise<boolean> {
@@ -174,10 +183,27 @@ export class ObsClient {
 
       const data = asObject(message.d);
       if (message.op === 7) this.receive(data);
-      if (message.op === 5 && typeof data.eventType === "string") onEvent(data.eventType);
+      if (message.op === 5 && typeof data.eventType === "string") {
+        this.trackInputEvent(data.eventType, asObject(data.eventData));
+        onEvent(data.eventType);
+      }
     } catch {
       socket.close();
     }
+  }
+
+  private trackInputEvent(type: string, data: ObsObject): void {
+    if (type === "CurrentSceneCollectionChanged") this.removedInputs.clear();
+
+    const { inputName, inputUuid } = data;
+    if (typeof inputName !== "string") return;
+
+    if (type === "InputRemoved") {
+      // OBS can keep returning an input after announcing its removal.
+      this.removedInputs.set(inputName, typeof inputUuid === "string" ? inputUuid : undefined);
+    }
+
+    if (type === "InputCreated") this.removedInputs.delete(inputName);
   }
 
   private receive(data: ObsObject): void {

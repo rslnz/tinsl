@@ -10,12 +10,17 @@ interface Target {
   inputName: string;
 }
 
-interface Update {
+export interface WidgetUpdate {
   widget: EditorWidget;
   target: Target;
 }
 
-function sameUpdate(previous: Update | undefined, next: Update): boolean {
+interface Receipt {
+  resolve: () => void;
+  reject: (error: Error) => void;
+}
+
+function sameUpdate(previous: WidgetUpdate | undefined, next: WidgetUpdate): boolean {
   return (
     previous?.widget.config === next.widget.config &&
     previous.target.binding.id === next.target.binding.id &&
@@ -28,9 +33,10 @@ function sameUpdate(previous: Update | undefined, next: Update): boolean {
 
 export class WidgetPublisher {
   private assets = new LiveAssets();
-  private latest?: Update;
-  private pending?: Update;
+  private latest?: WidgetUpdate;
+  private pending?: WidgetUpdate;
   private full = false;
+  private receipts: Receipt[] = [];
   private sending = false;
   private timer?: number;
   private retries: number[] = [];
@@ -40,10 +46,10 @@ export class WidgetPublisher {
 
   constructor(
     private session: ObsSession,
-    private report: (message: string) => void,
+    private report: (error?: string) => void,
   ) {}
 
-  queue(update: Update, full = false): void {
+  queue(update: WidgetUpdate, full = false): void {
     if (!full && sameUpdate(this.latest, update)) return;
 
     this.latest = update;
@@ -52,10 +58,21 @@ export class WidgetPublisher {
     this.schedule();
   }
 
+  resend(update: WidgetUpdate): Promise<void> {
+    if (this.closed) return Promise.reject(new Error("OBS is disconnected."));
+
+    return new Promise((resolve, reject) => {
+      this.receipts.push({ resolve, reject });
+      this.queue(update, true);
+    });
+  }
+
   close(): void {
     this.closed = true;
     window.clearTimeout(this.timer);
     this.clearRetries();
+    for (const receipt of this.receipts) receipt.reject(new Error("OBS is disconnected."));
+    this.receipts = [];
   }
 
   private schedule(): void {
@@ -75,21 +92,27 @@ export class WidgetPublisher {
     this.sending = true;
     const full = this.full;
     this.full = false;
+    const receipts = this.receipts;
+    this.receipts = [];
 
     try {
       await this.publish(update, full);
-      if (!this.closed) this.report("Sent to OBS");
+      if (this.closed) throw new Error("OBS is disconnected.");
+
+      this.report();
+      for (const receipt of receipts) receipt.resolve();
     } catch (cause) {
       this.latest = undefined;
-      if (!this.closed)
-        this.report(cause instanceof Error ? cause.message : "Unable to send widget");
+      const error = cause instanceof Error ? cause : new Error("Unable to send widget.");
+      if (!this.closed && !receipts.length) this.report(error.message);
+      for (const receipt of receipts) receipt.reject(error);
     } finally {
       this.sending = false;
       this.schedule();
     }
   }
 
-  private async publish({ widget, target }: Update, full: boolean): Promise<void> {
+  private async publish({ widget, target }: WidgetUpdate, full: boolean): Promise<void> {
     const { client, address } = this.session;
     const { pads, width, height } = widgetSize(widget);
     const snapshot = sanitizeForExport(widget.config, pads);

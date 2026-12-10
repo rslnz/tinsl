@@ -47,6 +47,15 @@ export function loadLegacyBindings(): Bindings {
   return parseBindings(readStorage(LEGACY_KEY));
 }
 
+export function loadSavedBinding(address: string, widgetId: string): Binding | undefined {
+  const normalized = URL.canParse(address) ? new URL(address).href : address;
+  const saved = loadBindings(normalized);
+  if (Object.hasOwn(saved, widgetId)) return saved[widgetId];
+
+  const legacy = loadLegacyBindings();
+  return Object.hasOwn(legacy, widgetId) ? legacy[widgetId] : undefined;
+}
+
 export function saveBinding(address: string, widgetId: string, binding: Binding | null): void {
   const saved = readStorage(STORAGE_KEY);
   const bindings = parseBindings(saved[address]);

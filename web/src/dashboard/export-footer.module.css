@@ -5,6 +5,21 @@
   background: var(--rail);
 }
 
+.indicator {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.indicator[data-state="ready"] {
+  background: var(--success);
+}
+
+.indicator[data-state="attention"] {
+  background: var(--warning);
+}
+
 .actionsRow {
   --button-height: 32px;
   --icon-button-size: var(--button-height);

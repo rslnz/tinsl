@@ -1,12 +1,12 @@
 import styles from "./export-footer.module.css";
+import type { ObsAction } from "./obs/obs-action.js";
 import { Button } from "./ui/button.js";
 import { ICON_SIZE, IconChevronDown, IconDownload, IconLink } from "./ui/icons.js";
 import { Popover, popoverStyles } from "./ui/popover.js";
 
 export interface ExportFooterProps {
   onConnectObs: () => void;
-  obsStatus: string;
-  sourceLinked: boolean;
+  obsAction: ObsAction;
   hasLocalAssets: boolean;
   urlTooLong: boolean;
   copied: boolean;
@@ -39,10 +39,24 @@ function CopyObsUrl({
   );
 }
 
+function ObsActionButton({ action, onClick }: { action: ObsAction; onClick: () => void }) {
+  return (
+    <Button
+      variant={action.label === "Add to OBS" ? "primary" : "neutral"}
+      title={action.hint}
+      onClick={onClick}
+    >
+      {action.indicator && (
+        <span className={styles.indicator} data-state={action.indicator} aria-hidden="true" />
+      )}
+      {action.label}
+    </Button>
+  );
+}
+
 export function ExportFooter({
   onConnectObs,
-  obsStatus,
-  sourceLinked,
+  obsAction,
   hasLocalAssets,
   urlTooLong,
   copied,
@@ -58,13 +72,7 @@ export function ExportFooter({
   return (
     <section className={styles.footer} aria-label="Widget output">
       <div className={styles.actionsRow}>
-        <Button
-          variant={sourceLinked ? "neutral" : "primary"}
-          title={obsStatus || undefined}
-          onClick={onConnectObs}
-        >
-          {sourceLinked ? "Manage OBS source" : "Add to OBS"}
-        </Button>
+        <ObsActionButton action={obsAction} onClick={onConnectObs} />
         <Popover
           trigger={<IconChevronDown size={ICON_SIZE.sm} />}
           triggerIcon

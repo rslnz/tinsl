@@ -1,4 +1,3 @@
-import type { WidgetConfig } from "@tinsl/shared";
 import { isRecord } from "@tinsl/shared";
 import type { Binding } from "./obs-bindings.js";
 import { widgetUrl } from "./obs-bindings.js";
@@ -19,9 +18,12 @@ export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput
   const { inputs } = await client.request("GetInputList", { inputKind: "browser_source" });
   if (!Array.isArray(inputs)) return [];
 
-  const names = inputs.flatMap((input: unknown) =>
-    isRecord(input) && typeof input.inputName === "string" ? [input.inputName] : [],
-  );
+  const names = inputs.flatMap((input: unknown) => {
+    if (!isRecord(input) || typeof input.inputName !== "string") return [];
+
+    const uuid = typeof input.inputUuid === "string" ? input.inputUuid : undefined;
+    return client.inputWasRemoved(input.inputName, uuid) ? [] : [input.inputName];
+  });
 
   const results = await Promise.allSettled(
     names.map(async (name) => {
@@ -59,48 +61,132 @@ export function isLiveInput(input: BrowserInput): boolean {
   );
 }
 
-async function addInputToScene(client: ObsClient, scene: string, inputName: string): Promise<void> {
-  const items = await client.request("GetSceneItemList", { sceneName: scene });
-  const list = Array.isArray(items.sceneItems) ? items.sceneItems : [];
-  const alreadyInScene = list.some(
-    (item: unknown) =>
-      item && typeof item === "object" && "sourceName" in item && item.sourceName === inputName,
-  );
+interface SceneItem {
+  sourceName: string;
+  sceneItemId?: number;
+}
 
-  if (!alreadyInScene) {
-    await client.request("CreateSceneItem", {
-      sceneName: scene,
-      sourceName: inputName,
-    });
+async function sceneItems(client: ObsClient, sceneName: string): Promise<SceneItem[]> {
+  const { sceneItems } = await client.request("GetSceneItemList", { sceneName });
+  if (!Array.isArray(sceneItems)) throw new Error("Unable to read OBS scene items.");
+
+  return sceneItems.flatMap((item: unknown) =>
+    isRecord(item) && typeof item.sourceName === "string"
+      ? [
+          {
+            sourceName: item.sourceName,
+            sceneItemId: typeof item.sceneItemId === "number" ? item.sceneItemId : undefined,
+          },
+        ]
+      : [],
+  );
+}
+
+export async function sceneHasSource(
+  client: ObsClient,
+  scene: string,
+  sources: readonly string[],
+): Promise<boolean> {
+  if (!sources.length) return false;
+  return (await sceneItems(client, scene)).some(({ sourceName }) => sources.includes(sourceName));
+}
+
+export async function removeWidgetFromScene(
+  client: ObsClient,
+  sceneName: string,
+  binding: Binding,
+  sources: readonly string[],
+): Promise<void> {
+  const inputs = await listBrowserInputs(client);
+  const matching = new Set(
+    inputs
+      .filter(({ name, url }) => sources.includes(name) && url === widgetUrl(binding))
+      .map(({ name }) => name),
+  );
+  const items = await sceneItems(client, sceneName);
+  for (const item of items) {
+    if (matching.has(item.sourceName) && item.sceneItemId !== undefined) {
+      await client.request("RemoveSceneItem", {
+        sceneName,
+        sceneItemId: item.sceneItemId,
+      });
+    }
   }
 }
 
-export async function listScenes(client: ObsClient): Promise<string[]> {
-  const { scenes } = await client.request("GetSceneList");
+function availableInputName(client: ObsClient, inputs: BrowserInput[], base: string): string {
+  const names = new Set(inputs.map(({ name }) => name));
+  let name = base;
+
+  for (let suffix = 2; names.has(name) || client.inputWasRemoved(name); suffix++) {
+    name = `${base} (${suffix})`;
+  }
+
+  return name;
+}
+
+export function sceneNamesInDisplayOrder(scenes: unknown): string[] {
   if (!Array.isArray(scenes)) return [];
-  return scenes.flatMap((scene: unknown) =>
-    isRecord(scene) && typeof scene.sceneName === "string" ? [scene.sceneName] : [],
-  );
+
+  const entries = scenes.flatMap((scene: unknown) => {
+    if (!isRecord(scene) || typeof scene.sceneName !== "string") return [];
+    const index =
+      typeof scene.sceneIndex === "number" && Number.isInteger(scene.sceneIndex)
+        ? scene.sceneIndex
+        : undefined;
+
+    return [{ name: scene.sceneName, index }];
+  });
+
+  // OBS assigns the largest index to the topmost scene in its interface.
+  if (entries.every(({ index }) => index !== undefined)) {
+    entries.sort((left, right) => (right.index ?? 0) - (left.index ?? 0));
+  }
+
+  return entries.map(({ name }) => name);
+}
+
+export function visibleSceneNames(
+  names: readonly string[],
+  program: string | undefined,
+  query: string,
+): string[] {
+  const search = query.trim().toLowerCase();
+  const matches = names.filter((name) => name.toLowerCase().includes(search));
+  if (program === undefined || !matches.includes(program)) return matches;
+
+  return [program, ...matches.filter((name) => name !== program)];
+}
+
+export async function listScenes(client: ObsClient) {
+  const { scenes, currentProgramSceneName } = await client.request("GetSceneList");
+
+  return {
+    names: sceneNamesInDisplayOrder(scenes),
+    program: typeof currentProgramSceneName === "string" ? currentProgramSceneName : undefined,
+  };
 }
 
 export async function attachSource(
   client: ObsClient,
   binding: Binding,
-  kind: WidgetConfig["type"],
+  name: string,
   sceneName: string,
   width: number,
   height: number,
   preferred?: string,
-): Promise<string> {
+): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
-  const existing = findInput(await listBrowserInputs(client), url, preferred);
+  const inputs = await listBrowserInputs(client);
+  const existing = findInput(inputs, url, preferred);
 
   if (existing) {
-    await addInputToScene(client, sceneName, existing);
-    return existing;
+    const added = !(await sceneHasSource(client, sceneName, [existing]));
+    if (added) await client.request("CreateSceneItem", { sceneName, sourceName: existing });
+    return { inputName: existing, added };
   }
 
-  const inputName = `tinsl ${kind} ${binding.id.slice(0, 8)}`;
+  const inputName = availableInputName(client, inputs, `tinsl ${name} ${binding.id.slice(0, 8)}`);
   await client.request("CreateInput", {
     sceneName,
     inputName,
@@ -109,7 +195,7 @@ export async function attachSource(
     sceneItemEnabled: true,
   });
 
-  return inputName;
+  return { inputName, added: true };
 }
 
 export async function replaceSource(

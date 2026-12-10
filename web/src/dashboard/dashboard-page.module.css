@@ -215,6 +215,16 @@
   }
 }
 
+.obsConnection[data-connected="true"] svg {
+  color: var(--success);
+}
+
+@media (max-width: 480px) {
+  .obsConnectionLabel {
+    display: none;
+  }
+}
+
 .backupMenu {
   position: relative;
 }

@@ -6,6 +6,7 @@ import {
   type WidgetConfig,
 } from "@tinsl/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ObsDialogMode } from "./obs/obs-dialog.js";
 import { useObsWidget } from "./obs/use-obs-widget.js";
 
 export function useDashboardExport(
@@ -15,12 +16,12 @@ export function useDashboardExport(
 ) {
   const [copied, setCopied] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
-  const [obsOpen, setObsOpen] = useState(false);
+  const [obsDialog, setObsDialog] = useState<ObsDialogMode>();
 
   const obs = useObsWidget(app);
 
   useEffect(() => {
-    if (obs.passwordRejected) setObsOpen(true);
+    if (obs.passwordRejected) setObsDialog((current) => current ?? "connection");
   }, [obs.passwordRejected]);
 
   const encodedParam = useMemo(() => encodeWidgetUrl(activeWidget, pads), [activeWidget, pads]);
@@ -44,8 +45,8 @@ export function useDashboardExport(
 
   return {
     obs,
-    obsOpen,
-    setObsOpen,
+    obsDialog,
+    setObsDialog,
     obsUrl,
     hasLocalAssets,
     copied,

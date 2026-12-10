@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { AddImageUrlModal } from "./add-image-url-modal.js";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
-import { IconButton } from "./icon-button.js";
+import iconButtonStyles from "./icon-button.module.css";
 import { ICON_SIZE, IconLink, IconPlus, IconUpload } from "./icons.js";
 import { OrderToggle } from "./order-toggle.js";
 import { Popover } from "./popover.js";
@@ -134,11 +134,9 @@ export function ShapePoolEditor({
             <OrderToggle value={shapeMode} label="Shape order" onChange={onChangeMode} />
           ) : null}
           <Popover
-            trigger={
-              <IconButton title="Add shape or image">
-                <IconPlus size={ICON_SIZE.sm} />
-              </IconButton>
-            }
+            trigger={<IconPlus size={ICON_SIZE.sm} />}
+            triggerClassName={iconButtonStyles.btn}
+            triggerLabel="Add shape or image"
           >
             {(close) => (
               <>

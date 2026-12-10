@@ -11,6 +11,8 @@ import styles from "./popover.module.css";
 
 export interface PopoverProps {
   trigger: ReactNode;
+  triggerClassName?: string;
+  triggerLabel?: string;
   align?: "left" | "right";
   children: (close: () => void) => ReactNode;
 }
@@ -18,7 +20,13 @@ export interface PopoverProps {
 const VIEWPORT_MARGIN = 8;
 const MENU_GAP = 4;
 
-export function Popover({ trigger, align = "right", children }: PopoverProps) {
+export function Popover({
+  trigger,
+  triggerClassName,
+  triggerLabel,
+  align = "right",
+  children,
+}: PopoverProps) {
   const [open, setOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({ visibility: "hidden" });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -81,6 +89,9 @@ export function Popover({ trigger, align = "right", children }: PopoverProps) {
       <button
         ref={triggerRef}
         type="button"
+        className={triggerClassName}
+        title={triggerLabel}
+        aria-label={triggerLabel}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();

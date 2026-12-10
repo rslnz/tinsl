@@ -1,5 +1,6 @@
 import type { DecorTrack, PathPoint, Point2D, StageSize } from "@tinsl/shared";
 import type { TrackPatchEntry } from "../stage/handles-overlay.js";
+import type { SelectedVertex } from "../stage/stage-geometry.js";
 import { SIDE_LABELS } from "../state/presets.js";
 import { Card } from "../ui/card.js";
 import { FieldRow } from "../ui/field-row.js";
@@ -16,12 +17,15 @@ import {
 } from "./effects-stack.js";
 import styles from "./inspectors.module.css";
 import { TrackTransformCard } from "./track-transform-card.js";
+import { PointCard } from "./vertex-inspector.js";
 
 export interface TrackInspectorProps {
   track: DecorTrack;
   selectedTracks: readonly DecorTrack[];
+  selectedVertex: SelectedVertex | null;
   size: StageSize;
   effectsProps: Omit<EffectsStackProps, "tracks">;
+  onSelectVertex: (vertex: SelectedVertex | null) => void;
   onUpdateTrack: (patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
 }
@@ -29,20 +33,20 @@ export interface TrackInspectorProps {
 // Indexed 0=Top, 1=Right, 2=Bottom, 3=Left matching SideRingPicker
 const LINE_POS_PRESETS: readonly PathPoint[][] = [
   [
-    [0, 0],
-    [1, 0],
+    [0, 0, 1],
+    [1, 0, 1],
   ],
   [
-    [1, 0],
-    [1, 1],
+    [1, 0, 1],
+    [1, 1, 1],
   ],
   [
-    [0, 1],
-    [1, 1],
+    [0, 1, 1],
+    [1, 1, 1],
   ],
   [
-    [0, 0],
-    [0, 1],
+    [0, 0, 1],
+    [0, 1, 1],
   ],
 ];
 
@@ -187,13 +191,13 @@ function PathShapeControls({
 }) {
   const pts = track.points ?? [];
   const canClose = pts.length >= 3;
+  const canMakeArc = pts.length === 2;
 
-  const handleToggleSmooth = (smooth: boolean) => {
-    if (smooth && pts.length === 2 && pts[0] && pts[1]) {
-      onUpdateTrack({ smooth: true, points: [pts[0], bowMidpoint(pts[0], pts[1]), pts[1]] }, true);
-      return;
-    }
-    onUpdateTrack({ smooth }, true);
+  const handleMakeArc = () => {
+    if (pts.length !== 2 || !pts[0] || !pts[1]) return;
+    const start: PathPoint = [pts[0][0], pts[0][1], 1];
+    const end: PathPoint = [pts[1][0], pts[1][1], 1];
+    onUpdateTrack({ smooth: true, points: [start, bowMidpoint(pts[0], pts[1]), end] }, true);
   };
 
   return (
@@ -203,18 +207,19 @@ function PathShapeControls({
           activeMask={detectLinePosMask(pts)}
           onPick={(idx) => {
             const presetPts = LINE_POS_PRESETS[idx];
-            if (presetPts) onUpdateTrack({ points: presetPts, closed: false }, true);
+            if (presetPts) onUpdateTrack({ points: presetPts, closed: false, smooth: true }, true);
           }}
         />
       </div>
       <div className={styles.sliderStack}>
-        <FieldRow label="Smooth Curve">
-          <Switch
-            label="Smooth curve"
-            checked={Boolean(track.smooth)}
-            onChange={handleToggleSmooth}
-          />
-        </FieldRow>
+        {canMakeArc ? (
+          <FieldRow label="Curve">
+            <button type="button" className={styles.smallBtn} onClick={handleMakeArc}>
+              <IconSmoothCurve size={ICON_SIZE.sm} />
+              <span>Make Arc</span>
+            </button>
+          </FieldRow>
+        ) : null}
         <FieldRow label="Closed Loop">
           <Switch
             label="Closed loop"
@@ -253,14 +258,23 @@ function SingleTrackShapeCard({
 export function TrackInspector({
   track,
   selectedTracks,
+  selectedVertex,
   size,
   effectsProps,
+  onSelectVertex,
   onUpdateTrack,
   onBatchUpdateTracks,
 }: TrackInspectorProps) {
   const multiCount = selectedTracks.length;
   const { slots, activeTab, setActiveTab, activeSlot, activeSlotIndex } =
     useInspectorTabs(selectedTracks);
+  const activeVertexIndex =
+    multiCount === 1 &&
+    track.kind === "path" &&
+    selectedVertex?.trackId === track.id &&
+    track.points?.[selectedVertex.index]
+      ? selectedVertex.index
+      : null;
 
   return (
     <div className={styles.inspectorLayout}>
@@ -307,6 +321,15 @@ export function TrackInspector({
           />
         ) : (
           <>
+            {activeVertexIndex !== null ? (
+              <PointCard
+                track={track}
+                vertexIndex={activeVertexIndex}
+                size={size}
+                onUpdateTrack={onUpdateTrack}
+                onSelectVertex={onSelectVertex}
+              />
+            ) : null}
             {multiCount === 1 ? (
               <SingleTrackShapeCard track={track} onUpdateTrack={onUpdateTrack} />
             ) : null}

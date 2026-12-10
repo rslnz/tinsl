@@ -369,11 +369,12 @@ export function HandlesOverlay({
     const pts = track.points ?? [];
     const pt = pts[idx];
     if (!pt) return;
-    const isSharp = (pt[2] ?? 0) >= 0.99;
-    const next: PathPoint[] = pts.map((p, i) =>
-      i !== idx ? p : isSharp ? [p[0], p[1]] : [p[0], p[1], 1],
-    );
-    onUpdateTrack(track.id, { points: next }, true);
+    const isSharp = !track.smooth || (pt[2] ?? 0) >= 0.99;
+    const next: PathPoint[] = pts.map((p, i) => {
+      if (i === idx) return isSharp ? [p[0], p[1]] : [p[0], p[1], 1];
+      return track.smooth ? p : [p[0], p[1], 1];
+    });
+    onUpdateTrack(track.id, { smooth: true, points: next }, true);
   };
 
   const removePathPoint = (track: DecorTrack, idx: number) => {

@@ -10,7 +10,6 @@ import type {
 import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
-import { VertexInspector } from "./inspectors/vertex-inspector.js";
 import type { TrackPatchEntry } from "./stage/handles-overlay.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
@@ -62,20 +61,6 @@ function appendPoolTokens(
     ? [...existingOrder]
     : [...shapes.map((s) => `s:${s}`), ...assets.map((a) => `a:${a}`)];
   return [...base, ...newTokens];
-}
-
-function isActiveVertexForTrack(
-  track: DecorTrack,
-  selectedCount: number,
-  vertex: SelectedVertex | null,
-): vertex is SelectedVertex {
-  return (
-    selectedCount === 1 &&
-    track.kind === "path" &&
-    vertex !== null &&
-    vertex.trackId === track.id &&
-    Boolean(track.points?.[vertex.index])
-  );
 }
 
 function renderSnowPanel(
@@ -144,24 +129,13 @@ export function InspectorPanel({
   }
 
   if (selectedTrack) {
-    if (isActiveVertexForTrack(selectedTrack, selectedTracks.length, selectedVertex)) {
-      return (
-        <VertexInspector
-          track={selectedTrack}
-          vertexIndex={selectedVertex.index}
-          size={size}
-          onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
-          onSelectVertex={onSelectVertex}
-        />
-      );
-    }
-
     const targetIds = selectedTracks.map((t) => t.id);
     const primaryId = targetIds[0] ?? "";
     return (
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
+        selectedVertex={selectedVertex}
         size={size}
         effectsProps={{
           clipboards,
@@ -177,6 +151,7 @@ export function InspectorPanel({
           onPasteEffect: (effectIds, scope) => onPasteEffect(scope, effectIds),
           onUploadEffectFiles: (effectIds, files) => onUploadFiles(files, "effect", effectIds),
         }}
+        onSelectVertex={onSelectVertex}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
         onBatchUpdateTracks={onBatchUpdateTracks}
       />

@@ -276,9 +276,10 @@ export function createTrackPreset(
 ): TrackPresetResult {
   const y = findAvailableLineY(existingTracks);
   const track = createTrack("path", "Line");
+  track.smooth = true;
   track.points = [
-    [0, y],
-    [1, y],
+    [0, y, 1],
+    [1, y, 1],
   ];
   return { tracks: [track] };
 }

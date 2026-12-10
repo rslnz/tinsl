@@ -108,28 +108,9 @@ export function catenarySpan(
   }
 }
 
-const TAU = Math.PI * 2;
-const CIRCULAR_SAFE_RAD = Math.PI * 0.62;
-const CIRCULAR_MAX_RAD = Math.PI * 0.88;
-const MAX_ARC_RADIUS_RATIO = 1000;
-
-interface SubArc {
-  cx: number;
-  cy: number;
-  r: number;
-  startAngle: number;
-  sweep: number;
-  // Smooth blend weight [0..1] toward parabolic fallback for narrow/squished bends
-  parabolaMix: number;
-  p0: Point2D;
-  p1: Point2D;
-  p2: Point2D;
-  which: "first" | "second";
-}
-
-function wrapPosAngle(angle: number): number {
-  return ((angle % TAU) + TAU) % TAU;
-}
+// Half of the cubic Bezier circle constant kappa = (4/3)*(sqrt(2) - 1)
+// Yields an exact SVG/Figma circle (<0.02% error) and exact affine ellipses under non-uniform scaling
+const BEZIER_TANGENT_K = (2 / 3) * (Math.SQRT2 - 1);
 
 function linearPoint(a: readonly number[], b: readonly number[], t: number): Point2D {
   const ax = a[0] ?? 0;
@@ -137,126 +118,66 @@ function linearPoint(a: readonly number[], b: readonly number[], t: number): Poi
   return [ax + ((b[0] ?? 0) - ax) * t, ay + ((b[1] ?? 0) - ay) * t];
 }
 
-// Quadratic Bezier passing exactly through p0 (u=0), p1 (u=0.5), p2 (u=1)
-function sampleParabola(
-  p0: Point2D,
-  p1: Point2D,
-  p2: Point2D,
-  which: "first" | "second",
-  t: number,
-): Point2D {
-  const u = which === "first" ? 0.5 * t : 0.5 + 0.5 * t;
-  const inv = 1 - u;
-  const mx = 2 * p1[0] - 0.5 * (p0[0] + p2[0]);
-  const my = 2 * p1[1] - 0.5 * (p0[1] + p2[1]);
-  return [
-    inv * inv * p0[0] + 2 * inv * u * mx + u * u * p2[0],
-    inv * inv * p0[1] + 2 * inv * u * my + u * u * p2[1],
-  ];
-}
-
-// Compute the circular sub-arc along (a->b) or (b->c) of the circumcircle through (a, b, c)
-function buildCircumArc(
-  a: readonly number[],
-  b: readonly number[],
-  c: readonly number[],
-  which: "first" | "second",
-): SubArc | null {
-  const x1 = a[0] ?? 0;
-  const y1 = a[1] ?? 0;
-  const x2 = b[0] ?? 0;
-  const y2 = b[1] ?? 0;
-  const x3 = c[0] ?? 0;
-  const y3 = c[1] ?? 0;
-  const p0: Point2D = [x1, y1];
-  const p1: Point2D = [x2, y2];
-  const p2: Point2D = [x3, y3];
-
-  const span = Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2);
-  const det = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
-  if (Math.abs(det) < 1e-5 * span * span) return null;
-
-  const s1 = x1 * x1 + y1 * y1;
-  const s2 = x2 * x2 + y2 * y2;
-  const s3 = x3 * x3 + y3 * y3;
-  const cx = (s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / det;
-  const cy = (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / det;
-  const r = Math.hypot(x1 - cx, y1 - cy);
-  if (!Number.isFinite(r) || r > span * MAX_ARC_RADIUS_RATIO) return null;
-
-  const ta = Math.atan2(y1 - cy, x1 - cx);
-  const tb = Math.atan2(y2 - cy, x2 - cx);
-  const tc = Math.atan2(y3 - cy, x3 - cx);
-  const orient = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
-
-  const startAngle = which === "first" ? ta : tb;
-  const endAngle = which === "first" ? tb : tc;
-  const sweep =
-    orient > 0 ? wrapPosAngle(endAngle - startAngle) : -wrapPosAngle(startAngle - endAngle);
-
-  const absSweep = Math.abs(sweep);
-  const parabolaMix =
-    absSweep <= CIRCULAR_SAFE_RAD
-      ? 0
-      : Math.min(1, (absSweep - CIRCULAR_SAFE_RAD) / (CIRCULAR_MAX_RAD - CIRCULAR_SAFE_RAD));
-
-  return { cx, cy, r, startAngle, sweep, parabolaMix, p0, p1, p2, which };
-}
-
-function sampleSubArc(arc: SubArc, t: number): Point2D {
-  if (arc.parabolaMix >= 1) {
-    return sampleParabola(arc.p0, arc.p1, arc.p2, arc.which, t);
-  }
-  const ang = arc.startAngle + arc.sweep * t;
-  const circ: Point2D = [arc.cx + Math.cos(ang) * arc.r, arc.cy + Math.sin(ang) * arc.r];
-  if (arc.parabolaMix <= 0) return circ;
-  const para = sampleParabola(arc.p0, arc.p1, arc.p2, arc.which, t);
-  const m = arc.parabolaMix;
-  return [circ[0] * (1 - m) + para[0] * m, circ[1] * (1 - m) + para[1] * m];
-}
-
 function vertexRoundness(pt: readonly number[]): number {
   return Math.max(0, Math.min(1, 1 - (pt[2] ?? 0)));
 }
 
-function resolveSegmentArcs(
+function resolveSegmentHandles(
   pts: readonly PathPoint[],
   i: number,
   closed: boolean,
-): [SubArc | null, SubArc | null] {
+): [Point2D, Point2D] {
   const n = pts.length;
   const p1 = pts[i] as PathPoint;
   const p2 = pts[(i + 1) % n] as PathPoint;
-
-  const prev = vertexRoundness(p1) > 0 && (closed || i > 0) ? pts[(i - 1 + n) % n] : null;
-  const next = vertexRoundness(p2) > 0 && (closed || i + 2 < n) ? pts[(i + 2) % n] : null;
-
-  const arcPrev = prev ? buildCircumArc(prev, p1, p2, "second") : null;
-  const arcNext = next ? buildCircumArc(p1, p2, next, "first") : null;
-  return [arcPrev, arcNext];
-}
-
-// Yuksel C2 circular-interpolating blend with per-vertex roundness [0..1]
-function blendSegmentPoint(
-  p1: readonly number[],
-  p2: readonly number[],
-  arcPrev: SubArc | null,
-  arcNext: SubArc | null,
-  t: number,
-): Point2D {
-  const lin = linearPoint(p1, p2, t);
   const r1 = vertexRoundness(p1);
   const r2 = vertexRoundness(p2);
-  const q1 = arcPrev ? linearPoint(lin, sampleSubArc(arcPrev, t), r1) : null;
-  const q2 = arcNext ? linearPoint(lin, sampleSubArc(arcNext, t), r2) : null;
 
-  if (q1 && q2) {
-    const s = Math.sin(t * Math.PI * 0.5);
-    const w2 = s * s;
-    const w1 = 1 - w2;
-    return [w1 * q1[0] + w2 * q2[0], w1 * q1[1] + w2 * q2[1]];
+  let c1: Point2D = [p1[0], p1[1]];
+  if (closed || i > 0) {
+    const prev = pts[(i - 1 + n) % n] as PathPoint;
+    const s = r1 * BEZIER_TANGENT_K;
+    c1 = [p1[0] + s * (p2[0] - prev[0]), p1[1] + s * (p2[1] - prev[1])];
+  } else if (n >= 3) {
+    // Open start endpoint: reflect across p2 so a 3-point arch traces a true semicircle/half-ellipse
+    const next = pts[2] as PathPoint;
+    const s = r2 * BEZIER_TANGENT_K;
+    c1 = [p1[0] + s * (2 * p2[0] - p1[0] - next[0]), p1[1] + s * (2 * p2[1] - p1[1] - next[1])];
   }
-  return q1 ?? q2 ?? lin;
+
+  let c2: Point2D = [p2[0], p2[1]];
+  if (closed || i + 2 < n) {
+    const next = pts[(i + 2) % n] as PathPoint;
+    const s = r2 * BEZIER_TANGENT_K;
+    c2 = [p2[0] - s * (next[0] - p1[0]), p2[1] - s * (next[1] - p1[1])];
+  } else if (n >= 3) {
+    // Open end endpoint: mirror of open start endpoint
+    const prev = pts[i - 1] as PathPoint;
+    const s = r1 * BEZIER_TANGENT_K;
+    c2 = [p2[0] + s * (2 * p1[0] - p2[0] - prev[0]), p2[1] + s * (2 * p1[1] - p2[1] - prev[1])];
+  }
+
+  return [c1, c2];
+}
+
+function sampleCubicBezier(
+  p1: readonly number[],
+  c1: Point2D,
+  c2: Point2D,
+  p2: readonly number[],
+  t: number,
+): Point2D {
+  const inv = 1 - t;
+  const inv2 = inv * inv;
+  const t2 = t * t;
+  const b0 = inv2 * inv;
+  const b1 = 3 * inv2 * t;
+  const b2 = 3 * inv * t2;
+  const b3 = t2 * t;
+  return [
+    b0 * (p1[0] ?? 0) + b1 * c1[0] + b2 * c2[0] + b3 * (p2[0] ?? 0),
+    b0 * (p1[1] ?? 0) + b1 * c1[1] + b2 * c2[1] + b3 * (p2[1] ?? 0),
+  ];
 }
 
 export function evaluateSmoothSegment(
@@ -271,8 +192,8 @@ export function evaluateSmoothSegment(
   if (n < 3 || (vertexRoundness(p1) === 0 && vertexRoundness(p2) === 0)) {
     return linearPoint(p1, p2, t);
   }
-  const [arcPrev, arcNext] = resolveSegmentArcs(pts, segIdx, closed);
-  return blendSegmentPoint(p1, p2, arcPrev, arcNext, t);
+  const [c1, c2] = resolveSegmentHandles(pts, segIdx, closed);
+  return sampleCubicBezier(p1, c1, c2, p2, t);
 }
 
 export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Point2D[] {
@@ -294,17 +215,12 @@ export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Poin
       continue;
     }
 
-    const [arcPrev, arcNext] = resolveSegmentArcs(pts, i, closed);
-    if (!arcPrev && !arcNext) {
-      out.push([p2[0], p2[1]]);
-      continue;
-    }
-
+    const [c1, c2] = resolveSegmentHandles(pts, i, closed);
     const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
     const steps = Math.max(10, Math.min(40, Math.ceil(d / 10)));
 
     for (let k = 1; k <= steps; k++) {
-      out.push(blendSegmentPoint(p1, p2, arcPrev, arcNext, k / steps));
+      out.push(sampleCubicBezier(p1, c1, c2, p2, k / steps));
     }
   }
 

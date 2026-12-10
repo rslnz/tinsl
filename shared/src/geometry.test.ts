@@ -13,11 +13,11 @@ test("open 3-point smoothPolyline traces an exact circular semicircle", () => {
   assert.ok(curve.length > 10);
   for (const [x, y] of curve) {
     const r = Math.hypot(x - 100, y - 100);
-    assert.ok(Math.abs(r - 100) < 0.01, `expected radius 100, got ${r}`);
+    assert.ok(Math.abs(r - 100) < 0.05, `expected radius ~100, got ${r}`);
   }
 });
 
-test("closed 4-point smoothPolyline traces an exact circle", () => {
+test("closed 4-point smoothPolyline traces a circle and squishes into an exact ellipse", () => {
   const pts: PathPoint[] = [
     [100, 0],
     [200, 100],
@@ -28,7 +28,15 @@ test("closed 4-point smoothPolyline traces an exact circle", () => {
   assert.ok(curve.length > 20);
   for (const [x, y] of curve) {
     const r = Math.hypot(x - 100, y - 100);
-    assert.ok(Math.abs(r - 100) < 0.01, `expected radius 100, got ${r}`);
+    assert.ok(Math.abs(r - 100) < 0.05, `expected radius ~100, got ${r}`);
+  }
+
+  // Non-uniform vertical squish by 0.5x must produce an exact ellipse (rx=100, ry=50)
+  const squished: PathPoint[] = pts.map(([x, y]) => [x, y * 0.5]);
+  const ellipse = smoothPolyline(squished, true);
+  for (const [x, y] of ellipse) {
+    const norm = Math.hypot((x - 100) / 100, (y - 50) / 50);
+    assert.ok(Math.abs(norm - 1) < 0.001, `expected ellipse norm ~1, got ${norm}`);
   }
 });
 

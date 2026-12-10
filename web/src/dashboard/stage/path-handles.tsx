@@ -77,11 +77,13 @@ function buildClosedPathPolys(
       mainSamples.push(`${x.toFixed(1)},${y.toFixed(1)}`);
     }
   }
+
   const closingSamples: string[] = [];
   for (let k = 0; k <= 20; k++) {
     const [x, y] = evaluateSmoothSegment(scaled, lastIdx, true, k / 20);
     closingSamples.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   }
+
   return { mainPoly: mainSamples.join(" "), closingPoly: closingSamples.join(" ") };
 }
 
@@ -377,11 +379,13 @@ export function PathHandles({
               onRemove(idx);
               return;
             }
+
             if (e.button === 0 && e.detail >= 2 && smooth) {
               e.stopPropagation();
               onToggleSharp(idx);
               return;
             }
+
             onStartDrag(e, idx);
           }}
         />

@@ -58,6 +58,7 @@ export function WidgetCanvas({
         const dt = Math.min(0.1, Math.max(0, (now - lastTickMs) / 1000));
         timeRef.current += dt;
       }
+
       lastTickMs = now;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

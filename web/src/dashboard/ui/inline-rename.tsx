@@ -46,6 +46,7 @@ export function InlineRename({
     if (trimmed !== value.trim()) {
       onCommit(trimmed);
     }
+
     setEditing(false);
   };
 

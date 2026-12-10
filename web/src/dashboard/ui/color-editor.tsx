@@ -34,6 +34,7 @@ function hslToHex(h: number, s: number, l: number): string {
       .toString(16)
       .padStart(2, "0");
   };
+
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
@@ -65,6 +66,69 @@ function swatchClassName(canReorder: boolean, isSelected: boolean, isDragging: b
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function ColorTemplates({
+  presets,
+  onPick,
+}: {
+  presets: readonly ColorPreset[];
+  onPick: (colors: string[]) => void;
+}) {
+  return (
+    <Popover
+      trigger={
+        <span className={styles.templateTrigger}>
+          <IconTemplates size={ICON_SIZE.sm} />
+          <span>Templates</span>
+          <IconChevronDown size={ICON_SIZE.xs} />
+        </span>
+      }
+    >
+      {(close) => (
+        <>
+          {presets.map(([name, cols]) => (
+            <button
+              key={name}
+              type="button"
+              className={popoverStyles.item}
+              onClick={() => {
+                onPick([...cols]);
+                close();
+              }}
+            >
+              <span>{name}</span>
+              <span className={styles.presetDots}>
+                {cols.slice(0, 5).map((c) => (
+                  <span key={c} className={styles.presetDot} style={{ background: c }} />
+                ))}
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className={popoverStyles.item}
+            onClick={() => {
+              onPick(randomHarmoniousPalette());
+              close();
+            }}
+          >
+            <span>Randomize</span>
+            <IconDice size={ICON_SIZE.sm} />
+          </button>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+function colorSwatches(safeColors: readonly string[]) {
+  const seen = new Map<string, number>();
+  return safeColors.map((hex, idx) => {
+    const count = seen.get(hex) ?? 0;
+    seen.set(hex, count + 1);
+    return { hex, idx, key: `${hex}#${count}` };
+  });
 }
 
 export function ColorEditor({
@@ -119,14 +183,7 @@ export function ColorEditor({
     setSelectedIdx(null);
   };
 
-  const swatchEntries = (() => {
-    const seen = new Map<string, number>();
-    return safeColors.map((hex, idx) => {
-      const count = seen.get(hex) ?? 0;
-      seen.set(hex, count + 1);
-      return { hex, idx, key: `${hex}#${count}` };
-    });
-  })();
+  const swatchEntries = colorSwatches(safeColors);
 
   return (
     <div className={styles.wrap}>
@@ -136,51 +193,13 @@ export function ColorEditor({
           {showOrderToggle && onChangeMode && safeColors.length > 1 ? (
             <OrderToggle value={colorMode} label="Color order" onChange={onChangeMode} />
           ) : null}
-          <Popover
-            trigger={
-              <span className={styles.templateTrigger}>
-                <IconTemplates size={ICON_SIZE.sm} />
-                <span>Templates</span>
-                <IconChevronDown size={ICON_SIZE.xs} />
-              </span>
-            }
-          >
-            {(close) => (
-              <>
-                {presets.map(([name, cols]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={popoverStyles.item}
-                    onClick={() => {
-                      onChangeColors([...cols]);
-                      setSelectedIdx(null);
-                      close();
-                    }}
-                  >
-                    <span>{name}</span>
-                    <span className={styles.presetDots}>
-                      {cols.slice(0, 5).map((c) => (
-                        <span key={c} className={styles.presetDot} style={{ background: c }} />
-                      ))}
-                    </span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className={popoverStyles.item}
-                  onClick={() => {
-                    onChangeColors(randomHarmoniousPalette());
-                    setSelectedIdx(null);
-                    close();
-                  }}
-                >
-                  <span>Randomize</span>
-                  <IconDice size={ICON_SIZE.sm} />
-                </button>
-              </>
-            )}
-          </Popover>
+          <ColorTemplates
+            presets={presets}
+            onPick={(next) => {
+              onChangeColors(next);
+              setSelectedIdx(null);
+            }}
+          />
         </div>
       </div>
 
@@ -207,6 +226,7 @@ export function ColorEditor({
                   setDropHint(null);
                   return;
                 }
+
                 setDropHint({ idx, pos: dragIdx < idx ? "after" : "before" });
               }}
               onDrop={(e) => {

@@ -20,6 +20,7 @@ export async function loadLiveWidget(id: string): Promise<LiveWidgetSnapshot | n
       const value: unknown = request.result;
       resolve(isLiveWidgetSnapshot(value) && value.id === id ? value : null);
     };
+
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
     tx.onabort = () => db.close();
@@ -38,10 +39,12 @@ export async function saveLiveWidget(snapshot: LiveWidgetSnapshot): Promise<void
         store.put(snapshot, snapshot.id);
       }
     };
+
     tx.oncomplete = () => {
       db.close();
       resolve();
     };
+
     tx.onabort = () => {
       db.close();
       reject(tx.error);

@@ -111,6 +111,7 @@ export function hash(text: string): number {
   for (const c of String(text)) {
     seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
   }
+
   return seed >>> 0;
 }
 
@@ -152,6 +153,7 @@ function avoidBagRepeats(bag: number[], len: number, bSeed: number, state: PickS
     for (let k = 1; k < len; k++) {
       if (!isBagConflict(bag[k], len, state)) good.push(k);
     }
+
     const sw = good.length
       ? (good[Math.floor(noise(99, bSeed) * good.length)] ?? 1)
       : 1 + Math.floor(noise(99, bSeed) * (len - 1));
@@ -192,6 +194,7 @@ export function pickIndex(
     if (state.prev >= 0 && state.prev === state.prev2 && idx === state.prev) {
       idx = 1 - state.prev;
     }
+
     state.prev2 = state.prev;
     state.prev = idx;
     return idx;
@@ -200,6 +203,7 @@ export function pickIndex(
   if (!state.bag?.length) {
     state.bag = refillShuffledBag(len, seed, state);
   }
+
   const idx = state.bag.shift() ?? 0;
   state.prev2 = state.prev;
   state.prev = idx;
@@ -211,10 +215,12 @@ function collectAvailable(len: number, prevV: number, prevH: number): number[] {
   for (let m = 0; m < len; m++) {
     if (m !== prevV && m !== prevH) avail.push(m);
   }
+
   if (avail.length) return avail;
   for (let m = 0; m < len; m++) {
     if (m !== prevV) avail.push(m);
   }
+
   return avail;
 }
 
@@ -297,6 +303,7 @@ export function assetsOf(
     const im = getImage(images, id);
     if (im) out.push(im);
   }
+
   return out;
 }
 
@@ -336,6 +343,7 @@ export function strokeCurve(
     const pt = points[i];
     if (pt) ctx.lineTo(pt[0], pt[1]);
   }
+
   ctx.strokeStyle = color;
   ctx.lineWidth = weight;
   ctx.stroke();
@@ -362,6 +370,7 @@ export function sampleCurve(curve: readonly Point2D[], step = 3): SampledPoint[]
       const t = k / n;
       out.push([prev[0] + dx * t, prev[1] + dy * t, nx, ny, acc + seg * t]);
     }
+
     acc += seg;
   }
 
@@ -440,6 +449,7 @@ function wireSmoothCurve(
     const droop = s * spanLen * 0.55 * 4 * u * (1 - u) * horiz;
     result.push([b[0], b[1] + droop]);
   }
+
   return result;
 }
 
@@ -494,6 +504,7 @@ export function wireCurve(
     const curr = points[i];
     if (prev && curr) appendWireSegment(prev, curr, interval, s, spansCount, result);
   }
+
   return result;
 }
 
@@ -513,8 +524,10 @@ function appendPoolToken(
       usedShapes.add(s);
       pool.push({ shape: s, image: null });
     }
+
     return;
   }
+
   if (tok.startsWith("a:")) {
     const id = tok.slice(2);
     const im = getImage(images, id);
@@ -556,6 +569,7 @@ export function buildItemPool(
   for (const s of shapes) {
     if (!usedShapes.has(s)) pool.push({ shape: s, image: null });
   }
+
   for (const id of rawAssets) {
     const im = getImage(images, id);
     if (im && !usedAssets.has(id)) pool.push({ shape: fallbackShape, image: im });

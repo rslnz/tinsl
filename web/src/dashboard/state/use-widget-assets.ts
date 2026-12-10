@@ -49,6 +49,7 @@ export function useWidgetAssets(activeWidget: WidgetConfig) {
           URL.revokeObjectURL(previewUrl);
           return;
         }
+
         setImages((prev) => ({ ...prev, [id]: image }));
         setAssetPreviews((prev) => ({ ...prev, [id]: previewUrl }));
       });
@@ -69,6 +70,7 @@ export function useWidgetAssets(activeWidget: WidgetConfig) {
       setAssetPreviews((prev) => ({ ...prev, [id]: previewUrl }));
       addedIds.push(id);
     }
+
     return addedIds;
   }, []);
 

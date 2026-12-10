@@ -45,16 +45,19 @@ function resolvePads(
     pb = num(widget.pads[2], 0, 0, 2000);
     pl = num(widget.pads[3], 0, 0, 2000);
   }
+
   if (pl + pr > width - 10) {
     const s = Math.max(0, width - 10) / (pl + pr);
     pl *= s;
     pr *= s;
   }
+
   if (pt + pb > height - 10) {
     const s = Math.max(0, height - 10) / (pt + pb);
     pt *= s;
     pb *= s;
   }
+
   return [pt, pr, pb, pl];
 }
 
@@ -66,6 +69,7 @@ function capAllowedSides(corners: readonly Point2D[], edges: number): number {
     const b = corners[(i + 1) % 4];
     if (a && b && Math.abs(b[0] - a[0]) > 1) mask |= 1 << i;
   }
+
   return mask;
 }
 
@@ -85,6 +89,7 @@ function drawEffectRun(
       drawTinsel(rc, eff, pts, seed);
       return 0;
     }
+
     return drawGarland(
       rc,
       eff,
@@ -97,9 +102,11 @@ function drawEffectRun(
       pickStates,
     );
   }
+
   if (eff.type === "fringe") {
     return drawGarland(rc, eff, pts, true, seed, itemOffset, forcedSlots, refH, pickStates);
   }
+
   if (eff.type === "tinsel") drawTinsel(rc, eff, pts, seed);
   else if (eff.type === "cap") drawCap(rc, eff, pts, seed);
   else if (eff.type === "icicles") drawIcicles(rc, eff, pts, seed);
@@ -160,6 +167,7 @@ function buildPathRuns(
     curved._smooth = true;
     return [curved];
   }
+
   const out: SmoothCurve = pts.map(([x, y]) => [x, y]);
   const first = out[0];
   if (track.closed && out.length >= 3 && first) out.push(first);
@@ -204,6 +212,7 @@ function buildTrackRuns(
   if (kind === "path" && track.points && track.points.length >= 2) {
     return buildPathRuns(track, pl, pt, iw, ih);
   }
+
   if (kind === "bar") {
     return buildBarRun(track.angle ?? 0, pl, pt, iw, ih);
   }
@@ -224,6 +233,7 @@ function buildTrackRuns(
     const b = c[(i + 1) % 4];
     if (allowed & (1 << i) && a && b) out.push([a, b]);
   }
+
   return out;
 }
 
@@ -266,6 +276,7 @@ function drawEdgesTrackWithOverrides(
         Math.round(((eff.itemCount as number) * (sideLens[idx] ?? 0)) / totalLen),
       );
     }
+
     const a = corners[sideIdx];
     const b = corners[(sideIdx + 1) % 4];
     if (a && b) drawModifiers(rc, [merged], () => [[a, b]], ih, sharedStates);
@@ -340,6 +351,7 @@ function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
           const b = corners[(i + 1) % 4];
           if (edges & (1 << i) && a && b) out.push([a, b]);
         }
+
         return out;
       },
       ih,
@@ -474,5 +486,6 @@ export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): b
       (t) => t.visible !== false && (t.effects ?? []).some((e) => isEffectAnimated(e, images)),
     );
   }
+
   return Array.isArray(widget.effects) && widget.effects.some((e) => isEffectAnimated(e, images));
 }

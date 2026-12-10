@@ -15,12 +15,15 @@
     "build:web": "npm --workspace @tinsl/web run build",
     "build:worker": "npm --workspace @tinsl/worker run build",
     "typecheck": "npm --workspaces --if-present run typecheck",
-    "check": "biome check .",
-    "format": "biome check --write ."
+    "check": "biome check . && eslint .",
+    "format": "biome check --write . && eslint . --fix"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "concurrently": "^9.1.2",
+    "eslint": "^10.16.0",
     "typescript": "^5.8.3"
   }
 }

@@ -337,6 +337,7 @@ function resolveFringeLength(
   if (Number.isFinite(layer.fringePct)) {
     return (Math.max(10, refH - size * 0.6) * num(layer.fringePct, 0, 0, 100)) / 100;
   }
+
   return fringe ? num(layer.fringeLen ?? layer.size, 90, 10, 600) : num(layer.fringeLen, 0, 0, 600);
 }
 
@@ -347,6 +348,7 @@ function curveYBounds(curve: readonly Point2D[]): { minY: number; maxY: number }
     if (cy < minY) minY = cy;
     if (cy > maxY) maxY = cy;
   }
+
   return { minY, maxY };
 }
 
@@ -359,6 +361,68 @@ function buildGarlandPool(rc: RenderContext, layer: EffectParams): PoolItem[] {
       : [layer.bulbShape || "classic"];
   const rawAssets = Array.isArray(layer.assets) ? layer.assets : layer.asset ? [layer.asset] : [];
   return buildItemPool(shapes, rawAssets, layer.poolOrder, rc.images, "classic");
+}
+
+function drawGarlandBulbs(
+  fc: FringeContext,
+  curve: SmoothCurve,
+  evenStep: number,
+  itemOffset: number,
+  drawFringe: boolean,
+  pickStates: PickStates | null,
+): number {
+  const { rc, layer, seed, palette, pool, colorMode, shapeMode, jitter, bulbSize, glow } = fc;
+  const colorState = pickStates?.color ?? { prev: -1 };
+  const poolState = pickStates?.pool ?? { prev: -1 };
+
+  let prevStrandCols: number[] = [];
+  let prevStrandPool: number[] = [];
+  let countOut = 0;
+
+  distribute(curve, evenStep, evenStep * 0.5, (x, y, _dx, _dy, i) => {
+    const globalIdx = itemOffset + i;
+    countOut = i + 1;
+    const baseColor =
+      palette[pickIndex(globalIdx, palette.length, seed + 17, colorMode, colorState)] ?? "#ffd686";
+    const chosen = pool[pickIndex(globalIdx, pool.length, seed + 53, shapeMode, poolState)] ?? {
+      shape: "classic",
+      image: null,
+    };
+
+    if (drawFringe) {
+      const next = drawFringeStrand(
+        fc,
+        x,
+        y,
+        globalIdx,
+        baseColor,
+        chosen,
+        prevStrandCols,
+        prevStrandPool,
+      );
+      prevStrandCols = next.cols;
+      prevStrandPool = next.pool;
+      return;
+    }
+
+    rc.ctx.globalAlpha = blinkAlpha(layer, rc.seconds, globalIdx, seed);
+    const sScale = 1 + (noise(globalIdx * 5 + 1, seed) - 0.5) * jitter * BULB_SIZE_JITTER_RATIO;
+    const ang =
+      (noise(globalIdx * 7 + 3, seed) - 0.5) * (BULB_SWAY_BASE_RAD + jitter * BULB_SWAY_JITTER_RAD);
+    drawLight(
+      rc,
+      x,
+      y,
+      Math.max(2, bulbSize * sScale),
+      baseColor,
+      ang,
+      chosen.image,
+      glow,
+      chosen.shape,
+    );
+  });
+
+  return countOut;
 }
 
 export function drawGarland(
@@ -397,8 +461,6 @@ export function drawGarland(
   const slots = forcedSlots >= 1 ? forcedSlots : Math.max(1, Math.round(totalLen / spacing));
   const evenStep = totalLen / slots;
   const pool = buildGarlandPool(rc, layer);
-  const colorState = pickStates?.color ?? { prev: -1 };
-  const poolState = pickStates?.pool ?? { prev: -1 };
   const { minY, maxY } = curveYBounds(curve);
   const isVertical =
     pts.length === 2 && pts[0] && pts[1] ? Math.abs(pts[1][0] - pts[0][0]) < 1 : false;
@@ -419,52 +481,5 @@ export function drawGarland(
     maxCurveY: maxY,
   };
 
-  let prevStrandCols: number[] = [];
-  let prevStrandPool: number[] = [];
-  let countOut = 0;
-
-  distribute(curve, evenStep, evenStep * 0.5, (x, y, _dx, _dy, i) => {
-    const globalIdx = itemOffset + i;
-    countOut = i + 1;
-    const baseColor =
-      palette[pickIndex(globalIdx, palette.length, seed + 17, colorMode, colorState)] ?? "#ffd686";
-    const chosen = pool[pickIndex(globalIdx, pool.length, seed + 53, shapeMode, poolState)] ?? {
-      shape: "classic",
-      image: null,
-    };
-
-    if (useFringe && !isVertical) {
-      const next = drawFringeStrand(
-        fc,
-        x,
-        y,
-        globalIdx,
-        baseColor,
-        chosen,
-        prevStrandCols,
-        prevStrandPool,
-      );
-      prevStrandCols = next.cols;
-      prevStrandPool = next.pool;
-      return;
-    }
-
-    rc.ctx.globalAlpha = blinkAlpha(layer, rc.seconds, globalIdx, seed);
-    const sScale = 1 + (noise(globalIdx * 5 + 1, seed) - 0.5) * jitter * BULB_SIZE_JITTER_RATIO;
-    const ang =
-      (noise(globalIdx * 7 + 3, seed) - 0.5) * (BULB_SWAY_BASE_RAD + jitter * BULB_SWAY_JITTER_RAD);
-    drawLight(
-      rc,
-      x,
-      y,
-      Math.max(2, size * sScale),
-      baseColor,
-      ang,
-      chosen.image,
-      glow,
-      chosen.shape,
-    );
-  });
-
-  return countOut;
+  return drawGarlandBulbs(fc, curve, evenStep, itemOffset, useFringe && !isVertical, pickStates);
 }

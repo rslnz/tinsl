@@ -33,6 +33,7 @@ export function AddImageUrlModal({ onAdd, onClose }: AddImageUrlModalProps) {
       setError("Enter a valid http:// or https:// image URL.");
       return;
     }
+
     setChecking(true);
     setError(null);
     try {

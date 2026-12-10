@@ -66,6 +66,7 @@ function readSubBlocks(reader: GifReader): Uint8Array {
     out.set(c, off);
     off += c.length;
   }
+
   return out;
 }
 
@@ -118,16 +119,19 @@ function lzwStep(st: LzwState, code: number): boolean {
     st.stack[sp++] = st.first;
     c = st.prev;
   }
+
   while (c >= st.clear && sp < 4096) {
     st.stack[sp++] = st.suffix[c] ?? 0;
     c = st.prefix[c] ?? 0;
   }
+
   st.first = st.suffix[c] ?? 0;
   st.stack[sp++] = st.first;
 
   while (sp > 0 && st.outPos < st.out.length) {
     st.out[st.outPos++] = st.stack[--sp] ?? 0;
   }
+
   lzwRecordCode(st);
   st.prev = code;
   return true;
@@ -163,6 +167,7 @@ function lzwDecode(minCode: number, data: Uint8Array, pixels: number): Uint8Arra
       st.prev = -1;
       continue;
     }
+
     if (!lzwStep(st, read.val)) break;
   }
 
@@ -203,9 +208,11 @@ function paintGifPatch(
         pd[o + 2] = ct[ci * 3 + 2] ?? 0;
         pd[o + 3] = 255;
       }
+
       srcRow++;
     }
   }
+
   cc.putImageData(patch, fx, fy);
 }
 
@@ -230,9 +237,11 @@ function readGifExtension(reader: GifReader, gce: GifGceState): void {
       reader.pos++;
       gce.trans = -1;
     }
+
     reader.pos++; // terminator
     return;
   }
+
   readSubBlocks(reader);
 }
 
@@ -283,6 +292,7 @@ function parseGifHeader(
   if (bytes.length < 14 || bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) {
     return null;
   }
+
   const sw = readU16(bytes, 6);
   const sh = readU16(bytes, 8);
   if (!sw || !sh) return null;
@@ -295,6 +305,7 @@ function parseGifHeader(
     gct = bytes.subarray(pos, pos + n * 3);
     pos += n * 3;
   }
+
   return { sw, sh, gct, pos };
 }
 
@@ -321,6 +332,7 @@ export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
       readGifExtension(reader, gce);
       continue;
     }
+
     if (blk !== 0x2c) break;
 
     const snap = readGifImageFrame(reader, hdr.gct, comp, cc, gce);
@@ -328,6 +340,7 @@ export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
       acc += gce.delay;
       frames.push({ bitmap: snap, endSec: acc });
     }
+
     gce.disposal = 0;
     gce.trans = -1;
     gce.delay = 0.1;
@@ -341,6 +354,7 @@ export function detectAnimMime(buf: ArrayBuffer): string {
   if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
     return "image/gif";
   }
+
   if (
     b.length >= 12 &&
     b[0] === 0x52 &&
@@ -354,14 +368,17 @@ export function detectAnimMime(buf: ArrayBuffer): string {
   ) {
     return "image/webp";
   }
+
   if (b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
     const hdr = String.fromCharCode(...b.subarray(8, Math.min(b.length, 48)));
     if (hdr.includes("avif") || hdr.includes("avis")) return "image/avif";
   }
+
   if (b.length >= 40 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
     const hdr = String.fromCharCode(...b.subarray(8, Math.min(b.length, 96)));
     if (hdr.includes("acTL")) return "image/png";
   }
+
   return "";
 }
 
@@ -398,6 +415,7 @@ async function decodeWithImageDecoder(
       acc += dur;
       frames.push({ bitmap: bm, endSec: acc });
     }
+
     dec.close();
     return frames.length > 1 ? { frames, totalSec: acc } : null;
   } catch {
@@ -424,6 +442,7 @@ export async function decodeAnimatedImage(
       return null;
     }
   }
+
   return null;
 }
 
@@ -478,6 +497,7 @@ export function resolveImageFrame(
     const frame = g.frames[i];
     if (frame && t <= frame.endSec) return { img: frame.bitmap, idx: i };
   }
+
   const lastIdx = g.frames.length - 1;
   const last = g.frames[lastIdx];
   return { img: last ? last.bitmap : image, idx: lastIdx };

@@ -23,6 +23,7 @@ export class LiveChunks {
         const oldest = [...this.transfers].reduce((a, b) => (a[1].updated <= b[1].updated ? a : b));
         this.transfers.delete(oldest[0]);
       }
+
       transfer = {
         id: chunk.id,
         iv: chunk.iv,
@@ -32,6 +33,7 @@ export class LiveChunks {
       };
       this.transfers.set(chunk.transfer, transfer);
     }
+
     if (
       transfer.id !== chunk.id ||
       transfer.iv !== chunk.iv ||
@@ -45,6 +47,7 @@ export class LiveChunks {
       transfer.parts[chunk.index] = chunk.data;
       transfer.received += 1;
     }
+
     if (transfer.received !== transfer.parts.length) return null;
 
     this.transfers.delete(chunk.transfer);

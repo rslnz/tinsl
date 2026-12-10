@@ -76,6 +76,7 @@ function computePointsBounds(
       maxY = Math.max(maxY, y);
     }
   }
+
   return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
 }
 
@@ -98,6 +99,7 @@ export function computeTracksBounds(
     );
     lists.push(guidePts.map(([px, py]) => [px * invW, py * invH]));
   }
+
   return computePointsBounds(lists);
 }
 
@@ -177,6 +179,7 @@ function snapBoxAxis(
       }
     }
   }
+
   return { delta: bestDelta, guide, lock };
 }
 
@@ -233,6 +236,7 @@ function clipInterval(p: number, q: number, bounds: [number, number]): boolean {
     bounds[0] = Math.max(bounds[0], r);
     return true;
   }
+
   if (r < bounds[0]) return false;
   bounds[1] = Math.min(bounds[1], r);
   return true;
@@ -276,6 +280,7 @@ export function findTracksInRect(
     ) {
       continue;
     }
+
     const pts = buildPathGuidePoints(
       track.points,
       Boolean(track.closed),
@@ -293,8 +298,10 @@ export function findTracksInRect(
         break;
       }
     }
+
     if (hit) matched.push(track.id);
   }
+
   return matched;
 }
 
@@ -318,6 +325,7 @@ export function translateMoveGroup(
       }),
     });
   }
+
   return out;
 }
 
@@ -423,6 +431,7 @@ export function rotateMoveGroup(
     });
     rotated.push({ trackId, pts: nextPts });
   }
+
   if (!Number.isFinite(rMinX)) return [];
 
   const rW = rMaxX - rMinX;
@@ -474,6 +483,7 @@ export function scaleMoveGroup(
       }),
     });
   }
+
   return out;
 }
 
@@ -492,6 +502,7 @@ function collectOtherVertices(
       if (pt) out.push([pt[0], pt[1]]);
     }
   }
+
   return out;
 }
 
@@ -517,6 +528,7 @@ function snapAxis(
       guide = target;
     }
   }
+
   for (const target of extraTargets) {
     const dist = Math.abs(val - target);
     if (dist + 1e-6 < bestDist) {
@@ -595,6 +607,7 @@ export function buildPathGuidePoints(
   if (smooth && scaled.length >= 3) {
     return smoothPolyline(scaled, closed);
   }
+
   return scaled.map(([x, y]) => [x, y]);
 }
 

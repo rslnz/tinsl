@@ -44,9 +44,11 @@ function resolveOrderedTokens(
       if (validSet.has(tok) && !out.includes(tok)) out.push(tok);
     }
   }
+
   for (const tok of valid) {
     if (!out.includes(tok)) out.push(tok);
   }
+
   return out;
 }
 
@@ -55,6 +57,7 @@ function assetLabel(id: string, assets: readonly string[]): string {
     const seg = id.split("?")[0]?.split("/").filter(Boolean) ?? [];
     return seg[seg.length - 1] || "Image";
   }
+
   return `Image ${assets.indexOf(id) + 1}`;
 }
 
@@ -98,12 +101,14 @@ export function ShapePoolEditor({
       clearDrag();
       return;
     }
+
     const fromIdx = tokens.indexOf(dragTok);
     const toIdx = tokens.indexOf(targetTok);
     if (fromIdx < 0 || toIdx < 0) {
       clearDrag();
       return;
     }
+
     const next = [...tokens];
     next.splice(fromIdx, 1);
     next.splice(toIdx, 0, dragTok);
@@ -225,6 +230,7 @@ export function ShapePoolEditor({
                   setDropHint(null);
                   return;
                 }
+
                 const fromIdx = tokens.indexOf(dragTok);
                 const toIdx = tokens.indexOf(tok);
                 setDropHint({ tok, pos: fromIdx < toIdx ? "after" : "before" });

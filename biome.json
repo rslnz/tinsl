@@ -23,6 +23,13 @@
         "noExplicitAny": "error"
       },
       "complexity": {
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": {
+            "maxLines": 60,
+            "skipBlankLines": true
+          }
+        },
         "noExcessiveCognitiveComplexity": {
           "level": "error",
           "options": {
@@ -36,6 +43,24 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.tsx", "**/*.jsx"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveLinesPerFunction": {
+              "level": "error",
+              "options": {
+                "maxLines": 120,
+                "skipBlankLines": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",

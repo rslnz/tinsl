@@ -114,6 +114,7 @@ export function Stage({
         h: Math.max(180, rect.height - VIEWPORT_PADDING_Y),
       });
     };
+
     const obs = new ResizeObserver(measure);
     obs.observe(el);
     measure();

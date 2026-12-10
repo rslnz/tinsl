@@ -79,6 +79,7 @@ function stepSim(cfg: AtmoConfig, sim: AtmoSim, dt: number, t: number): void {
       p.x = wrapRange(p.x + cfg.margin, cfg.spanX, cfg.margin);
       p.y = noise(i * 13 + wrapSeed, cfg.seed + 911) * cfg.spanY - cfg.margin;
     }
+
     if (p.y < -cfg.margin || p.y > cfg.height + cfg.margin) {
       p.y = wrapRange(p.y + cfg.margin, cfg.spanY, cfg.margin);
       p.x = noise(i * 13 + wrapSeed + 3, cfg.seed + 919) * cfg.spanX - cfg.margin;
@@ -110,6 +111,7 @@ function drawImageParticle(
     drawAsset(ctx, image, x, y, d, 0.5, seconds);
     return;
   }
+
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -140,6 +142,7 @@ function drawSingleParticle(
     drawImageParticle(ctx, item.image, p.x, p.y, d, rot, seconds);
     return;
   }
+
   if (item.shape === "sand") {
     const rG = Math.max(0.75, d * 0.34);
     ctx.globalAlpha = alpha * 0.78;
@@ -167,6 +170,7 @@ function drawSingleParticle(
     ctx.restore();
     return;
   }
+
   ctx.drawImage(sp.canvas, p.x + sp.x * sRat, p.y + sp.y * sRat, sp.w * sRat, sp.h * sRat);
 }
 
@@ -184,6 +188,7 @@ function advanceAtmoSim(rc: RenderContext, cfg: AtmoConfig, wId: string): AtmoSi
       const firstKey = cache.atmo.keys().next().value;
       if (firstKey !== undefined) cache.atmo.delete(firstKey);
     }
+
     cache.atmo.set(simKey, sim);
     return sim;
   }
@@ -259,5 +264,6 @@ export function drawAtmosphere(rc: RenderContext, w: AtmosphereWidget): void {
     };
     drawSingleParticle(rc, cfg, p, item, color);
   }
+
   ctx.restore();
 }

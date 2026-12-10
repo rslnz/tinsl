@@ -92,6 +92,7 @@ export function ElementsCard(props: ElementsCardProps) {
       setDropTarget(null);
       return;
     }
+
     setDropTarget({
       trackId: targetTrackId,
       pos: resolveTrackDropPos(dragTrackId, targetTrackId),
@@ -102,6 +103,7 @@ export function ElementsCard(props: ElementsCardProps) {
     if (dragTrackId && dragTrackId !== targetTrackId) {
       onReorderTracks(dragTrackId, targetTrackId, resolveTrackDropPos(dragTrackId, targetTrackId));
     }
+
     clearDrag();
   };
 

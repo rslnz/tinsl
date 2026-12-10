@@ -66,6 +66,7 @@ function detectLinePosMask(pts: readonly PathPoint[]): number {
       Math.hypot(b[0] - p0[0], b[1] - p0[1]) < 0.01;
     if (same || rev) return 1 << i;
   }
+
   return 0;
 }
 
@@ -99,6 +100,7 @@ function bowMidpoint(a: PathPoint, b: PathPoint): PathPoint {
     nx = -nx;
     ny = -ny;
   }
+
   const offset = Math.min(0.18, len * 0.22);
   const bx = Number(Math.max(0.04, Math.min(0.96, mx + nx * offset)).toFixed(4));
   const by = Number(Math.max(0.04, Math.min(0.96, my + ny * offset)).toFixed(4));

@@ -73,9 +73,11 @@ export function Popover({
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Escape") setOpen(false);
     };
+
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
     return () => {

@@ -41,6 +41,7 @@ export function isVerticalPath(track: DecorTrack): boolean {
     minY = Math.min(minY, pt[1]);
     maxY = Math.max(maxY, pt[1]);
   }
+
   return maxY - minY > 0.08 && maxX - minX < (maxY - minY) * 0.25;
 }
 
@@ -81,5 +82,6 @@ export function shiftSelectedLayers(
   for (const idx of ordered) {
     next = shiftItemInArray(next, idx, direction);
   }
+
   return next;
 }

@@ -20,6 +20,7 @@ it("accepts a new transfer when previous transfers are incomplete", () => {
   for (const transfer of ["one", "two", "three", "four"]) {
     chunks.accept({ ...base, transfer, index: 0, data: "AAAAAAAAAAAA" });
   }
+
   chunks.accept({ ...base, transfer: "five", index: 0, data: "AAAAAAAAAAAA" });
   assert.ok(chunks.accept({ ...base, transfer: "five", index: 1, data: "AAAAAAAAAA==" }));
 });

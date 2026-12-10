@@ -91,6 +91,7 @@ function drawStarBulb(
     if (i) c.lineTo(Math.cos(a) * r, cy + Math.sin(a) * r);
     else c.moveTo(Math.cos(a) * r, cy + Math.sin(a) * r);
   }
+
   c.closePath();
   c.fill();
   c.shadowBlur = 0;
@@ -160,6 +161,7 @@ function drawSnowflakeBulb(
     c.lineTo(bx + Math.cos(a - 0.7) * br, by + Math.sin(a - 0.7) * br);
     c.stroke();
   }
+
   c.shadowBlur = 0;
   c.fillStyle = "#ffffff";
   c.beginPath();
@@ -286,6 +288,7 @@ function drawCandycaneBulb(
     c.lineTo(size * 0.5, d - size * 0.38);
     c.stroke();
   }
+
   c.restore();
 }
 
@@ -318,6 +321,7 @@ function drawCandyBulb(
     c.beginPath();
     c.ellipse(0, 0, size * 0.26, size * 0.2, 0, 0, Math.PI * 2);
   };
+
   ovalPath();
   c.fill();
   c.shadowBlur = 0;
@@ -441,6 +445,7 @@ function drawGingerbreadBulb(
     c.arc(size * dx, size * dy, r, 0, Math.PI * 2);
     c.fill();
   }
+
   c.strokeStyle = "#fff8ee";
   c.lineWidth = Math.max(1, size * 0.03);
   c.beginPath();
@@ -460,6 +465,7 @@ function drawGiftBulb(
     c.beginPath();
     c.roundRect(-size * 0.33, size * 0.27, size * 0.66, size * 0.66, size * 0.08);
   };
+
   c.shadowColor = color;
   c.shadowBlur = blur * scale;
   c.fillStyle = color;
@@ -712,45 +718,33 @@ export function bulbSprite(
     const firstKey = cache.bulbs.keys().next().value;
     if (firstKey !== undefined) cache.bulbs.delete(firstKey);
   }
+
   cache.bulbs.set(key, sprite);
   return sprite;
 }
 
-export function imageBulbSprite(
-  cache: RenderCache,
-  image: LoadedImage,
-  size: number,
+function renderImageBulb(
+  frameImg: CanvasImageSource,
   color: string,
   glow: number,
-  seconds: number,
-): ImageSprite {
-  const { img: frameImg, idx: frameIdx } = resolveImageFrame(image, seconds);
-  const key = [
-    image.src || image._id || "",
-    frameIdx,
-    Math.round(size * 2) / 2,
-    color,
-    Math.round(glow),
-  ].join("|");
-  const existing = cache.imgBulbs.get(key);
-  if (existing && existing.image === frameImg) return existing;
-
-  const dims = frameImg as {
-    naturalWidth?: number;
-    naturalHeight?: number;
-    width?: number;
-    height?: number;
-  };
-  const natW = dims.naturalWidth || dims.width || 1;
-  const natH = dims.naturalHeight || dims.height || 1;
-  const iw = (size * natW) / natH;
-  const ih = size;
-  const blur = (size * glow) / 160;
-  const pad = Math.ceil(1.6 * blur + 2);
-  const w = Math.ceil(iw + 2 * pad);
-  const h = Math.ceil(ih + 2 * pad);
-  const scale = Math.min(1, 320 / Math.max(w, h));
-
+  {
+    iw,
+    ih,
+    blur,
+    pad,
+    w,
+    h,
+    scale,
+  }: {
+    iw: number;
+    ih: number;
+    blur: number;
+    pad: number;
+    w: number;
+    h: number;
+    scale: number;
+  },
+): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.ceil(w * scale));
   canvas.height = Math.max(1, Math.ceil(h * scale));
@@ -799,6 +793,46 @@ export function imageBulbSprite(
     }
   }
 
+  return canvas;
+}
+
+export function imageBulbSprite(
+  cache: RenderCache,
+  image: LoadedImage,
+  size: number,
+  color: string,
+  glow: number,
+  seconds: number,
+): ImageSprite {
+  const { img: frameImg, idx: frameIdx } = resolveImageFrame(image, seconds);
+  const key = [
+    image.src || image._id || "",
+    frameIdx,
+    Math.round(size * 2) / 2,
+    color,
+    Math.round(glow),
+  ].join("|");
+  const existing = cache.imgBulbs.get(key);
+  if (existing && existing.image === frameImg) return existing;
+
+  const dims = frameImg as {
+    naturalWidth?: number;
+    naturalHeight?: number;
+    width?: number;
+    height?: number;
+  };
+  const natW = dims.naturalWidth || dims.width || 1;
+  const natH = dims.naturalHeight || dims.height || 1;
+  const iw = (size * natW) / natH;
+  const ih = size;
+  const blur = (size * glow) / 160;
+  const pad = Math.ceil(1.6 * blur + 2);
+  const w = Math.ceil(iw + 2 * pad);
+  const h = Math.ceil(ih + 2 * pad);
+  const scale = Math.min(1, 320 / Math.max(w, h));
+
+  const canvas = renderImageBulb(frameImg, color, glow, { iw, ih, blur, pad, w, h, scale });
+
   const sprite: ImageSprite = {
     canvas,
     image: frameImg,
@@ -811,6 +845,7 @@ export function imageBulbSprite(
     const firstKey = cache.imgBulbs.keys().next().value;
     if (firstKey !== undefined) cache.imgBulbs.delete(firstKey);
   }
+
   cache.imgBulbs.set(key, sprite);
   return sprite;
 }
@@ -836,6 +871,7 @@ export function drawLight(
       rad: Math.max(38, size * 2.6 + (glow || 0) * 0.22),
     });
   }
+
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);

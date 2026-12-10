@@ -153,6 +153,7 @@ export function buildEffectSlots(tracks: readonly DecorTrack[]): EffectSlot[] {
       }
     }
   }
+
   return Array.from(slotMap.values());
 }
 
@@ -185,6 +186,7 @@ export function useInspectorTabs(tracks: readonly DecorTrack[]) {
       setActiveTab(added);
       return;
     }
+
     if (activeTab !== GEOMETRY_TAB && !keys.includes(activeTab)) {
       setActiveTab(keys[0] ?? GEOMETRY_TAB);
     }

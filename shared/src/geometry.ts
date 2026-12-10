@@ -192,6 +192,7 @@ export function evaluateSmoothSegment(
   if (n < 3 || (vertexRoundness(p1) === 0 && vertexRoundness(p2) === 0)) {
     return linearPoint(p1, p2, t);
   }
+
   const [c1, c2] = resolveSegmentHandles(pts, segIdx, closed);
   return sampleCubicBezier(p1, c1, c2, p2, t);
 }
@@ -502,10 +503,12 @@ function evalTrackEffectPads(
     evalEdgesEffectPads(pads, track, eff, bw, bh, defaultCorners);
     return;
   }
+
   if (track.kind === "bar") {
     expandPadsForRun(pads, eff, barTrackPoints(track.angle ?? 0, bw, bh), bw, bh);
     return;
   }
+
   if (track.kind === "path" && (track.points?.length ?? 0) >= 2) {
     const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
     if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);

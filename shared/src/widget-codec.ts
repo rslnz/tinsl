@@ -139,6 +139,7 @@ export function localAssetIds(widget: WidgetConfig): string[] {
     if (typeof node.asset === "string" && node.asset && !isUrlRef(node.asset)) {
       ids.add(node.asset);
     }
+
     if (Array.isArray(node.assets)) {
       for (const item of node.assets) {
         if (typeof item === "string" && item && !isUrlRef(item)) {

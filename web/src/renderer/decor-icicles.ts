@@ -89,6 +89,7 @@ function appendRawIcicleSegment(
     const t = j / steps;
     out.push({ x: a[0] + dx * t, y: a[1] + dy * t, d: acc + segLen * t, hold, xDir });
   }
+
   return segLen;
 }
 
@@ -102,6 +103,7 @@ function sampleRawIciclePts(pts: readonly Point2D[], totalLen: number): IcicleRa
     const b = pts[i];
     if (a && b) acc += appendRawIcicleSegment(a, b, rawStep, acc, i === 1, raw);
   }
+
   return raw;
 }
 
@@ -120,16 +122,19 @@ function splitIciclePatches(pts: readonly Point2D[], totalLen: number): IcicleRa
       flush();
       continue;
     }
+
     if (cur && curDir && r.xDir && r.xDir !== curDir) {
       flush();
       cur = [r];
       curDir = r.xDir;
       continue;
     }
+
     if (!cur) cur = [];
     cur.push(r);
     if (r.xDir) curDir = r.xDir;
   }
+
   flush();
   return patches;
 }
@@ -208,6 +213,7 @@ function generateIcicleSpecs(
       }
     }
   }
+
   specs.sort((a, b) => a.d - b.d);
   return specs;
 }
@@ -273,12 +279,14 @@ function pushMergedIcicle(merged: IcicleItem[], ic: IcicleItem): void {
       if (ic.len > prev.len) merged[merged.length - 1] = ic;
       return;
     }
+
     if (ic.dL < prev.dR) {
       const mid = (prev.d + ic.d) * 0.5;
       prev.dR = mid;
       ic.dL = mid;
     }
   }
+
   merged.push(ic);
 }
 
@@ -303,6 +311,7 @@ function buildMergedIcicles(
     const ic = materializeIcicle(sp, pt, pLen, maxLen, baseHalfW, jitter, clusterOff, seed);
     pushMergedIcicle(merged, ic);
   }
+
   return merged;
 }
 
@@ -345,6 +354,7 @@ function appendIcicleShaft(
   } else {
     botPts.push([tipX, tipY]);
   }
+
   botPts.push(...rightFlank.reverse(), [ic.x + ic.hw * 1.06, yRoot + ic.len * 0.08]);
   if (rightRootPt) botPts.push([rightRootPt.x, rightRootPt.y + rightRootPt.botH]);
 }
@@ -377,6 +387,7 @@ function buildIcicleContour(
     appendIcicleShaft(ic, rimAt, botPts);
     cursor = ic.dR;
   }
+
   emitRimSpan(cursor, pLen);
 
   return { topPts, botPts };
@@ -395,6 +406,7 @@ function traceUnifiedIciclePath(
     const tp = topPts[i];
     if (tp) ctx.lineTo(tp[0], tp[1]);
   }
+
   const rev = botPts.slice().reverse();
   const r0 = rev[0];
   if (r0) ctx.lineTo(r0[0], r0[1]);
@@ -403,6 +415,7 @@ function traceUnifiedIciclePath(
     const n = rev[i + 1];
     if (p && n) ctx.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) * 0.5, (p[1] + n[1]) * 0.5);
   }
+
   const rLast = rev[rev.length - 1];
   if (rLast) ctx.lineTo(rLast[0], rLast[1]);
   ctx.closePath();
@@ -555,8 +568,10 @@ function paintIciclePatch(
       const tp = topPts[i];
       if (tp) ctx.lineTo(tp[0], tp[1] + 1);
     }
+
     ctx.stroke();
   }
+
   drawIcicleFacets(ctx, merged, pal.deepCol);
   ctx.restore();
 

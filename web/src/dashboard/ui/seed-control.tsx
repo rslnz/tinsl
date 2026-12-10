@@ -76,6 +76,7 @@ export function SeedControl({
               e.preventDefault();
               step(1);
             }
+
             if (e.code === "ArrowDown") {
               e.preventDefault();
               step(-1);

@@ -43,6 +43,7 @@ function computeFillStyle(
     const width = Math.abs(valPct - zeroPct);
     return { left: `${left}%`, width: `${width}%`, zeroPct };
   }
+
   const pct = ((value - min) / span) * 100;
   return { left: "0%", width: `${Math.max(0, Math.min(100, pct))}%`, zeroPct: null };
 }

@@ -171,6 +171,7 @@ export function GroupTransformBox({
   if (w >= MIN_EDGE_HANDLE_SPAN) {
     handles.push({ id: "n", hx: cx, hy: y }, { id: "s", hx: cx, hy: y + h });
   }
+
   if (h >= MIN_EDGE_HANDLE_SPAN) {
     handles.push({ id: "e", hx: x + w, hy: cy }, { id: "w", hx: x, hy: cy });
   }

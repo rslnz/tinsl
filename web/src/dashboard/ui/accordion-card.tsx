@@ -28,6 +28,7 @@ export function AccordionCard({
       setOpen(true);
       saveCardOpen(title, true);
     }
+
     prevEnabledRef.current = enabled;
   }, [enabled, title]);
 

@@ -79,9 +79,11 @@ function detectClosedWinding(
     const b = pts[i + 1];
     if (a && b) area2 += a[0] * b[1] - b[0] * a[1];
   }
+
   if (Math.abs(area2) > totalLen * 8) {
     return { isClosed: true, useClosedWinding: true, windSign: area2 >= 0 ? 1 : -1 };
   }
+
   return { isClosed: true, useClosedWinding: false, windSign: 1 };
 }
 
@@ -121,6 +123,7 @@ function sampleCapSegment(
       xDir,
     });
   }
+
   return segLen;
 }
 
@@ -140,6 +143,7 @@ function sampleCapPoints(
       walked += sampleCapSegment(a, b, step, walked, s === 1, useClosedWinding, windSign, samples);
     }
   }
+
   return samples;
 }
 
@@ -156,8 +160,10 @@ function smoothPass(cur: readonly number[], rad: number, wrap: boolean): number[
         cnt++;
       }
     }
+
     next[i] = cnt > 0 ? sum / cnt : (cur[i] ?? 0);
   }
+
   return next;
 }
 
@@ -194,6 +200,7 @@ function mergeClosedSeam(patches: CapSample[][], samples: readonly CapSample[]):
   ) {
     return;
   }
+
   const first = patches[0];
   const last = patches[patches.length - 1];
   const fDir = first?.find((p) => p.xDir)?.xDir ?? 0;
@@ -235,6 +242,7 @@ function pushCapSampleToPatch(
   if (!acc.cur) {
     acc.cur = prev ? [{ ...prev, hold: 0 }] : [];
   }
+
   acc.cur.push(sm);
   if (sm.xDir) acc.xDir = sm.xDir;
 }
@@ -246,6 +254,7 @@ function splitCapPatches(samples: readonly CapSample[], isClosed: boolean): CapS
     const sm = samples[i];
     if (sm) pushCapSampleToPatch(acc, sm, i > 0 ? samples[i - 1] : undefined);
   }
+
   if (acc.cur && acc.cur.length >= 2) acc.patches.push(acc.cur);
   if (isClosed) mergeClosedSeam(acc.patches, samples);
   return acc.patches;
@@ -325,6 +334,7 @@ function buildCapPatchSamples(
       s.hang = hangs[i] ?? s.hang;
     }
   }
+
   return samples;
 }
 
@@ -370,6 +380,7 @@ function strokeCapHighlight(
       ctx.quadraticCurveTo(a[0], a[1] + h * 0.08, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + h * 0.08);
     }
   }
+
   ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
   ctx.lineWidth = Math.max(1.2, h * 0.12);
   ctx.stroke();
@@ -392,6 +403,7 @@ function paintCapRing(
     if (y < gMinY) gMinY = y;
     if (y > gMaxY) gMaxY = y;
   }
+
   const grad = ctx.createLinearGradient(0, gMinY, 0, Math.max(gMinY + 2, gMaxY));
   grad.addColorStop(0, st.topCol);
   grad.addColorStop(0.62, st.baseHex);
@@ -406,6 +418,7 @@ function paintCapRing(
       ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) / 2, (p[1] + next[1]) / 2);
     }
   }
+
   ctx.closePath();
 
   ctx.save();
@@ -441,6 +454,7 @@ function measureCapPatch(patch: readonly CapSample[]): {
       pDist.push(patchLen);
     }
   }
+
   return { patchLen, pDist, minY, maxY };
 }
 

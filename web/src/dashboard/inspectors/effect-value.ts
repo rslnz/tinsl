@@ -17,5 +17,6 @@ export function readEffectValue<K extends keyof EffectParams>(
     const ov = effect.sideOverrides?.[String(side)];
     if (ov && key in ov) return { value: ov[key], overridden: true };
   }
+
   return { value: effect[key], overridden: false };
 }

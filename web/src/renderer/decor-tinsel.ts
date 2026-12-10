@@ -96,21 +96,14 @@ function drawTinselGlintStar(
   ctx.restore();
 }
 
-function drawTinselRun(
-  rc: RenderContext,
+function drawTinselUnderlayer(
+  ctx: CanvasRenderingContext2D,
   curve: readonly Point2D[],
-  cRun: number,
   runSeed: number,
   st: TinselRunStyle,
 ): void {
-  const { ctx, seconds, tinselReflections } = rc;
-  const colorState = { prev: -1 };
-  const twistFreq = TINSEL_TWIST_FREQ;
-
-  strokeCurve(ctx, curve, st.coreDark, Math.max(2, st.subRadius * 0.42));
-
   distribute(curve, st.step * TINSEL_UNDER_STEP_SCALE, 0, (x, y, dx, dy, i) => {
-    const twist = Math.sin(i * twistFreq + runSeed * 0.01);
+    const twist = Math.sin(i * TINSEL_TWIST_FREQ + runSeed * 0.01);
     const side = i % 2 ? 1 : -1;
     const n1 = noise(i * 3, runSeed);
     const n2 = noise(i * 3 + 1, runSeed);
@@ -129,9 +122,24 @@ function drawTinselRun(
     );
     ctx.stroke();
   });
+}
+
+function drawTinselRun(
+  rc: RenderContext,
+  curve: readonly Point2D[],
+  cRun: number,
+  runSeed: number,
+  st: TinselRunStyle,
+): void {
+  const { ctx, seconds, tinselReflections } = rc;
+  const colorState = { prev: -1 };
+
+  strokeCurve(ctx, curve, st.coreDark, Math.max(2, st.subRadius * 0.42));
+
+  drawTinselUnderlayer(ctx, curve, runSeed, st);
 
   distribute(curve, st.step * TINSEL_FOIL_STEP_SCALE, st.step * 0.35, (x, y, dx, dy, i) => {
-    const twist = Math.sin(i * twistFreq + 0.8);
+    const twist = Math.sin(i * TINSEL_TWIST_FREQ + 0.8);
     const side = i % 2 ? 1 : -1;
     const n1 = noise(i * 5 + 1, runSeed);
     const n2 = noise(i * 5 + 2, runSeed);
@@ -292,6 +300,7 @@ export function drawTinselReflections(rc: RenderContext): void {
       ctx.quadraticCurveTo(s.midX, s.midY, s.endX, s.endY);
       ctx.stroke();
     }
+
     if (facet > 0.88 && hit.weight > 0.18) {
       drawTinselGlintStar(
         ctx,

@@ -47,6 +47,7 @@ function scaleAxis(
     });
     updates.push({ trackId: track.id, patch: { points } });
   }
+
   return updates;
 }
 
@@ -67,6 +68,7 @@ function flipTracks(
     });
     updates.push({ trackId: track.id, patch: { points } });
   }
+
   return updates;
 }
 
@@ -83,6 +85,7 @@ function computePixelBounds(ptsList: Iterable<readonly PathPoint[]>) {
       maxY = Math.max(maxY, pt[1]);
     }
   }
+
   return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
 }
 

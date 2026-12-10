@@ -102,6 +102,7 @@ export function makeEddies(cfg: AtmoConfig, t: number): Eddy[] {
     const pulse = 0.65 + 0.35 * Math.sin(t * (0.9 + e * 0.31) + e * 2.7);
     eddies.push({ x, y, rad, dir, pulse });
   }
+
   return eddies;
 }
 
@@ -297,6 +298,7 @@ function traceWindStreak(
     sy += f.gy * scaleV * STREAK_STEP_SEC;
     ptsLine.push([sx, sy]);
   }
+
   return { ptsLine, avgMag };
 }
 
@@ -354,6 +356,7 @@ function drawWindStreaks(
       const b = ptsLine[st + 1];
       if (a && b) ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
     }
+
     ctx.lineTo(last[0], last[1]);
     ctx.stroke();
   }

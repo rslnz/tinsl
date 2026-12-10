@@ -28,6 +28,7 @@ function drawSnowflakeFlake(c: CanvasRenderingContext2D, size: number, r: number
     c.lineTo(bx + Math.cos(a - 0.72) * br, by + Math.sin(a - 0.72) * br);
     c.stroke();
   }
+
   c.shadowBlur = 0;
   c.beginPath();
   c.arc(0, 0, Math.max(0.9, size * 0.09), 0, Math.PI * 2);
@@ -44,6 +45,7 @@ function drawCrystalFlake(c: CanvasRenderingContext2D, size: number, r: number):
     c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
     c.stroke();
   }
+
   c.beginPath();
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
@@ -52,6 +54,7 @@ function drawCrystalFlake(c: CanvasRenderingContext2D, size: number, r: number):
     if (i) c.lineTo(px, py);
     else c.moveTo(px, py);
   }
+
   c.closePath();
   c.fill();
 }
@@ -70,6 +73,7 @@ function drawStarPolygon(
     if (i) c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
     else c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
   }
+
   c.closePath();
   c.fill();
 }
@@ -243,6 +247,7 @@ function drawDotFlake(
     c.fill();
     return;
   }
+
   c.beginPath();
   c.arc(0, 0, r, 0, Math.PI * 2);
   c.fill();
@@ -309,6 +314,7 @@ export function flakeSprite(
     const firstKey = cache.bulbs.keys().next().value;
     if (firstKey !== undefined) cache.bulbs.delete(firstKey);
   }
+
   cache.bulbs.set(key, sprite);
   return sprite;
 }

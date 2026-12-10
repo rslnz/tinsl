@@ -31,6 +31,7 @@ export interface EditorStoreState {
   app: EditorAppState;
   selectedTrackIds: string[];
   clipboards: Partial<Record<EffectType, EffectParams>>;
+  trackClipboard: DecorTrack[];
   undoStack: string[];
   redoStack: string[];
   pendingUndoSnap: string | null;
@@ -111,6 +112,7 @@ export function loadInitialStoreState(): EditorStoreState {
     app,
     ...resolveInitialSelection(app),
     clipboards: {},
+    trackClipboard: [],
     undoStack: [],
     redoStack: [],
     pendingUndoSnap: null,
@@ -141,6 +143,8 @@ export type EditorAction =
     }
   | { type: "deleteTrack"; trackId: string }
   | { type: "deleteSelected" }
+  | { type: "copySelectedTracks" }
+  | { type: "pasteTracks" }
   | { type: "duplicateTrack"; trackId: string }
   | { type: "reorderTracks"; fromId: string; toId: string; position?: DropPosition }
   | { type: "moveTrack"; trackId: string; direction: "up" | "down" }
@@ -264,6 +268,53 @@ function mapEffectIds(
   );
 }
 
+function offsetTrackPoints(track: DecorTrack, dx: number, dy: number): DecorTrack {
+  if (track.kind !== "path" || !track.points?.length) return track;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const pt of track.points) {
+    minX = Math.min(minX, pt[0]);
+    maxX = Math.max(maxX, pt[0]);
+    minY = Math.min(minY, pt[1]);
+    maxY = Math.max(maxY, pt[1]);
+  }
+  const stepX = maxX + dx <= 1 ? dx : minX - dx >= 0 ? -dx : 0;
+  const stepY = maxY + dy <= 1 ? dy : minY - dy >= 0 ? -dy : 0;
+  return {
+    ...track,
+    points: track.points.map((pt) => {
+      const nx = Number(Math.max(0, Math.min(1, pt[0] + stepX)).toFixed(4));
+      const ny = Number(Math.max(0, Math.min(1, pt[1] + stepY)).toFixed(4));
+      return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+    }),
+  };
+}
+
+function copySelectedTracksState(state: EditorStoreState): EditorStoreState {
+  const selSet = new Set(state.selectedTrackIds);
+  const copied = state.app.widgets.decor.tracks
+    .filter((t) => selSet.has(t.id))
+    .map((t) => structuredClone(t));
+  return copied.length > 0 ? { ...state, trackClipboard: copied } : state;
+}
+
+function pasteTracksState(state: EditorStoreState): EditorStoreState {
+  if (state.trackClipboard.length === 0) return state;
+  const pasted = state.trackClipboard.map((src) => {
+    const cloned = offsetTrackPoints(structuredClone(src), 0.02, 0.02);
+    cloned.id = shortId("t");
+    cloned.effects = cloned.effects.map((e) => ({ ...e, id: shortId("e") }));
+    return cloned;
+  });
+  const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...pasted]);
+  return withApp(state, nextApp, true, {
+    selectedTrackIds: pasted.map((t) => t.id),
+    trackClipboard: pasted.map((t) => structuredClone(t)),
+  });
+}
+
 function duplicateTrackState(state: EditorStoreState, trackId: string): EditorStoreState {
   const src = state.app.widgets.decor.tracks.find((t) => t.id === trackId);
   if (!src) return state;
@@ -358,6 +409,8 @@ function handleTrackActions(
     );
   }
   if (action.type === "deleteSelected") return deleteSelectedState(state);
+  if (action.type === "copySelectedTracks") return copySelectedTracksState(state);
+  if (action.type === "pasteTracks") return pasteTracksState(state);
   if (action.type === "duplicateTrack") return duplicateTrackState(state, action.trackId);
   if (action.type === "reorderTracks") {
     return reorderTrackState(state, action.fromId, action.toId, action.position);

@@ -31,6 +31,8 @@ type ShortcutAction =
   | "escape"
   | "undo"
   | "redo"
+  | "copy"
+  | "paste"
   | "pause"
   | "keys"
   | "delete"
@@ -57,6 +59,8 @@ const CODE_SHORTCUTS: Record<string, ShortcutAction> = {
 function resolveModShortcut(e: KeyboardEvent): ShortcutAction {
   if (e.code === "KeyY") return "redo";
   if (e.code === "KeyZ") return e.shiftKey ? "redo" : "undo";
+  if (e.code === "KeyC" && !e.shiftKey && !window.getSelection()?.toString()) return "copy";
+  if (e.code === "KeyV" && !e.shiftKey) return "paste";
   return null;
 }
 
@@ -292,6 +296,15 @@ export function DashboardPage() {
         setSelectedVertex(null);
         dispatch({ type: "redo" });
       },
+      copy: () => {
+        if (app.activeTab === "decor") dispatch({ type: "copySelectedTracks" });
+      },
+      paste: () => {
+        if (app.activeTab === "decor") {
+          setSelectedVertex(null);
+          dispatch({ type: "pasteTracks" });
+        }
+      },
       pause: () => setPaused((prev) => !prev),
       keys: () => setKeysOpen((prev) => !prev),
       delete: deleteSelected,
@@ -312,7 +325,7 @@ export function DashboardPage() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleteSelected, keysOpen, nudgeSelected, selectedVertex, urlModalOpen]);
+  }, [app.activeTab, deleteSelected, keysOpen, nudgeSelected, selectedVertex, urlModalOpen]);
 
   return (
     <div className={styles.shell}>

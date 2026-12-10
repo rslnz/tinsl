@@ -13,6 +13,7 @@ function getShortcuts(os: "mac" | "win"): ReadonlyArray<readonly [string, string
     ["Play / Pause animation", "Space"],
     ["Undo", `${mod} + Z`],
     ["Redo", os === "mac" ? `${mod} + Shift + Z` : `${mod} + Y / Shift + Z`],
+    ["Copy / Paste selected lines", `${mod} + C / ${mod} + V`],
     ["Bring layer forward / backward", "] / ["],
     ["Multi-select lines", `${mod} / Shift + Click`],
     ["Box select on canvas", "Drag empty area"],

@@ -5,11 +5,13 @@ import { GroupBoundsFrame, GroupTransformBox } from "./group-transform-box.js";
 import { PathHandles } from "./path-handles.js";
 import styles from "./stage.module.css";
 import {
+  type AxisSnapLock,
   buildMoveGroupSnapshot,
   findTracksInRect,
   type GroupBounds,
   type MoveGroupSnapshot,
   type ResizeHandle,
+  rotateMoveGroup,
   type SelectedVertex,
   scaleMoveGroup,
   snapMoveDelta,
@@ -44,15 +46,40 @@ const DRAG_THRESHOLD_PX = 3;
 interface DragState {
   pointerId: number;
   trackId: string;
-  kind: "path" | "corner" | "move" | "resize" | "marquee";
+  kind: "path" | "corner" | "move" | "resize" | "rotate" | "marquee";
   index: number;
   startNorm?: Point2D;
   startClient?: Point2D;
+  startPt?: Point2D;
+  startAngle?: number;
   moved?: boolean;
+  hasMovedX?: boolean;
+  hasMovedY?: boolean;
+  snapLockX?: AxisSnapLock | null;
+  snapLockY?: AxisSnapLock | null;
+  snapGuideX?: number | null;
+  snapGuideY?: number | null;
   additive?: boolean;
   clickAction?: { kind: "focus" | "toggle"; trackId: string };
   moveSnapshot?: MoveGroupSnapshot;
   resizeHandle?: ResizeHandle;
+}
+
+function resolveDragGuides(
+  drag: DragState,
+  movedX: boolean,
+  movedY: boolean,
+  guideX: number | null,
+  guideY: number | null,
+  record: boolean,
+): { x: number | null; y: number | null } {
+  if (movedX) drag.hasMovedX = true;
+  if (movedY) drag.hasMovedY = true;
+  if (record) return { x: null, y: null };
+  return {
+    x: drag.hasMovedX ? guideX : null,
+    y: drag.hasMovedY ? guideY : null,
+  };
 }
 
 function replacePointAt(
@@ -100,6 +127,7 @@ export function HandlesOverlay({
     y: null,
   });
   const [marquee, setMarquee] = useState<GroupBounds | null>(null);
+  const [rotateAngleDeg, setRotateAngleDeg] = useState<number | null>(null);
 
   const pointerToNorm = (clientX: number, clientY: number): Point2D => {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -115,8 +143,22 @@ export function HandlesOverlay({
     record: boolean,
   ) => {
     const target = { trackId: drag.trackId, index: drag.index };
-    const snap = snapPathPoint(rawX, rawY, frameW, frameH, tracks, [target], bypass);
-    setGuides(record ? { x: null, y: null } : { x: snap.guideX, y: snap.guideY });
+    const snap = snapPathPoint(
+      rawX,
+      rawY,
+      frameW,
+      frameH,
+      tracks,
+      [target],
+      bypass,
+      drag.snapGuideX ?? null,
+      drag.snapGuideY ?? null,
+    );
+    drag.snapGuideX = snap.guideX;
+    drag.snapGuideY = snap.guideY;
+    const movedX = !drag.startPt || Math.abs(snap.x - drag.startPt[0]) > 1e-4;
+    const movedY = !drag.startPt || Math.abs(snap.y - drag.startPt[1]) > 1e-4;
+    setGuides(resolveDragGuides(drag, movedX, movedY, snap.guideX, snap.guideY, record));
 
     const track = tracks.find((t) => t.id === drag.trackId);
     if (!track?.points) return;
@@ -151,8 +193,21 @@ export function HandlesOverlay({
       frameW,
       frameH,
       bypass,
+      drag.snapLockX ?? null,
+      drag.snapLockY ?? null,
     );
-    setGuides(record ? { x: null, y: null } : { x: snap.guideX, y: snap.guideY });
+    drag.snapLockX = snap.lockX;
+    drag.snapLockY = snap.lockY;
+    setGuides(
+      resolveDragGuides(
+        drag,
+        Math.abs(snap.dx) > 1e-4,
+        Math.abs(snap.dy) > 1e-4,
+        snap.guideX,
+        snap.guideY,
+        record,
+      ),
+    );
     const moved = translateMoveGroup(drag.moveSnapshot, snap.dx, snap.dy);
     commitUpdates(
       moved.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
@@ -189,7 +244,7 @@ export function HandlesOverlay({
     const dist = Math.hypot(clientX - drag.startClient[0], clientY - drag.startClient[1]);
     if (dist < DRAG_THRESHOLD_PX) return false;
     drag.moved = true;
-    if (drag.kind === "move") onDragStateChange?.(true);
+    if (drag.kind === "move" || drag.kind === "path") onDragStateChange?.(true);
     return true;
   };
 
@@ -199,6 +254,30 @@ export function HandlesOverlay({
     minY: Math.min(start[1], rawY),
     maxY: Math.max(start[1], rawY),
   });
+
+  const applyRotateDrag = (
+    drag: DragState,
+    rawX: number,
+    rawY: number,
+    snap15: boolean,
+    record: boolean,
+  ) => {
+    if (!drag.moveSnapshot || drag.startAngle === undefined) return;
+    const cx = ((drag.moveSnapshot.bounds.minX + drag.moveSnapshot.bounds.maxX) / 2) * frameW;
+    const cy = ((drag.moveSnapshot.bounds.minY + drag.moveSnapshot.bounds.maxY) / 2) * frameH;
+    let delta = Math.atan2(rawY * frameH - cy, rawX * frameW - cx) - drag.startAngle;
+    if (snap15) {
+      const step = Math.PI / 12;
+      delta = Math.round(delta / step) * step;
+    }
+    const deg = Math.round(((delta * 180) / Math.PI + 360) % 360);
+    setRotateAngleDeg(record ? null : deg === 360 ? 0 : deg);
+    const rotated = rotateMoveGroup(drag.moveSnapshot, delta, frameW, frameH);
+    commitUpdates(
+      rotated.map((m) => ({ trackId: m.trackId, patch: { points: m.points } })),
+      record,
+    );
+  };
 
   const applyCornerDrag = (drag: DragState, rawX: number, rawY: number, record: boolean) => {
     const track = tracks.find((t) => t.id === drag.trackId);
@@ -248,8 +327,13 @@ export function HandlesOverlay({
       case "resize":
         applyResizeDrag(drag, rawX, rawY, e.shiftKey, record);
         return;
+      case "rotate":
+        applyRotateDrag(drag, rawX, rawY, e.shiftKey, record);
+        return;
       case "path":
-        applyPathDrag(drag, rawX, rawY, e.altKey, record);
+        if (checkThreshold(drag, e.clientX, e.clientY)) {
+          applyPathDrag(drag, rawX, rawY, e.altKey, record);
+        }
         return;
       case "corner":
         applyCornerDrag(drag, rawX, rawY, record);
@@ -269,9 +353,20 @@ export function HandlesOverlay({
     if (!selectedTrackIds.includes(trackId)) onSelectTrack(trackId);
     if (kind === "path") onSelectVertex({ trackId, index });
 
+    const track = tracks.find((t) => t.id === trackId);
+    const pt = kind === "path" ? track?.points?.[index] : undefined;
+
     svgRef.current?.setPointerCapture(e.pointerId);
-    dragRef.current = { pointerId: e.pointerId, trackId, kind, index };
-    onDragStateChange?.(true);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      trackId,
+      kind,
+      index,
+      startClient: [e.clientX, e.clientY],
+      startPt: pt ? [pt[0], pt[1]] : undefined,
+      moved: kind !== "path",
+    };
+    if (kind !== "path") onDragStateChange?.(true);
   };
 
   const startMoveTracks = (
@@ -336,6 +431,28 @@ export function HandlesOverlay({
       moveSnapshot,
       resizeHandle: handle,
     };
+    onDragStateChange?.(true);
+  };
+
+  const startRotateTracks = (e: PointerEvent<SVGElement>, trackIds: readonly string[]) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (selectedVertex) onSelectVertex(null);
+    const moveSnapshot = buildMoveGroupSnapshot(tracks, trackIds, frameW, frameH);
+    if (!moveSnapshot) return;
+    const [rawX, rawY] = pointerToNorm(e.clientX, e.clientY);
+    const cx = ((moveSnapshot.bounds.minX + moveSnapshot.bounds.maxX) / 2) * frameW;
+    const cy = ((moveSnapshot.bounds.minY + moveSnapshot.bounds.maxY) / 2) * frameH;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      pointerId: e.pointerId,
+      trackId: trackIds[0] ?? "",
+      kind: "rotate",
+      index: -1,
+      startAngle: Math.atan2(rawY * frameH - cy, rawX * frameW - cx),
+      moveSnapshot,
+    };
+    setRotateAngleDeg(0);
     onDragStateChange?.(true);
   };
 
@@ -474,7 +591,7 @@ export function HandlesOverlay({
       finishMarquee(drag, e);
       return;
     }
-    if (drag.kind === "move" && !drag.moved) {
+    if ((drag.kind === "move" || drag.kind === "path") && !drag.moved) {
       if (drag.clickAction) {
         onSelectTrack(drag.clickAction.trackId, drag.clickAction.kind === "toggle");
       }
@@ -486,6 +603,7 @@ export function HandlesOverlay({
     applyDrag(e, true);
     dragRef.current = null;
     setGuides({ x: null, y: null });
+    setRotateAngleDeg(null);
     onDragStateChange?.(false);
   };
 
@@ -552,10 +670,12 @@ export function HandlesOverlay({
           tracks={selectedPathTracks}
           frameW={frameW}
           frameH={frameH}
+          rotateAngleDeg={rotateAngleDeg}
           onPointerDownTrack={(e, trackId) =>
             handleGroupTrackPointerDown(e, trackId, groupTrackIds)
           }
           onStartResize={(e, handle) => startResizeTracks(e, groupTrackIds, handle)}
+          onStartRotate={(e) => startRotateTracks(e, groupTrackIds)}
         />
       ) : null}
 
@@ -569,9 +689,11 @@ export function HandlesOverlay({
               frameW={frameW}
               frameH={frameH}
               selectedVertex={selectedVertex}
+              rotateAngleDeg={rotateAngleDeg}
               onStartDrag={(e, idx) => startDrag(e, track.id, "path", idx)}
               onStartMoveTrack={(e) => startMoveTracks(e, [track.id])}
               onStartResizeTrack={(e, handle) => startResizeTracks(e, [track.id], handle)}
+              onStartRotateTrack={(e) => startRotateTracks(e, [track.id])}
               onInsertAndDrag={(e, segIdx, nx, ny) => insertAndDragPoint(e, track, segIdx, nx, ny)}
               onToggleSharp={(idx) => toggleSharpCorner(track, idx)}
               onRemove={(idx) => removePathPoint(track, idx)}

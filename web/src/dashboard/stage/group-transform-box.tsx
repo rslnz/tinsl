@@ -12,8 +12,10 @@ export interface GroupTransformBoxProps {
   tracks: readonly DecorTrack[];
   frameW: number;
   frameH: number;
+  rotateAngleDeg?: number | null;
   onPointerDownTrack: (e: PointerEvent<SVGElement>, trackId: string) => void;
   onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
+  onStartRotate: (e: PointerEvent<SVGElement>) => void;
 }
 
 const GUIDE_CASING = "rgba(0,0,0,0.65)";
@@ -22,6 +24,7 @@ const BOX_CASING = "rgba(0,0,0,0.45)";
 const BOX_STROKE = "rgba(255,255,255,0.45)";
 const HANDLE_SIZE = 9;
 const HANDLE_HIT = 18;
+const ROTATE_OFFSET = 18;
 const MIN_EDGE_HANDLE_SPAN = 28;
 
 const HANDLE_CURSORS: Record<ResizeHandle, string> = {
@@ -68,12 +71,86 @@ export function GroupBoundsFrame({ tracks, frameW, frameH }: GroupBoundsFramePro
   );
 }
 
+export function RotateHandle({
+  cx,
+  topY,
+  bottomY,
+  angleDeg,
+  onStartRotate,
+}: {
+  cx: number;
+  topY: number;
+  bottomY: number;
+  angleDeg?: number | null;
+  onStartRotate: (e: PointerEvent<SVGElement>) => void;
+}) {
+  const placeBelow = topY < ROTATE_OFFSET + 8;
+  const stemY1 = placeBelow ? bottomY : topY;
+  const handleY = placeBelow ? bottomY + ROTATE_OFFSET : topY - ROTATE_OFFSET;
+
+  return (
+    <g
+      style={{ cursor: "grab" }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        onStartRotate(e);
+      }}
+    >
+      <line
+        x1={cx}
+        y1={stemY1}
+        x2={cx}
+        y2={handleY}
+        stroke={BOX_CASING}
+        strokeWidth={2.4}
+        pointerEvents="none"
+      />
+      <line
+        x1={cx}
+        y1={stemY1}
+        x2={cx}
+        y2={handleY}
+        stroke="var(--accent)"
+        strokeWidth={1.2}
+        pointerEvents="none"
+      />
+      <circle cx={cx} cy={handleY} r={11} fill="transparent" />
+      <circle
+        cx={cx}
+        cy={handleY}
+        r={4.8}
+        fill="var(--card)"
+        stroke="var(--accent)"
+        strokeWidth={1.6}
+      />
+      {typeof angleDeg === "number" ? (
+        <text
+          x={cx + 12}
+          y={handleY + 4}
+          fill="#ffffff"
+          stroke="rgba(0,0,0,0.8)"
+          strokeWidth={3}
+          paintOrder="stroke"
+          fontSize={11}
+          fontWeight={600}
+          pointerEvents="none"
+        >
+          {angleDeg}°
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
 export function GroupTransformBox({
   tracks,
   frameW,
   frameH,
+  rotateAngleDeg,
   onPointerDownTrack,
   onStartResize,
+  onStartRotate,
 }: GroupTransformBoxProps) {
   const bounds = computeTracksBounds(tracks, frameW, frameH);
   if (!bounds) return null;
@@ -159,6 +236,14 @@ export function GroupTransformBox({
           </g>
         );
       })}
+
+      <RotateHandle
+        cx={cx}
+        topY={y}
+        bottomY={y + h}
+        angleDeg={rotateAngleDeg}
+        onStartRotate={onStartRotate}
+      />
 
       {handles.map(({ id, hx, hy }) => (
         <g

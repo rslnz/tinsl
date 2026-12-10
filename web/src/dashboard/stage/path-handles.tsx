@@ -1,5 +1,6 @@
 import { type DecorTrack, evaluateSmoothSegment, type PathPoint } from "@tinsl/shared";
 import type { PointerEvent } from "react";
+import { RotateHandle } from "./group-transform-box.js";
 import styles from "./stage.module.css";
 import {
   buildPathGuidePoints,
@@ -15,9 +16,11 @@ export interface PathHandlesProps {
   frameW: number;
   frameH: number;
   selectedVertex: SelectedVertex | null;
+  rotateAngleDeg?: number | null;
   onStartDrag: (e: PointerEvent<SVGElement>, index: number) => void;
   onStartMoveTrack: (e: PointerEvent<SVGElement>) => void;
   onStartResizeTrack: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
+  onStartRotateTrack: (e: PointerEvent<SVGElement>) => void;
   onInsertAndDrag: (
     e: PointerEvent<SVGElement>,
     afterIndex: number,
@@ -93,12 +96,16 @@ function SinglePathScaleBox({
   track,
   frameW,
   frameH,
+  rotateAngleDeg,
   onStartResize,
+  onStartRotate,
 }: {
   track: DecorTrack;
   frameW: number;
   frameH: number;
+  rotateAngleDeg?: number | null;
   onStartResize: (e: PointerEvent<SVGElement>, handle: ResizeHandle) => void;
+  onStartRotate: (e: PointerEvent<SVGElement>) => void;
 }) {
   const bounds = computeTracksBounds([track], frameW, frameH);
   if (!bounds) return null;
@@ -136,6 +143,13 @@ function SinglePathScaleBox({
         strokeWidth={1}
         strokeDasharray="3 3"
         pointerEvents="none"
+      />
+      <RotateHandle
+        cx={x + w / 2}
+        topY={y}
+        bottomY={y + h}
+        angleDeg={rotateAngleDeg}
+        onStartRotate={onStartRotate}
       />
       {corners.map(({ id, hx, hy }) => (
         <g
@@ -228,9 +242,11 @@ export function PathHandles({
   frameW,
   frameH,
   selectedVertex,
+  rotateAngleDeg,
   onStartDrag,
   onStartMoveTrack,
   onStartResizeTrack,
+  onStartRotateTrack,
   onInsertAndDrag,
   onToggleSharp,
   onRemove,
@@ -262,7 +278,9 @@ export function PathHandles({
           track={track}
           frameW={frameW}
           frameH={frameH}
+          rotateAngleDeg={rotateAngleDeg}
           onStartResize={onStartResizeTrack}
+          onStartRotate={onStartRotateTrack}
         />
       ) : null}
       {closed && !smooth ? (

@@ -18,7 +18,7 @@ function getShortcuts(os: "mac" | "win"): ReadonlyArray<readonly [string, string
     ["Multi-select lines", `${mod} / Shift + Click`],
     ["Box select on canvas", "Drag empty area"],
     ["Nudge selected (1px / 10px)", "Arrows / Shift + Arrows"],
-    ["Proportional multi-line resize", "Shift + Drag"],
+    ["Proportional resize / 15° rotate snap", "Shift + Drag"],
     ["Append path vertex", "Shift + Click"],
     ["Toggle sharp / smooth corner", "Double-Click vertex"],
     ["Delete selected element / vertex", "Delete / Backspace"],

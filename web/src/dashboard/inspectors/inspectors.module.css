@@ -51,6 +51,30 @@
   gap: 8px;
 }
 
+.transformActions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.transformBtn {
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
+}
+
+.transformBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
 .centeredControl {
   display: flex;
   justify-content: center;

@@ -6,7 +6,14 @@ import {
   translateMoveGroup,
 } from "../stage/stage-geometry.js";
 import { AccordionCard } from "../ui/accordion-card.js";
-import { ICON_SIZE, IconTransform } from "../ui/icons.js";
+import {
+  ICON_SIZE,
+  IconFlipH,
+  IconFlipV,
+  IconRotateCcw,
+  IconRotateCw,
+  IconTransform,
+} from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import styles from "./inspectors.module.css";
 
@@ -41,6 +48,96 @@ function scaleAxis(
     updates.push({ trackId: track.id, patch: { points } });
   }
   return updates;
+}
+
+function flipTracks(
+  tracks: readonly DecorTrack[],
+  minVal: number,
+  maxVal: number,
+  axis: 0 | 1,
+): TrackPatchEntry[] {
+  const sum = minVal + maxVal;
+  const updates: TrackPatchEntry[] = [];
+  for (const track of tracks) {
+    if (track.kind !== "path" || !track.points?.length) continue;
+    const points: PathPoint[] = track.points.map((pt) => {
+      const nx = axis === 0 ? roundNorm(sum - pt[0]) : pt[0];
+      const ny = axis === 1 ? roundNorm(sum - pt[1]) : pt[1];
+      return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+    });
+    updates.push({ trackId: track.id, patch: { points } });
+  }
+  return updates;
+}
+
+function computePixelBounds(ptsList: Iterable<readonly PathPoint[]>) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const pts of ptsList) {
+    for (const pt of pts) {
+      minX = Math.min(minX, pt[0]);
+      maxX = Math.max(maxX, pt[0]);
+      minY = Math.min(minY, pt[1]);
+      maxY = Math.max(maxY, pt[1]);
+    }
+  }
+  return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
+}
+
+function rotateTracks90(
+  tracks: readonly DecorTrack[],
+  size: StageSize,
+  dir: 1 | -1,
+): TrackPatchEntry[] {
+  const w = Math.max(1, size.w);
+  const h = Math.max(1, size.h);
+  const pixelTracks = tracks
+    .filter((t) => t.kind === "path" && t.points?.length)
+    .map((t) => ({
+      trackId: t.id,
+      pts: (t.points ?? []).map(
+        (pt): PathPoint => (pt[2] ? [pt[0] * w, pt[1] * h, pt[2]] : [pt[0] * w, pt[1] * h]),
+      ),
+    }));
+  const srcBounds = computePixelBounds(pixelTracks.map((t) => t.pts));
+  if (!srcBounds) return [];
+
+  const cx = (srcBounds.minX + srcBounds.maxX) / 2;
+  const cy = (srcBounds.minY + srcBounds.maxY) / 2;
+  const rotated = pixelTracks.map(({ trackId, pts }) => ({
+    trackId,
+    pts: pts.map((pt): PathPoint => {
+      const rx = cx - dir * (pt[1] - cy);
+      const ry = cy + dir * (pt[0] - cx);
+      return pt[2] ? [rx, ry, pt[2]] : [rx, ry];
+    }),
+  }));
+  const rBounds = computePixelBounds(rotated.map((t) => t.pts));
+  if (!rBounds) return [];
+
+  // Fit rotated bounds back inside [0..w, 0..h] preserving aspect ratio
+  const rW = rBounds.maxX - rBounds.minX;
+  const rH = rBounds.maxY - rBounds.minY;
+  const fitScale = Math.min(1, rW > 1e-4 ? w / rW : 1, rH > 1e-4 ? h / rH : 1);
+  const sMinX = cx + (rBounds.minX - cx) * fitScale;
+  const sMaxX = cx + (rBounds.maxX - cx) * fitScale;
+  const sMinY = cy + (rBounds.minY - cy) * fitScale;
+  const sMaxY = cy + (rBounds.maxY - cy) * fitScale;
+  const shiftX = sMinX < 0 ? -sMinX : sMaxX > w ? w - sMaxX : 0;
+  const shiftY = sMinY < 0 ? -sMinY : sMaxY > h ? h - sMaxY : 0;
+
+  return rotated.map(({ trackId, pts }) => ({
+    trackId,
+    patch: {
+      points: pts.map((pt) => {
+        const nx = roundNorm((cx + (pt[0] - cx) * fitScale + shiftX) / w);
+        const ny = roundNorm((cy + (pt[1] - cy) * fitScale + shiftY) / h);
+        return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+      }),
+    },
+  }));
 }
 
 export function TrackTransformCard({
@@ -136,6 +233,48 @@ export function TrackTransformCard({
           onChange={(v) => setHeightPx(v, false)}
           onCommit={(v) => setHeightPx(v, true)}
         />
+      </div>
+      <div className={styles.transformActions}>
+        <button
+          type="button"
+          className={styles.transformBtn}
+          title="Rotate 90° counter-clockwise"
+          aria-label="Rotate 90 degrees counter-clockwise"
+          onClick={() => onBatchUpdateTracks(rotateTracks90(pathTracks, size, -1), true)}
+        >
+          <IconRotateCcw size={ICON_SIZE.sm} />
+        </button>
+        <button
+          type="button"
+          className={styles.transformBtn}
+          title="Rotate 90° clockwise"
+          aria-label="Rotate 90 degrees clockwise"
+          onClick={() => onBatchUpdateTracks(rotateTracks90(pathTracks, size, 1), true)}
+        >
+          <IconRotateCw size={ICON_SIZE.sm} />
+        </button>
+        <button
+          type="button"
+          className={styles.transformBtn}
+          title="Flip horizontal"
+          aria-label="Flip horizontal"
+          onClick={() =>
+            onBatchUpdateTracks(flipTracks(pathTracks, bounds.minX, bounds.maxX, 0), true)
+          }
+        >
+          <IconFlipH size={ICON_SIZE.sm} />
+        </button>
+        <button
+          type="button"
+          className={styles.transformBtn}
+          title="Flip vertical"
+          aria-label="Flip vertical"
+          onClick={() =>
+            onBatchUpdateTracks(flipTracks(pathTracks, bounds.minY, bounds.maxY, 1), true)
+          }
+        >
+          <IconFlipV size={ICON_SIZE.sm} />
+        </button>
       </div>
     </AccordionCard>
   );

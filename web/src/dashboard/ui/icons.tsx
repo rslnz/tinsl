@@ -328,6 +328,32 @@ export const IconTransform = (p: IconProps) => (
   </Svg>
 );
 
+export const IconRotateCcw = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+  </Svg>
+);
+
+export const IconRotateCw = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+    <path d="M21 3v5h-5" />
+  </Svg>
+);
+
+export const IconFlipH = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z" />
+  </Svg>
+);
+
+export const IconFlipV = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 12h18M7 8l5-5 5 5H7zM7 16l5 5 5-5H7z" />
+  </Svg>
+);
+
 export const IconWidth = (p: IconProps) => (
   <Svg {...p}>
     <path d="M7 8l-4 4 4 4M17 8l4 4-4 4M3 12h18" />

@@ -49,8 +49,10 @@ export interface MoveGroupSnapshot {
 export const MIN_MIDPOINT_SEGMENT_PX = 30;
 
 const AXIS_SNAP_TARGETS = [0, 0.25, 0.5, 0.75, 1] as const;
+const MOVE_SNAP_TARGETS = [0, 0.5, 1] as const;
 const VERTEX_SNAP_PX = 11;
 const AXIS_SNAP_PX = 8;
+const MOVE_SNAP_PX = 6;
 const MIN_BOX_NORM = 0.02;
 
 function roundNorm(value: number): number {
@@ -124,11 +126,18 @@ export function buildMoveGroupSnapshot(
   return { tracks: map, bounds, vertexBounds };
 }
 
+export interface AxisSnapLock {
+  base: number;
+  target: number;
+}
+
 export interface MoveSnapResult {
   dx: number;
   dy: number;
   guideX: number | null;
   guideY: number | null;
+  lockX: AxisSnapLock | null;
+  lockY: AxisSnapLock | null;
 }
 
 function snapBoxAxis(
@@ -136,24 +145,39 @@ function snapBoxAxis(
   maxVal: number,
   delta: number,
   thresholdNorm: number,
-): { delta: number; guide: number | null } {
+  prevLock: AxisSnapLock | null,
+): { delta: number; guide: number | null; lock: AxisSnapLock | null } {
+  // Full-span elements cannot translate along this axis
+  if (maxVal - minVal >= 1 - 1e-4) return { delta: 0, guide: null, lock: null };
+
+  // Keep the active snap lock until the pointer actually leaves its threshold
+  if (prevLock && Math.abs(prevLock.base + delta - prevLock.target) < thresholdNorm) {
+    return {
+      delta: prevLock.target - prevLock.base,
+      guide: prevLock.target,
+      lock: prevLock,
+    };
+  }
+
   const candidates = [minVal, (minVal + maxVal) / 2, maxVal];
   let bestDelta = delta;
   let bestDist = thresholdNorm;
   let guide: number | null = null;
+  let lock: AxisSnapLock | null = null;
 
   for (const base of candidates) {
     const moved = base + delta;
-    for (const target of AXIS_SNAP_TARGETS) {
+    for (const target of MOVE_SNAP_TARGETS) {
       const dist = Math.abs(moved - target);
-      if (dist < bestDist) {
+      if (dist + 1e-6 < bestDist) {
         bestDist = dist;
         bestDelta = target - base;
         guide = target;
+        lock = { base, target };
       }
     }
   }
-  return { delta: bestDelta, guide };
+  return { delta: bestDelta, guide, lock };
 }
 
 export function snapMoveDelta(
@@ -163,31 +187,41 @@ export function snapMoveDelta(
   frameW: number,
   frameH: number,
   bypass: boolean,
+  prevLockX: AxisSnapLock | null = null,
+  prevLockY: AxisSnapLock | null = null,
 ): MoveSnapResult {
   const { minX, maxX, minY, maxY } = snapshot.vertexBounds;
   const clampedDx = Math.max(-minX, Math.min(1 - maxX, rawDx));
   const clampedDy = Math.max(-minY, Math.min(1 - maxY, rawDy));
-  if (bypass) return { dx: clampedDx, dy: clampedDy, guideX: null, guideY: null };
+  if (bypass) {
+    return { dx: clampedDx, dy: clampedDy, guideX: null, guideY: null, lockX: null, lockY: null };
+  }
 
   const sx = snapBoxAxis(
     snapshot.bounds.minX,
     snapshot.bounds.maxX,
     clampedDx,
-    AXIS_SNAP_PX / Math.max(1, frameW),
+    MOVE_SNAP_PX / Math.max(1, frameW),
+    prevLockX,
   );
   const sy = snapBoxAxis(
     snapshot.bounds.minY,
     snapshot.bounds.maxY,
     clampedDy,
-    AXIS_SNAP_PX / Math.max(1, frameH),
+    MOVE_SNAP_PX / Math.max(1, frameH),
+    prevLockY,
   );
   const dx = Math.max(-minX, Math.min(1 - maxX, sx.delta));
   const dy = Math.max(-minY, Math.min(1 - maxY, sy.delta));
+  const validX = Math.abs(dx - sx.delta) < 1e-4;
+  const validY = Math.abs(dy - sy.delta) < 1e-4;
   return {
     dx,
     dy,
-    guideX: Math.abs(dx - sx.delta) < 1e-4 ? sx.guide : null,
-    guideY: Math.abs(dy - sy.delta) < 1e-4 ? sy.guide : null,
+    guideX: validX ? sx.guide : null,
+    guideY: validY ? sy.guide : null,
+    lockX: validX ? sx.lock : null,
+    lockY: validY ? sy.lock : null,
   };
 }
 
@@ -287,13 +321,19 @@ export function translateMoveGroup(
   return out;
 }
 
+function clampSignedEdge(pos: number, anchor: number, defaultSign: 1 | -1): number {
+  const clamped = Math.max(0, Math.min(1, pos));
+  const delta = clamped - anchor;
+  if (Math.abs(delta) >= MIN_BOX_NORM) return clamped;
+  const sign = Math.abs(delta) > 1e-5 ? Math.sign(delta) : defaultSign;
+  return Math.max(0, Math.min(1, anchor + sign * MIN_BOX_NORM));
+}
+
 function clampAspectBox(
   bounds: GroupBounds,
   handle: ResizeHandle,
   rawX: number,
   rawY: number,
-  frameW: number,
-  frameH: number,
 ): GroupBounds {
   const spanX = bounds.maxX - bounds.minX;
   const spanY = bounds.maxY - bounds.minY;
@@ -304,15 +344,22 @@ function clampAspectBox(
   const dirX = isWest ? -1 : 1;
   const dirY = isNorth ? -1 : 1;
 
-  const reqScaleX = ((rawX - anchorX) * dirX * frameW) / Math.max(1, spanX * frameW);
-  const reqScaleY = ((rawY - anchorY) * dirY * frameH) / Math.max(1, spanY * frameH);
-  const maxScaleX = (isWest ? anchorX : 1 - anchorX) / spanX;
-  const maxScaleY = (isNorth ? anchorY : 1 - anchorY) / spanY;
+  const cx = Math.max(0, Math.min(1, rawX));
+  const cy = Math.max(0, Math.min(1, rawY));
+  const reqScaleX = ((cx - anchorX) * dirX) / Math.max(1e-4, spanX);
+  const reqScaleY = ((cy - anchorY) * dirY) / Math.max(1e-4, spanY);
+  const signX = reqScaleX < 0 ? -1 : 1;
+  const signY = reqScaleY < 0 ? -1 : 1;
+  const maxScaleX = (dirX * signX < 0 ? anchorX : 1 - anchorX) / spanX;
+  const maxScaleY = (dirY * signY < 0 ? anchorY : 1 - anchorY) / spanY;
   const minScale = Math.max(MIN_BOX_NORM / spanX, MIN_BOX_NORM / spanY);
-  const scale = Math.max(minScale, Math.min(maxScaleX, maxScaleY, Math.max(reqScaleX, reqScaleY)));
+  const absScale = Math.max(
+    minScale,
+    Math.min(maxScaleX, maxScaleY, Math.max(Math.abs(reqScaleX), Math.abs(reqScaleY))),
+  );
 
-  const nextW = spanX * scale;
-  const nextH = spanY * scale;
+  const nextW = spanX * absScale * signX;
+  const nextH = spanY * absScale * signY;
   return {
     minX: isWest ? anchorX - nextW : anchorX,
     maxX: isWest ? anchorX : anchorX + nextW,
@@ -326,26 +373,76 @@ function computeNextResizeBox(
   handle: ResizeHandle,
   rawX: number,
   rawY: number,
-  frameW: number,
-  frameH: number,
   keepAspect: boolean,
 ): GroupBounds {
   const isCorner = handle.length === 2;
   const hasArea = bounds.maxX - bounds.minX > 0.001 && bounds.maxY - bounds.minY > 0.001;
   if (keepAspect && isCorner && hasArea) {
-    return clampAspectBox(bounds, handle, rawX, rawY, frameW, frameH);
+    return clampAspectBox(bounds, handle, rawX, rawY);
   }
 
-  const cx = Math.max(0, Math.min(1, rawX));
-  const cy = Math.max(0, Math.min(1, rawY));
   let { minX, maxX, minY, maxY } = bounds;
-
-  if (handle.includes("w")) minX = Math.min(cx, maxX - MIN_BOX_NORM);
-  if (handle.includes("e")) maxX = Math.max(cx, minX + MIN_BOX_NORM);
-  if (handle.includes("n")) minY = Math.min(cy, maxY - MIN_BOX_NORM);
-  if (handle.includes("s")) maxY = Math.max(cy, minY + MIN_BOX_NORM);
+  if (handle.includes("w")) minX = clampSignedEdge(rawX, maxX, -1);
+  if (handle.includes("e")) maxX = clampSignedEdge(rawX, minX, 1);
+  if (handle.includes("n")) minY = clampSignedEdge(rawY, maxY, -1);
+  if (handle.includes("s")) maxY = clampSignedEdge(rawY, minY, 1);
 
   return { minX, maxX, minY, maxY };
+}
+
+export function rotateMoveGroup(
+  snapshot: MoveGroupSnapshot,
+  deltaRad: number,
+  frameW: number,
+  frameH: number,
+): Array<{ trackId: string; points: PathPoint[] }> {
+  const w = Math.max(1, frameW);
+  const h = Math.max(1, frameH);
+  const cx = ((snapshot.bounds.minX + snapshot.bounds.maxX) / 2) * w;
+  const cy = ((snapshot.bounds.minY + snapshot.bounds.maxY) / 2) * h;
+  const cos = Math.cos(deltaRad);
+  const sin = Math.sin(deltaRad);
+
+  const rotated: Array<{ trackId: string; pts: PathPoint[] }> = [];
+  let rMinX = Infinity;
+  let rMaxX = -Infinity;
+  let rMinY = Infinity;
+  let rMaxY = -Infinity;
+
+  for (const [trackId, pts] of snapshot.tracks) {
+    const nextPts: PathPoint[] = pts.map((pt) => {
+      const dx = pt[0] * w - cx;
+      const dy = pt[1] * h - cy;
+      const rx = cx + dx * cos - dy * sin;
+      const ry = cy + dx * sin + dy * cos;
+      rMinX = Math.min(rMinX, rx);
+      rMaxX = Math.max(rMaxX, rx);
+      rMinY = Math.min(rMinY, ry);
+      rMaxY = Math.max(rMaxY, ry);
+      return pt[2] ? [rx, ry, pt[2]] : [rx, ry];
+    });
+    rotated.push({ trackId, pts: nextPts });
+  }
+  if (!Number.isFinite(rMinX)) return [];
+
+  const rW = rMaxX - rMinX;
+  const rH = rMaxY - rMinY;
+  const fitScale = Math.min(1, rW > 1e-4 ? w / rW : 1, rH > 1e-4 ? h / rH : 1);
+  const sMinX = cx + (rMinX - cx) * fitScale;
+  const sMaxX = cx + (rMaxX - cx) * fitScale;
+  const sMinY = cy + (rMinY - cy) * fitScale;
+  const sMaxY = cy + (rMaxY - cy) * fitScale;
+  const shiftX = sMinX < 0 ? -sMinX : sMaxX > w ? w - sMaxX : 0;
+  const shiftY = sMinY < 0 ? -sMinY : sMaxY > h ? h - sMaxY : 0;
+
+  return rotated.map(({ trackId, pts }) => ({
+    trackId,
+    points: pts.map((pt) => {
+      const nx = roundNorm((cx + (pt[0] - cx) * fitScale + shiftX) / w);
+      const ny = roundNorm((cy + (pt[1] - cy) * fitScale + shiftY) / h);
+      return pt[2] ? [nx, ny, pt[2]] : [nx, ny];
+    }),
+  }));
 }
 
 export function scaleMoveGroup(
@@ -353,12 +450,12 @@ export function scaleMoveGroup(
   handle: ResizeHandle,
   rawX: number,
   rawY: number,
-  frameW: number,
-  frameH: number,
+  _frameW: number,
+  _frameH: number,
   keepAspect: boolean,
 ): Array<{ trackId: string; points: PathPoint[] }> {
   const old = snapshot.bounds;
-  const next = computeNextResizeBox(old, handle, rawX, rawY, frameW, frameH, keepAspect);
+  const next = computeNextResizeBox(old, handle, rawX, rawY, keepAspect);
   const oldW = old.maxX - old.minX;
   const oldH = old.maxY - old.minY;
   const nextW = next.maxX - next.minX;
@@ -402,14 +499,19 @@ function snapAxis(
   val: number,
   thresholdNorm: number,
   extraTargets: readonly number[],
+  prevGuide: number | null,
 ): { value: number; guide: number | null } {
+  if (prevGuide !== null && Math.abs(val - prevGuide) < thresholdNorm) {
+    return { value: roundNorm(prevGuide), guide: prevGuide };
+  }
+
   let best = val;
   let bestDist = thresholdNorm;
   let guide: number | null = null;
 
   for (const target of AXIS_SNAP_TARGETS) {
     const dist = Math.abs(val - target);
-    if (dist < bestDist) {
+    if (dist + 1e-6 < bestDist) {
       bestDist = dist;
       best = target;
       guide = target;
@@ -417,7 +519,7 @@ function snapAxis(
   }
   for (const target of extraTargets) {
     const dist = Math.abs(val - target);
-    if (dist < bestDist) {
+    if (dist + 1e-6 < bestDist) {
       bestDist = dist;
       best = target;
       guide = target;
@@ -435,6 +537,8 @@ export function snapPathPoint(
   tracks: readonly DecorTrack[],
   excluded: readonly VertexRef[],
   bypass: boolean,
+  prevGuideX: number | null = null,
+  prevGuideY: number | null = null,
 ): SnapResult {
   const cx = Math.max(0, Math.min(1, rawX));
   const cy = Math.max(0, Math.min(1, rawY));
@@ -467,11 +571,13 @@ export function snapPathPoint(
     cx,
     AXIS_SNAP_PX / Math.max(1, frameW),
     others.map((p) => p[0]),
+    prevGuideX,
   );
   const sy = snapAxis(
     cy,
     AXIS_SNAP_PX / Math.max(1, frameH),
     others.map((p) => p[1]),
+    prevGuideY,
   );
   return { x: sx.value, y: sy.value, guideX: sx.guide, guideY: sy.guide };
 }

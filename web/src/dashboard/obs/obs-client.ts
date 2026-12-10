@@ -1,3 +1,5 @@
+import { requestObsNetworkAccess } from "./obs-network.js";
+
 type ObsObject = Record<string, unknown>;
 
 interface PendingRequest {
@@ -47,6 +49,7 @@ export class ObsClient {
 
   async connect(address: string, password: string, onDisconnect: () => void): Promise<void> {
     const url = parseAddress(address);
+    await requestObsNetworkAccess(url);
     this.close();
     this.onDisconnect = onDisconnect;
 

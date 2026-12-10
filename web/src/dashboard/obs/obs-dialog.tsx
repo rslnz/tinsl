@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ICON_SIZE, IconAlert } from "../ui/icons.js";
 import { Modal } from "../ui/modal.js";
 import styles from "./obs-dialog.module.css";
+import { isLocalObsAddress, needsSecureDomainHint } from "./obs-network.js";
 
 interface ObsDialogProps {
   connected: boolean;
@@ -12,6 +13,25 @@ interface ObsDialogProps {
   onConnect: (address: string, password: string) => Promise<void>;
   onAttach: (scene: string, preferred?: string) => Promise<boolean>;
   onClose: () => void;
+}
+
+function NetworkNote({ address }: { address: string }) {
+  if (isLocalObsAddress(address)) {
+    return (
+      <p className={styles.networkNote}>
+        For a local OBS address, allow access to your local network or apps on this device when your
+        browser asks.
+      </p>
+    );
+  }
+  if (needsSecureDomainHint(address)) {
+    return (
+      <p className={styles.networkNote}>
+        Browsers may block ws:// for custom domains. Try a .local name or use wss://.
+      </p>
+    );
+  }
+  return null;
 }
 
 export function ObsDialog({
@@ -72,6 +92,7 @@ export function ObsDialog({
                 onChange={(e) => setAddress(e.target.value)}
               />
             </label>
+            <NetworkNote address={address} />
             <label>
               Password
               <input

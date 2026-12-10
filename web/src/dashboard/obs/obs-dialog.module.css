@@ -25,6 +25,11 @@
   color: var(--accent-text);
 }
 
+.networkNote {
+  color: var(--accent-text);
+  font-size: var(--font-sm);
+}
+
 .form label {
   display: flex;
   flex-direction: column;

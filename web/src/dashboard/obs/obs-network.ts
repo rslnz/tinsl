@@ -39,7 +39,42 @@ export function needsSecureDomainHint(address: string): boolean {
   return url.protocol === "ws:" && addressSpace(url.hostname) === null;
 }
 
-export async function requestObsNetworkAccess(url: URL): Promise<void> {
+function probeAddress(url: URL, targetAddressSpace: AddressSpace, signal: AbortSignal) {
+  const httpUrl = new URL(url);
+  httpUrl.protocol = url.protocol === "wss:" ? "https:" : "http:";
+
+  return fetch(httpUrl, {
+    method: "GET",
+    mode: "no-cors",
+    cache: "no-store",
+    signal,
+    targetAddressSpace,
+  } as RequestInit & { targetAddressSpace: AddressSpace }).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function observePermission(
+  targetAddressSpace: AddressSpace,
+  startTimeout: () => void,
+): Promise<PermissionStatus | undefined> {
+  try {
+    const name = targetAddressSpace === "loopback" ? "loopback-network" : "local-network";
+    const permission = await navigator.permissions.query({ name: name as PermissionName });
+    if (permission.state === "prompt") {
+      permission.addEventListener("change", startTimeout);
+    } else {
+      startTimeout();
+    }
+    return permission;
+  } catch {
+    startTimeout();
+    return undefined;
+  }
+}
+
+export async function requestObsNetworkAccess(url: URL): Promise<string | undefined> {
   const targetAddressSpace = addressSpace(url.hostname);
   if (
     window.location.protocol !== "https:" ||
@@ -49,40 +84,22 @@ export async function requestObsNetworkAccess(url: URL): Promise<void> {
     return;
   }
 
-  const httpUrl = new URL(url);
-  httpUrl.protocol = url.protocol === "wss:" ? "https:" : "http:";
-
   const controller = new AbortController();
-  const probe = fetch(httpUrl, {
-    method: "GET",
-    mode: "no-cors",
-    cache: "no-store",
-    signal: controller.signal,
-    targetAddressSpace,
-  } as RequestInit & { targetAddressSpace: AddressSpace }).catch(() => {
-    // OBS may reject HTTP after the browser has requested permission.
-  });
-
+  const probe = probeAddress(url, targetAddressSpace, controller.signal);
   let timer: number | undefined;
   const startTimeout = () => {
     if (timer === undefined) timer = setTimeout(() => controller.abort(), 15000);
   };
 
-  let permission: PermissionStatus | undefined;
+  const permission = await observePermission(targetAddressSpace, startTimeout);
   try {
-    const name = targetAddressSpace === "loopback" ? "loopback-network" : "local-network";
-    permission = await navigator.permissions.query({ name: name as PermissionName });
-    if (permission.state === "prompt") {
-      permission.addEventListener("change", startTimeout);
-    } else {
-      startTimeout();
+    const reached = await probe;
+    if (!reached && permission?.state === "denied") {
+      return "Local access is blocked. Allow access to apps on this device or the local network in browser site settings.";
     }
-  } catch {
-    startTimeout();
-  }
-
-  try {
-    await probe;
+    if (!reached && permission?.state === "prompt") {
+      return "Cannot reach OBS or request local access. Check OBS is running and content blockers allow this connection.";
+    }
   } finally {
     permission?.removeEventListener("change", startTimeout);
     if (timer !== undefined) clearTimeout(timer);

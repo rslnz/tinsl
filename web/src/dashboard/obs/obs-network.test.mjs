@@ -129,3 +129,30 @@ it("skips the probe when the browser does not support local network requests", a
     });
   }
 });
+
+it("explains failures before and after permission was denied", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const permission = new EventTarget();
+
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { permissions: { query: async () => permission } },
+  });
+
+  try {
+    permission.state = "prompt";
+    assert.match(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), /content blockers/);
+
+    permission.state = "denied";
+    assert.match(
+      await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")),
+      /browser site settings/,
+    );
+
+    permission.state = "granted";
+    assert.equal(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), undefined);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor);
+    else delete globalThis.navigator;
+  }
+});

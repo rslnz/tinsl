@@ -49,7 +49,7 @@ export class ObsClient {
 
   async connect(address: string, password: string, onDisconnect: () => void): Promise<void> {
     const url = parseAddress(address);
-    await requestObsNetworkAccess(url);
+    const accessIssue = await requestObsNetworkAccess(url);
     this.close();
     this.onDisconnect = onDisconnect;
 
@@ -65,7 +65,8 @@ export class ObsClient {
       socket.onerror = () =>
         reject(
           new Error(
-            "Unable to connect to OBS. Check the address, OBS WebSocket settings, and browser network permissions.",
+            accessIssue ??
+              "Unable to connect to OBS. Check the address, OBS WebSocket settings, and browser network permissions.",
           ),
         );
       socket.onclose = (event) => {

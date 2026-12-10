@@ -15,6 +15,7 @@ export function openAssetDb(): Promise<IDBDatabase | null> {
           req.result.createObjectStore(STORE_NAME);
         }
       };
+
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
     } catch {
@@ -99,4 +100,19 @@ export async function decodeBlobToImage(
   }
 
   return { image, previewUrl };
+}
+
+export async function restoreAssetBlobs(blobs: Map<string, Blob>): Promise<void> {
+  if (!blobs.size) return;
+
+  const db = await openAssetDb();
+  if (!db) throw new Error("Unable to open project image storage");
+
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+
+    for (const [id, blob] of blobs) tx.objectStore(STORE_NAME).put(blob, id);
+  });
 }

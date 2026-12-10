@@ -1,4 +1,4 @@
-import type { WidgetKind } from "@tinsl/shared";
+import type { EditorWidget } from "@tinsl/shared";
 import styles from "./dashboard-page.module.css";
 import { IconButton } from "./ui/icon-button.js";
 import {
@@ -11,20 +11,22 @@ import {
 } from "./ui/icons.js";
 
 export interface TopbarProps {
-  activeTab: WidgetKind;
+  widgets: EditorWidget[];
+  activeWidgetId: string;
   canUndo: boolean;
   canRedo: boolean;
-  onSelectTab: (tab: WidgetKind) => void;
+  onSelectWidget: (id: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onOpenKeys: () => void;
 }
 
 export function Topbar({
-  activeTab,
+  widgets,
+  activeWidgetId,
   canUndo,
   canRedo,
-  onSelectTab,
+  onSelectWidget,
   onUndo,
   onRedo,
   onOpenKeys,
@@ -46,22 +48,22 @@ export function Topbar({
           <h1 className={styles.wordmark}>tinsl</h1>
         </div>
         <nav className={styles.tabs} aria-label="Widgets">
-          <button
-            type="button"
-            className={`${styles.tabBtn} ${activeTab === "decor" ? styles.tabBtnActive : ""}`}
-            onClick={() => onSelectTab("decor")}
-          >
-            <IconSparkles size={ICON_SIZE.sm} />
-            <span>Decor</span>
-          </button>
-          <button
-            type="button"
-            className={`${styles.tabBtn} ${activeTab === "snow" ? styles.tabBtnActive : ""}`}
-            onClick={() => onSelectTab("snow")}
-          >
-            <IconCloudSnow size={ICON_SIZE.sm} />
-            <span>Atmosphere</span>
-          </button>
+          {widgets.map(({ id, name, config }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === activeWidgetId}
+              className={`${styles.tabBtn} ${id === activeWidgetId ? styles.tabBtnActive : ""}`}
+              onClick={() => onSelectWidget(id)}
+            >
+              {config.type === "snow" ? (
+                <IconCloudSnow size={ICON_SIZE.sm} />
+              ) : (
+                <IconSparkles size={ICON_SIZE.sm} />
+              )}
+              <span>{name}</span>
+            </button>
+          ))}
         </nav>
       </div>
 

@@ -2,16 +2,9 @@ import { blobToDataUrl, getAssetBlob } from "../state/asset-store.js";
 
 export class LiveAssets {
   private cache = new Map<string, Promise<string>>();
-  private signature = "";
-  private pending = false;
 
-  async forSnapshot(bindingId: string, ids: string[]): Promise<Record<string, string> | undefined> {
-    const signature = JSON.stringify([bindingId, ...ids.slice().sort()]);
-    if (signature !== this.signature) {
-      this.signature = signature;
-      this.pending = true;
-    }
-    if (!ids.length || !this.pending) return undefined;
+  async forSnapshot(ids: string[]): Promise<Record<string, string> | undefined> {
+    if (!ids.length) return undefined;
 
     const images: Record<string, string> = {};
     await Promise.all(
@@ -24,21 +17,12 @@ export class LiveAssets {
           });
           this.cache.set(id, image);
         }
+
         images[id] = await image;
       }),
     );
+
     return images;
-  }
-
-  markSent(bindingId: string, ids: string[]): void {
-    const signature = JSON.stringify([bindingId, ...ids.slice().sort()]);
-    if (signature === this.signature && this.pending) {
-      this.pending = false;
-    }
-  }
-
-  reset(): void {
-    this.signature = "";
   }
 
   private async read(id: string): Promise<string> {
@@ -46,6 +30,7 @@ export class LiveAssets {
     if (!blob) {
       throw new Error("A local image could not be loaded");
     }
+
     return blobToDataUrl(blob);
   }
 }

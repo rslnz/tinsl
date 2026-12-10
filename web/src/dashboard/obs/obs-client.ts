@@ -1,5 +1,13 @@
 import { requestObsNetworkAccess } from "./obs-network.js";
 
+const OBS_EVENTS = (1 << 1) | (1 << 2) | (1 << 3); // Config, scenes, inputs
+
+export class ObsPasswordError extends Error {
+  constructor() {
+    super("Incorrect OBS WebSocket password");
+  }
+}
+
 type ObsObject = Record<string, unknown>;
 
 interface PendingRequest {
@@ -27,7 +35,7 @@ async function identifyToken(data: ObsObject, password: string): Promise<string 
   return authentication(password, auth.salt, auth.challenge);
 }
 
-function parseAddress(address: string): URL {
+export function parseAddress(address: string): URL {
   const input = address.trim();
   const url = URL.canParse(input) ? new URL(input) : null;
 
@@ -46,12 +54,22 @@ export class ObsClient {
   private socket: WebSocket | null = null;
   private pending = new Map<string, PendingRequest>();
   private onDisconnect: (() => void) | null = null;
+  private probe: AbortController | null = null;
 
-  async connect(address: string, password: string, onDisconnect: () => void): Promise<void> {
+  async connect(
+    address: string,
+    password: string,
+    onDisconnect: () => void,
+    onEvent: (type: string) => void = () => {},
+  ): Promise<void> {
     const url = parseAddress(address);
-    const accessIssue = await requestObsNetworkAccess(url);
     this.close();
-    this.onDisconnect = onDisconnect;
+
+    const probe = new AbortController();
+    this.probe = probe;
+    const accessIssue = await requestObsNetworkAccess(url, probe.signal);
+    probe.signal.throwIfAborted();
+    this.probe = null;
 
     const socket = new WebSocket(url, "obswebsocket.json");
     this.socket = socket;
@@ -69,6 +87,7 @@ export class ObsClient {
               "Unable to connect to OBS. Check the address, OBS WebSocket settings, and browser network permissions.",
           ),
         );
+
       socket.onclose = (event) => {
         window.clearTimeout(timer);
         if (this.socket === socket) {
@@ -76,17 +95,21 @@ export class ObsClient {
           this.rejectPending();
           this.onDisconnect?.();
         }
+
         const message =
-          event.code === 4009 ? "Incorrect OBS WebSocket password" : "OBS connection closed";
-        reject(new Error(message));
+          event.code === 4009 ? new ObsPasswordError() : new Error("OBS connection closed");
+        reject(message);
       };
+
       socket.onmessage = (event: MessageEvent<string>) => {
         void this.identify(socket, event.data, password)
           .then((identified) => {
-            if (!identified) return;
+            if (!identified || this.socket !== socket) return;
+
+            this.onDisconnect = onDisconnect;
             window.clearTimeout(timer);
             socket.onmessage = (reply: MessageEvent<string>) =>
-              this.receiveReply(socket, reply.data);
+              this.receiveMessage(socket, reply.data, onEvent);
             resolve();
           })
           .catch((error: unknown) => {
@@ -109,6 +132,7 @@ export class ObsClient {
         this.pending.delete(id);
         reject(new Error(`OBS request timed out: ${type}`));
       }, 10000);
+
       this.pending.set(id, { resolve, reject, timer });
       socket.send(
         JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } }),
@@ -117,9 +141,13 @@ export class ObsClient {
   }
 
   close(): void {
+    this.probe?.abort();
+    this.probe = null;
+
     const socket = this.socket;
     this.socket = null;
     this.onDisconnect = null;
+
     socket?.close();
     this.rejectPending();
   }
@@ -133,16 +161,20 @@ export class ObsClient {
     socket.send(
       JSON.stringify({
         op: 1,
-        d: { rpcVersion: 1, authentication: token, eventSubscriptions: 0 },
+        d: { rpcVersion: 1, authentication: token, eventSubscriptions: OBS_EVENTS },
       }),
     );
     return false;
   }
 
-  private receiveReply(socket: WebSocket, raw: string): void {
+  private receiveMessage(socket: WebSocket, raw: string, onEvent: (type: string) => void): void {
     try {
       const message = asObject(JSON.parse(raw));
-      if (message.op === 7) this.receive(asObject(message.d));
+      if (this.socket !== socket) return;
+
+      const data = asObject(message.d);
+      if (message.op === 7) this.receive(data);
+      if (message.op === 5 && typeof data.eventType === "string") onEvent(data.eventType);
     } catch {
       socket.close();
     }
@@ -152,6 +184,7 @@ export class ObsClient {
     if (typeof data.requestId !== "string") return;
     const pending = this.pending.get(data.requestId);
     if (!pending) return;
+
     this.pending.delete(data.requestId);
     window.clearTimeout(pending.timer);
 
@@ -162,6 +195,7 @@ export class ObsClient {
       );
       return;
     }
+
     pending.resolve(asObject(data.responseData));
   }
 
@@ -170,6 +204,7 @@ export class ObsClient {
       window.clearTimeout(pending.timer);
       pending.reject(new Error("OBS is disconnected"));
     }
+
     this.pending.clear();
   }
 }

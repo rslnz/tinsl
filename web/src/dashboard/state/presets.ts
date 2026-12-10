@@ -263,9 +263,11 @@ function findAvailableLineY(existingTracks: readonly DecorTrack[]): number {
       occupied.add(Math.round(a[1] * 100));
     }
   }
+
   for (let y = 0; y <= 88; y += 8) {
     if (!occupied.has(y)) return y / 100;
   }
+
   return 0;
 }
 
@@ -291,6 +293,12 @@ export function createEffectPreset(kind: "lights" | "tinsel" | "cap" | "icicles"
   return createRandomGarland("path");
 }
 
+function newWidgetId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 export function makeDefaultEditorApp(): EditorAppState {
-  return createDefaultAppState();
+  return createDefaultAppState(newWidgetId(), newWidgetId());
 }

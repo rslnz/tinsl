@@ -98,3 +98,30 @@
 .form button:hover:not(:disabled) {
   background: var(--cta-hover);
 }
+
+.form .remember {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.form .remember input {
+  width: auto;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form .secondary {
+  color: var(--text);
+  background: var(--control);
+  border: 1px solid var(--line);
+  margin-top: 0;
+}
+
+.form .secondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}

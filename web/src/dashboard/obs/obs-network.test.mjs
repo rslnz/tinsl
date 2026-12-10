@@ -93,6 +93,7 @@ it("waits for a permission decision before timing out the HTTP probe", async () 
     timeoutStarted = true;
     return 1;
   };
+
   globalThis.clearTimeout = () => {
     timeoutCleared = true;
   };

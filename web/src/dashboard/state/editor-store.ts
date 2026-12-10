@@ -10,8 +10,8 @@ import {
   GARLAND_STYLE_KEYS,
   type StageSize,
   shortId,
-  type WidgetKind,
 } from "@tinsl/shared";
+import { decorConfig, readEditorProject, snowConfig, widgetOfKind } from "./editor-project.js";
 import {
   type DropPosition,
   isBottomOrSmoothTrack,
@@ -70,20 +70,8 @@ export const PASTE_SCOPE_KEYS: Record<PasteScope, readonly (keyof EffectParams)[
   winterColor: ["colors", "seed"],
 };
 
-function isValidAppState(val: unknown): val is EditorAppState {
-  if (!val || typeof val !== "object") return false;
-  const rec = val as Record<string, unknown>;
-  const widgets = rec.widgets as Record<string, unknown> | undefined;
-  return Boolean(
-    (rec.activeTab === "decor" || rec.activeTab === "snow") &&
-      rec.size &&
-      widgets?.decor &&
-      widgets?.snow,
-  );
-}
-
 function resolveInitialSelection(app: EditorAppState) {
-  const tracks = app.widgets.decor.tracks;
+  const tracks = decorConfig(app).tracks;
   const persisted = loadUiSelection(tracks);
   const firstTrack = tracks[tracks.length - 1];
   return {
@@ -102,7 +90,7 @@ export function loadInitialStoreState(): EditorStoreState {
     const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isValidAppState(parsed)) app = parsed;
+      app = readEditorProject(parsed) ?? app;
     }
   } catch {
     // Fall back to clean default state
@@ -119,16 +107,17 @@ export function loadInitialStoreState(): EditorStoreState {
   };
 }
 
-export function persistAppState(app: EditorAppState): void {
+export function persistAppState(app: EditorAppState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
 export type EditorAction =
-  | { type: "setTab"; tab: WidgetKind }
+  | { type: "selectWidget"; id: string }
   | { type: "setSize"; size: StageSize; record?: boolean }
   | { type: "setAllowOverflow"; allowOverflow: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
@@ -224,12 +213,12 @@ function withApp(
       undoStack = [...state.undoStack, baseSnap].slice(-MAX_HISTORY);
       redoStack = [];
     }
+
     pendingUndoSnap = null;
   } else if (prevSnap !== nextSnap && pendingUndoSnap === null) {
     pendingUndoSnap = prevSnap;
   }
 
-  persistAppState(nextApp);
   return { ...candidate, undoStack, redoStack, pendingUndoSnap };
 }
 
@@ -239,10 +228,11 @@ function updateDecor(
 ): EditorAppState {
   return {
     ...app,
-    widgets: {
-      ...app.widgets,
-      decor: updater(app.widgets.decor),
-    },
+    widgets: app.widgets.map((widget) =>
+      widget.id === widgetOfKind(app, "decor").id && widget.config.type === "decor"
+        ? { ...widget, config: updater(widget.config) }
+        : widget,
+    ),
   };
 }
 
@@ -280,6 +270,7 @@ function offsetTrackPoints(track: DecorTrack, dx: number, dy: number): DecorTrac
     minY = Math.min(minY, pt[1]);
     maxY = Math.max(maxY, pt[1]);
   }
+
   const stepX = maxX + dx <= 1 ? dx : minX - dx >= 0 ? -dx : 0;
   const stepY = maxY + dy <= 1 ? dy : minY - dy >= 0 ? -dy : 0;
   return {
@@ -294,8 +285,8 @@ function offsetTrackPoints(track: DecorTrack, dx: number, dy: number): DecorTrac
 
 function copySelectedTracksState(state: EditorStoreState): EditorStoreState {
   const selSet = new Set(state.selectedTrackIds);
-  const copied = state.app.widgets.decor.tracks
-    .filter((t) => selSet.has(t.id))
+  const copied = decorConfig(state.app)
+    .tracks.filter((t) => selSet.has(t.id))
     .map((t) => structuredClone(t));
   return copied.length > 0 ? { ...state, trackClipboard: copied } : state;
 }
@@ -316,7 +307,7 @@ function pasteTracksState(state: EditorStoreState): EditorStoreState {
 }
 
 function duplicateTrackState(state: EditorStoreState, trackId: string): EditorStoreState {
-  const src = state.app.widgets.decor.tracks.find((t) => t.id === trackId);
+  const src = decorConfig(state.app).tracks.find((t) => t.id === trackId);
   if (!src) return state;
   const copy: DecorTrack = structuredClone(src);
   copy.id = shortId("t");
@@ -335,7 +326,7 @@ function reorderTrackState(
   position: DropPosition = "before",
 ): EditorStoreState {
   if (fromId === toId) return state;
-  const tracks = [...state.app.widgets.decor.tracks];
+  const tracks = [...decorConfig(state.app).tracks];
   const fromIdx = tracks.findIndex((t) => t.id === fromId);
   if (fromIdx < 0) return state;
   const [moved] = tracks.splice(fromIdx, 1);
@@ -355,7 +346,7 @@ function reorderTrackState(
 function deleteSelectedState(state: EditorStoreState): EditorStoreState {
   if (state.selectedTrackIds.length === 0) return state;
   const trackSet = new Set(state.selectedTrackIds);
-  const nextTracks = state.app.widgets.decor.tracks.filter((t) => !trackSet.has(t.id));
+  const nextTracks = decorConfig(state.app).tracks.filter((t) => !trackSet.has(t.id));
   const fallback = nextTracks[nextTracks.length - 1];
   return withApp(
     state,
@@ -368,7 +359,7 @@ function deleteSelectedState(state: EditorStoreState): EditorStoreState {
 }
 
 function addTrackPresetState(state: EditorStoreState, preset: "line"): EditorStoreState {
-  const created = createTrackPreset(preset, state.app.size, state.app.widgets.decor.tracks);
+  const created = createTrackPreset(preset, state.app.size, decorConfig(state.app).tracks);
   const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...created.tracks]);
   return withApp(state, nextApp, true, {
     selectedTrackIds: created.tracks.map((t) => t.id),
@@ -386,6 +377,7 @@ function handleTrackActions(
     );
     return withApp(state, nextApp, action.record ?? true);
   }
+
   if (action.type === "batchUpdateTracks") {
     const patchMap = new Map(action.updates.map((u) => [u.trackId, u.patch]));
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -396,8 +388,9 @@ function handleTrackActions(
     );
     return withApp(state, nextApp, action.record ?? true);
   }
+
   if (action.type === "deleteTrack") {
-    const nextTracks = state.app.widgets.decor.tracks.filter((t) => t.id !== action.trackId);
+    const nextTracks = decorConfig(state.app).tracks.filter((t) => t.id !== action.trackId);
     const fallback = nextTracks[nextTracks.length - 1];
     return withApp(
       state,
@@ -408,6 +401,7 @@ function handleTrackActions(
       },
     );
   }
+
   if (action.type === "deleteSelected") return deleteSelectedState(state);
   if (action.type === "copySelectedTracks") return copySelectedTracksState(state);
   if (action.type === "pasteTracks") return pasteTracksState(state);
@@ -415,18 +409,20 @@ function handleTrackActions(
   if (action.type === "reorderTracks") {
     return reorderTrackState(state, action.fromId, action.toId, action.position);
   }
+
   if (action.type === "moveTrack") {
-    const idx = state.app.widgets.decor.tracks.findIndex((t) => t.id === action.trackId);
-    const nextTracks = shiftItemInArray(state.app.widgets.decor.tracks, idx, action.direction);
+    const idx = decorConfig(state.app).tracks.findIndex((t) => t.id === action.trackId);
+    const nextTracks = shiftItemInArray(decorConfig(state.app).tracks, idx, action.direction);
     return withApp(
       state,
       updateDecorTracks(state.app, () => nextTracks),
       true,
     );
   }
+
   if (action.type === "moveLayer") {
     const nextTracks = shiftSelectedLayers(
-      state.app.widgets.decor.tracks,
+      decorConfig(state.app).tracks,
       state.selectedTrackIds,
       action.direction,
     );
@@ -436,6 +432,7 @@ function handleTrackActions(
       true,
     );
   }
+
   return null;
 }
 
@@ -444,7 +441,7 @@ function duplicateEffectState(
   trackId: string,
   effectId: string,
 ): EditorStoreState {
-  const track = state.app.widgets.decor.tracks.find((t) => t.id === trackId);
+  const track = decorConfig(state.app).tracks.find((t) => t.id === trackId);
   const src = track?.effects.find((e) => e.id === effectId);
   if (!src) return state;
   const copy: DecorEffect = { ...structuredClone(src), id: shortId("e") };
@@ -473,6 +470,7 @@ function pasteEffectState(
         (patch as Record<string, unknown>)[k] = structuredClone(src[k]);
       }
     }
+
     return { ...e, ...patch };
   });
   return withApp(state, nextApp, true);
@@ -487,10 +485,11 @@ function handleEffectEditActions(
     const nextApp = mapEffectIds(state.app, action.effectIds, (e) => ({ ...e, ...action.patch }));
     return withApp(state, nextApp, action.record ?? true);
   }
+
   if (action.type === "toggleEffectsVisible") {
     const idSet = new Set(action.effectIds);
-    const matched = state.app.widgets.decor.tracks
-      .flatMap((t) => t.effects)
+    const matched = decorConfig(state.app)
+      .tracks.flatMap((t) => t.effects)
       .filter((e) => idSet.has(e.id));
     if (matched.length === 0) return state;
     const nextVisible = matched.some((e) => e.visible === false);
@@ -500,6 +499,7 @@ function handleEffectEditActions(
     }));
     return withApp(state, nextApp, true);
   }
+
   if (action.type === "deleteEffectsByIds") {
     const idSet = new Set(action.effectIds);
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -507,6 +507,7 @@ function handleEffectEditActions(
     );
     return withApp(state, nextApp, true);
   }
+
   if (action.type === "copyEffect") {
     const {
       id: _id,
@@ -516,6 +517,7 @@ function handleEffectEditActions(
     } = structuredClone(action.effect);
     return { ...state, clipboards: { ...state.clipboards, [effType]: params } };
   }
+
   if (action.type === "pasteEffect") return pasteEffectState(state, action.scope, action.effectIds);
   return null;
 }
@@ -536,10 +538,12 @@ function handleEffectListActions(
         if ((action.kind === "cap" || action.kind === "icicles") && isVerticalPath(t)) {
           return t;
         }
+
         const eff: DecorEffect = { ...structuredClone(template), id: shortId("e") };
         if (action.kind === "lights" && isBottomOrSmoothTrack(t)) {
           eff.sag = 0;
         }
+
         addedEffectIds.push(eff.id);
         return { ...t, effects: [...t.effects, eff] };
       }),
@@ -547,6 +551,7 @@ function handleEffectListActions(
     if (addedEffectIds.length === 0) return state;
     return withApp(state, nextApp, true);
   }
+
   if (action.type === "moveEffectOrder") {
     const nextApp = updateDecorTracks(state.app, (tracks) =>
       tracks.map((t) => {
@@ -557,9 +562,11 @@ function handleEffectListActions(
     );
     return withApp(state, nextApp, true);
   }
+
   if (action.type === "duplicateEffect") {
     return duplicateEffectState(state, action.trackId, action.effectId);
   }
+
   if (action.type === "renameEffect") {
     const trimmed = action.name.trim();
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -576,6 +583,7 @@ function handleEffectListActions(
     );
     return withApp(state, nextApp, true);
   }
+
   return null;
 }
 
@@ -587,7 +595,7 @@ function handleHistoryActions(
     const prev = state.undoStack[state.undoStack.length - 1];
     if (!prev) return state;
     const entry = JSON.parse(prev) as HistoryEntry;
-    persistAppState(entry.app);
+
     return {
       ...state,
       app: entry.app,
@@ -597,11 +605,12 @@ function handleHistoryActions(
       pendingUndoSnap: null,
     };
   }
+
   if (action.type === "redo" && state.redoStack.length > 0) {
     const next = state.redoStack[state.redoStack.length - 1];
     if (!next) return state;
     const entry = JSON.parse(next) as HistoryEntry;
-    persistAppState(entry.app);
+
     return {
       ...state,
       app: entry.app,
@@ -611,6 +620,7 @@ function handleHistoryActions(
       pendingUndoSnap: null,
     };
   }
+
   return null;
 }
 
@@ -620,17 +630,27 @@ function toggleSelectionId(list: readonly string[], id: string, multi: boolean):
 }
 
 function handleViewActions(state: EditorStoreState, action: EditorAction): EditorStoreState | null {
-  if (action.type === "setTab") {
-    const nextApp = { ...state.app, activeTab: action.tab };
-    persistAppState(nextApp);
-    return { ...state, app: nextApp };
+  if (action.type === "selectWidget") {
+    if (!state.app.widgets.some(({ id }) => id === action.id)) return state;
+
+    const nextApp = { ...state.app, activeWidgetId: action.id };
+    const changedDecor = decorConfig(nextApp) !== decorConfig(state.app);
+
+    return {
+      ...state,
+      app: nextApp,
+      ...(changedDecor ? resolveInitialSelection(nextApp) : {}),
+    };
   }
+
   if (action.type === "setSize") {
     return withApp(state, { ...state.app, size: action.size }, action.record ?? true);
   }
+
   if (action.type === "setAllowOverflow") {
     return withApp(state, { ...state.app, allowOverflow: action.allowOverflow }, true);
   }
+
   if (action.type === "selectTrack") {
     return withSelection(state, {
       selectedTrackIds: toggleSelectionId(
@@ -640,6 +660,7 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       ),
     });
   }
+
   if (action.type === "selectTracks") {
     const nextIds = action.additive
       ? Array.from(new Set([...state.selectedTrackIds, ...action.trackIds]))
@@ -648,21 +669,25 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       selectedTrackIds: nextIds,
     });
   }
+
   if (action.type === "clearSelection") {
     return withSelection(state, {
       selectedTrackIds: [],
     });
   }
+
   if (action.type === "updateAtmosphere") {
     const nextApp: EditorAppState = {
       ...state.app,
-      widgets: {
-        ...state.app.widgets,
-        snow: { ...state.app.widgets.snow, ...action.patch },
-      },
+      widgets: state.app.widgets.map((widget) =>
+        widget.id === widgetOfKind(state.app, "snow").id && widget.config.type === "snow"
+          ? { ...widget, config: { ...snowConfig(state.app), ...action.patch } }
+          : widget,
+      ),
     };
     return withApp(state, nextApp, action.record ?? true);
   }
+
   return null;
 }
 
@@ -677,5 +702,6 @@ export function editorReducer(state: EditorStoreState, action: EditorAction): Ed
   if (next.selectedTrackIds !== state.selectedTrackIds) {
     saveUiSelection({ selectedTrackIds: next.selectedTrackIds });
   }
+
   return next;
 }

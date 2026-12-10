@@ -149,14 +149,17 @@ export interface StageSize {
   h: number;
 }
 
+export interface EditorWidget {
+  id: string;
+  name: string;
+  config: DecorWidget | AtmosphereWidget;
+}
+
 export interface EditorAppState {
-  activeTab: WidgetKind;
+  activeWidgetId: string;
   size: StageSize;
   allowOverflow?: boolean;
-  widgets: {
-    decor: DecorWidget;
-    snow: AtmosphereWidget;
-  };
+  widgets: EditorWidget[];
 }
 
 export type ColorPreset = readonly [string, readonly string[]];
@@ -370,32 +373,35 @@ export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack
   };
 }
 
-export function createDefaultAppState(): EditorAppState {
+export function createDefaultAppState(decorId: string, snowId: string): EditorAppState {
   return {
-    activeTab: "decor",
+    activeWidgetId: decorId,
     size: { w: 1920, h: 1080 },
     allowOverflow: false,
-    widgets: {
-      decor: {
-        id: "decor",
-        type: "decor",
-        pads: [0, 0, 0, 0],
-        tracks: [],
+    widgets: [
+      {
+        id: decorId,
+        name: "Decor",
+        config: { id: decorId, type: "decor", pads: [0, 0, 0, 0], tracks: [] },
       },
-      snow: {
-        id: "snow",
-        type: "snow",
-        density: 110,
-        size: 7,
-        speed: 55,
-        wind: 0,
-        jitter: 50,
-        colors: ["#ffffff"],
-        colorMode: "random",
-        assets: [],
-        seed: 0,
+      {
+        id: snowId,
+        name: "Atmosphere",
+        config: {
+          id: snowId,
+          type: "snow",
+          density: 110,
+          size: 7,
+          speed: 55,
+          wind: 0,
+          jitter: 50,
+          colors: ["#ffffff"],
+          colorMode: "random",
+          assets: [],
+          seed: 0,
+        },
       },
-    },
+    ],
   };
 }
 

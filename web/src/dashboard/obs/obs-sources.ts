@@ -10,31 +10,53 @@ export class DuplicateInputsError extends Error {
   }
 }
 
-export async function findInput(
-  client: ObsClient,
-  url: string,
-  preferred?: string,
-): Promise<string | null> {
-  const result = await client.request("GetInputList", { inputKind: "browser_source" });
-  const inputs = Array.isArray(result.inputs) ? result.inputs : [];
-  const matches: string[] = [];
-  for (const input of inputs) {
-    if (
-      !input ||
-      typeof input !== "object" ||
-      !("inputName" in input) ||
-      typeof input.inputName !== "string"
-    )
-      continue;
-    const settings = await client.request("GetInputSettings", { inputName: input.inputName });
-    const values = settings.inputSettings;
-    if (values && typeof values === "object" && "url" in values && values.url === url) {
-      matches.push(input.inputName);
-    }
-  }
+export interface BrowserInput {
+  name: string;
+  url: string;
+}
+
+export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput[]> {
+  const { inputs } = await client.request("GetInputList", { inputKind: "browser_source" });
+  if (!Array.isArray(inputs)) return [];
+
+  const names = inputs.flatMap((input: unknown) =>
+    isRecord(input) && typeof input.inputName === "string" ? [input.inputName] : [],
+  );
+
+  const results = await Promise.allSettled(
+    names.map(async (name) => {
+      const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
+      return {
+        name,
+        url:
+          isRecord(inputSettings) && typeof inputSettings.url === "string" ? inputSettings.url : "",
+      };
+    }),
+  );
+
+  return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+}
+
+export function findInput(inputs: BrowserInput[], url: string, preferred?: string): string | null {
+  const matches = inputs.filter((input) => input.url === url).map((input) => input.name);
+
   if (preferred && matches.includes(preferred)) return preferred;
   if (matches.length > 1) throw new DuplicateInputsError(matches);
   return matches[0] ?? null;
+}
+
+export function isLiveInput(input: BrowserInput): boolean {
+  if (!URL.canParse(input.url)) return false;
+
+  const url = new URL(input.url);
+  const params = new URLSearchParams(url.hash.slice(1));
+
+  return (
+    url.origin === location.origin &&
+    url.pathname === "/w" &&
+    Boolean(params.get("live")) &&
+    /^[A-Za-z0-9_-]{43}$/.test(params.get("key") ?? "")
+  );
 }
 
 async function addInputToScene(client: ObsClient, scene: string, inputName: string): Promise<void> {
@@ -44,6 +66,7 @@ async function addInputToScene(client: ObsClient, scene: string, inputName: stri
     (item: unknown) =>
       item && typeof item === "object" && "sourceName" in item && item.sourceName === inputName,
   );
+
   if (!alreadyInScene) {
     await client.request("CreateSceneItem", {
       sceneName: scene,
@@ -70,7 +93,8 @@ export async function attachSource(
   preferred?: string,
 ): Promise<string> {
   const url = widgetUrl(binding);
-  const existing = await findInput(client, url, preferred);
+  const existing = findInput(await listBrowserInputs(client), url, preferred);
+
   if (existing) {
     await addInputToScene(client, sceneName, existing);
     return existing;
@@ -84,5 +108,23 @@ export async function attachSource(
     inputSettings: { url, width, height, shutdown: false, restart_when_active: false },
     sceneItemEnabled: true,
   });
+
   return inputName;
+}
+
+export async function replaceSource(
+  client: ObsClient,
+  input: BrowserInput,
+  binding: Binding,
+): Promise<void> {
+  const current = (await listBrowserInputs(client)).find(({ name }) => name === input.name);
+  if (current?.url !== input.url || !isLiveInput(current)) {
+    throw new Error("OBS source changed. Select it again.");
+  }
+
+  await client.request("SetInputSettings", {
+    inputName: input.name,
+    inputSettings: { url: widgetUrl(binding) },
+    overlay: true,
+  });
 }

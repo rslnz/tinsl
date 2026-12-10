@@ -33,16 +33,20 @@ async function loadDataUrlImage(id: string, dataUrl: string): Promise<LoadedImag
   } catch {
     // Static image fallback for browsers without animated image support.
   }
+
   return image;
 }
 
 export function WidgetPage() {
   const [widget, setWidget] = useState<WidgetConfig | null>(() => parseCurrentWidget());
+  const [hash, setHash] = useState(() => location.hash);
   const [images, setImages] = useState<ImageMap>({});
   const liveAssetUrls = useRef(new Map<string, string>());
+
   const setLiveAssets = useCallback((assets: Record<string, string>) => {
     for (const [id, url] of Object.entries(assets)) {
       if (liveAssetUrls.current.get(id) === url) continue;
+
       liveAssetUrls.current.set(id, url);
       loadDataUrlImage(id, url)
         .then((img) => {
@@ -55,20 +59,28 @@ export function WidgetPage() {
         });
     }
   }, []);
-  useLiveWidget(setWidget, setLiveAssets);
+
+  useLiveWidget(hash, setWidget, setLiveAssets);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
     document.body.style.overflow = "hidden";
 
-    const onHashChange = () => setWidget(parseCurrentWidget());
+    const onHashChange = () => {
+      setHash(location.hash);
+      liveAssetUrls.current.clear();
+      setImages({});
+      setWidget(parseCurrentWidget());
+    };
+
     const onMessage = (e: MessageEvent) => {
       const msg = e.data as {
         type?: string;
         payload?: { widget?: unknown; images?: Record<string, string> };
       } | null;
       if (msg?.type !== "tinsl:load" || !isWidgetConfig(msg.payload?.widget)) return;
+
       setWidget(msg.payload.widget);
       const embedded = msg.payload.images ?? {};
       for (const [id, dataUrl] of Object.entries(embedded)) {
@@ -85,6 +97,7 @@ export function WidgetPage() {
     if (window.parent !== window) {
       window.parent.postMessage({ type: "tinsl:ready" }, "*");
     }
+
     return () => {
       window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("message", onMessage);

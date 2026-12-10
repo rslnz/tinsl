@@ -22,15 +22,17 @@ function selectAssets(
     if (!image) return null;
     images[id] = image;
   }
+
   return images;
 }
 
 export function useLiveWidget(
+  hash: string,
   setWidget: (widget: WidgetConfig) => void,
   setAssets: (assets: Record<string, string>) => void,
 ): void {
   useEffect(() => {
-    const params = new URLSearchParams(location.hash.slice(1));
+    const params = new URLSearchParams(hash.slice(1));
     const id = params.get("live");
     const encodedKey = params.get("key");
     if (!id || !encodedKey) return;
@@ -43,19 +45,23 @@ export function useLiveWidget(
     const chunks = new LiveChunks();
 
     const apply = (snapshot: LiveWidgetSnapshot) => {
-      if (!active) return;
+      if (!active || location.hash !== hash) return;
+
       assets = { ...assets, ...snapshot.images };
       if (snapshot.revision > revision && (!pending || snapshot.revision > pending.revision)) {
         pending = snapshot;
       }
+
       if (!pending) return;
 
       const images = selectAssets(pending.widget, assets);
       if (!images) return;
+
       assets = images;
       revision = pending.revision;
       const complete = { ...pending, images };
       pending = null;
+
       setAssets(images);
       setWidget(complete.widget);
       void saveLiveWidget(complete).catch(() => {});
@@ -77,6 +83,7 @@ export function useLiveWidget(
     };
 
     window.addEventListener(LIVE_WIDGET_EVENT, onUpdate);
+
     void loadLiveWidget(id)
       .then((snapshot) => {
         if (snapshot) apply(snapshot);
@@ -87,5 +94,5 @@ export function useLiveWidget(
       active = false;
       window.removeEventListener(LIVE_WIDGET_EVENT, onUpdate);
     };
-  }, [setWidget, setAssets]);
+  }, [hash, setWidget, setAssets]);
 }

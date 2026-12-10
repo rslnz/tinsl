@@ -1,162 +1,158 @@
 import { useState } from "react";
 import { ICON_SIZE, IconAlert } from "../ui/icons.js";
 import { Modal } from "../ui/modal.js";
+import { ObsConnectForm } from "./obs-connect-form.js";
 import styles from "./obs-dialog.module.css";
-import { isLocalObsAddress, needsSecureDomainHint } from "./obs-network.js";
+import type { useObsWidget } from "./use-obs-widget.js";
 
-interface ObsDialogProps {
-  connected: boolean;
-  sourceLinked: boolean;
-  scenes: string[];
-  duplicates: string[];
-  error: string;
-  onConnect: (address: string, password: string) => Promise<void>;
-  onAttach: (scene: string, preferred?: string) => Promise<boolean>;
-  onClose: () => void;
+type Obs = ReturnType<typeof useObsWidget>;
+
+function sourceStatus(obs: Obs): string {
+  if (obs.sourceLinked) return "Widget source found in OBS. Choose a scene to add it.";
+  if (obs.legacyMissing)
+    return "Previous source not found. Check the OBS address and scene collection, or create a new source.";
+  if (obs.sourceMissing)
+    return "Source not found in this scene collection. Switch collections in OBS or create a source.";
+  return "OBS connected. Choose a scene for this widget.";
 }
 
-function NetworkNote({ address }: { address: string }) {
-  if (isLocalObsAddress(address)) {
-    return (
-      <p className={styles.networkNote}>
-        For a local OBS address, allow access to your local network or apps on this device when your
-        browser asks.
-      </p>
-    );
-  }
-  if (needsSecureDomainHint(address)) {
-    return (
-      <p className={styles.networkNote}>
-        Browsers may block ws:// for custom domains. Try a .local name or use wss://.
-      </p>
-    );
-  }
-  return null;
-}
-
-export function ObsDialog({
-  connected,
-  sourceLinked,
-  scenes,
-  duplicates,
-  error,
-  onConnect,
-  onAttach,
-  onClose,
-}: ObsDialogProps) {
-  const [address, setAddress] = useState("ws://127.0.0.1:4455");
-  const [password, setPassword] = useState("");
+function SourceForm({ obs, onClose }: { obs: Obs; onClose: () => void }) {
   const [scene, setScene] = useState("");
   const [preferred, setPreferred] = useState("");
+  const [oldSource, setOldSource] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function connect() {
-    setBusy(true);
-    await onConnect(address, password);
-    setPassword("");
-    setBusy(false);
-  }
+  const selected = obs.scenes.includes(scene) ? scene : (obs.scenes[0] ?? "");
+  const recovery = obs.recovery.includes(oldSource) ? oldSource : "";
 
   async function attach() {
     setBusy(true);
-    const selected = scene || scenes[0];
-    if (selected) {
-      const attached = await onAttach(
-        selected,
-        duplicates.includes(preferred) ? preferred : undefined,
-      );
-      if (attached) onClose();
+
+    try {
+      if (await obs.attach(selected, obs.duplicates.includes(preferred) ? preferred : undefined))
+        onClose();
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
+
+  async function rebind() {
+    setBusy(true);
+
+    try {
+      await obs.rebind(recovery);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canAttach = selected && (!obs.duplicates.length || obs.duplicates.includes(preferred));
+
+  return (
+    <>
+      <p role="status">{sourceStatus(obs)}</p>
+      <label>
+        Scene
+        <select
+          disabled={busy || !selected}
+          value={selected}
+          onChange={(e) => setScene(e.target.value)}
+        >
+          {obs.scenes.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+      </label>
+      {obs.duplicates.length > 0 && (
+        <label>
+          Source (all copies using this URL will update)
+          <select
+            disabled={busy}
+            value={obs.duplicates.includes(preferred) ? preferred : ""}
+            onChange={(e) => setPreferred(e.target.value)}
+          >
+            <option value="">Choose a source</option>
+            {obs.duplicates.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button type="button" disabled={busy || !canAttach} onClick={() => void attach()}>
+        Connect widget
+      </button>
+      {!obs.sourceLinked && obs.recovery.length > 0 && (
+        <>
+          <label>
+            Replace a previous tinsl source
+            <select disabled={busy} value={recovery} onChange={(e) => setOldSource(e.target.value)}>
+              <option value="">Choose a source</option>
+              {obs.recovery.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <p>This replaces the selected source’s URL and content with the current widget.</p>
+          <button
+            className={styles.secondary}
+            type="button"
+            disabled={busy || !recovery}
+            onClick={() => void rebind()}
+          >
+            Replace selected source
+          </button>
+        </>
+      )}
+      {(obs.sourceLinked || obs.canUnlink) && (
+        <div className={styles.actions}>
+          {obs.sourceLinked && (
+            <button className={styles.secondary} type="button" disabled={busy} onClick={obs.resend}>
+              Resend widget
+            </button>
+          )}
+          {obs.canUnlink && (
+            <button className={styles.secondary} type="button" disabled={busy} onClick={obs.unlink}>
+              Unlink widget
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ObsDialog({ obs, onClose }: { obs: Obs; onClose: () => void }) {
+  const [editConnection, setEditConnection] = useState(false);
 
   return (
     <Modal title="Connect OBS" onClose={onClose}>
       <div className={styles.form}>
-        {!connected ? (
+        {obs.status === "connected" && !editConnection ? (
           <>
-            <p className={styles.setupNote}>
-              <IconAlert size={ICON_SIZE.sm} />
-              <span>
-                Enable WebSocket Server in OBS under{" "}
-                <strong>Tools → WebSocket Server Settings</strong>.
-              </span>
-            </p>
-            <label>
-              OBS WebSocket address
-              <input
-                type="url"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-            </label>
-            <NetworkNote address={address} />
-            <label>
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            <button type="button" disabled={busy || !address.trim()} onClick={() => void connect()}>
-              Connect
-            </button>
+            <SourceForm obs={obs} onClose={onClose} />
+            <div className={styles.actions}>
+              <button
+                className={styles.secondary}
+                type="button"
+                onClick={() => setEditConnection(true)}
+              >
+                Connection settings
+              </button>
+              <button className={styles.secondary} type="button" onClick={obs.disconnect}>
+                Disconnect
+              </button>
+            </div>
           </>
         ) : (
-          <>
-            <p role="status">
-              {sourceLinked
-                ? "Widget source found in OBS. Choose a scene to add it."
-                : "OBS connected. Choose a scene for this widget."}
-            </p>
-            <label>
-              Scene
-              <select value={scene || scenes[0] || ""} onChange={(e) => setScene(e.target.value)}>
-                {scenes.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {duplicates.length ? (
-              <label>
-                Source (all copies using this widget will update)
-                <select
-                  value={duplicates.includes(preferred) ? preferred : ""}
-                  onChange={(e) => setPreferred(e.target.value)}
-                >
-                  <option value="">Choose a source</option>
-                  {duplicates.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <button
-              type="button"
-              disabled={
-                busy ||
-                scenes.length === 0 ||
-                (duplicates.length > 0 && !duplicates.includes(preferred))
-              }
-              onClick={() => void attach()}
-            >
-              {busy ? "Connecting widget…" : "Connect widget"}
-            </button>
-          </>
+          <ObsConnectForm obs={obs} onConnected={() => setEditConnection(false)} />
         )}
-        {error ? (
+        {obs.delivery === "Sent to OBS" && <p role="status">{obs.delivery}</p>}
+        {(obs.dialogError || (obs.delivery !== "Sent to OBS" && obs.delivery)) && (
           <p className={styles.errorNote} role="alert">
             <IconAlert size={ICON_SIZE.sm} />
-            <span>{error}</span>
+            <span>{obs.dialogError || obs.delivery}</span>
           </p>
-        ) : null}
+        )}
       </div>
     </Modal>
   );

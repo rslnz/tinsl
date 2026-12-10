@@ -62,11 +62,13 @@ async function observePermission(
   try {
     const name = targetAddressSpace === "loopback" ? "loopback-network" : "local-network";
     const permission = await navigator.permissions.query({ name: name as PermissionName });
+
     if (permission.state === "prompt") {
       permission.addEventListener("change", startTimeout);
     } else {
       startTimeout();
     }
+
     return permission;
   } catch {
     startTimeout();
@@ -74,7 +76,10 @@ async function observePermission(
   }
 }
 
-export async function requestObsNetworkAccess(url: URL): Promise<string | undefined> {
+export async function requestObsNetworkAccess(
+  url: URL,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
   const targetAddressSpace = addressSpace(url.hostname);
   if (
     window.location.protocol !== "https:" ||
@@ -85,7 +90,11 @@ export async function requestObsNetworkAccess(url: URL): Promise<string | undefi
   }
 
   const controller = new AbortController();
-  const probe = probeAddress(url, targetAddressSpace, controller.signal);
+  const probe = probeAddress(
+    url,
+    targetAddressSpace,
+    signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
+  );
   let timer: number | undefined;
   const startTimeout = () => {
     if (timer === undefined) timer = setTimeout(() => controller.abort(), 15000);
@@ -94,9 +103,11 @@ export async function requestObsNetworkAccess(url: URL): Promise<string | undefi
   const permission = await observePermission(targetAddressSpace, startTimeout);
   try {
     const reached = await probe;
+
     if (!reached && permission?.state === "denied") {
       return "Local access is blocked. Allow access to apps on this device or the local network in browser site settings.";
     }
+
     if (!reached && permission?.state === "prompt") {
       return "Cannot reach OBS or request local access. Check OBS is running and content blockers allow this connection.";
     }

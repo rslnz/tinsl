@@ -1,13 +1,15 @@
-import type { FramePads, StageSize } from "@tinsl/shared";
+import type { EditorAppState, FramePads, StageSize } from "@tinsl/shared";
+import { type ChangeEvent, useRef, useState } from "react";
 import styles from "./export-footer.module.css";
+import { downloadProject, restoreProject } from "./state/project-backup.js";
 import { ICON_SIZE, IconChevronDown, IconCopy, IconDownload } from "./ui/icons.js";
 import { Popover, popoverStyles } from "./ui/popover.js";
 import { Switch } from "./ui/switch.js";
 
 export interface ExportFooterProps {
+  project: EditorAppState;
   onConnectObs: () => void;
   obsStatus: string;
-  obsError: string;
   size: StageSize;
   pads: FramePads;
   showOverflowToggle: boolean;
@@ -21,9 +23,9 @@ export interface ExportFooterProps {
 }
 
 export function ExportFooter({
+  project,
   onConnectObs,
   obsStatus,
-  obsError,
   size,
   pads,
   showOverflowToggle,
@@ -44,8 +46,32 @@ export function ExportFooter({
       ? "URL exceeds 4000 chars — long links don't work reliably in OBS. Use HTML export instead."
       : null;
 
+  const importInput = useRef<HTMLInputElement>(null);
+  const [backupError, setBackupError] = useState("");
+
+  async function importProject(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || !window.confirm("Replace the current project with this backup?")) return;
+
+    try {
+      await restoreProject(file);
+      location.reload();
+    } catch (cause) {
+      setBackupError(cause instanceof Error ? cause.message : "Unable to restore project");
+    }
+  }
+
   return (
     <footer className={styles.footer}>
+      <input
+        hidden
+        ref={importInput}
+        type="file"
+        accept=".json,application/json"
+        onChange={(event) => void importProject(event)}
+      />
+      {backupError && <p role="alert">{backupError}</p>}
       {showOverflowToggle ? (
         <div className={styles.overflowRow}>
           <span
@@ -68,9 +94,9 @@ export function ExportFooter({
         </span>
       </div>
 
-      {obsStatus || obsError ? (
+      {obsStatus ? (
         <div className={styles.obsStatus} role="status">
-          {obsError || obsStatus}
+          {obsStatus}
         </div>
       ) : null}
       <div className={styles.actionsRow}>
@@ -106,6 +132,33 @@ export function ExportFooter({
               >
                 <span>Export HTML</span>
                 <IconDownload size={ICON_SIZE.sm} />
+              </button>
+              <button
+                type="button"
+                className={popoverStyles.item}
+                onClick={() => {
+                  close();
+                  setBackupError("");
+
+                  void downloadProject(project).catch((cause: unknown) =>
+                    setBackupError(
+                      cause instanceof Error ? cause.message : "Unable to save project",
+                    ),
+                  );
+                }}
+              >
+                Back up project
+              </button>
+              <button
+                type="button"
+                className={popoverStyles.item}
+                onClick={() => {
+                  setBackupError("");
+                  importInput.current?.click();
+                  close();
+                }}
+              >
+                Restore project
               </button>
             </>
           )}

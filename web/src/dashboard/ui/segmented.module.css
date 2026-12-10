@@ -1,38 +1,15 @@
 .segmented {
   display: grid;
   gap: 4px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .btn {
-  height: 28px;
-  padding: 0 8px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: var(--font-md);
-  font-weight: 500;
+  --button-height: 28px;
+  --button-padding: 0 6px;
+
   white-space: nowrap;
-  transition:
-    background 0.1s ease,
-    color 0.1s ease;
-}
-
-.btn:hover {
-  background: var(--control-hover);
-  color: var(--text);
-}
-
-.active {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.active:hover {
-  background: var(--accent-soft);
-  color: var(--accent-text);
 }

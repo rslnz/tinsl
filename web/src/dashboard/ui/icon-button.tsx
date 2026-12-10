@@ -1,38 +1,22 @@
-import type { ReactNode } from "react";
-import styles from "./icon-button.module.css";
+import { Button, type ButtonProps } from "./button.js";
 
-export interface IconButtonProps {
+export interface IconButtonProps extends Omit<ButtonProps, "iconOnly" | "variant"> {
   title: string;
   active?: boolean;
   danger?: boolean;
-  disabled?: boolean;
-  onClick?: () => void;
-  children: ReactNode;
 }
 
-export function IconButton({
-  title,
-  active = false,
-  danger = false,
-  disabled = false,
-  onClick,
-  children,
-}: IconButtonProps) {
-  const cls = [styles.btn, active ? styles.active : "", danger ? styles.danger : ""]
-    .filter(Boolean)
-    .join(" ");
+export function IconButton({ title, active, danger, ...props }: IconButtonProps) {
+  const variant = danger ? "danger" : active ? "selected" : "neutral";
 
   return (
-    <button
-      type="button"
-      className={cls}
+    <Button
       title={title}
       aria-label={title}
-      aria-pressed={active || undefined}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+      aria-pressed={active}
+      variant={variant}
+      iconOnly
+      {...props}
+    />
   );
 }

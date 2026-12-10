@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import styles from "./add-image-url-modal.module.css";
+import { Button } from "./button.js";
+import styles from "./form.module.css";
 import { Modal } from "./modal.js";
 
 export interface AddImageUrlModalProps {
@@ -49,29 +50,35 @@ export function AddImageUrlModal({ onAdd, onClose }: AddImageUrlModalProps) {
   return (
     <Modal title="Add Image URL" onClose={onClose}>
       <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
-        <input
-          ref={inputRef}
-          type="url"
-          className={styles.input}
-          placeholder="https://example.com/image.png"
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            if (error) setError(null);
-          }}
-        />
-        {error ? <div className={styles.error}>{error}</div> : null}
-        <div className={styles.actions}>
-          <button type="button" className={styles.cancelBtn} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className={styles.submitBtn}
-            disabled={checking || url.trim().length === 0}
-          >
+        <label className={styles.label}>
+          Image URL
+          <input
+            ref={inputRef}
+            type="url"
+            name="url"
+            className={styles.field}
+            placeholder="https://example.com/image.png"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "image-url-error" : undefined}
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              if (error) setError(null);
+            }}
+          />
+        </label>
+        {error && (
+          <p id="image-url-error" className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={`${styles.actions} ${styles.endActions}`}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" disabled={checking || url.trim().length === 0}>
             {checking ? "Checking…" : "Add"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

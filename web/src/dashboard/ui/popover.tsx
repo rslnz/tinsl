@@ -7,11 +7,14 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "./button.js";
 import styles from "./popover.module.css";
 
 export interface PopoverProps {
   trigger: ReactNode;
   triggerClassName?: string;
+  triggerIcon?: boolean;
+  triggerQuiet?: boolean;
   triggerLabel?: string;
   align?: "left" | "right";
   children: (close: () => void) => ReactNode;
@@ -23,6 +26,8 @@ const MENU_GAP = 4;
 export function Popover({
   trigger,
   triggerClassName,
+  triggerIcon,
+  triggerQuiet,
   triggerLabel,
   align = "right",
   children,
@@ -88,9 +93,10 @@ export function Popover({
 
   return (
     <div className={styles.wrap}>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
+        iconOnly={triggerIcon}
+        quiet={triggerQuiet}
         className={triggerClassName}
         title={triggerLabel}
         aria-label={triggerLabel}
@@ -101,7 +107,7 @@ export function Popover({
         }}
       >
         {trigger}
-      </button>
+      </Button>
       {open
         ? createPortal(
             <div ref={menuRef} className={styles.menu} style={menuStyle}>

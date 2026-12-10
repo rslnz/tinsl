@@ -47,20 +47,20 @@ export function SeedControl({
   return (
     <div className={styles.row}>
       <div className={styles.stepper}>
-        <button
-          type="button"
-          className={styles.stepBtn}
+        <IconButton
           title="Previous seed"
-          aria-label="Previous seed"
+          quiet
           disabled={value <= MIN_SEED}
           onClick={() => step(-1)}
         >
           <IconChevronLeft size={ICON_SIZE.xs} />
-        </button>
+        </IconButton>
         <input
           type="text"
           inputMode="numeric"
           aria-label="Seed"
+          name="seed"
+          autoComplete="off"
           className={styles.input}
           value={draft}
           onChange={(e) => {
@@ -83,16 +83,9 @@ export function SeedControl({
             }
           }}
         />
-        <button
-          type="button"
-          className={styles.stepBtn}
-          title="Next seed"
-          aria-label="Next seed"
-          disabled={value >= MAX_SEED}
-          onClick={() => step(1)}
-        >
+        <IconButton title="Next seed" quiet disabled={value >= MAX_SEED} onClick={() => step(1)}>
           <IconChevronRight size={ICON_SIZE.xs} />
-        </button>
+        </IconButton>
       </div>
 
       <IconButton

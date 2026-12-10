@@ -1,6 +1,7 @@
 import type { DecorTrack, PathPoint, StageSize } from "@tinsl/shared";
 import type { SelectedVertex } from "../stage/stage-geometry.js";
 import { Card } from "../ui/card.js";
+import { IconButton } from "../ui/icon-button.js";
 import { ICON_SIZE, IconSmoothCurve, IconTrash } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import styles from "./inspectors.module.css";
@@ -64,14 +65,9 @@ export function PointCard({
       icon={<IconSmoothCurve size={ICON_SIZE.sm} />}
       actions={
         pts.length > 2 ? (
-          <button
-            type="button"
-            className={styles.smallBtn}
-            title="Delete point"
-            onClick={deleteVertex}
-          >
+          <IconButton title="Delete point" quiet danger onClick={deleteVertex}>
             <IconTrash size={ICON_SIZE.xs} />
-          </button>
+          </IconButton>
         ) : undefined
       }
     >

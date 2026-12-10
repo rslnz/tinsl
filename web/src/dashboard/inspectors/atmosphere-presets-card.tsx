@@ -1,5 +1,6 @@
 import type { AtmosphereWidget } from "@tinsl/shared";
 import { ATMO_PRESETS } from "../state/presets.js";
+import { Button } from "../ui/button.js";
 import { Card } from "../ui/card.js";
 import { FlakeShapeIcon } from "../ui/flake-shape-icon.js";
 import { ICON_SIZE, IconCloudSnow } from "../ui/icons.js";
@@ -14,15 +15,14 @@ export function AtmospherePresetsCard({ onApplyPreset }: AtmospherePresetsCardPr
     <Card title="Presets" icon={<IconCloudSnow size={ICON_SIZE.sm} />}>
       <div className={styles.presetGrid}>
         {ATMO_PRESETS.map((preset) => (
-          <button
+          <Button
             key={preset.id}
             type="button"
-            className={styles.presetBtn}
             onClick={() => onApplyPreset({ ...preset.patch, assets: [], poolOrder: undefined })}
           >
             <FlakeShapeIcon shape={preset.shapeIcon} size={ICON_SIZE.sm} />
             <span>{preset.label}</span>
-          </button>
+          </Button>
         ))}
       </div>
     </Card>

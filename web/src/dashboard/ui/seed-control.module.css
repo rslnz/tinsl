@@ -9,36 +9,15 @@
   min-width: 0;
   height: 30px;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   border-radius: var(--radius-ctrl);
   background: var(--control);
   overflow: hidden;
 }
 
 .stepper:focus-within {
-  outline: 1px solid var(--accent);
-}
-
-.stepBtn {
-  width: 30px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-2);
-  transition:
-    background 0.1s ease,
-    color 0.1s ease;
-}
-
-.stepBtn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.stepBtn:hover:not(:disabled) {
-  background: var(--control-hover);
-  color: var(--text);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .input {
@@ -47,7 +26,7 @@
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--font-md);
   font-variant-numeric: tabular-nums;
   text-align: center;
   outline: none;

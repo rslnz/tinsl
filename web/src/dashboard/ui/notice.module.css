@@ -1,0 +1,40 @@
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--notice-border);
+  border-radius: var(--radius-ctrl);
+  background: var(--notice-background);
+  color: var(--notice-color);
+  font-size: var(--font-md);
+  overflow-wrap: anywhere;
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.info {
+  --notice-border: var(--accent-bar);
+  --notice-background: var(--accent-soft);
+  --notice-color: var(--text);
+}
+
+.info svg {
+  color: var(--accent-text);
+}
+
+.error {
+  --notice-border: var(--danger);
+  --notice-background: var(--danger-soft);
+  --notice-color: var(--danger);
+}
+
+.success {
+  --notice-border: var(--success);
+  --notice-background: var(--success-soft);
+  --notice-color: var(--success);
+}

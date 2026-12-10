@@ -7,12 +7,12 @@ import type {
   StageSize,
   WidgetKind,
 } from "@tinsl/shared";
-import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import type { TrackPatchEntry } from "./stage/handles-overlay.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
+import { EmptyState } from "./ui/empty-state.js";
 
 export interface InspectorPanelProps {
   activeTab: WidgetKind;
@@ -158,7 +158,5 @@ export function InspectorPanel({
     );
   }
 
-  return (
-    <div className={styles.emptyInspector}>Select a line or add a new one to start decorating.</div>
-  );
+  return <EmptyState message="Select an element to edit its settings." />;
 }

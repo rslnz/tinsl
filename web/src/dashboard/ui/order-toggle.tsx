@@ -1,6 +1,6 @@
 import type { ColorOrderMode } from "@tinsl/shared";
 import { ICON_SIZE, IconShuffle } from "./icons.js";
-import styles from "./order-toggle.module.css";
+import { Segmented, type SegmentedOption } from "./segmented.js";
 
 export interface OrderToggleProps {
   value: ColorOrderMode;
@@ -8,28 +8,16 @@ export interface OrderToggleProps {
   onChange: (mode: ColorOrderMode) => void;
 }
 
+const ORDER_OPTIONS: readonly SegmentedOption<ColorOrderMode>[] = [
+  { value: "seq", label: "Seq", title: "In sequence" },
+  {
+    value: "random",
+    label: "Mix",
+    title: "Random order",
+    icon: <IconShuffle size={ICON_SIZE.xs} />,
+  },
+];
+
 export function OrderToggle({ value, label, onChange }: OrderToggleProps) {
-  return (
-    <fieldset className={styles.toggle} aria-label={label}>
-      <button
-        type="button"
-        aria-pressed={value === "seq"}
-        title="In sequence"
-        className={`${styles.btn} ${value === "seq" ? styles.active : ""}`}
-        onClick={() => onChange("seq")}
-      >
-        <span>Seq</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={value === "random"}
-        title="Random order"
-        className={`${styles.btn} ${value === "random" ? styles.active : ""}`}
-        onClick={() => onChange("random")}
-      >
-        <IconShuffle size={ICON_SIZE.xs} />
-        <span>Mix</span>
-      </button>
-    </fieldset>
-  );
+  return <Segmented label={label} value={value} options={ORDER_OPTIONS} onChange={onChange} />;
 }

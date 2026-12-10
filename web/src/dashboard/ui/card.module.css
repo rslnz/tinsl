@@ -15,10 +15,12 @@
   min-height: 20px;
 }
 
-.title {
+.title,
+.titleBtn {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
   font-size: var(--font-lg);
   font-weight: 600;
   line-height: 1.2;
@@ -26,13 +28,6 @@
 }
 
 .titleBtn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-lg);
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--text);
   flex: 1;
   text-align: left;
 }

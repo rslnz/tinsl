@@ -2,6 +2,7 @@ import type { DecorTrack, PathPoint, Point2D, StageSize } from "@tinsl/shared";
 import type { TrackPatchEntry } from "../stage/handles-overlay.js";
 import type { SelectedVertex } from "../stage/stage-geometry.js";
 import { SIDE_LABELS } from "../state/presets.js";
+import { Button } from "../ui/button.js";
 import { Card } from "../ui/card.js";
 import { FieldRow } from "../ui/field-row.js";
 import { ICON_SIZE, IconFrame, IconLine, IconReset, IconSmoothCurve } from "../ui/icons.js";
@@ -84,29 +85,6 @@ const TRAPEZOID_CORNERS: Point2D[] = [
   [0, 1],
 ];
 
-function bowMidpoint(a: PathPoint, b: PathPoint): PathPoint {
-  const mx = (a[0] + b[0]) / 2;
-  const my = (a[1] + b[1]) / 2;
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy);
-  if (len < 1e-4) return [Number(mx.toFixed(4)), Number(my.toFixed(4))];
-
-  // Offset perpendicular to the segment toward canvas center so any 2-point line arcs visibly
-  let nx = -dy / len;
-  let ny = dx / len;
-  const dot = nx * (0.5 - mx) + ny * (0.5 - my);
-  if (dot < -1e-3 || (Math.abs(dot) <= 1e-3 && ny < 0)) {
-    nx = -nx;
-    ny = -ny;
-  }
-
-  const offset = Math.min(0.18, len * 0.22);
-  const bx = Number(Math.max(0.04, Math.min(0.96, mx + nx * offset)).toFixed(4));
-  const by = Number(Math.max(0.04, Math.min(0.96, my + ny * offset)).toFixed(4));
-  return [bx, by];
-}
-
 function EdgeShapeControls({
   edges,
   onUpdateTrack,
@@ -119,65 +97,39 @@ function EdgeShapeControls({
       <div className={styles.fieldGroup}>
         <FieldRow label="Active Sides">
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.smallBtn}
-              onClick={() => onUpdateTrack({ edges: 15 }, true)}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={styles.smallBtn}
-              onClick={() => onUpdateTrack({ edges: 1 }, true)}
-            >
-              Top
-            </button>
-            <button
-              type="button"
-              className={styles.smallBtn}
-              onClick={() => onUpdateTrack({ edges: 10 }, true)}
-            >
-              Sides
-            </button>
+            <Button onClick={() => onUpdateTrack({ edges: 15 }, true)}>All</Button>
+            <Button onClick={() => onUpdateTrack({ edges: 1 }, true)}>Top</Button>
+            <Button onClick={() => onUpdateTrack({ edges: 10 }, true)}>Sides</Button>
           </div>
         </FieldRow>
         <div className={styles.sideBarFour}>
           {SIDE_LABELS.map((label, idx) => {
             const active = Boolean(edges & (1 << idx));
             return (
-              <button
+              <Button
                 key={label}
-                type="button"
                 title={label}
                 aria-label={label}
                 aria-pressed={active}
-                className={`${styles.sideBtn} ${active ? styles.sideBtnActive : ""}`}
+                className={styles.sideBtn}
+                variant={active ? "selected" : "neutral"}
                 onClick={() => onUpdateTrack({ edges: edges ^ (1 << idx) }, true)}
               >
                 <SideMaskIcon mask={1 << idx} />
-              </button>
+              </Button>
             );
           })}
         </div>
       </div>
       <FieldRow label="Frame Shape">
         <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.smallBtn}
-            onClick={() => onUpdateTrack({ corners: RECT_CORNERS }, true)}
-          >
+          <Button onClick={() => onUpdateTrack({ corners: RECT_CORNERS }, true)}>
             <IconReset size={ICON_SIZE.sm} />
             <span>Rect</span>
-          </button>
-          <button
-            type="button"
-            className={styles.smallBtn}
-            onClick={() => onUpdateTrack({ corners: TRAPEZOID_CORNERS }, true)}
-          >
+          </Button>
+          <Button onClick={() => onUpdateTrack({ corners: TRAPEZOID_CORNERS }, true)}>
             Trapezoid
-          </button>
+          </Button>
         </div>
       </FieldRow>
     </>
@@ -193,15 +145,6 @@ function PathShapeControls({
 }) {
   const pts = track.points ?? [];
   const canClose = pts.length >= 3;
-  const canMakeArc = pts.length === 2;
-
-  const handleMakeArc = () => {
-    if (pts.length !== 2 || !pts[0] || !pts[1]) return;
-    const start: PathPoint = [pts[0][0], pts[0][1], 1];
-    const end: PathPoint = [pts[1][0], pts[1][1], 1];
-    onUpdateTrack({ smooth: true, points: [start, bowMidpoint(pts[0], pts[1]), end] }, true);
-  };
-
   return (
     <>
       <div className={styles.centeredControl}>
@@ -213,24 +156,14 @@ function PathShapeControls({
           }}
         />
       </div>
-      <div className={styles.sliderStack}>
-        {canMakeArc ? (
-          <FieldRow label="Curve">
-            <button type="button" className={styles.smallBtn} onClick={handleMakeArc}>
-              <IconSmoothCurve size={ICON_SIZE.sm} />
-              <span>Make Arc</span>
-            </button>
-          </FieldRow>
-        ) : null}
-        <FieldRow label="Closed Loop">
-          <Switch
-            label="Closed loop"
-            checked={Boolean(track.closed)}
-            disabled={!canClose}
-            onChange={(closed) => onUpdateTrack({ closed }, true)}
-          />
-        </FieldRow>
-      </div>
+      <FieldRow label="Closed Loop">
+        <Switch
+          label="Closed loop"
+          checked={Boolean(track.closed)}
+          disabled={!canClose}
+          onChange={(closed) => onUpdateTrack({ closed }, true)}
+        />
+      </FieldRow>
     </>
   );
 }

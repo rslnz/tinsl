@@ -2,11 +2,13 @@ import { type ColorOrderMode, isUrlRef } from "@tinsl/shared";
 import { useRef, useState } from "react";
 import { AddImageUrlModal } from "./add-image-url-modal.js";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
+import { Button } from "./button.js";
+import buttonStyles from "./button.module.css";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
-import iconButtonStyles from "./icon-button.module.css";
 import { ICON_SIZE, IconLink, IconPlus, IconUpload } from "./icons.js";
 import { OrderToggle } from "./order-toggle.js";
 import { Popover } from "./popover.js";
+import sectionStyles from "./section-header.module.css";
 import styles from "./shape-pool-editor.module.css";
 import { type PoolDropPos, ShapePoolRow } from "./shape-pool-row.js";
 
@@ -117,7 +119,7 @@ export function ShapePoolEditor({
   };
 
   return (
-    <div className={styles.wrap}>
+    <div className={sectionStyles.stack}>
       {onUploadFiles ? (
         <input
           ref={fileRef}
@@ -132,15 +134,17 @@ export function ShapePoolEditor({
         />
       ) : null}
 
-      <div className={styles.headRow}>
-        <span className={styles.headLabel}>Shapes &amp; images</span>
-        <div className={styles.headActions}>
+      <div className={sectionStyles.row}>
+        <span className={sectionStyles.label}>Shapes &amp; images</span>
+        <div className={sectionStyles.actions}>
           {onChangeMode && tokens.length > 1 ? (
             <OrderToggle value={shapeMode} label="Shape order" onChange={onChangeMode} />
           ) : null}
           <Popover
-            trigger={<IconPlus size={ICON_SIZE.sm} />}
-            triggerClassName={iconButtonStyles.btn}
+            trigger={<IconPlus size={ICON_SIZE.xs} />}
+            triggerIcon
+            triggerQuiet
+            triggerClassName={buttonStyles.compact}
             triggerLabel="Add shape or image"
           >
             {(close) => (
@@ -149,13 +153,13 @@ export function ShapePoolEditor({
                   {options.map((opt) => {
                     const active = selectedShapes.includes(opt.id);
                     return (
-                      <button
+                      <Button
                         key={opt.id}
-                        type="button"
                         title={active ? `${opt.label} (remove)` : opt.label}
                         aria-label={opt.label}
                         aria-pressed={active}
-                        className={`${styles.shapeBtn} ${active ? styles.shapeBtnActive : ""}`}
+                        className={styles.shapeBtn}
+                        variant={active ? "selected" : "neutral"}
                         onClick={() => toggleShape(opt.id)}
                       >
                         {kind === "bulb" ? (
@@ -163,7 +167,7 @@ export function ShapePoolEditor({
                         ) : (
                           <FlakeShapeIcon shape={opt.id} size={ICON_SIZE.md} />
                         )}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -171,9 +175,7 @@ export function ShapePoolEditor({
                 {onUploadFiles || onAddUrl ? (
                   <div className={styles.pickerActions}>
                     {onUploadFiles ? (
-                      <button
-                        type="button"
-                        className={styles.pickerActionBtn}
+                      <Button
                         onClick={() => {
                           close();
                           fileRef.current?.click();
@@ -181,12 +183,10 @@ export function ShapePoolEditor({
                       >
                         <IconUpload size={ICON_SIZE.sm} />
                         <span>File</span>
-                      </button>
+                      </Button>
                     ) : null}
                     {onAddUrl ? (
-                      <button
-                        type="button"
-                        className={styles.pickerActionBtn}
+                      <Button
                         onClick={() => {
                           close();
                           setUrlOpen(true);
@@ -194,7 +194,7 @@ export function ShapePoolEditor({
                       >
                         <IconLink size={ICON_SIZE.sm} />
                         <span>URL</span>
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 ) : null}

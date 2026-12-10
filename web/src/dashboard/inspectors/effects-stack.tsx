@@ -2,6 +2,8 @@ import type { DecorEffect, DecorTrack, EffectParams, EffectType } from "@tinsl/s
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { PasteScope } from "../state/editor-store.js";
 import { isVerticalPath } from "../state/layer-ops.js";
+import buttonStyles from "../ui/button.module.css";
+import { IconButton } from "../ui/icon-button.js";
 import {
   ICON_SIZE,
   IconArrowDown,
@@ -256,11 +258,14 @@ export function InspectorTabBar({
       </div>
 
       <Popover
+        triggerClassName={`${stackStyles.addTabBtn} ${buttonStyles.compact}`}
+        triggerLabel="Add effect"
+        triggerQuiet
         trigger={
-          <span className={stackStyles.addTabBtn} title="Add effect">
+          <>
             <IconPlus size={ICON_SIZE.xs} />
             <span>Effect</span>
-          </span>
+          </>
         }
       >
         {(close) => (
@@ -474,20 +479,18 @@ export function ActiveEffectPanel({
         </div>
 
         <div className={stackStyles.slotActions}>
-          <button
-            type="button"
-            className={stackStyles.slotBtn}
+          <IconButton
+            quiet
             title={slot.allHidden ? "Show effect" : "Hide effect"}
             onClick={() => onToggleEffectsVisible(slot.effectIds)}
           >
-            {slot.allHidden ? <IconEyeOff size={ICON_SIZE.xs} /> : <IconEye size={ICON_SIZE.xs} />}
-          </button>
+            {slot.allHidden ? <IconEyeOff size={ICON_SIZE.sm} /> : <IconEye size={ICON_SIZE.sm} />}
+          </IconButton>
           <Popover
-            trigger={
-              <span className={stackStyles.slotBtn} title="More actions">
-                <IconMore size={ICON_SIZE.xs} />
-              </span>
-            }
+            triggerIcon
+            triggerQuiet
+            triggerLabel="Effect options"
+            trigger={<IconMore size={ICON_SIZE.sm} />}
           >
             {(close) => (
               <SlotMenu

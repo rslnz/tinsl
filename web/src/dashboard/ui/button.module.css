@@ -1,0 +1,66 @@
+.button {
+  display: inline-flex;
+  touch-action: manipulation;
+  justify-content: center;
+  align-items: center;
+  gap: var(--button-gap, 6px);
+  min-height: var(--button-height, 32px);
+  padding: var(--button-padding, 5px 10px);
+  border-radius: var(--radius-ctrl);
+  background: var(--button-background, var(--control));
+  color: var(--button-text, var(--text-2));
+  font-size: var(--button-font-size, var(--font-md));
+  font-weight: 500;
+  transition:
+    background var(--control-transition) ease,
+    color var(--control-transition) ease;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.button:hover:not(:disabled),
+.button[aria-expanded="true"] {
+  background: var(--button-hover, var(--control-hover));
+  color: var(--button-hover-text, var(--text));
+}
+
+.button.icon {
+  inline-size: var(--icon-button-size, 28px);
+  block-size: var(--icon-button-height, var(--icon-button-size, 28px));
+  min-block-size: var(--icon-button-size, 28px);
+  padding: 0;
+  flex: none;
+}
+
+.primary {
+  --button-background: var(--cta);
+  --button-hover: var(--cta-hover);
+  --button-text: var(--cta-ink);
+  --button-hover-text: var(--cta-ink);
+  font-weight: 600;
+}
+
+.danger {
+  --button-text: var(--danger);
+  --button-hover-text: var(--danger);
+  --button-hover: var(--danger-soft);
+}
+
+.selected {
+  --button-background: var(--accent-soft);
+  --button-hover: var(--accent-soft);
+  --button-text: var(--accent-text);
+  --button-hover-text: var(--accent-text);
+}
+
+.quiet {
+  --button-background: transparent;
+}
+
+.compact {
+  --button-height: 26px;
+  --icon-button-size: var(--button-height);
+}

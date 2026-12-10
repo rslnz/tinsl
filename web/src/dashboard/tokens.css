@@ -9,6 +9,7 @@
   --line: rgba(255, 255, 255, 0.09);
   --stage-hud-bg: #27272b;
   --stage-hud-border: rgba(255, 255, 255, 0.12);
+  --surface-border: rgba(255, 255, 255, 0.12);
 
   --accent: #e87a35;
   --accent-soft: rgba(232, 122, 53, 0.2);
@@ -19,9 +20,14 @@
   --cta-ink: #faf6f2;
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.16);
+  --success: #86d9aa;
+  --success-soft: rgba(134, 217, 170, 0.15);
+  --warning: #facc68;
 
+  --control-transition: 100ms;
   --radius-card: 8px;
   --radius-ctrl: 4px;
+  --font-xs: 11px;
   --font-sm: 12px;
   --font-md: 13px;
   --font-lg: 14px;
@@ -60,6 +66,17 @@ button {
   border: none;
   padding: 0;
   cursor: pointer;
+}
+
+:where(button, input, select, textarea, a[href], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --control-transition: 0ms;
+  }
 }
 
 ::-webkit-scrollbar {

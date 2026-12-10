@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from "react";
+import { IconButton } from "./icon-button.js";
 import { ICON_SIZE, IconReset } from "./icons.js";
 import styles from "./scrub-bar.module.css";
 
@@ -198,15 +199,15 @@ export function ScrubBar({
         <span className={styles.val}>{display}</span>
       </div>
       {overridden && onResetOverride ? (
-        <button
+        <IconButton
+          quiet
           type="button"
-          className={styles.resetBtn}
           title={`Reset ${label} override`}
           aria-label={`Reset ${label} override`}
           onClick={onResetOverride}
         >
           <IconReset size={ICON_SIZE.xs} />
-        </button>
+        </IconButton>
       ) : null}
     </div>
   );

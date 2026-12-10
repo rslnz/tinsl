@@ -1,28 +1,3 @@
-.wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.headRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.headLabel {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.headActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .swatches {
   display: flex;
   flex-wrap: wrap;
@@ -51,7 +26,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   cursor: pointer;
   flex: none;
-  transition: box-shadow 0.1s ease;
+  transition: box-shadow var(--control-transition) ease;
 }
 
 .swatchDraggable {
@@ -65,7 +40,7 @@
 .seqArrow {
   color: var(--text-2);
   opacity: 0.55;
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1;
   margin-right: 6px;
   user-select: none;
@@ -78,49 +53,6 @@
     0 0 0 3.5px var(--accent);
 }
 
-.swatchDragging {
-  opacity: 0.4;
-}
-
-.swatchDropBefore::before,
-.swatchDropAfter::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 999px;
-  background: var(--accent);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.swatchDropBefore::before {
-  left: -1px;
-}
-
-.swatchDropAfter::after {
-  right: -1px;
-}
-
-.addBtn {
-  width: 28px;
-  height: 28px;
-  margin-left: 6px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--line);
-}
-
-.addBtn:hover {
-  background: var(--control-hover);
-  color: var(--text);
-}
-
 .editBar {
   display: flex;
   align-items: center;
@@ -130,56 +62,13 @@
   background: var(--control);
 }
 
-.colorInput {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-ctrl);
-  background: transparent;
-  cursor: pointer;
-  flex: none;
-}
-
 .hexInput {
+  --field-height: 28px;
+
   flex: 1;
-  min-width: 0;
-  height: 24px;
   padding: 0 6px;
-  border-radius: var(--radius-ctrl);
-  border: 1px solid var(--line);
   background: var(--rail);
-  color: var(--text);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.hexInput:focus {
-  outline: 1px solid var(--accent);
-}
-
-.footerRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.templateTrigger {
-  height: 28px;
-  padding: 0 8px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-}
-
-.templateTrigger:hover {
-  background: var(--control-hover);
-  color: var(--text);
 }
 
 .presetDots {

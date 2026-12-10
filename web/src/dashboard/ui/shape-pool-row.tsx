@@ -1,7 +1,9 @@
 import { isUrlRef } from "@tinsl/shared";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
-import { ICON_SIZE, IconClose } from "./icons.js";
+import { IconButton } from "./icon-button.js";
+import { ICON_SIZE, IconTrash } from "./icons.js";
+import reorderStyles from "./reorder.module.css";
 import styles from "./shape-pool-editor.module.css";
 
 export type PoolDropPos = "before" | "after";
@@ -39,20 +41,14 @@ export function ShapePoolRow({
 }: ShapePoolRowProps) {
   const isAsset = token.startsWith("a:");
   const id = token.slice(2);
-  const cls = [
-    styles.poolRow,
-    draggable ? styles.poolRowDraggable : "",
-    isDragging ? styles.dragging : "",
-    dropPos === "before" ? styles.dropBefore : "",
-    dropPos === "after" ? styles.dropAfter : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const cls = `${styles.poolRow} ${reorderStyles.target} ${draggable ? styles.poolRowDraggable : ""}`;
 
   return (
     <li
       draggable={draggable}
       className={cls}
+      data-drop={dropPos ?? undefined}
+      data-dragging={isDragging || undefined}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         onDragStart();
@@ -74,7 +70,7 @@ export function ShapePoolRow({
       ) : null}
       <span className={styles.poolPreview}>
         {isAsset && previewUrl ? (
-          <img src={previewUrl} alt="" className={styles.poolThumb} />
+          <img src={previewUrl} alt="" className={styles.poolThumb} width={18} height={18} />
         ) : kind === "bulb" ? (
           <BulbShapeIcon shape={id} size={ICON_SIZE.sm} />
         ) : (
@@ -85,14 +81,9 @@ export function ShapePoolRow({
         {name}
       </span>
       {canRemove ? (
-        <button
-          type="button"
-          className={styles.rowRemove}
-          aria-label={`Remove ${name}`}
-          onClick={onRemove}
-        >
-          <IconClose size={ICON_SIZE.xs} />
-        </button>
+        <IconButton title={`Remove ${name}`} quiet danger onClick={onRemove}>
+          <IconTrash size={ICON_SIZE.sm} />
+        </IconButton>
       ) : null}
     </li>
   );

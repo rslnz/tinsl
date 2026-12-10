@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
-import styles from "./card.module.css";
-import { DisclosureChevron } from "./disclosure-chevron.js";
+import { Card } from "./card.js";
 
 export interface AccordionCardProps {
   title: string;
@@ -41,23 +40,14 @@ export function AccordionCard({
   };
 
   return (
-    <section className={styles.card}>
-      <div className={styles.header}>
-        {enabled ? (
-          <button type="button" className={styles.titleBtn} aria-expanded={open} onClick={toggle}>
-            <DisclosureChevron open={open} />
-            {icon}
-            <span>{title}</span>
-          </button>
-        ) : (
-          <div className={styles.title}>
-            {icon}
-            <span>{title}</span>
-          </div>
-        )}
-        {actions}
-      </div>
-      {enabled && open && children ? <div className={styles.body}>{children}</div> : null}
-    </section>
+    <Card
+      title={title}
+      icon={icon}
+      actions={actions}
+      expanded={open}
+      onToggle={enabled ? toggle : undefined}
+    >
+      {enabled && open ? children : null}
+    </Card>
   );
 }

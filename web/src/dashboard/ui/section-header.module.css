@@ -1,0 +1,58 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
+.label {
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+
+.sidebarSection {
+  flex: none;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+
+.disclosureHeading {
+  flex: 1;
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  border-radius: var(--radius-ctrl);
+  text-align: left;
+}
+
+.disclosure:hover {
+  color: var(--accent-text);
+}

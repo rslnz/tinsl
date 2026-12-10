@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "./button.js";
 import styles from "./segmented.module.css";
 
 export interface SegmentedOption<T extends string> {
@@ -12,6 +13,7 @@ export interface SegmentedProps<T extends string> {
   value: T;
   options: readonly SegmentedOption<T>[];
   columns?: number;
+  label?: string;
   onChange: (value: T) => void;
 }
 
@@ -19,30 +21,33 @@ export function Segmented<T extends string>({
   value,
   options,
   columns,
+  label,
   onChange,
 }: SegmentedProps<T>) {
   const cols = columns ?? options.length;
   return (
-    <div
+    <fieldset
+      aria-label={label}
       className={styles.segmented}
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <button
+          <Button
             key={opt.value}
-            type="button"
             title={opt.title ?? opt.label}
             aria-pressed={active}
-            className={`${styles.btn} ${active ? styles.active : ""}`}
+            aria-label={opt.label ?? opt.title ?? opt.value}
+            className={styles.btn}
+            variant={active ? "selected" : "neutral"}
             onClick={() => onChange(opt.value)}
           >
             {opt.icon}
             {opt.label ? <span>{opt.label}</span> : null}
-          </button>
+          </Button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

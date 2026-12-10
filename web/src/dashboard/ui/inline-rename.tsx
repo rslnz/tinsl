@@ -62,6 +62,8 @@ export function InlineRename({
         type="text"
         className={styles.input}
         aria-label={ariaLabel}
+        name="name"
+        autoComplete="off"
         placeholder={placeholder}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

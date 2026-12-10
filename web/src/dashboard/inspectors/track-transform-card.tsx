@@ -6,6 +6,7 @@ import {
   translateMoveGroup,
 } from "../stage/stage-geometry.js";
 import { AccordionCard } from "../ui/accordion-card.js";
+import { Button } from "../ui/button.js";
 import {
   ICON_SIZE,
   IconFlipH,
@@ -238,27 +239,21 @@ export function TrackTransformCard({
         />
       </div>
       <div className={styles.transformActions}>
-        <button
-          type="button"
-          className={styles.transformBtn}
+        <Button
           title="Rotate 90° counter-clockwise"
           aria-label="Rotate 90 degrees counter-clockwise"
           onClick={() => onBatchUpdateTracks(rotateTracks90(pathTracks, size, -1), true)}
         >
           <IconRotateCcw size={ICON_SIZE.sm} />
-        </button>
-        <button
-          type="button"
-          className={styles.transformBtn}
+        </Button>
+        <Button
           title="Rotate 90° clockwise"
           aria-label="Rotate 90 degrees clockwise"
           onClick={() => onBatchUpdateTracks(rotateTracks90(pathTracks, size, 1), true)}
         >
           <IconRotateCw size={ICON_SIZE.sm} />
-        </button>
-        <button
-          type="button"
-          className={styles.transformBtn}
+        </Button>
+        <Button
           title="Flip horizontal"
           aria-label="Flip horizontal"
           onClick={() =>
@@ -266,10 +261,8 @@ export function TrackTransformCard({
           }
         >
           <IconFlipH size={ICON_SIZE.sm} />
-        </button>
-        <button
-          type="button"
-          className={styles.transformBtn}
+        </Button>
+        <Button
           title="Flip vertical"
           aria-label="Flip vertical"
           onClick={() =>
@@ -277,7 +270,7 @@ export function TrackTransformCard({
           }
         >
           <IconFlipV size={ICON_SIZE.sm} />
-        </button>
+        </Button>
       </div>
     </AccordionCard>
   );

@@ -14,7 +14,7 @@
   text-align: left;
   cursor: text;
   box-sizing: border-box;
-  transition: background 0.1s ease;
+  transition: background var(--control-transition) ease;
 }
 
 .displayBtn:hover {
@@ -32,10 +32,11 @@
   opacity: 0;
   color: var(--text-2);
   flex: none;
-  transition: opacity 0.1s ease;
+  transition: opacity var(--control-transition) ease;
 }
 
-.displayBtn:hover .editIcon {
+.displayBtn:hover .editIcon,
+.displayBtn:focus-visible .editIcon {
   opacity: 0.75;
 }
 
@@ -51,5 +52,4 @@
   font: inherit;
   line-height: 20px;
   box-sizing: border-box;
-  outline: none;
 }

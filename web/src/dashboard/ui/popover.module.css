@@ -7,7 +7,7 @@
   position: fixed;
   min-width: 168px;
   background: var(--card);
-  border: 1px solid var(--stage-hud-border);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   padding: 4px;
   z-index: 1000;
@@ -30,12 +30,12 @@
   width: 100%;
 }
 
-.item:disabled {
+.item:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.item:hover:not(:disabled) {
+.item:hover:not(:is(:disabled, [aria-disabled="true"])) {
   background: var(--control-hover);
 }
 
@@ -43,7 +43,7 @@
   color: var(--danger);
 }
 
-.itemDanger:hover {
+.item.itemDanger:hover:not(:is(:disabled, [aria-disabled="true"])) {
   background: var(--danger-soft);
 }
 
@@ -55,7 +55,7 @@
 
 .sectionLabel {
   padding: 4px 8px 2px;
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--text-2);
   opacity: 0.75;
 }

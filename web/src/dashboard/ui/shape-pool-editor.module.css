@@ -1,28 +1,3 @@
-.wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.headRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.headActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.headLabel {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
 .pickerGrid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -31,26 +6,8 @@
 }
 
 .shapeBtn {
-  height: 32px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 0.1s ease,
-    color 0.1s ease;
-}
-
-.shapeBtn:hover {
-  background: var(--control-hover);
-  color: var(--text);
-}
-
-.shapeBtnActive {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  --button-height: 28px;
+  --button-padding: 0;
 }
 
 .pickerActions {
@@ -60,24 +17,6 @@
   margin-top: 4px;
   padding-top: 6px;
   border-top: 1px solid var(--line);
-}
-
-.pickerActionBtn {
-  height: 28px;
-  padding: 0 8px;
-  border-radius: var(--radius-ctrl);
-  background: var(--control);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-
-.pickerActionBtn:hover {
-  background: var(--control-hover);
 }
 
 .poolList {
@@ -105,40 +44,10 @@
   cursor: grab;
 }
 
-.dragging {
-  opacity: 0.4;
-}
-
-.dropBefore,
-.dropAfter {
-  position: relative;
-}
-
-.dropBefore::before,
-.dropAfter::after {
-  content: "";
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--accent);
-  pointer-events: none;
-  z-index: 2;
-}
-
-.dropBefore::before {
-  top: -3px;
-}
-
-.dropAfter::after {
-  bottom: -3px;
-}
-
 .poolGrip {
   color: var(--text-2);
   opacity: 0.55;
-  font-size: 11px;
+  font-size: var(--font-xs);
   line-height: 1;
   user-select: none;
 }
@@ -166,20 +75,4 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.rowRemove {
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-ctrl);
-  color: var(--text-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-
-.rowRemove:hover {
-  background: var(--danger-soft);
-  color: var(--danger);
 }

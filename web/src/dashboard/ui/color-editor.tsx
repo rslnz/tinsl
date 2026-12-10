@@ -1,6 +1,9 @@
 import type { ColorOrderMode, ColorPreset } from "@tinsl/shared";
 import { useState } from "react";
+import buttonStyles from "./button.module.css";
 import styles from "./color-editor.module.css";
+import fieldRowStyles from "./field-row.module.css";
+import formStyles from "./form.module.css";
 import { IconButton } from "./icon-button.js";
 import {
   ICON_SIZE,
@@ -12,6 +15,8 @@ import {
 } from "./icons.js";
 import { OrderToggle } from "./order-toggle.js";
 import { Popover, popoverStyles } from "./popover.js";
+import reorderStyles from "./reorder.module.css";
+import sectionStyles from "./section-header.module.css";
 
 export interface ColorEditorProps {
   colors: readonly string[];
@@ -57,12 +62,11 @@ function normalizeHex(input: string): string | null {
   return null;
 }
 
-function swatchClassName(canReorder: boolean, isSelected: boolean, isDragging: boolean): string {
+function swatchClassName(canReorder: boolean, isSelected: boolean): string {
   return [
     styles.swatch,
     canReorder ? styles.swatchDraggable : "",
     isSelected ? styles.swatchSelected : "",
-    isDragging ? styles.swatchDragging : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -78,11 +82,11 @@ function ColorTemplates({
   return (
     <Popover
       trigger={
-        <span className={styles.templateTrigger}>
+        <>
           <IconTemplates size={ICON_SIZE.sm} />
           <span>Templates</span>
           <IconChevronDown size={ICON_SIZE.xs} />
-        </span>
+        </>
       }
     >
       {(close) => (
@@ -186,10 +190,10 @@ export function ColorEditor({
   const swatchEntries = colorSwatches(safeColors);
 
   return (
-    <div className={styles.wrap}>
-      <div className={styles.headRow}>
-        <span className={styles.headLabel}>Colors</span>
-        <div className={styles.headActions}>
+    <div className={sectionStyles.stack}>
+      <div className={sectionStyles.row}>
+        <span className={sectionStyles.label}>Colors</span>
+        <div className={sectionStyles.actions}>
           {showOrderToggle && onChangeMode && safeColors.length > 1 ? (
             <OrderToggle value={colorMode} label="Color order" onChange={onChangeMode} />
           ) : null}
@@ -207,18 +211,12 @@ export function ColorEditor({
         {swatchEntries.map(({ hex, idx, key }) => {
           const canReorder = safeColors.length > 1 && colorMode === "seq";
           const dropPos = dropHint?.idx === idx ? dropHint.pos : null;
-          const slotCls = [
-            styles.swatchSlot,
-            dropPos === "before" ? styles.swatchDropBefore : "",
-            dropPos === "after" ? styles.swatchDropAfter : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          const swatchCls = swatchClassName(canReorder, activeIdx === idx, dragIdx === idx);
+          const swatchCls = swatchClassName(canReorder, activeIdx === idx);
           return (
             <li
               key={key}
-              className={slotCls}
+              className={`${styles.swatchSlot} ${reorderStyles.target} ${reorderStyles.inline}`}
+              data-drop={dropPos ?? undefined}
               onDragOver={(e) => {
                 if (!canReorder || dragIdx === null) return;
                 e.preventDefault();
@@ -244,7 +242,8 @@ export function ColorEditor({
               <button
                 type="button"
                 draggable={canReorder}
-                className={swatchCls}
+                className={`${swatchCls} ${reorderStyles.target}`}
+                data-dragging={dragIdx === idx || undefined}
                 style={{ background: hex }}
                 title={canReorder ? `Edit ${hex} · drag to reorder` : `Edit ${hex}`}
                 aria-label={`Color ${idx + 1}: ${hex}`}
@@ -262,15 +261,9 @@ export function ColorEditor({
         })}
         {safeColors.length < maxColors ? (
           <li className={styles.swatchSlot}>
-            <button
-              type="button"
-              className={styles.addBtn}
-              title="Add color"
-              aria-label="Add color"
-              onClick={addColor}
-            >
-              <IconPlus size={ICON_SIZE.sm} />
-            </button>
+            <IconButton quiet className={buttonStyles.compact} title="Add color" onClick={addColor}>
+              <IconPlus size={ICON_SIZE.xs} />
+            </IconButton>
           </li>
         ) : null}
       </ul>
@@ -279,16 +272,19 @@ export function ColorEditor({
         <div className={styles.editBar}>
           <input
             type="color"
-            className={styles.colorInput}
+            className={fieldRowStyles.colorInput}
             value={activeColor}
             aria-label="Pick color"
             onChange={(e) => updateColorAt(activeIdx, e.target.value)}
           />
           <input
             type="text"
-            className={styles.hexInput}
+            className={`${formStyles.field} ${styles.hexInput}`}
             value={activeColor}
             aria-label="Hex color"
+            name="hex-color"
+            autoComplete="off"
+            spellCheck={false}
             onChange={(e) => {
               const valid = normalizeHex(e.target.value);
               if (valid) updateColorAt(activeIdx, valid);
@@ -296,6 +292,7 @@ export function ColorEditor({
           />
           <IconButton
             title="Remove color"
+            quiet
             danger
             disabled={safeColors.length <= 1}
             onClick={() => removeColorAt(activeIdx)}

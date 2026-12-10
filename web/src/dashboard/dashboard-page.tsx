@@ -486,7 +486,7 @@ export function DashboardPage() {
                   ? "OBS connected"
                   : ""
             }
-            obsError={obs.error}
+            obsError={obsOpen ? "" : obs.error}
             size={app.size}
             pads={pads}
             showOverflowToggle={activeWidget.type === "decor"}
@@ -509,7 +509,7 @@ export function DashboardPage() {
           sourceLinked={obs.sourceLinked}
           scenes={obs.scenes}
           duplicates={obs.duplicates}
-          error={obs.error}
+          error={obs.dialogError || obs.error}
           onConnect={obs.connect}
           onAttach={obs.attach}
           onClose={() => setObsOpen(false)}

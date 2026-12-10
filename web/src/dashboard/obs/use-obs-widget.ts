@@ -29,6 +29,7 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
   const [inputName, setInputName] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [dialogError, setDialogError] = useState("");
 
   useEffect(() => {
     mounted.current = true;
@@ -42,6 +43,7 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
 
   const connect = useCallback(async (address: string, password: string) => {
     setError("");
+    setDialogError("");
     setPlacement(null);
     try {
       await client.current.connect(address, password, () => {
@@ -55,7 +57,8 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
     } catch (cause) {
       client.current.close();
       setConnected(false);
-      setError(cause instanceof Error ? cause.message : "Unable to connect");
+      setError("");
+      setDialogError(cause instanceof Error ? cause.message : "Unable to connect");
     }
   }, []);
 
@@ -91,6 +94,7 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
   const attach = useCallback(
     async (scene: string, preferred?: string) => {
       setError("");
+      setDialogError("");
       lookupVersion.current += 1;
       try {
         let current = bindings[widget.type];
@@ -118,7 +122,7 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
         return true;
       } catch (cause) {
         if (cause instanceof DuplicateInputsError) setDuplicates(cause.inputs);
-        setError(cause instanceof Error ? cause.message : "Unable to attach widget");
+        setDialogError(cause instanceof Error ? cause.message : "Unable to attach widget");
         return false;
       }
     },
@@ -195,5 +199,15 @@ export function useObsWidget(widget: WidgetConfig, width: number, height: number
   const attachedScene =
     sourceLinked && placement?.id === binding?.id ? placement?.scene : undefined;
 
-  return { connected, sourceLinked, attachedScene, scenes, duplicates, error, connect, attach };
+  return {
+    connected,
+    sourceLinked,
+    attachedScene,
+    scenes,
+    duplicates,
+    error,
+    dialogError,
+    connect,
+    attach,
+  };
 }

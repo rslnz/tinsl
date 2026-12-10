@@ -3,7 +3,7 @@ import parser from "@typescript-eslint/parser";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(["**/dist/", "**/.wrangler/"]),
+  globalIgnores(["**/dist/"]),
   {
     files: ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}"],
     languageOptions: {

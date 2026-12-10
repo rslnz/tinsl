@@ -2,28 +2,29 @@
   "name": "tinsl",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "shared",
-    "web",
-    "worker"
-  ],
   "scripts": {
-    "dev": "concurrently -n web,worker -c cyan,magenta \"npm run dev:web\" \"npm run dev:worker\"",
-    "dev:web": "npm --workspace @tinsl/web run dev",
-    "dev:worker": "npm --workspace @tinsl/worker run dev",
-    "build": "npm run build:web && npm run build:worker",
-    "build:web": "npm --workspace @tinsl/web run build",
-    "build:worker": "npm --workspace @tinsl/worker run build",
-    "typecheck": "npm --workspaces --if-present run typecheck",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "check": "biome check . && eslint .",
     "format": "biome check --write . && eslint . --fix"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
     "@stylistic/eslint-plugin": "^6.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
     "@typescript-eslint/parser": "^8.75.0",
-    "concurrently": "^9.1.2",
+    "@vitejs/plugin-react": "^4.5.0",
+    "esbuild": "^0.25.0",
     "eslint": "^10.16.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   }
 }

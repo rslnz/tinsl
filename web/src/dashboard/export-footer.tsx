@@ -4,6 +4,9 @@ import { ICON_SIZE, IconAlert, IconCopy, IconDownload } from "./ui/icons.js";
 import { Switch } from "./ui/switch.js";
 
 export interface ExportFooterProps {
+  onConnectObs: () => void;
+  obsStatus: string;
+  obsError: string;
   size: StageSize;
   pads: FramePads;
   showOverflowToggle: boolean;
@@ -17,6 +20,9 @@ export interface ExportFooterProps {
 }
 
 export function ExportFooter({
+  onConnectObs,
+  obsStatus,
+  obsError,
   size,
   pads,
   showOverflowToggle,
@@ -62,7 +68,15 @@ export function ExportFooter({
         </span>
       </div>
 
+      {obsStatus || obsError ? (
+        <div className={styles.obsStatus} role="status">
+          {obsError || obsStatus}
+        </div>
+      ) : null}
       <div className={styles.actionsRow}>
+        <button type="button" className={styles.ctaBtn} onClick={onConnectObs}>
+          {obsStatus ? "Manage OBS connection" : "Connect OBS"}
+        </button>
         <div className={styles.copyWrap}>
           {copyDisabledReason ? (
             <div className={styles.tooltip} role="tooltip">
@@ -72,7 +86,7 @@ export function ExportFooter({
           ) : null}
           <button
             type="button"
-            className={copyDisabled ? styles.htmlBtn : styles.ctaBtn}
+            className={styles.htmlBtn}
             disabled={copyDisabled}
             onClick={onCopyUrl}
           >
@@ -80,11 +94,7 @@ export function ExportFooter({
             <span>{copied ? "Copied!" : "Copy OBS URL"}</span>
           </button>
         </div>
-        <button
-          type="button"
-          className={copyDisabled ? styles.ctaBtn : styles.htmlBtn}
-          onClick={onExportHtml}
-        >
+        <button type="button" className={styles.htmlBtn} onClick={onExportHtml}>
           <IconDownload size={ICON_SIZE.sm} />
           <span>Export HTML</span>
         </button>

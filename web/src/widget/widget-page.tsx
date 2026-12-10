@@ -4,31 +4,58 @@ import {
   isWidgetConfig,
   type WidgetConfig,
 } from "@tinsl/shared";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  decodeAnimatedImage,
   type ImageMap,
   type LoadedImage,
   loadExternalImage,
   WidgetCanvas,
 } from "../renderer/index.js";
+import { useLiveWidget } from "./use-live-widget.js";
 
 function parseCurrentWidget(): WidgetConfig | null {
   return decodeWidgetParam(window.location.hash, window.location.search);
 }
 
-function loadDataUrlImage(id: string, dataUrl: string): Promise<LoadedImage> {
-  return new Promise((resolve, reject) => {
+async function loadDataUrlImage(id: string, dataUrl: string): Promise<LoadedImage> {
+  const image = await new Promise<LoadedImage>((resolve, reject) => {
     const img = new Image() as LoadedImage;
     img._id = id;
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = dataUrl;
   });
+
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    image._gif = await decodeAnimatedImage(await blob.arrayBuffer(), blob.type);
+  } catch {
+    // Static image fallback for browsers without animated image support.
+  }
+  return image;
 }
 
 export function WidgetPage() {
   const [widget, setWidget] = useState<WidgetConfig | null>(() => parseCurrentWidget());
   const [images, setImages] = useState<ImageMap>({});
+  const liveAssetUrls = useRef(new Map<string, string>());
+  const setLiveAssets = useCallback((assets: Record<string, string>) => {
+    for (const [id, url] of Object.entries(assets)) {
+      if (liveAssetUrls.current.get(id) === url) continue;
+      liveAssetUrls.current.set(id, url);
+      loadDataUrlImage(id, url)
+        .then((img) => {
+          if (liveAssetUrls.current.get(id) === url) {
+            setImages((previous) => ({ ...previous, [id]: img }));
+          }
+        })
+        .catch(() => {
+          if (liveAssetUrls.current.get(id) === url) liveAssetUrls.current.delete(id);
+        });
+    }
+  }, []);
+  useLiveWidget(setWidget, setLiveAssets);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";

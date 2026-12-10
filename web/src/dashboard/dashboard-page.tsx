@@ -6,6 +6,8 @@ import { ExportFooter } from "./export-footer.js";
 import { downloadWidgetHtml } from "./export-html.js";
 import { InspectorPanel } from "./inspector-panel.js";
 import { KeysModal } from "./keys-modal.js";
+import { ObsDialog } from "./obs/obs-dialog.js";
+import { useObsWidget } from "./obs/use-obs-widget.js";
 import { Stage, type StageBgMode } from "./stage/stage.js";
 import {
   buildMoveGroupSnapshot,
@@ -14,6 +16,7 @@ import {
 } from "./stage/stage-geometry.js";
 import { editorReducer, loadInitialStoreState } from "./state/editor-store.js";
 import { useWidgetAssets } from "./state/use-widget-assets.js";
+import { sanitizeForExport } from "./widget-snapshot.js";
 import "./tokens.css";
 import { Topbar } from "./topbar.js";
 import { UrlModal } from "./url-modal.js";
@@ -114,6 +117,7 @@ export function DashboardPage() {
   const [copied, setCopied] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
+  const [obsOpen, setObsOpen] = useState(false);
 
   const { app } = state;
   const activeWidget = app.widgets[app.activeTab];
@@ -140,6 +144,13 @@ export function DashboardPage() {
     if (activeWidget.type !== "decor" || !allowOverflow) return [0, 0, 0, 0];
     return autoFramePads(activeWidget, app.size.w, app.size.h);
   }, [activeWidget, allowOverflow, app.size.w, app.size.h]);
+
+  const snapshot = useMemo(() => sanitizeForExport(activeWidget, pads), [activeWidget, pads]);
+  const obs = useObsWidget(
+    snapshot,
+    app.size.w + pads[1] + pads[3],
+    app.size.h + pads[0] + pads[2],
+  );
 
   const encodedParam = useMemo(() => encodeWidgetUrl(activeWidget, pads), [activeWidget, pads]);
   const obsUrl = `${window.location.origin}/w#w=${encodedParam}`;
@@ -467,6 +478,15 @@ export function DashboardPage() {
           </div>
 
           <ExportFooter
+            onConnectObs={() => setObsOpen(true)}
+            obsStatus={
+              obs.attachedScene
+                ? `Widget added to “${obs.attachedScene}”.`
+                : obs.connected
+                  ? "OBS connected"
+                  : ""
+            }
+            obsError={obs.error}
             size={app.size}
             pads={pads}
             showOverflowToggle={activeWidget.type === "decor"}
@@ -483,6 +503,18 @@ export function DashboardPage() {
         </aside>
       </main>
 
+      {obsOpen ? (
+        <ObsDialog
+          connected={obs.connected}
+          sourceLinked={obs.sourceLinked}
+          scenes={obs.scenes}
+          duplicates={obs.duplicates}
+          error={obs.error}
+          onConnect={obs.connect}
+          onAttach={obs.attach}
+          onClose={() => setObsOpen(false)}
+        />
+      ) : null}
       {keysOpen ? <KeysModal onClose={() => setKeysOpen(false)} /> : null}
       {urlModalOpen ? <UrlModal url={obsUrl} onClose={() => setUrlModalOpen(false)} /> : null}
     </div>

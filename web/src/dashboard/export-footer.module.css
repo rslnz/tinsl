@@ -137,3 +137,13 @@
 .htmlBtn:hover:not(:disabled) {
   background: var(--control-hover);
 }
+
+.obsStatus {
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+
+.actionsRow > .ctaBtn:first-child {
+  grid-column: 1 / -1;
+}

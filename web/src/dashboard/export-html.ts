@@ -1,32 +1,7 @@
 import standaloneRendererScript from "virtual:tinsl-standalone-js";
 import { type FramePads, localAssetIds, type WidgetConfig } from "@tinsl/shared";
 import { blobToDataUrl, getAssetBlob } from "./state/asset-store.js";
-
-function sanitizeForExport(widget: WidgetConfig, pads: FramePads): WidgetConfig {
-  const clean = structuredClone(widget) as WidgetConfig & {
-    preview?: unknown;
-    autoPad?: unknown;
-  };
-  delete clean.preview;
-  delete clean.autoPad;
-
-  if (clean.type === "decor" || clean.type === "frame") {
-    clean.pads = pads;
-    delete clean.pad;
-    if (Array.isArray(clean.tracks)) {
-      clean.tracks = clean.tracks
-        .filter((t) => t.visible !== false)
-        .map((t) => ({
-          ...t,
-          effects: t.effects.filter((e) => e.visible !== false),
-        }));
-    }
-    if (Array.isArray(clean.effects)) {
-      clean.effects = clean.effects.filter((e) => e.visible !== false);
-    }
-  }
-  return clean;
-}
+import { sanitizeForExport } from "./widget-snapshot.js";
 
 export async function downloadWidgetHtml(widget: WidgetConfig, pads: FramePads): Promise<void> {
   const clean = sanitizeForExport(widget, pads);

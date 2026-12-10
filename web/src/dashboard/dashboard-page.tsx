@@ -6,6 +6,7 @@ import { DashboardObsDialog, DashboardOutput } from "./dashboard-output.js";
 import styles from "./dashboard-page.module.css";
 import { DashboardSidebar } from "./dashboard-sidebar.js";
 import { DashboardStage } from "./dashboard-stage.js";
+import type { ElementKind } from "./elements/add-element-menu.js";
 import { KeysModal } from "./keys-modal.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import { selectedWidget } from "./state/editor-project.js";
@@ -33,7 +34,6 @@ export function DashboardPage() {
   const { app } = state;
   const widget = selectedWidget(app);
   const { config: activeWidget } = widget;
-  const activeTab = activeWidget.type === "snow" ? "snow" : "decor";
 
   useEffect(() => {
     persistAppState(app);
@@ -51,14 +51,12 @@ export function DashboardPage() {
 
   const { deleteSelected, nudgeSelected } = useSelectionEdits(
     state,
-    activeTab,
     selectedVertex,
     dispatch,
     setSelectedVertex,
   );
 
   useDashboardShortcuts({
-    activeTab,
     dispatch,
     keysOpen,
     urlModalOpen: output.urlModalOpen,
@@ -73,6 +71,11 @@ export function DashboardPage() {
     deleteSelected,
     nudgeSelected,
   });
+
+  function addElement(kind: ElementKind) {
+    setSelectedVertex(null);
+    dispatch(kind === "line" ? { type: "addTrack", preset: "line" } : { type: "addAtmosphere" });
+  }
 
   return (
     <div className={styles.shell}>
@@ -108,18 +111,19 @@ export function DashboardPage() {
           />
           <DashboardElements
             key={`elements-${widget.id}`}
+            onAddElement={addElement}
             state={state}
-            activeTab={activeTab}
             clearVertex={() => setSelectedVertex(null)}
             dispatch={dispatch}
           />
         </DashboardSidebar>
 
         <DashboardStage
+          onAddElement={addElement}
           widget={widget}
           pads={pads}
           preview={preview}
-          selectedTrackIds={state.selectedTrackIds}
+          selectedTrackIds={state.selectedLayerIds}
           selectedVertex={selectedVertex}
           setSelectedVertex={setSelectedVertex}
           paused={paused}
@@ -130,7 +134,6 @@ export function DashboardPage() {
         <aside className={styles.panel}>
           <DashboardInspector
             state={state}
-            activeTab={activeTab}
             selectedVertex={selectedVertex}
             setSelectedVertex={setSelectedVertex}
             assetPreviews={preview.assetPreviews}

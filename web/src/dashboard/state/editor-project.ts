@@ -1,37 +1,19 @@
 import {
   type AtmosphereWidget,
-  createEditorWidget,
+  type CanvasWidget,
   type DecorWidget,
   type EditorAppState,
   type EditorWidget,
+  isCanvasWidget,
   isRecord,
   type StageSize,
-  type WidgetKind,
 } from "@tinsl/shared";
-
-const emptyDecor = createEditorWidget("decor", "");
-const emptyAtmosphere = createEditorWidget("snow", "");
 
 export function selectedWidget(app: EditorAppState): EditorWidget {
   const widget = app.widgets.find(({ id }) => id === app.activeWidgetId);
   if (!widget) throw new Error("Selected widget is missing");
 
   return widget;
-}
-
-export function widgetOfKind(app: EditorAppState, kind: WidgetKind): EditorWidget | undefined {
-  const active = selectedWidget(app);
-  return active.config.type === kind
-    ? active
-    : app.widgets.find(({ config }) => config.type === kind);
-}
-
-export function decorConfig(app: EditorAppState): DecorWidget {
-  return (widgetOfKind(app, "decor") ?? emptyDecor).config as DecorWidget;
-}
-
-export function snowConfig(app: EditorAppState): AtmosphereWidget {
-  return (widgetOfKind(app, "snow") ?? emptyAtmosphere).config as AtmosphereWidget;
 }
 
 function isDecor(value: unknown): value is DecorWidget {
@@ -45,6 +27,12 @@ function isDecor(value: unknown): value is DecorWidget {
 
 function isSnow(value: unknown): value is AtmosphereWidget {
   return isRecord(value) && value.type === "snow" && typeof value.id === "string";
+}
+
+function readCanvas(id: string, config: unknown): CanvasWidget | undefined {
+  if (isCanvasWidget(config)) return config.id === id ? config : { ...config, id };
+  if (isDecor(config)) return { id, type: "canvas", layers: config.tracks };
+  if (isSnow(config)) return { id, type: "canvas", layers: [config] };
 }
 
 function readSize(value: unknown): StageSize | undefined {
@@ -69,18 +57,18 @@ function readWidget(value: unknown, legacy?: WidgetSettings): EditorWidget | und
     !isRecord(value) ||
     typeof value.id !== "string" ||
     !value.id ||
-    typeof value.name !== "string" ||
-    (!isDecor(value.config) && !isSnow(value.config))
+    typeof value.name !== "string"
   )
     return;
 
+  const config = readCanvas(value.id, value.config);
   const size = value.size === undefined ? legacy?.size : readSize(value.size);
-  if (!size) return;
+  if (!config || !size) return;
 
   return {
     id: value.id,
     name: value.name,
-    config: value.config,
+    config,
     size,
     allowOverflow:
       value.allowOverflow === undefined
@@ -129,8 +117,18 @@ export function readEditorProject(value: unknown): EditorAppState | null {
   return {
     activeWidgetId: value.activeTab === "snow" ? "snow" : "decor",
     widgets: [
-      { id: "decor", name: "Decor", config: widgets.decor, ...legacy },
-      { id: "snow", name: "Atmosphere", config: widgets.snow, ...legacy },
+      {
+        id: "decor",
+        name: "Decor",
+        config: { id: "decor", type: "canvas", layers: widgets.decor.tracks },
+        ...legacy,
+      },
+      {
+        id: "snow",
+        name: "Atmosphere",
+        config: { id: "snow", type: "canvas", layers: [widgets.snow] },
+        ...legacy,
+      },
     ],
   };
 }

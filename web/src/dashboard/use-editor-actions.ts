@@ -1,12 +1,13 @@
-import type { WidgetKind } from "@tinsl/shared";
+import { isDecorTrack } from "@tinsl/shared";
 import { type Dispatch, useCallback } from "react";
 import {
   buildMoveGroupSnapshot,
   type SelectedVertex,
   translateMoveGroup,
 } from "./stage/stage-geometry.js";
-import { decorConfig, selectedWidget } from "./state/editor-project.js";
+import { selectedWidget } from "./state/editor-project.js";
 import type { EditorAction, EditorStoreState } from "./state/editor-store.js";
+import type { AssetTarget } from "./state/widget-assets.js";
 
 function nudgePointAt(
   points: readonly ([number, number] | [number, number, number])[],
@@ -28,7 +29,7 @@ export function useAppendAssets(
   dispatch: Dispatch<EditorAction>,
 ) {
   return useCallback(
-    async (files: FileList, target: "effect" | "snow", effectIds?: readonly string[]) => {
+    async (files: FileList, target: AssetTarget) => {
       const ids = await uploadFiles(files);
       if (!ids.length) return;
 
@@ -36,7 +37,7 @@ export function useAppendAssets(
         type: "appendWidgetAssets",
         widgetId,
         ids,
-        effectIds: target === "effect" ? (effectIds ?? []) : undefined,
+        target,
       });
     },
     [dispatch, uploadFiles, widgetId],
@@ -45,19 +46,15 @@ export function useAppendAssets(
 
 export function useSelectionEdits(
   state: EditorStoreState,
-  activeTab: WidgetKind,
   selectedVertex: SelectedVertex | null,
   dispatch: Dispatch<EditorAction>,
   setSelectedVertex: (vertex: SelectedVertex | null) => void,
 ) {
   const { app } = state;
-  const decor = decorConfig(app);
-  const { size } = selectedWidget(app);
+  const { size, config } = selectedWidget(app);
   const deleteSelected = useCallback(() => {
-    if (activeTab !== "decor") return;
-
     if (selectedVertex) {
-      const track = decor.tracks.find((t) => t.id === selectedVertex.trackId);
+      const track = config.layers.filter(isDecorTrack).find((t) => t.id === selectedVertex.trackId);
       if (!track?.points || track.points.length <= 2) return;
       const nextPts = track.points.filter((_, i) => i !== selectedVertex.index);
       dispatch({
@@ -71,17 +68,17 @@ export function useSelectionEdits(
     }
 
     dispatch({ type: "deleteSelected" });
-  }, [activeTab, decor.tracks, dispatch, selectedVertex, setSelectedVertex]);
+  }, [config.layers, dispatch, selectedVertex, setSelectedVertex]);
 
   const nudgeSelected = useCallback(
     (dxPx: number, dyPx: number) => {
-      if (activeTab !== "decor") return;
-
       const dx = dxPx / Math.max(1, size.w);
       const dy = dyPx / Math.max(1, size.h);
 
       if (selectedVertex) {
-        const track = decor.tracks.find((t) => t.id === selectedVertex.trackId);
+        const track = config.layers
+          .filter(isDecorTrack)
+          .find((t) => t.id === selectedVertex.trackId);
         if (!track?.points) return;
         dispatch({
           type: "updateTrack",
@@ -92,8 +89,13 @@ export function useSelectionEdits(
         return;
       }
 
-      if (state.selectedTrackIds.length === 0) return;
-      const snap = buildMoveGroupSnapshot(decor.tracks, state.selectedTrackIds, size.w, size.h);
+      if (state.selectedLayerIds.length === 0) return;
+      const snap = buildMoveGroupSnapshot(
+        config.layers.filter(isDecorTrack),
+        state.selectedLayerIds,
+        size.w,
+        size.h,
+      );
       if (!snap) return;
       const moved = translateMoveGroup(snap, dx, dy);
       if (moved.length === 0) return;
@@ -103,7 +105,7 @@ export function useSelectionEdits(
         record: true,
       });
     },
-    [activeTab, size.h, size.w, decor.tracks, dispatch, selectedVertex, state.selectedTrackIds],
+    [size.h, size.w, config.layers, dispatch, selectedVertex, state.selectedLayerIds],
   );
 
   return { deleteSelected, nudgeSelected };

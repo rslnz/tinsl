@@ -1,6 +1,13 @@
-import type { DecorTrack, FramePads, StageSize, WidgetConfig } from "@tinsl/shared";
+import {
+  type CanvasWidget,
+  type DecorTrack,
+  type FramePads,
+  isDecorTrack,
+  type StageSize,
+} from "@tinsl/shared";
 import { useEffect, useRef, useState } from "react";
 import { type ImageMap, WidgetCanvas } from "../../renderer/index.js";
+import type { ElementKind } from "../elements/add-element-menu.js";
 import { HandlesOverlay, type TrackPatchEntry } from "./handles-overlay.js";
 import styles from "./stage.module.css";
 import { StageEmpty } from "./stage-empty.js";
@@ -10,7 +17,7 @@ import { StageToolbar, type ToolbarHistory } from "./stage-toolbar.js";
 export type StageBgMode = "grid" | "dark" | "image";
 
 export interface StageProps {
-  widget: WidgetConfig;
+  widget: CanvasWidget;
   size: StageSize;
   pads: FramePads;
   images: ImageMap;
@@ -25,7 +32,7 @@ export interface StageProps {
   onToggleClean: () => void;
   onChangeBgMode: (mode: StageBgMode) => void;
   onUploadBgImage: (file: File) => void;
-  onAddTrack: (preset: "line") => void;
+  onAddElement: (kind: ElementKind) => void;
   onSelectTrack: (trackId: string, multi?: boolean) => void;
   onSelectTracks: (trackIds: readonly string[], additive?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
@@ -42,20 +49,17 @@ function hasAnyPad(pads: FramePads): boolean {
 }
 
 function computeStageLayout(
-  widget: WidgetConfig,
   size: StageSize,
   pads: FramePads,
   avail: { w: number; h: number },
   frozenScale: number | null,
 ) {
-  const effectivePads: FramePads = widget.type === "decor" ? pads : ([0, 0, 0, 0] as FramePads);
-  const [pt, pr, pb, pl] = effectivePads;
+  const [pt, pr, pb, pl] = pads;
   const fullW = size.w + pl + pr;
   const fullH = size.h + pt + pb;
   const liveScale = Math.min(1, avail.w / fullW, avail.h / fullH);
   const scale = frozenScale ?? liveScale;
   return {
-    effectivePads,
     pt,
     pl,
     fullW,
@@ -83,7 +87,7 @@ export function Stage({
   onToggleClean,
   onChangeBgMode,
   onUploadBgImage,
-  onAddTrack,
+  onAddElement,
   onSelectTrack,
   onSelectTracks,
   onSelectVertex,
@@ -112,17 +116,18 @@ export function Stage({
     return () => obs.disconnect();
   }, []);
 
-  const { effectivePads, pt, pl, fullW, fullH, liveScale, scale, frameW, frameH } =
-    computeStageLayout(widget, size, pads, avail, frozenScale);
-  const renderWidget: WidgetConfig =
-    widget.type === "decor" ? { ...widget, pads: effectivePads } : widget;
+  const { pt, pl, fullW, fullH, liveScale, scale, frameW, frameH } = computeStageLayout(
+    size,
+    pads,
+    avail,
+    frozenScale,
+  );
+  const tracks = widget.layers.filter(isDecorTrack);
+  const renderWidget: CanvasWidget = { ...widget, pads };
 
-  const showObsBounds = !cleanPreview && hasAnyPad(effectivePads);
+  const showObsBounds = !cleanPreview && hasAnyPad(pads);
   const showAreaLabel =
-    !cleanPreview &&
-    widget.type === "decor" &&
-    widget.tracks.length > 0 &&
-    !(bgMode === "image" && bgImageUrl);
+    !cleanPreview && widget.layers.length > 0 && !(bgMode === "image" && bgImageUrl);
 
   return (
     <div className={styles.stage}>
@@ -156,6 +161,7 @@ export function Stage({
               </span>
             ) : null}
             <WidgetCanvas
+              key={widget.id}
               widget={renderWidget}
               images={images}
               paused={paused}
@@ -164,10 +170,12 @@ export function Stage({
             />
           </div>
 
-          {!cleanPreview && widget.type === "decor" && widget.tracks.length > 0 ? (
+          {!cleanPreview && tracks.length > 0 ? (
             <HandlesOverlay
-              tracks={widget.tracks}
-              selectedTrackIds={selectedTrackIds}
+              tracks={tracks}
+              selectedTrackIds={selectedTrackIds.filter((id) =>
+                tracks.some((track) => track.id === id),
+              )}
               selectedVertex={selectedVertex}
               frameW={frameW}
               frameH={frameH}
@@ -182,9 +190,7 @@ export function Stage({
             />
           ) : null}
 
-          {widget.type === "decor" && widget.tracks.length === 0 ? (
-            <StageEmpty onAddTrack={onAddTrack} />
-          ) : null}
+          {!widget.layers.length ? <StageEmpty onAddElement={onAddElement} /> : null}
         </div>
       </div>
 

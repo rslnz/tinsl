@@ -529,7 +529,11 @@ function evalTrackPads(
   }
 }
 
-export function autoFramePads(widget: DecorWidget, baseW: number, baseH: number): FramePads {
+export function autoFramePads(
+  widget: Pick<DecorWidget, "tracks">,
+  baseW: number,
+  baseH: number,
+): FramePads {
   const bw = Math.max(100, Math.round(baseW || 640));
   const bh = Math.max(80, Math.round(baseH || 480));
   const pads: FramePads = [0, 0, 0, 0];

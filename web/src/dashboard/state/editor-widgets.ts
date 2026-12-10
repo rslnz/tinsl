@@ -1,14 +1,9 @@
-import {
-  createEditorWidget,
-  type EditorAppState,
-  type EditorWidget,
-  type WidgetKind,
-} from "@tinsl/shared";
+import { createEditorWidget, type EditorAppState, type EditorWidget } from "@tinsl/shared";
 
 export const MAX_WIDGET_NAME_LENGTH = 48;
 
 export type WidgetListAction =
-  | { type: "addWidget"; id: string; kind: WidgetKind }
+  | { type: "addWidget"; id: string }
   | { type: "duplicateWidget"; id: string; sourceId: string }
   | { type: "renameWidget"; id: string; name: string }
   | { type: "deleteWidget"; id: string };
@@ -95,7 +90,7 @@ export function restoreRemovedWidget(
 export function editWidgetList(app: EditorAppState, action: WidgetListAction): EditorAppState {
   switch (action.type) {
     case "addWidget": {
-      const widget = createEditorWidget(action.kind, action.id);
+      const widget = createEditorWidget(action.id);
       return addWidget(app, { ...widget, name: availableName(app.widgets, widget.name) });
     }
 

@@ -82,22 +82,20 @@ export function CanvasSettings({ widget, width, height, dispatch }: CanvasSettin
           onChange={(h) => dispatch({ type: "setSize", size: { ...size, h } })}
         />
       </div>
-      {widget.config.type === "decor" && (
-        <div className={headerStyles.row}>
-          <label
-            htmlFor={overflowId}
-            title="Expand the OBS source when the decoration extends past the canvas"
-          >
-            Allow edge overflow
-          </label>
-          <Switch
-            id={overflowId}
-            label="Allow edge overflow"
-            checked={widget.allowOverflow}
-            onChange={(allowOverflow) => dispatch({ type: "setAllowOverflow", allowOverflow })}
-          />
-        </div>
-      )}
+      <div className={headerStyles.row}>
+        <label
+          htmlFor={overflowId}
+          title="Expand the OBS source when the decoration extends past the canvas"
+        >
+          Allow edge overflow
+        </label>
+        <Switch
+          id={overflowId}
+          label="Allow edge overflow"
+          checked={widget.allowOverflow}
+          onChange={(allowOverflow) => dispatch({ type: "setAllowOverflow", allowOverflow })}
+        />
+      </div>
       {(width !== size.w || height !== size.h) && (
         <p className={styles.obsSize}>
           OBS size · {width} × {height}

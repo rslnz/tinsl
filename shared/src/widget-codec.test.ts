@@ -7,7 +7,13 @@ import {
   encodeWidgetUrl,
   localAssetIds,
 } from "./widget-codec.js";
-import { createEffect, createTrack, type DecorWidget } from "./widget-schema.js";
+import {
+  type CanvasWidget,
+  createAtmosphereLayer,
+  createEffect,
+  createTrack,
+  type DecorWidget,
+} from "./widget-schema.js";
 
 describe("widget-codec", () => {
   it("round-trips decor widget while stripping hidden items and local assets", () => {
@@ -42,6 +48,29 @@ describe("widget-codec", () => {
     assert.equal(decodeWidgetParam("", ""), null);
     assert.equal(decodeWidgetParam("#w=not-valid-base64!!!", ""), null);
   });
+
+  it("preserves the visible layer order and strips local particle images from links", () => {
+    const back = createAtmosphereLayer("back");
+    back.assets = ["local-flake", "https://example.com/flake.png"];
+    const line = createTrack("path");
+    const hidden = { ...createAtmosphereLayer("hidden"), visible: false };
+    const front = createAtmosphereLayer("front");
+    const canvas: CanvasWidget = {
+      id: "canvas",
+      type: "canvas",
+      layers: [back, line, hidden, front],
+    };
+
+    assert.deepEqual(localAssetIds(canvas), ["local-flake"]);
+    assert.deepEqual(collectWidgetUrls(canvas), ["https://example.com/flake.png"]);
+    const decoded = decodeWidgetParam(`#w=${encodeWidgetUrl(canvas)}`, "");
+    assert.equal(decoded?.type, "canvas");
+    assert.deepEqual(
+      decoded?.layers.map(({ id }) => id),
+      ["back", line.id, "front"],
+    );
+    assert.deepEqual(localAssetIds(decoded), []);
+  });
 });
 
 describe("geometry", () => {
@@ -57,7 +86,7 @@ describe("geometry", () => {
 
     const track = createTrack("edges", "Frame");
     track.effects = [createEffect("garland", true)];
-    const pads = autoFramePads({ id: "decor", type: "decor", tracks: [track] }, 1280, 720);
+    const pads = autoFramePads({ tracks: [track] }, 1280, 720);
     assert.equal(pads.length, 4);
     assert.ok(pads.every((p) => Number.isFinite(p) && p >= 0));
   });

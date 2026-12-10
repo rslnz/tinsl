@@ -1,4 +1,4 @@
-import type { EditorWidget, WidgetKind } from "@tinsl/shared";
+import type { EditorWidget } from "@tinsl/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 import { scrollListItem } from "./scroll-list-item.js";
 import { SidebarSectionHeader } from "./sidebar-section-header.js";
@@ -8,16 +8,8 @@ import {
   saveWidgetsCollapsed,
 } from "./state/ui-prefs.js";
 import buttonStyles from "./ui/button.module.css";
-import {
-  ICON_SIZE,
-  IconCloudSnow,
-  IconCopy,
-  IconEdit,
-  IconMore,
-  IconPlus,
-  IconSparkles,
-  IconTrash,
-} from "./ui/icons.js";
+import { IconButton } from "./ui/icon-button.js";
+import { ICON_SIZE, IconCopy, IconEdit, IconMore, IconPlus, IconTrash } from "./ui/icons.js";
 import listStyles from "./ui/list.module.css";
 import { Popover, popoverStyles } from "./ui/popover.js";
 import type { WidgetCommands } from "./use-widget-commands.js";
@@ -29,46 +21,6 @@ interface WidgetListProps {
   activeWidgetId: string;
   canDelete: boolean;
   commands: WidgetCommands;
-}
-
-const WIDGET_KINDS = {
-  decor: { label: "Decor", Icon: IconSparkles },
-  snow: { label: "Atmosphere", Icon: IconCloudSnow },
-};
-
-const WIDGET_ORDER: readonly WidgetKind[] = ["decor", "snow"];
-
-function AddWidgetMenu({ onAdd }: { onAdd: (kind: WidgetKind) => void }) {
-  return (
-    <Popover
-      trigger={<IconPlus size={ICON_SIZE.xs} />}
-      triggerClassName={buttonStyles.compact}
-      triggerIcon
-      triggerQuiet
-      triggerLabel="Add widget"
-    >
-      {(close) =>
-        WIDGET_ORDER.map((kind) => {
-          const { label, Icon } = WIDGET_KINDS[kind];
-
-          return (
-            <button
-              key={kind}
-              type="button"
-              className={popoverStyles.item}
-              onClick={() => {
-                onAdd(kind);
-                close();
-              }}
-            >
-              <span>{label}</span>
-              <Icon size={ICON_SIZE.sm} />
-            </button>
-          );
-        })
-      }
-    </Popover>
-  );
 }
 
 function WidgetOptions({ commands, canDelete }: { commands: WidgetCommands; canDelete: boolean }) {
@@ -131,20 +83,18 @@ interface WidgetRowProps {
 }
 
 function WidgetRow({ widget, selected, canDelete, commands }: WidgetRowProps) {
-  const { id, name, config } = widget;
-  const { label, Icon } = WIDGET_KINDS[config.type === "snow" ? "snow" : "decor"];
+  const { id, name } = widget;
 
   return (
     <div className={`${styles.row} ${listStyles.selectable}`} data-selected={selected}>
       <button
         type="button"
-        title={`${name} · ${label}`}
+        title={name}
         data-widget-id={id}
         aria-pressed={selected}
         className={styles.select}
         onClick={() => commands.select(id)}
       >
-        <Icon size={ICON_SIZE.sm} />
         <span>{name}</span>
       </button>
       {selected && <WidgetOptions commands={commands} canDelete={canDelete} />}
@@ -178,12 +128,17 @@ export function WidgetList({ widgets, activeWidgetId, canDelete, commands }: Wid
         onToggle={() => setWidgetsCollapsed(!collapsed)}
         contentId="widget-list"
       >
-        <AddWidgetMenu
-          onAdd={(kind) => {
+        <IconButton
+          quiet
+          className={buttonStyles.compact}
+          title="Add widget"
+          onClick={() => {
             setWidgetsCollapsed(false);
-            commands.add(kind);
+            commands.add();
           }}
-        />
+        >
+          <IconPlus size={ICON_SIZE.xs} />
+        </IconButton>
       </SidebarSectionHeader>
       {!collapsed && (
         <>

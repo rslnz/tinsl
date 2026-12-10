@@ -1,4 +1,3 @@
-import type { WidgetKind } from "@tinsl/shared";
 import { type Dispatch, type SetStateAction, useEffect } from "react";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { EditorAction } from "./state/editor-store.js";
@@ -59,7 +58,6 @@ function resolveShortcutAction(e: KeyboardEvent): ShortcutAction {
 }
 
 interface DashboardShortcuts {
-  activeTab: WidgetKind;
   dispatch: Dispatch<EditorAction>;
   keysOpen: boolean;
   closeWidgetDialog?: () => void;
@@ -75,7 +73,6 @@ interface DashboardShortcuts {
 }
 
 export function useDashboardShortcuts({
-  activeTab,
   dispatch,
   keysOpen,
   closeWidgetDialog,
@@ -116,13 +113,11 @@ export function useDashboardShortcuts({
         dispatch({ type: "redo" });
       },
       copy: () => {
-        if (activeTab === "decor") dispatch({ type: "copySelectedTracks" });
+        dispatch({ type: "copySelectedLayers" });
       },
       paste: () => {
-        if (activeTab === "decor") {
-          setSelectedVertex(null);
-          dispatch({ type: "pasteTracks" });
-        }
+        setSelectedVertex(null);
+        dispatch({ type: "pasteLayers" });
       },
       pause: () => setPaused((prev) => !prev),
       keys: () => setKeysOpen((prev) => !prev),
@@ -150,7 +145,6 @@ export function useDashboardShortcuts({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    activeTab,
     closeSidebar,
     closeWidgetDialog,
     deleteSelected,

@@ -15,6 +15,10 @@ function walkWidgetNodes(node: unknown, visit: (rec: Record<string, unknown>) =>
     for (const track of node.tracks) walkWidgetNodes(track, visit);
   }
 
+  if (Array.isArray(node.layers)) {
+    for (const layer of node.layers) walkWidgetNodes(layer, visit);
+  }
+
   if (Array.isArray(node.effects)) {
     for (const effect of node.effects) walkWidgetNodes(effect, visit);
   }
@@ -59,7 +63,7 @@ export function encodeWidgetUrl(widget: WidgetConfig, padsOverride?: FramePads |
   const clean = structuredClone(widget) as unknown as Record<string, unknown>;
   delete clean.preview;
 
-  if (clean.type === "frame" || clean.type === "decor") {
+  if (clean.type === "frame" || clean.type === "decor" || clean.type === "canvas") {
     if (padsOverride) clean.pads = padsOverride;
     delete clean.pad;
     delete clean.autoPad;
@@ -67,17 +71,11 @@ export function encodeWidgetUrl(widget: WidgetConfig, padsOverride?: FramePads |
   }
 
   if (Array.isArray(clean.tracks)) {
-    clean.tracks = clean.tracks
-      .filter((t) => isRecord(t) && t.visible !== false)
-      .map((t) => {
-        const { groupId: _groupId, ...rec } = t as Record<string, unknown>;
-        return {
-          ...rec,
-          effects: Array.isArray(rec.effects)
-            ? rec.effects.filter((e) => isRecord(e) && e.visible !== false)
-            : [],
-        };
-      });
+    clean.tracks = visibleLayers(clean.tracks);
+  }
+
+  if (Array.isArray(clean.layers)) {
+    clean.layers = visibleLayers(clean.layers);
   }
 
   if (Array.isArray(clean.effects)) {
@@ -94,6 +92,22 @@ export function encodeWidgetUrl(widget: WidgetConfig, padsOverride?: FramePads |
   for (const byte of bytes) bin += String.fromCharCode(byte);
 
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function visibleLayers(layers: unknown[]): Record<string, unknown>[] {
+  return layers
+    .filter(isRecord)
+    .filter((layer) => layer.visible !== false)
+    .map((layer) => {
+      const { groupId: _groupId, ...clean } = layer;
+      if (clean.type !== "snow") {
+        clean.effects = Array.isArray(clean.effects)
+          ? clean.effects.filter((effect) => isRecord(effect) && effect.visible !== false)
+          : [];
+      }
+
+      return clean;
+    });
 }
 
 export function decodeWidgetParam(hash: string, search: string): WidgetConfig | null {

@@ -1,43 +1,41 @@
-import type { WidgetKind } from "@tinsl/shared";
 import type { Dispatch } from "react";
+import type { ElementKind } from "./elements/add-element-menu.js";
 import { ElementsCard } from "./elements-card.js";
-import { decorConfig } from "./state/editor-project.js";
+import { selectedWidget } from "./state/editor-project.js";
 import type { EditorAction, EditorStoreState } from "./state/editor-store.js";
 
 interface DashboardElementsProps {
   state: EditorStoreState;
-  activeTab: WidgetKind;
+  onAddElement: (kind: ElementKind) => void;
   clearVertex: () => void;
   dispatch: Dispatch<EditorAction>;
 }
 
 export function DashboardElements({
   state,
-  activeTab,
+  onAddElement,
   clearVertex,
   dispatch,
 }: DashboardElementsProps) {
-  const decor = decorConfig(state.app);
+  const { layers } = selectedWidget(state.app).config;
 
   return (
     <ElementsCard
-      activeTab={activeTab}
-      tracks={decor.tracks}
-      selectedTrackIds={state.selectedTrackIds}
+      layers={layers}
+      selectedLayerIds={state.selectedLayerIds}
       onSelectTrack={(trackId, multi) => {
         clearVertex();
         dispatch({ type: "selectTrack", trackId, multi });
       }}
-      onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
+      onAddElement={onAddElement}
       onToggleTrackVisible={(trackId, visible) =>
-        dispatch({ type: "updateTrack", trackId, patch: { visible }, record: true })
+        dispatch({ type: "updateLayer", id: trackId, patch: { visible } })
       }
       onRenameTrack={(trackId, name) =>
         dispatch({
-          type: "updateTrack",
-          trackId,
+          type: "updateLayer",
+          id: trackId,
           patch: { name: name || undefined },
-          record: true,
         })
       }
       onDuplicateTrack={(trackId) => dispatch({ type: "duplicateTrack", trackId })}

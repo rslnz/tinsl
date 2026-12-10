@@ -2,7 +2,6 @@ export type Point2D = [number, number];
 export type PathPoint = [number, number] | [number, number, number];
 export type FramePads = [number, number, number, number];
 
-export type WidgetKind = "decor" | "snow";
 export type TrackKind = "edges" | "path" | "bar";
 export type EffectType = "garland" | "cap" | "icicles" | "fringe" | "tinsel";
 export type GarlandKind = "bulbs" | "tinsel" | "fringe";
@@ -142,7 +141,25 @@ export interface AtmosphereWidget {
   seed?: number;
 }
 
-export type WidgetConfig = DecorWidget | LineWidget | AtmosphereWidget;
+export interface AtmosphereLayer extends AtmosphereWidget {
+  name?: string;
+  visible?: boolean;
+}
+
+export type CanvasLayer = DecorTrack | AtmosphereLayer;
+
+export interface CanvasWidget {
+  id: string;
+  type: "canvas";
+  layers: CanvasLayer[];
+  pads?: FramePads;
+}
+
+export function isDecorTrack(layer: CanvasLayer): layer is DecorTrack {
+  return !("type" in layer);
+}
+
+export type WidgetConfig = CanvasWidget | DecorWidget | LineWidget | AtmosphereWidget;
 
 export interface StageSize {
   w: number;
@@ -152,7 +169,7 @@ export interface StageSize {
 export interface EditorWidget {
   id: string;
   name: string;
-  config: DecorWidget | AtmosphereWidget;
+  config: CanvasWidget;
   size: StageSize;
   allowOverflow: boolean;
 }
@@ -373,7 +390,7 @@ export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack
   };
 }
 
-function defaultAtmosphere(id: string): AtmosphereWidget {
+export function createAtmosphereLayer(id: string): AtmosphereLayer {
   return {
     id,
     type: "snow",
@@ -389,28 +406,44 @@ function defaultAtmosphere(id: string): AtmosphereWidget {
   };
 }
 
-export function createEditorWidget(kind: WidgetKind, id: string): EditorWidget {
-  const config: EditorWidget["config"] =
-    kind === "snow" ? defaultAtmosphere(id) : { id, type: "decor", pads: [0, 0, 0, 0], tracks: [] };
-
+export function createEditorWidget(id: string): EditorWidget {
   return {
     id,
-    name: kind === "snow" ? "Atmosphere" : "Decor",
-    config,
+    name: "Widget",
+    config: { id, type: "canvas", layers: [] },
     size: { w: 1920, h: 1080 },
     allowOverflow: false,
   };
 }
 
-export function createDefaultAppState(decorId: string, snowId: string): EditorAppState {
+export function createDefaultAppState(id: string): EditorAppState {
   return {
-    activeWidgetId: decorId,
-    widgets: [createEditorWidget("decor", decorId), createEditorWidget("snow", snowId)],
+    activeWidgetId: id,
+    widgets: [createEditorWidget(id)],
   };
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isCanvasWidget(value: unknown): value is CanvasWidget {
+  return (
+    isRecord(value) &&
+    value.type === "canvas" &&
+    typeof value.id === "string" &&
+    Array.isArray(value.layers) &&
+    value.layers.every(
+      (layer) =>
+        isRecord(layer) &&
+        typeof layer.id === "string" &&
+        (layer.type === "snow" ||
+          (layer.type === undefined &&
+            Array.isArray(layer.effects) &&
+            layer.effects.every(isRecord))),
+    ) &&
+    new Set(value.layers.map((layer) => layer.id)).size === value.layers.length
+  );
 }
 
 export function isWidgetConfig(value: unknown): value is WidgetConfig {
@@ -419,6 +452,7 @@ export function isWidgetConfig(value: unknown): value is WidgetConfig {
   }
 
   return (
+    isCanvasWidget(value) ||
     value.type === "decor" ||
     value.type === "frame" ||
     value.type === "line" ||

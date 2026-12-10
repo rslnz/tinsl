@@ -1,11 +1,11 @@
-import type { EditorAppState, WidgetKind } from "@tinsl/shared";
+import type { EditorAppState } from "@tinsl/shared";
 import { type Dispatch, useState } from "react";
 import type { EditorAction } from "./state/editor-store.js";
 import { newWidgetId } from "./state/presets.js";
 
 export interface WidgetCommands {
   select: (id: string) => void;
-  add: (kind: WidgetKind) => void;
+  add: () => void;
   duplicate: () => void;
   rename: () => void;
   remove: () => void;
@@ -27,9 +27,9 @@ export function useWidgetCommands(
       clearVertex();
       dispatch({ type: "selectWidget", id });
     },
-    add(kind) {
+    add() {
       clearVertex();
-      dispatch({ type: "addWidget", kind, id: newWidgetId() });
+      dispatch({ type: "addWidget", id: newWidgetId() });
     },
     duplicate() {
       clearVertex();

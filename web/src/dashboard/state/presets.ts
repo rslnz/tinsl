@@ -300,5 +300,5 @@ export function newWidgetId(): string {
 }
 
 export function makeDefaultEditorApp(): EditorAppState {
-  return createDefaultAppState(newWidgetId(), newWidgetId());
+  return createDefaultAppState(newWidgetId());
 }

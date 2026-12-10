@@ -1,4 +1,4 @@
-import type { DecorEffect, DecorTrack } from "@tinsl/shared";
+import { type CanvasLayer, type DecorEffect, type DecorTrack, isDecorTrack } from "@tinsl/shared";
 import { type DragEvent, useState } from "react";
 import styles from "../elements-card.module.css";
 import type { DropPosition } from "../state/layer-ops.js";
@@ -8,6 +8,7 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconBulb,
+  IconCloudSnow,
   IconDuplicate,
   IconEdit,
   IconEye,
@@ -26,8 +27,8 @@ import { TrackIcon } from "./track-icon.js";
 
 export type TrackDropHint = DropPosition | "inside" | null;
 
-export interface TrackGroupItemProps {
-  track: DecorTrack;
+export interface LayerItemProps {
+  track: CanvasLayer;
   selected: boolean;
   isDraggingTrack: boolean;
   trackDropHint: TrackDropHint;
@@ -62,7 +63,7 @@ function TrackMenuContent({
   onDeleteTrack,
   close,
 }: {
-  track: DecorTrack;
+  track: CanvasLayer;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onStartRename: () => void;
@@ -142,7 +143,32 @@ function resolveDropPos(e: DragEvent<HTMLElement>): DropPosition {
   return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
 }
 
-export function TrackGroupItem({
+function EffectBadges({ effects }: { effects: readonly DecorEffect[] }) {
+  if (!effects.length) return null;
+
+  const shown = effects.slice(0, 4);
+  const extra = effects.length - shown.length;
+  return (
+    <span className={styles.effectBadges} aria-hidden="true">
+      {shown.map((effect) => (
+        <span
+          key={effect.id}
+          className={`${styles.effectBadge} ${effect.visible === false ? styles.effectBadgeHidden : ""}`}
+        >
+          {renderEffectBadgeIcon(effect)}
+        </span>
+      ))}
+      {extra > 0 && <span className={styles.groupCount}>+{extra}</span>}
+    </span>
+  );
+}
+
+function layerLabel(line?: DecorTrack): string {
+  if (!line) return "Atmosphere";
+  return line.kind === "edges" ? "Frame" : "Line";
+}
+
+export function LayerItem({
   track,
   selected,
   isDraggingTrack,
@@ -159,10 +185,11 @@ export function TrackGroupItem({
   onRenameTrack,
   onDuplicateTrack,
   onDeleteTrack,
-}: TrackGroupItemProps) {
+}: LayerItemProps) {
   const [renaming, setRenaming] = useState(false);
   const hidden = track.visible === false;
-  const fallbackLabel = track.kind === "edges" ? "Frame" : "Line";
+  const line = isDecorTrack(track) ? track : undefined;
+  const fallbackLabel = layerLabel(line);
   const label = track.name || fallbackLabel;
   const rowCls = [
     styles.row,
@@ -172,9 +199,6 @@ export function TrackGroupItem({
   ]
     .filter(Boolean)
     .join(" ");
-
-  const shownBadges = track.effects.slice(0, 4);
-  const extraCount = track.effects.length - shownBadges.length;
 
   return (
     <li
@@ -207,39 +231,32 @@ export function TrackGroupItem({
           aria-label={`Select ${label}`}
           onChange={() => onSelectTrack(track.id, true)}
         />
-        <button
-          type="button"
-          className={styles.rowMain}
-          onClick={(e) => onSelectTrack(track.id, e.metaKey || e.ctrlKey || e.shiftKey)}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            setRenaming(true);
-          }}
-        >
-          <TrackIcon track={track} />
-          <InlineRename
-            value={track.name ?? ""}
-            placeholder={fallbackLabel}
-            trigger="none"
-            editing={renaming}
-            onEditingChange={setRenaming}
-            onCommit={(name) => onRenameTrack(track.id, name)}
-            ariaLabel="Element name"
-          />
-          {!renaming && shownBadges.length > 0 ? (
-            <span className={styles.effectBadges} aria-hidden="true">
-              {shownBadges.map((eff) => (
-                <span
-                  key={eff.id}
-                  className={`${styles.effectBadge} ${eff.visible === false ? styles.effectBadgeHidden : ""}`}
-                >
-                  {renderEffectBadgeIcon(eff)}
-                </span>
-              ))}
-              {extraCount > 0 ? <span className={styles.groupCount}>+{extraCount}</span> : null}
-            </span>
-          ) : null}
-        </button>
+        {renaming ? (
+          <div className={styles.rowMain}>
+            <InlineRename
+              value={track.name ?? ""}
+              placeholder={fallbackLabel}
+              trigger="none"
+              editing
+              onEditingChange={setRenaming}
+              onCommit={(name) => onRenameTrack(track.id, name)}
+              ariaLabel="Element name"
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={styles.rowMain}
+            onClick={(event) =>
+              onSelectTrack(track.id, event.metaKey || event.ctrlKey || event.shiftKey)
+            }
+            onDoubleClick={() => setRenaming(true)}
+          >
+            {line ? <TrackIcon track={line} /> : <IconCloudSnow size={ICON_SIZE.sm} />}
+            <span className={styles.rowName}>{label}</span>
+            {line && <EffectBadges effects={line.effects} />}
+          </button>
+        )}
 
         <div className={styles.rowActions}>
           <IconButton

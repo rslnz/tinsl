@@ -174,7 +174,12 @@ function drawSingleParticle(
   ctx.drawImage(sp.canvas, p.x + sp.x * sRat, p.y + sp.y * sRat, sp.w * sRat, sp.h * sRat);
 }
 
-function advanceAtmoSim(rc: RenderContext, cfg: AtmoConfig, wId: string): AtmoSim {
+function advanceAtmoSim(
+  rc: RenderContext,
+  cfg: AtmoConfig,
+  wId: string,
+  cacheLimit: number,
+): AtmoSim {
   const { cache, seconds } = rc;
   const simKey = `${wId}:${cfg.seed}:${cfg.width}x${cfg.height}`;
   let sim = cache.atmo.get(simKey);
@@ -184,7 +189,7 @@ function advanceAtmoSim(rc: RenderContext, cfg: AtmoConfig, wId: string): AtmoSi
     for (let i = 0; i < cfg.count; i++) sim.particles.push(makeParticle(cfg, i));
     const warmDt = 1 / 30;
     for (let k = WARMUP_FRAMES; k >= 1; k--) stepSim(cfg, sim, warmDt, seconds - k * warmDt);
-    if (cache.atmo.size >= SIM_CACHE_LIMIT) {
+    if (cache.atmo.size >= cacheLimit) {
       const firstKey = cache.atmo.keys().next().value;
       if (firstKey !== undefined) cache.atmo.delete(firstKey);
     }
@@ -192,6 +197,9 @@ function advanceAtmoSim(rc: RenderContext, cfg: AtmoConfig, wId: string): AtmoSi
     cache.atmo.set(simKey, sim);
     return sim;
   }
+
+  cache.atmo.delete(simKey);
+  cache.atmo.set(simKey, sim);
 
   while (sim.particles.length < cfg.count)
     sim.particles.push(makeParticle(cfg, sim.particles.length));
@@ -234,7 +242,11 @@ function buildAtmoConfig(w: AtmosphereWidget, width: number, height: number): At
   };
 }
 
-export function drawAtmosphere(rc: RenderContext, w: AtmosphereWidget): void {
+export function drawAtmosphere(
+  rc: RenderContext,
+  w: AtmosphereWidget,
+  visibleAtmospheres = 1,
+): void {
   const { ctx, width, height, seconds, images } = rc;
   const cfg = buildAtmoConfig(w, width, height);
   const palette = paletteOf(w, "#ffffff");
@@ -243,7 +255,12 @@ export function drawAtmosphere(rc: RenderContext, w: AtmosphereWidget): void {
   const rawAssets = Array.isArray(w.assets) ? w.assets : [];
   const shapes = Array.isArray(w.flakeShapes) ? w.flakeShapes : rawAssets.length ? [] : ["dot"];
   const pool = buildItemPool(shapes, rawAssets, w.poolOrder, images, "dot");
-  const sim = advanceAtmoSim(rc, cfg, w.id || "snow");
+  const sim = advanceAtmoSim(
+    rc,
+    cfg,
+    w.id || "snow",
+    Math.max(SIM_CACHE_LIMIT, visibleAtmospheres),
+  );
 
   ctx.save();
   const windPower = Math.max(Math.min(1, Math.abs(cfg.baseWind) / 90), cfg.gusts);

@@ -5,19 +5,18 @@ import type {
   EffectParams,
   EffectType,
   StageSize,
-  WidgetKind,
 } from "@tinsl/shared";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import type { TrackPatchEntry } from "./stage/handles-overlay.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
+import type { AssetTarget } from "./state/widget-assets.js";
 import { EmptyState } from "./ui/empty-state.js";
 
 export interface InspectorPanelProps {
-  activeTab: WidgetKind;
   size: StageSize;
-  snowWidget: AtmosphereWidget;
+  atmosphere?: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
   selectedVertex: SelectedVertex | null;
@@ -43,12 +42,8 @@ export interface InspectorPanelProps {
   onDeleteEffects: (effectIds: readonly string[]) => void;
   onCopyEffect: (effect: DecorEffect) => void;
   onPasteEffect: (scope: PasteScope, effectIds?: readonly string[]) => void;
-  onUpdateAtmosphere: (patch: Partial<AtmosphereWidget>, record?: boolean) => void;
-  onUploadFiles: (
-    files: FileList,
-    target: "effect" | "snow",
-    effectIds?: readonly string[],
-  ) => void;
+  onUpdateAtmosphere: (id: string, patch: Partial<AtmosphereWidget>, record?: boolean) => void;
+  onUploadFiles: (files: FileList, target: AssetTarget) => void;
 }
 
 function appendPoolTokens(
@@ -67,15 +62,16 @@ function renderSnowPanel(
   snowWidget: AtmosphereWidget,
   assetPreviews: Record<string, string>,
   onUpdateAtmosphere: (patch: Partial<AtmosphereWidget>, record?: boolean) => void,
-  onUploadFiles: (files: FileList, target: "effect" | "snow") => void,
+  onUploadFiles: InspectorPanelProps["onUploadFiles"],
 ) {
   const snowShapes = snowWidget.flakeShapes ?? (snowWidget.assets?.length ? [] : ["dot"]);
   return (
     <AtmosphereInspector
+      key={snowWidget.id}
       widget={snowWidget}
       assetPreviews={assetPreviews}
       onUpdate={onUpdateAtmosphere}
-      onUploadFiles={(files) => onUploadFiles(files, "snow")}
+      onUploadFiles={(files) => onUploadFiles(files, { atmosphereId: snowWidget.id })}
       onAddUrl={(url) =>
         onUpdateAtmosphere(
           {
@@ -101,9 +97,8 @@ function renderSnowPanel(
 }
 
 export function InspectorPanel({
-  activeTab,
   size,
-  snowWidget,
+  atmosphere,
   selectedTrack,
   selectedTracks,
   selectedVertex,
@@ -124,13 +119,18 @@ export function InspectorPanel({
   onUpdateAtmosphere,
   onUploadFiles,
 }: InspectorPanelProps) {
-  if (activeTab === "snow") {
-    return renderSnowPanel(snowWidget, assetPreviews, onUpdateAtmosphere, onUploadFiles);
+  if (atmosphere) {
+    return renderSnowPanel(
+      atmosphere,
+      assetPreviews,
+      (patch, record) => onUpdateAtmosphere(atmosphere.id, patch, record),
+      onUploadFiles,
+    );
   }
 
   if (selectedTrack) {
     const targetIds = selectedTracks.map((t) => t.id);
-    const primaryId = targetIds[0] ?? "";
+    const primaryId = selectedTrack.id;
     return (
       <TrackInspector
         track={selectedTrack}
@@ -149,7 +149,7 @@ export function InspectorPanel({
           onDeleteEffects,
           onCopyEffect,
           onPasteEffect: (effectIds, scope) => onPasteEffect(scope, effectIds),
-          onUploadEffectFiles: (effectIds, files) => onUploadFiles(files, "effect", effectIds),
+          onUploadEffectFiles: (effectIds, files) => onUploadFiles(files, { effectIds }),
         }}
         onSelectVertex={onSelectVertex}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { readEditorProject, selectedWidget, widgetOfKind } from "./editor-project.ts";
+import { readEditorProject, selectedWidget } from "./editor-project.ts";
 
 const decor = { id: "decor", type: "decor", tracks: [], pads: [0, 0, 0, 0] };
 const snow = { id: "snow", type: "snow", assets: ["image-1"] };
 
-it("migrates the old tabs without changing configs, local asset IDs, or selection", () => {
+it("migrates the old tabs to separate canvases while preserving IDs, assets, and selection", () => {
   const project = readEditorProject({
     activeTab: "snow",
     size: { w: 1280, h: 720 },
@@ -16,8 +16,8 @@ it("migrates the old tabs without changing configs, local asset IDs, or selectio
   assert.deepEqual(
     project.widgets.map(({ id, config }) => [id, config]),
     [
-      ["decor", decor],
-      ["snow", snow],
+      ["decor", { id: "decor", type: "canvas", layers: [] }],
+      ["snow", { id: "snow", type: "canvas", layers: [snow] }],
     ],
   );
   assert.equal(project.activeWidgetId, "snow");
@@ -32,7 +32,7 @@ it("migrates the old tabs without changing configs, local asset IDs, or selectio
   assert.deepEqual(readEditorProject(JSON.parse(JSON.stringify(project))), project);
 });
 
-it("selects the correct instance when two widgets share a type", () => {
+it("selects the correct instance by its saved ID", () => {
   const secondDecor = { id: "zone-b", name: "Zone B", config: { ...decor, id: "zone-b" } };
   const project = readEditorProject({
     activeWidgetId: "zone-b",
@@ -45,7 +45,6 @@ it("selects the correct instance when two widgets share a type", () => {
   });
 
   assert.equal(selectedWidget(project).id, secondDecor.id);
-  assert.equal(widgetOfKind(project, "decor").id, secondDecor.id);
 });
 
 it("rejects duplicate instance IDs", () => {
@@ -65,7 +64,7 @@ it("loads a one-widget project with its own dimensions and overflow setting", ()
   const widget = {
     id: "zone",
     name: "Zone",
-    config: decor,
+    config: { id: "zone", type: "canvas", layers: [] },
     size: { w: 640, h: 480 },
     allowOverflow: true,
   };

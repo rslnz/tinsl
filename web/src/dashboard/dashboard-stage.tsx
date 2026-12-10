@@ -1,5 +1,6 @@
 import type { EditorWidget, FramePads } from "@tinsl/shared";
 import type { Dispatch, SetStateAction } from "react";
+import type { ElementKind } from "./elements/add-element-menu.js";
 import { Stage } from "./stage/stage.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { EditorAction } from "./state/editor-store.js";
@@ -17,6 +18,7 @@ interface DashboardStageProps {
   widgetHistory?: WidgetHistory;
   setPaused: Dispatch<SetStateAction<boolean>>;
   dispatch: Dispatch<EditorAction>;
+  onAddElement: (kind: ElementKind) => void;
 }
 
 export function DashboardStage({
@@ -30,6 +32,7 @@ export function DashboardStage({
   widgetHistory,
   setPaused,
   dispatch,
+  onAddElement,
 }: DashboardStageProps) {
   return (
     <Stage
@@ -57,7 +60,7 @@ export function DashboardStage({
       onUploadBgImage={(file) => {
         void preview.uploadBgImage(file).then(() => preview.setBgMode("image"));
       }}
-      onAddTrack={(preset) => dispatch({ type: "addTrack", preset })}
+      onAddElement={onAddElement}
       onSelectTrack={(trackId, multi) => {
         setSelectedVertex(null);
         dispatch({ type: "selectTrack", trackId, multi });

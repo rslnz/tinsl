@@ -1,4 +1,4 @@
-import type { EditorWidget } from "@tinsl/shared";
+import { type EditorWidget, isDecorTrack } from "@tinsl/shared";
 
 function appendedPool(
   shapes: readonly string[] | undefined,
@@ -16,36 +16,53 @@ function appendedPool(
   return { assets: [...assets, ...ids], poolOrder: [...base, ...ids.map((id) => `a:${id}`)] };
 }
 
+function appendAtmosphereAssets(
+  widget: EditorWidget,
+  id: string,
+  ids: readonly string[],
+): EditorWidget {
+  const { config } = widget;
+  const layer = config.layers.find((layer) => layer.id === id);
+  if (!layer || isDecorTrack(layer)) return widget;
+
+  const patch = appendedPool(layer.flakeShapes, "dot", layer.assets, layer.poolOrder, ids);
+  const layers = config.layers.map((candidate) =>
+    candidate === layer ? { ...layer, ...patch } : candidate,
+  );
+  return { ...widget, config: { ...config, layers } };
+}
+
+export type AssetTarget = { effectIds: readonly string[] } | { atmosphereId: string };
+
 export function appendWidgetAssets(
   widget: EditorWidget,
   ids: readonly string[],
-  effectIds?: readonly string[],
+  target: AssetTarget,
 ): EditorWidget {
   if (!ids.length) return widget;
+  if ("atmosphereId" in target) return appendAtmosphereAssets(widget, target.atmosphereId, ids);
 
   const { config } = widget;
-  if (config.type === "snow") {
-    if (effectIds) return widget;
-
-    const patch = appendedPool(config.flakeShapes, "dot", config.assets, config.poolOrder, ids);
-    return { ...widget, config: { ...config, ...patch } };
-  }
-
-  const selected = new Set(effectIds);
+  const selected = new Set(target.effectIds);
   if (!selected.size) return widget;
 
-  const target = config.tracks
+  const effect = config.layers
+    .filter(isDecorTrack)
     .flatMap((track) => track.effects)
-    .find((effect) => effect.id === effectIds?.[0]);
-  if (!target) return widget;
+    .find((item) => item.id === target.effectIds[0]);
+  if (!effect) return widget;
 
-  const patch = appendedPool(target.bulbShapes, "classic", target.assets, target.poolOrder, ids);
-  const tracks = config.tracks.map((track) => ({
-    ...track,
-    effects: track.effects.map((effect) =>
-      selected.has(effect.id) ? { ...effect, ...patch } : effect,
-    ),
-  }));
+  const patch = appendedPool(effect.bulbShapes, "classic", effect.assets, effect.poolOrder, ids);
+  const layers = config.layers.map((layer) =>
+    isDecorTrack(layer)
+      ? {
+          ...layer,
+          effects: layer.effects.map((effect) =>
+            selected.has(effect.id) ? { ...effect, ...patch } : effect,
+          ),
+        }
+      : layer,
+  );
 
-  return { ...widget, config: { ...config, tracks } };
+  return { ...widget, config: { ...config, layers } };
 }

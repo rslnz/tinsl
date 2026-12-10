@@ -1,14 +1,13 @@
-import type { WidgetKind } from "@tinsl/shared";
+import { isDecorTrack } from "@tinsl/shared";
 import type { Dispatch } from "react";
 import styles from "./dashboard-page.module.css";
 import { InspectorPanel } from "./inspector-panel.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
-import { decorConfig, selectedWidget, snowConfig } from "./state/editor-project.js";
+import { selectedWidget } from "./state/editor-project.js";
 import type { EditorAction, EditorStoreState } from "./state/editor-store.js";
 
 interface DashboardInspectorProps {
   state: EditorStoreState;
-  activeTab: WidgetKind;
   selectedVertex: SelectedVertex | null;
   setSelectedVertex: (vertex: SelectedVertex | null) => void;
   assetPreviews: React.ComponentProps<typeof InspectorPanel>["assetPreviews"];
@@ -18,7 +17,6 @@ interface DashboardInspectorProps {
 
 export function DashboardInspector({
   state,
-  activeTab,
   selectedVertex,
   setSelectedVertex,
   assetPreviews,
@@ -26,18 +24,19 @@ export function DashboardInspector({
   appendAssets,
 }: DashboardInspectorProps) {
   const { app } = state;
-  const decor = decorConfig(app);
-  const snow = snowConfig(app);
-  const selectedTracks = decor.tracks.filter((t) => state.selectedTrackIds.includes(t.id));
-  const selectedTrack = selectedTracks[0];
+  const widget = selectedWidget(app);
+  const { layers } = widget.config;
+  const selected = layers.find((layer) => layer.id === state.selectedLayerIds[0]);
+  const selectedTracks = layers
+    .filter(isDecorTrack)
+    .filter((track) => state.selectedLayerIds.includes(track.id));
 
   return (
     <div className={styles.inspectorScroll}>
       <InspectorPanel
-        activeTab={activeTab}
-        size={selectedWidget(app).size}
-        snowWidget={snow}
-        selectedTrack={selectedTrack}
+        size={widget.size}
+        atmosphere={selected && !isDecorTrack(selected) ? selected : undefined}
+        selectedTrack={selected && isDecorTrack(selected) ? selected : undefined}
         selectedTracks={selectedTracks}
         selectedVertex={selectedVertex}
         clipboards={state.clipboards}
@@ -70,10 +69,10 @@ export function DashboardInspector({
         onDeleteEffects={(effectIds) => dispatch({ type: "deleteEffectsByIds", effectIds })}
         onCopyEffect={(effect) => dispatch({ type: "copyEffect", effect })}
         onPasteEffect={(scope, effectIds) => dispatch({ type: "pasteEffect", scope, effectIds })}
-        onUpdateAtmosphere={(patch, record) =>
-          dispatch({ type: "updateAtmosphere", patch, record })
+        onUpdateAtmosphere={(id, patch, record) =>
+          dispatch({ type: "updateAtmosphere", id, patch, record })
         }
-        onUploadFiles={(files, target, effectIds) => void appendAssets?.(files, target, effectIds)}
+        onUploadFiles={(files, target) => void appendAssets(files, target)}
       />
     </div>
   );

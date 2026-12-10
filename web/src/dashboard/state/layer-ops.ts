@@ -8,7 +8,7 @@ export interface PersistedUiSelection {
 
 export function loadUiSelection(
   widgetId: string,
-  tracks: readonly DecorTrack[],
+  tracks: readonly { id: string }[],
   readLegacy: boolean,
 ): PersistedUiSelection | null {
   try {
@@ -76,11 +76,11 @@ export function shiftItemInArray<T>(
 
 export type DropPosition = "before" | "after";
 
-export function shiftSelectedLayers(
-  tracks: readonly DecorTrack[],
+export function shiftSelectedLayers<T extends { id: string }>(
+  tracks: readonly T[],
   selectedTrackIds: readonly string[],
   direction: "up" | "down",
-): DecorTrack[] {
+): T[] {
   const sel = new Set(selectedTrackIds);
   let next = [...tracks];
   const indices = next.map((t, i) => (sel.has(t.id) ? i : -1)).filter((i) => i >= 0);

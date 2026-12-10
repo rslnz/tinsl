@@ -1,9 +1,13 @@
 import {
+  type AtmosphereLayer,
+  type CanvasLayer,
+  type CanvasWidget,
   curveLength,
   type DecorEffect,
   type DecorTrack,
   type DecorWidget,
   type EffectParams,
+  isDecorTrack,
   type LineWidget,
   type PathPoint,
   type Point2D,
@@ -327,12 +331,64 @@ function legacyEffectToTrack(eff: DecorEffect): DecorTrack {
   };
 }
 
-function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
+function drawAtmosphereLayer(
+  rc: RenderContext,
+  layer: AtmosphereLayer,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  visibleAtmospheres: number,
+): void {
+  const { ctx } = rc;
+  ctx.save();
+  ctx.translate(left, top);
+  ctx.beginPath();
+  ctx.rect(0, 0, width, height);
+  ctx.clip();
+  drawAtmosphere({ ...rc, width, height }, layer, visibleAtmospheres);
+  ctx.restore();
+}
+
+function drawLayers(
+  rc: RenderContext,
+  layers: readonly CanvasLayer[],
+  corners: readonly [Point2D, Point2D, Point2D, Point2D],
+): void {
+  const [[pl, pt], , [right, bottom]] = corners;
+  const iw = right - pl;
+  const ih = bottom - pt;
+  const visibleAtmospheres = layers.filter(
+    (layer) => !isDecorTrack(layer) && layer.visible !== false,
+  ).length;
+
+  for (const layer of layers) {
+    if (layer.visible === false) continue;
+
+    if (!isDecorTrack(layer)) {
+      drawTinselReflections(rc);
+      rc.tinselReflections.length = 0;
+      rc.sceneLights.length = 0;
+      drawAtmosphereLayer(rc, layer, pl, pt, iw, ih, visibleAtmospheres);
+    } else if ((layer.kind || layer.attach || "edges") === "edges") {
+      drawEdgesTrack(rc, layer, pl, pt, iw, ih, corners);
+    } else {
+      drawModifiers(
+        rc,
+        layer.effects,
+        (e) => buildTrackRuns(layer, e.type, pl, pt, iw, ih, corners),
+        ih,
+      );
+    }
+  }
+}
+
+function drawDecorWidget(rc: RenderContext, widget: DecorWidget | CanvasWidget): void {
   const defaultPad = widget.type === "frame" ? 32 : 0;
   const [pt, pr, pb, pl] = resolvePads(widget, defaultPad, rc.width, rc.height);
   const iw = Math.max(10, rc.width - pl - pr);
   const ih = Math.max(10, rc.height - pt - pb);
-  const corners: readonly Point2D[] = [
+  const corners: readonly [Point2D, Point2D, Point2D, Point2D] = [
     [pl, pt],
     [pl + iw, pt],
     [pl + iw, pt + ih],
@@ -359,20 +415,10 @@ function drawDecorWidget(rc: RenderContext, widget: DecorWidget): void {
     return;
   }
 
-  if (Array.isArray(widget.tracks)) {
-    for (const track of widget.tracks) {
-      if (track.visible === false) continue;
-      if ((track.kind || track.attach || "edges") === "edges") {
-        drawEdgesTrack(rc, track, pl, pt, iw, ih, corners);
-      } else {
-        drawModifiers(
-          rc,
-          track.effects,
-          (eff) => buildTrackRuns(track, eff.type, pl, pt, iw, ih, corners),
-          ih,
-        );
-      }
-    }
+  if (widget.type === "canvas") {
+    drawLayers(rc, widget.layers, corners);
+  } else if (Array.isArray(widget.tracks)) {
+    drawLayers(rc, widget.tracks, corners);
   } else if (Array.isArray(widget.effects)) {
     drawModifiers(
       rc,
@@ -481,6 +527,14 @@ function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
 
 export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): boolean {
   if (widget.type === "snow") return true;
+  if (widget.type === "canvas") {
+    return widget.layers.some(
+      (layer) =>
+        layer.visible !== false &&
+        (!isDecorTrack(layer) || layer.effects.some((effect) => isEffectAnimated(effect, images))),
+    );
+  }
+
   if (widget.type !== "line" && Array.isArray(widget.tracks)) {
     return widget.tracks.some(
       (t) => t.visible !== false && (t.effects ?? []).some((e) => isEffectAnimated(e, images)),

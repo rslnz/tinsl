@@ -270,7 +270,7 @@ function findAvailableLineY(existingTracks: readonly DecorTrack[]): number {
 }
 
 export function createTrackPreset(
-  _preset: "line" | "frame" | "circle",
+  _preset: "line",
   _size: StageSize = { w: 1920, h: 1080 },
   existingTracks: readonly DecorTrack[] = [],
 ): TrackPresetResult {

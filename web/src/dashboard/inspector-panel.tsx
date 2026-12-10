@@ -9,10 +9,8 @@ import type {
 } from "@tinsl/shared";
 import styles from "./dashboard-page.module.css";
 import { AtmosphereInspector } from "./inspectors/atmosphere-inspector.js";
-import { GarlandInspector } from "./inspectors/garland-inspector.js";
 import { TrackInspector } from "./inspectors/track-inspector.js";
 import { VertexInspector } from "./inspectors/vertex-inspector.js";
-import { WinterInspector } from "./inspectors/winter-inspector.js";
 import type { TrackPatchEntry } from "./stage/handles-overlay.js";
 import type { SelectedVertex } from "./stage/stage-geometry.js";
 import type { PasteScope } from "./state/editor-store.js";
@@ -23,14 +21,10 @@ export interface InspectorPanelProps {
   snowWidget: AtmosphereWidget;
   selectedTrack: DecorTrack | undefined;
   selectedTracks: readonly DecorTrack[];
-  selectedEffect: DecorEffect | undefined;
-  selectedEffectCount: number;
   selectedVertex: SelectedVertex | null;
-  selectedSide: number | null;
   clipboards: Partial<Record<EffectType, EffectParams>>;
   assetPreviews: Record<string, string>;
   onSelectVertex: (vertex: SelectedVertex | null) => void;
-  onSelectSide: (side: number | null) => void;
   onUpdateTrack: (trackId: string, patch: Partial<DecorTrack>, record?: boolean) => void;
   onBatchUpdateTracks: (updates: readonly TrackPatchEntry[], record?: boolean) => void;
   onRenameEffect: (trackId: string, effectId: string, name: string) => void;
@@ -48,9 +42,6 @@ export interface InspectorPanelProps {
   onMoveEffectOrder: (trackId: string, effectId: string, direction: "up" | "down") => void;
   onDuplicateEffect: (trackId: string, effectId: string) => void;
   onDeleteEffects: (effectIds: readonly string[]) => void;
-  onResetSideKey: (key: keyof EffectParams) => void;
-  onResetSide: () => void;
-  onResetAllSides: () => void;
   onCopyEffect: (effect: DecorEffect) => void;
   onPasteEffect: (scope: PasteScope, effectIds?: readonly string[]) => void;
   onUpdateAtmosphere: (patch: Partial<AtmosphereWidget>, record?: boolean) => void;
@@ -130,14 +121,10 @@ export function InspectorPanel({
   snowWidget,
   selectedTrack,
   selectedTracks,
-  selectedEffect,
-  selectedEffectCount,
   selectedVertex,
-  selectedSide,
   clipboards,
   assetPreviews,
   onSelectVertex,
-  onSelectSide,
   onUpdateTrack,
   onBatchUpdateTracks,
   onRenameEffect,
@@ -147,9 +134,6 @@ export function InspectorPanel({
   onMoveEffectOrder,
   onDuplicateEffect,
   onDeleteEffects,
-  onResetSideKey,
-  onResetSide,
-  onResetAllSides,
   onCopyEffect,
   onPasteEffect,
   onUpdateAtmosphere,
@@ -158,100 +142,6 @@ export function InspectorPanel({
   if (activeTab === "snow") {
     return renderSnowPanel(snowWidget, assetPreviews, onUpdateAtmosphere, onUploadFiles);
   }
-
-  if (selectedTrack && selectedEffect) {
-    const hasClipboard = Boolean(clipboards[selectedEffect.type]);
-    if (selectedEffect.type === "cap" || selectedEffect.type === "icicles") {
-      return (
-        <WinterInspector
-          track={selectedTrack}
-          effect={selectedEffect}
-          selectedEffectCount={selectedEffectCount}
-          selectedSide={selectedSide}
-          hasClipboard={hasClipboard}
-          onSelectSide={onSelectSide}
-          onRenameEffect={(name) => onRenameEffect(selectedTrack.id, selectedEffect.id, name)}
-          onUpdate={onUpdateEffects}
-          onResetSideKey={onResetSideKey}
-          onResetSide={onResetSide}
-          onResetAllSides={onResetAllSides}
-          onCopy={() => onCopyEffect(selectedEffect)}
-          onPaste={onPasteEffect}
-        />
-      );
-    }
-
-    const effShapes =
-      selectedEffect.bulbShapes ?? (selectedEffect.assets?.length ? [] : ["classic"]);
-    return (
-      <GarlandInspector
-        track={selectedTrack}
-        effect={selectedEffect}
-        selectedEffectCount={selectedEffectCount}
-        selectedSide={selectedSide}
-        hasClipboard={hasClipboard}
-        assetPreviews={assetPreviews}
-        onSelectSide={onSelectSide}
-        onRenameEffect={(name) => onRenameEffect(selectedTrack.id, selectedEffect.id, name)}
-        onUpdate={onUpdateEffects}
-        onResetSideKey={onResetSideKey}
-        onResetSide={onResetSide}
-        onResetAllSides={onResetAllSides}
-        onCopy={() => onCopyEffect(selectedEffect)}
-        onPaste={onPasteEffect}
-        onUploadFiles={(files) => onUploadFiles(files, "effect")}
-        onAddUrl={(url) =>
-          onUpdateEffects(
-            {
-              assets: [...(selectedEffect.assets ?? []), url],
-              poolOrder: appendPoolTokens(
-                effShapes,
-                selectedEffect.assets ?? [],
-                selectedEffect.poolOrder,
-                [`a:${url}`],
-              ),
-            },
-            true,
-          )
-        }
-        onRemoveAsset={(id) =>
-          onUpdateEffects(
-            {
-              assets: (selectedEffect.assets ?? []).filter((a) => a !== id),
-              poolOrder: (selectedEffect.poolOrder ?? []).filter((t) => t !== `a:${id}`),
-            },
-            true,
-          )
-        }
-      />
-    );
-  }
-
-  const makeEffectsProps = (targetTracks: readonly DecorTrack[]) => {
-    const targetIds = targetTracks.map((t) => t.id);
-    const primaryId = targetIds[0] ?? "";
-    return {
-      clipboards,
-      assetPreviews,
-      onAddEffect: (kind: "lights" | "tinsel" | "cap" | "icicles") =>
-        onAddEffect(primaryId, kind, targetIds),
-      onUpdateEffects: (
-        effectIds: readonly string[],
-        patch: Partial<EffectParams>,
-        record?: boolean,
-      ) => onUpdateEffects(patch, record, effectIds),
-      onRenameEffect,
-      onToggleEffectsVisible,
-      onMoveEffectOrder,
-      onDuplicateEffect,
-      onDeleteEffects,
-      onCopyEffect,
-      onPasteEffect: (effectIds: readonly string[], scope: PasteScope) =>
-        onPasteEffect(scope, effectIds),
-      onUploadEffectFiles: (effectIds: readonly string[], files: FileList) =>
-        onUploadFiles(files, "effect", effectIds),
-    };
-  };
 
   if (selectedTrack) {
     if (isActiveVertexForTrack(selectedTrack, selectedTracks.length, selectedVertex)) {
@@ -266,12 +156,27 @@ export function InspectorPanel({
       );
     }
 
+    const targetIds = selectedTracks.map((t) => t.id);
+    const primaryId = targetIds[0] ?? "";
     return (
       <TrackInspector
         track={selectedTrack}
         selectedTracks={selectedTracks}
         size={size}
-        effectsProps={makeEffectsProps(selectedTracks)}
+        effectsProps={{
+          clipboards,
+          assetPreviews,
+          onAddEffect: (kind) => onAddEffect(primaryId, kind, targetIds),
+          onUpdateEffects: (effectIds, patch, record) => onUpdateEffects(patch, record, effectIds),
+          onRenameEffect,
+          onToggleEffectsVisible,
+          onMoveEffectOrder,
+          onDuplicateEffect,
+          onDeleteEffects,
+          onCopyEffect,
+          onPasteEffect: (effectIds, scope) => onPasteEffect(scope, effectIds),
+          onUploadEffectFiles: (effectIds, files) => onUploadFiles(files, "effect", effectIds),
+        }}
         onUpdateTrack={(patch, record) => onUpdateTrack(selectedTrack.id, patch, record)}
         onBatchUpdateTracks={onBatchUpdateTracks}
       />

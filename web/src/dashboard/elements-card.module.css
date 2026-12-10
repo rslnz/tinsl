@@ -125,55 +125,6 @@
   opacity: 0.45;
 }
 
-.rowEffect {
-  padding-left: 8px;
-}
-
-.effectList {
-  list-style: none;
-  margin: 0 0 0 11px;
-  padding: 2px 0 2px 8px;
-  border-left: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.groupList {
-  list-style: none;
-  margin: 0 0 0 11px;
-  padding: 2px 0 2px 6px;
-  border-left: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.groupChevron {
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-ctrl);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  color: var(--text-2);
-  flex: none;
-}
-
-.groupChevron:hover {
-  background: var(--control-hover);
-  color: var(--text);
-}
-
-.groupCount {
-  font-size: 11px;
-  color: var(--text-2);
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-  margin-left: 2px;
-}
-
 .effectBadges {
   display: inline-flex;
   align-items: center;

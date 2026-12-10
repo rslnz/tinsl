@@ -145,7 +145,6 @@ export function DashboardPage() {
     state.selectedTrackIds.includes(t.id),
   );
   const selectedTrack = selectedTracks[0];
-  const selectedEffect = selectedTrack?.effects.find((e) => state.selectedEffectIds.includes(e.id));
 
   const appendAssets = useCallback(
     async (files: FileList, target: "effect" | "snow", effectIds?: readonly string[]) => {
@@ -174,7 +173,7 @@ export function DashboardPage() {
 
       const targetEff = effectIds?.[0]
         ? app.widgets.decor.tracks.flatMap((t) => t.effects).find((e) => e.id === effectIds[0])
-        : selectedEffect;
+        : undefined;
       if (!targetEff) return;
       dispatch({
         type: "updateEffects",
@@ -192,7 +191,7 @@ export function DashboardPage() {
         record: true,
       });
     },
-    [app.widgets.decor.tracks, app.widgets.snow, selectedEffect, uploadFiles],
+    [app.widgets.decor.tracks, app.widgets.snow, uploadFiles],
   );
 
   const handleCopyUrl = useCallback(() => {
@@ -412,14 +411,10 @@ export function DashboardPage() {
               snowWidget={app.widgets.snow}
               selectedTrack={selectedTrack}
               selectedTracks={selectedTracks}
-              selectedEffect={selectedEffect}
-              selectedEffectCount={state.selectedEffectIds.length}
               selectedVertex={selectedVertex}
-              selectedSide={state.selectedSide}
               clipboards={state.clipboards}
               assetPreviews={assetPreviews}
               onSelectVertex={setSelectedVertex}
-              onSelectSide={(side) => dispatch({ type: "setSide", side })}
               onUpdateTrack={(trackId, patch, record) =>
                 dispatch({ type: "updateTrack", trackId, patch, record })
               }
@@ -445,9 +440,6 @@ export function DashboardPage() {
                 dispatch({ type: "duplicateEffect", trackId, effectId })
               }
               onDeleteEffects={(effectIds) => dispatch({ type: "deleteEffectsByIds", effectIds })}
-              onResetSideKey={(key) => dispatch({ type: "resetSideKey", key })}
-              onResetSide={() => dispatch({ type: "resetSingleSide" })}
-              onResetAllSides={() => dispatch({ type: "resetAllSideOverrides" })}
               onCopyEffect={(effect) => dispatch({ type: "copyEffect", effect })}
               onPasteEffect={(scope, effectIds) =>
                 dispatch({ type: "pasteEffect", scope, effectIds })

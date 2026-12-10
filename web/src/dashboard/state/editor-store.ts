@@ -17,9 +17,7 @@ import {
   isBottomOrSmoothTrack,
   isVerticalPath,
   loadUiSelection,
-  moveEffectAcrossTracks,
   saveUiSelection,
-  selectEffectsWithTypeGuard,
   shiftItemInArray,
   shiftSelectedLayers,
 } from "./layer-ops.js";
@@ -32,8 +30,6 @@ const MAX_HISTORY = 40;
 export interface EditorStoreState {
   app: EditorAppState;
   selectedTrackIds: string[];
-  selectedEffectIds: string[];
-  selectedSide: number | null;
   clipboards: Partial<Record<EffectType, EffectParams>>;
   undoStack: string[];
   redoStack: string[];
@@ -96,8 +92,6 @@ function resolveInitialSelection(app: EditorAppState) {
         : firstTrack
           ? [firstTrack.id]
           : [],
-    selectedEffectIds: [],
-    selectedSide: persisted?.selectedSide ?? null,
   };
 }
 
@@ -137,10 +131,8 @@ export type EditorAction =
   | { type: "setAllowOverflow"; allowOverflow: boolean }
   | { type: "selectTrack"; trackId: string; multi?: boolean }
   | { type: "selectTracks"; trackIds: readonly string[]; additive?: boolean }
-  | { type: "selectEffect"; trackId: string; effectId: string; multi?: boolean }
   | { type: "clearSelection" }
-  | { type: "setSide"; side: number | null }
-  | { type: "addTrack"; preset: "line" | "frame" | "circle" }
+  | { type: "addTrack"; preset: "line" }
   | { type: "updateTrack"; trackId: string; patch: Partial<DecorTrack>; record?: boolean }
   | {
       type: "batchUpdateTracks";
@@ -152,14 +144,6 @@ export type EditorAction =
   | { type: "duplicateTrack"; trackId: string }
   | { type: "reorderTracks"; fromId: string; toId: string; position?: DropPosition }
   | { type: "moveTrack"; trackId: string; direction: "up" | "down" }
-  | {
-      type: "moveEffect";
-      fromTrackId: string;
-      effectId: string;
-      toTrackId: string;
-      targetEffectId?: string;
-      position?: DropPosition;
-    }
   | { type: "moveEffectOrder"; trackId: string; effectId: string; direction: "up" | "down" }
   | { type: "moveLayer"; direction: "up" | "down" }
   | {
@@ -174,13 +158,8 @@ export type EditorAction =
       record?: boolean;
       effectIds?: readonly string[];
     }
-  | { type: "resetSideKey"; key: keyof EffectParams }
-  | { type: "resetSingleSide" }
-  | { type: "resetAllSideOverrides" }
-  | { type: "deleteEffect"; trackId: string; effectId: string }
   | { type: "deleteEffectsByIds"; effectIds: readonly string[] }
   | { type: "duplicateEffect"; trackId: string; effectId: string }
-  | { type: "toggleEffectVisible"; trackId: string; effectId: string }
   | { type: "toggleEffectsVisible"; effectIds: readonly string[] }
   | { type: "renameEffect"; trackId: string; effectId: string; name: string }
   | { type: "copyEffect"; effect: DecorEffect }
@@ -191,8 +170,6 @@ export type EditorAction =
 
 interface HistorySelection {
   selectedTrackIds: string[];
-  selectedEffectIds: string[];
-  selectedSide: number | null;
 }
 
 interface HistoryEntry {
@@ -200,13 +177,11 @@ interface HistoryEntry {
   selection: HistorySelection;
 }
 
-function snapshotState(state: Pick<EditorStoreState, "app" | keyof HistorySelection>): string {
+function snapshotState(state: Pick<EditorStoreState, "app" | "selectedTrackIds">): string {
   const entry: HistoryEntry = {
     app: state.app,
     selection: {
       selectedTrackIds: state.selectedTrackIds,
-      selectedEffectIds: state.selectedEffectIds,
-      selectedSide: state.selectedSide,
     },
   };
   return JSON.stringify(entry);
@@ -274,35 +249,6 @@ function updateDecorTracks(
   return updateDecor(app, (decor) => ({ ...decor, tracks: updater(decor.tracks) }));
 }
 
-function applyPatchToEffect(
-  eff: DecorEffect,
-  patch: Partial<EffectParams>,
-  side: number | null,
-): DecorEffect {
-  if (side === null) return { ...eff, ...patch };
-  const key = String(side);
-  const prevOvs = eff.sideOverrides ?? {};
-  return {
-    ...eff,
-    sideOverrides: {
-      ...prevOvs,
-      [key]: { ...(prevOvs[key] ?? {}), ...patch },
-    },
-  };
-}
-
-function removeSideKey(eff: DecorEffect, side: number, key: keyof EffectParams): DecorEffect {
-  const sKey = String(side);
-  const prevSide = eff.sideOverrides?.[sKey];
-  if (!prevSide || !(key in prevSide)) return eff;
-  const nextSide = { ...prevSide };
-  delete nextSide[key];
-  const nextOvs = { ...(eff.sideOverrides ?? {}) };
-  if (Object.keys(nextSide).length === 0) delete nextOvs[sKey];
-  else nextOvs[sKey] = nextSide;
-  return { ...eff, sideOverrides: Object.keys(nextOvs).length ? nextOvs : undefined };
-}
-
 function mapEffectIds(
   app: EditorAppState,
   effectIds: readonly string[],
@@ -318,25 +264,16 @@ function mapEffectIds(
   );
 }
 
-function mapSelectedEffects(
-  state: EditorStoreState,
-  mapper: (eff: DecorEffect) => DecorEffect,
-): EditorAppState {
-  return mapEffectIds(state.app, state.selectedEffectIds, mapper);
-}
-
 function duplicateTrackState(state: EditorStoreState, trackId: string): EditorStoreState {
   const src = state.app.widgets.decor.tracks.find((t) => t.id === trackId);
   if (!src) return state;
   const copy: DecorTrack = structuredClone(src);
   copy.id = shortId("t");
-  copy.name = `${src.name || "Element"} Copy`;
+  copy.name = `${src.name || "Line"} Copy`;
   copy.effects = copy.effects.map((e) => ({ ...e, id: shortId("e") }));
   const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, copy]);
   return withApp(state, nextApp, true, {
     selectedTrackIds: [copy.id],
-    selectedEffectIds: copy.effects[0] ? [copy.effects[0].id] : [],
-    selectedSide: null,
   });
 }
 
@@ -365,41 +302,25 @@ function reorderTrackState(
 }
 
 function deleteSelectedState(state: EditorStoreState): EditorStoreState {
-  if (state.selectedEffectIds.length > 0) {
-    const effSet = new Set(state.selectedEffectIds);
-    const nextApp = updateDecorTracks(state.app, (tracks) =>
-      tracks.map((t) => ({ ...t, effects: t.effects.filter((e) => !effSet.has(e.id)) })),
-    );
-    return withApp(state, nextApp, true, { selectedEffectIds: [], selectedSide: null });
-  }
-  if (state.selectedTrackIds.length > 0) {
-    const trackSet = new Set(state.selectedTrackIds);
-    const nextTracks = state.app.widgets.decor.tracks.filter((t) => !trackSet.has(t.id));
-    const fallback = nextTracks[nextTracks.length - 1];
-    return withApp(
-      state,
-      updateDecorTracks(state.app, () => nextTracks),
-      true,
-      {
-        selectedTrackIds: fallback ? [fallback.id] : [],
-        selectedEffectIds: [],
-        selectedSide: null,
-      },
-    );
-  }
-  return state;
+  if (state.selectedTrackIds.length === 0) return state;
+  const trackSet = new Set(state.selectedTrackIds);
+  const nextTracks = state.app.widgets.decor.tracks.filter((t) => !trackSet.has(t.id));
+  const fallback = nextTracks[nextTracks.length - 1];
+  return withApp(
+    state,
+    updateDecorTracks(state.app, () => nextTracks),
+    true,
+    {
+      selectedTrackIds: fallback ? [fallback.id] : [],
+    },
+  );
 }
 
-function addTrackPresetState(
-  state: EditorStoreState,
-  preset: "line" | "frame" | "circle",
-): EditorStoreState {
+function addTrackPresetState(state: EditorStoreState, preset: "line"): EditorStoreState {
   const created = createTrackPreset(preset, state.app.size, state.app.widgets.decor.tracks);
   const nextApp = updateDecorTracks(state.app, (tracks) => [...tracks, ...created.tracks]);
   return withApp(state, nextApp, true, {
     selectedTrackIds: created.tracks.map((t) => t.id),
-    selectedEffectIds: [],
-    selectedSide: null,
   });
 }
 
@@ -433,8 +354,6 @@ function handleTrackActions(
       true,
       {
         selectedTrackIds: fallback ? [fallback.id] : [],
-        selectedEffectIds: [],
-        selectedSide: null,
       },
     );
   }
@@ -456,7 +375,6 @@ function handleTrackActions(
     const nextTracks = shiftSelectedLayers(
       state.app.widgets.decor.tracks,
       state.selectedTrackIds,
-      state.selectedEffectIds,
       action.direction,
     );
     return withApp(
@@ -488,8 +406,8 @@ function pasteEffectState(
   scope: PasteScope,
   targetIds?: readonly string[],
 ): EditorStoreState {
-  const ids = targetIds ?? state.selectedEffectIds;
-  const nextApp = mapEffectIds(state.app, ids, (e) => {
+  if (!targetIds || targetIds.length === 0) return state;
+  const nextApp = mapEffectIds(state.app, targetIds, (e) => {
     const src = state.clipboards[e.type] as Record<string, unknown> | undefined;
     if (!src) return e;
     const keys =
@@ -502,7 +420,7 @@ function pasteEffectState(
         (patch as Record<string, unknown>)[k] = structuredClone(src[k]);
       }
     }
-    return applyPatchToEffect(e, patch, state.selectedSide);
+    return { ...e, ...patch };
   });
   return withApp(state, nextApp, true);
 }
@@ -512,10 +430,8 @@ function handleEffectEditActions(
   action: EditorAction,
 ): EditorStoreState | null {
   if (action.type === "updateEffects") {
-    const ids = action.effectIds ?? state.selectedEffectIds;
-    const nextApp = mapEffectIds(state.app, ids, (e) =>
-      applyPatchToEffect(e, action.patch, state.selectedSide),
-    );
+    if (!action.effectIds || action.effectIds.length === 0) return state;
+    const nextApp = mapEffectIds(state.app, action.effectIds, (e) => ({ ...e, ...action.patch }));
     return withApp(state, nextApp, action.record ?? true);
   }
   if (action.type === "toggleEffectsVisible") {
@@ -537,28 +453,6 @@ function handleEffectEditActions(
       tracks.map((t) => ({ ...t, effects: t.effects.filter((e) => !idSet.has(e.id)) })),
     );
     return withApp(state, nextApp, true);
-  }
-  if (action.type === "resetSideKey" && state.selectedSide !== null) {
-    const side = state.selectedSide;
-    return withApp(
-      state,
-      mapSelectedEffects(state, (e) => removeSideKey(e, side, action.key)),
-      true,
-    );
-  }
-  if (action.type === "resetSingleSide" && state.selectedSide !== null) {
-    const sideKey = String(state.selectedSide);
-    const nextApp = mapSelectedEffects(state, (e) => {
-      if (!e.sideOverrides?.[sideKey]) return e;
-      const nextOv = { ...e.sideOverrides };
-      delete nextOv[sideKey];
-      return { ...e, sideOverrides: Object.keys(nextOv).length > 0 ? nextOv : undefined };
-    });
-    return withApp(state, nextApp, true);
-  }
-  if (action.type === "resetAllSideOverrides") {
-    const nextApp = mapSelectedEffects(state, (e) => ({ ...e, sideOverrides: undefined }));
-    return withApp(state, nextApp, true, { selectedSide: null });
   }
   if (action.type === "copyEffect") {
     const {
@@ -598,29 +492,7 @@ function handleEffectListActions(
       }),
     );
     if (addedEffectIds.length === 0) return state;
-    return withApp(state, nextApp, true, {
-      selectedEffectIds: [],
-      selectedSide: null,
-    });
-  }
-  if (action.type === "moveEffect") {
-    const nextTracks = moveEffectAcrossTracks(
-      state.app.widgets.decor.tracks,
-      action.fromTrackId,
-      action.effectId,
-      action.toTrackId,
-      action.targetEffectId,
-      action.position,
-    );
-    return withApp(
-      state,
-      updateDecorTracks(state.app, () => nextTracks),
-      true,
-      {
-        selectedTrackIds: [action.toTrackId],
-        selectedEffectIds: [action.effectId],
-      },
-    );
+    return withApp(state, nextApp, true);
   }
   if (action.type === "moveEffectOrder") {
     const nextApp = updateDecorTracks(state.app, (tracks) =>
@@ -632,35 +504,8 @@ function handleEffectListActions(
     );
     return withApp(state, nextApp, true);
   }
-  if (action.type === "deleteEffect") {
-    const nextApp = updateDecorTracks(state.app, (tracks) =>
-      tracks.map((t) =>
-        t.id === action.trackId
-          ? { ...t, effects: t.effects.filter((e) => e.id !== action.effectId) }
-          : t,
-      ),
-    );
-    return withApp(state, nextApp, true, {
-      selectedEffectIds: state.selectedEffectIds.filter((id) => id !== action.effectId),
-    });
-  }
   if (action.type === "duplicateEffect") {
     return duplicateEffectState(state, action.trackId, action.effectId);
-  }
-  if (action.type === "toggleEffectVisible") {
-    const nextApp = updateDecorTracks(state.app, (tracks) =>
-      tracks.map((t) =>
-        t.id === action.trackId
-          ? {
-              ...t,
-              effects: t.effects.map((e) =>
-                e.id === action.effectId ? { ...e, visible: e.visible === false } : e,
-              ),
-            }
-          : t,
-      ),
-    );
-    return withApp(state, nextApp, true);
   }
   if (action.type === "renameEffect") {
     const trimmed = action.name.trim();
@@ -733,7 +578,6 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
   if (action.type === "setAllowOverflow") {
     return withApp(state, { ...state.app, allowOverflow: action.allowOverflow }, true);
   }
-  if (action.type === "setSide") return withSelection(state, { selectedSide: action.side });
   if (action.type === "selectTrack") {
     return withSelection(state, {
       selectedTrackIds: toggleSelectionId(
@@ -741,8 +585,6 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
         action.trackId,
         Boolean(action.multi),
       ),
-      selectedEffectIds: [],
-      selectedSide: null,
     });
   }
   if (action.type === "selectTracks") {
@@ -751,29 +593,11 @@ function handleViewActions(state: EditorStoreState, action: EditorAction): Edito
       : [...action.trackIds];
     return withSelection(state, {
       selectedTrackIds: nextIds,
-      selectedEffectIds: [],
-      selectedSide: null,
     });
   }
   if (action.type === "clearSelection") {
     return withSelection(state, {
       selectedTrackIds: [],
-      selectedEffectIds: [],
-      selectedSide: null,
-    });
-  }
-  if (action.type === "selectEffect") {
-    const sel = selectEffectsWithTypeGuard(
-      state.app.widgets.decor.tracks,
-      state.selectedEffectIds,
-      action.trackId,
-      action.effectId,
-      Boolean(action.multi),
-    );
-    return withSelection(state, {
-      selectedTrackIds: sel.selectedTrackIds,
-      selectedEffectIds: sel.selectedEffectIds,
-      selectedSide: null,
     });
   }
   if (action.type === "updateAtmosphere") {
@@ -797,16 +621,8 @@ export function editorReducer(state: EditorStoreState, action: EditorAction): Ed
     handleEffectEditActions(state, action) ??
     handleHistoryActions(state, action) ??
     state;
-  if (
-    next.selectedTrackIds !== state.selectedTrackIds ||
-    next.selectedEffectIds !== state.selectedEffectIds ||
-    next.selectedSide !== state.selectedSide
-  ) {
-    saveUiSelection({
-      selectedTrackIds: next.selectedTrackIds,
-      selectedEffectIds: next.selectedEffectIds,
-      selectedSide: next.selectedSide,
-    });
+  if (next.selectedTrackIds !== state.selectedTrackIds) {
+    saveUiSelection({ selectedTrackIds: next.selectedTrackIds });
   }
   return next;
 }

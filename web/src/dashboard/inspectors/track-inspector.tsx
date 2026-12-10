@@ -287,7 +287,7 @@ export function TrackInspector({
         )}
 
         <InspectorTabBar
-          totalLines={multiCount}
+          tracks={selectedTracks}
           slots={slots}
           activeTab={activeTab}
           onSelectTab={setActiveTab}

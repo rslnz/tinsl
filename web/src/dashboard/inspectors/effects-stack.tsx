@@ -1,6 +1,7 @@
 import type { DecorEffect, DecorTrack, EffectParams, EffectType } from "@tinsl/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { PasteScope } from "../state/editor-store.js";
+import { isVerticalPath } from "../state/layer-ops.js";
 import {
   ICON_SIZE,
   IconArrowDown,
@@ -107,8 +108,8 @@ export function buildEffectSlots(tracks: readonly DecorTrack[]): EffectSlot[] {
   if (tracks.length === 1 && tracks[0]) {
     const track = tracks[0];
     const kindCounts: Record<EffectKindKey, number> = { lights: 0, tinsel: 0, cap: 0, icicles: 0 };
-    // Show top-most rendered effect first
-    return [...track.effects].reverse().map((eff) => {
+    // Natural draw order so newly added effects appear on the right next to "+ Effect"
+    return track.effects.map((eff) => {
       const kind = resolveEffectKind(eff);
       const idx = kindCounts[kind];
       kindCounts[kind] = idx + 1;
@@ -196,19 +197,21 @@ export function useInspectorTabs(tracks: readonly DecorTrack[]) {
 }
 
 export function InspectorTabBar({
-  totalLines,
+  tracks,
   slots,
   activeTab,
   onSelectTab,
   onAddEffect,
 }: {
-  totalLines: number;
+  tracks: readonly DecorTrack[];
   slots: readonly EffectSlot[];
   activeTab: string;
   onSelectTab: (key: string) => void;
   onAddEffect: (kind: EffectKindKey) => void;
 }) {
+  const totalLines = tracks.length;
   const singleLine = totalLines === 1;
+  const allVertical = tracks.length > 0 && tracks.every(isVerticalPath);
 
   return (
     <div className={stackStyles.tabBar}>
@@ -261,20 +264,25 @@ export function InspectorTabBar({
         {(close) => (
           <>
             <div className={popoverStyles.sectionLabel}>Add effect</div>
-            {EFFECT_BUTTONS.map(([kind, label, icon]) => (
-              <button
-                key={kind}
-                type="button"
-                className={popoverStyles.item}
-                onClick={() => {
-                  onAddEffect(kind);
-                  close();
-                }}
-              >
-                <span>{label}</span>
-                {icon}
-              </button>
-            ))}
+            {EFFECT_BUTTONS.map(([kind, label, icon]) => {
+              const verticalOnlyDisabled = allVertical && (kind === "cap" || kind === "icicles");
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={verticalOnlyDisabled}
+                  title={verticalOnlyDisabled ? "Not available on vertical lines" : undefined}
+                  className={popoverStyles.item}
+                  onClick={() => {
+                    onAddEffect(kind);
+                    close();
+                  }}
+                >
+                  <span>{label}</span>
+                  {icon}
+                </button>
+              );
+            })}
           </>
         )}
       </Popover>
@@ -483,8 +491,8 @@ export function ActiveEffectPanel({
               <SlotMenu
                 slot={slot}
                 singleLine={singleLine}
-                canMoveUp={slotIndex > 0}
-                canMoveDown={slotIndex < slotCount - 1}
+                canMoveUp={slotIndex < slotCount - 1}
+                canMoveDown={slotIndex > 0}
                 hasClipboard={Boolean(clipboards[eff.type])}
                 onStartRename={() => setRenaming(true)}
                 onMoveOrder={(dir) => onMoveEffectOrder(slot.trackId, eff.id, dir)}

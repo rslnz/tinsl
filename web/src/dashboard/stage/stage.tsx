@@ -26,7 +26,7 @@ export interface StageProps {
   onToggleClean: () => void;
   onChangeBgMode: (mode: StageBgMode) => void;
   onUploadBgImage: (file: File) => void;
-  onAddTrack: (preset: "line" | "frame" | "circle") => void;
+  onAddTrack: (preset: "line") => void;
   onSelectTrack: (trackId: string, multi?: boolean) => void;
   onSelectTracks: (trackIds: readonly string[], additive?: boolean) => void;
   onSelectVertex: (vertex: SelectedVertex | null) => void;

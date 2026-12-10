@@ -30,7 +30,12 @@
   width: 100%;
 }
 
-.item:hover {
+.item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.item:hover:not(:disabled) {
   background: var(--control-hover);
 }
 

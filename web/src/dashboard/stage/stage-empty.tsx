@@ -2,7 +2,7 @@ import { ICON_SIZE, IconLine } from "../ui/icons.js";
 import styles from "./stage.module.css";
 
 export interface StageEmptyProps {
-  onAddTrack: (preset: "line" | "frame" | "circle") => void;
+  onAddTrack: (preset: "line") => void;
 }
 
 export function StageEmpty({ onAddTrack }: StageEmptyProps) {

@@ -8,12 +8,35 @@
 - Keep `src/widget/` isolated: never import from `src/dashboard/`.
 - Keep `src/renderer/` pure and parameter-driven (shared by dashboard preview and OBS), with a transparent background and no dashboard markup or styles.
 
+## Product & UX
+
+- Design the full user flow, including discovery, repeated actions, cancellation, and recovery.
+- Minimize steps for common tasks. Keep advanced controls accessible.
+- Make every editing operation available without the canvas.
+- Keep selection, editing mode, and project data independent.
+- Preserve established behavior and design decisions outside the requested scope.
+
+## UI
+
+- Inspect existing patterns first. Reuse components and design tokens.
+- Make identical interactions look and behave consistently across the application.
+- Avoid redundant controls, text, decoration, and interaction steps.
+- Prevent layout shifts on hover, focus, selection, and state changes.
+- Align mixed-size inline text with `align-items: baseline`; override shared component styles via CSS variables or higher-specificity scoped selectors, not same-specificity classes.
+
 ## Workflow
 
 - Run the check, typecheck, and build scripts after changes.
 - Write code, comments, and short, plain Conventional Commits (`feat(web): add preview`, `fix(worker): check cors`) in English; no wordy messages or filler.
 - Never commit secrets, tokens, or `.dev.vars`.
 - Never run `git push` or deploy unless explicitly asked.
+
+## Verification
+
+- Check every occurrence of the affected pattern.
+- Verify all visual, CSS, and interactive changes in the running browser (inspecting the rendered result), including related states and edge cases.
+- When a bug repro or UX complaint is ambiguous (or a first fix misses), ask for the exact steps instead of making speculative edits.
+- Report unverified behavior explicitly.
 
 ## Code
 

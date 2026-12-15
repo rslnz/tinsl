@@ -53,8 +53,13 @@ function makeParticle(cfg: AtmoConfig, i: number): AtmoParticle {
   };
 }
 
-function stepSim(cfg: AtmoConfig, sim: AtmoSim, dt: number, t: number): void {
-  const eddies = makeEddies(cfg, t);
+function stepSim(
+  cfg: AtmoConfig,
+  sim: AtmoSim,
+  dt: number,
+  t: number,
+  eddies: readonly ReturnType<typeof makeEddies>[number][] = makeEddies(cfg, t),
+): void {
   const wrapSeed = Math.floor(t * 7);
 
   for (let i = 0; i < sim.particles.length; i++) {
@@ -179,6 +184,7 @@ function advanceAtmoSim(
   cfg: AtmoConfig,
   wId: string,
   cacheLimit: number,
+  eddies: readonly ReturnType<typeof makeEddies>[number][],
 ): AtmoSim {
   const { cache, seconds } = rc;
   const simKey = `${wId}:${cfg.seed}:${cfg.width}x${cfg.height}`;
@@ -206,7 +212,7 @@ function advanceAtmoSim(
   if (sim.particles.length > cfg.count) sim.particles.length = cfg.count;
   const rawDt = seconds - sim.lastT;
   const dt = rawDt < 0 || rawDt > 1.5 ? 1 / 30 : Math.min(MAX_STEP_DT, rawDt);
-  if (dt > 0.0001) stepSim(cfg, sim, dt, seconds);
+  if (dt > 0.0001) stepSim(cfg, sim, dt, seconds, eddies);
   sim.lastT = seconds;
   return sim;
 }
@@ -255,17 +261,19 @@ export function drawAtmosphere(
   const rawAssets = Array.isArray(w.assets) ? w.assets : [];
   const shapes = Array.isArray(w.flakeShapes) ? w.flakeShapes : rawAssets.length ? [] : ["dot"];
   const pool = buildItemPool(shapes, rawAssets, w.poolOrder, images, "dot");
+  const eddies = makeEddies(cfg, seconds);
   const sim = advanceAtmoSim(
     rc,
     cfg,
     w.id || "snow",
     Math.max(SIM_CACHE_LIMIT, visibleAtmospheres),
+    eddies,
   );
 
   ctx.save();
   const windPower = Math.max(Math.min(1, Math.abs(cfg.baseWind) / 90), cfg.gusts);
   if (w.windLines && windPower > 0.08) {
-    drawWindHazeAndStreaks(ctx, cfg, palette, seconds, windPower);
+    drawWindHazeAndStreaks(ctx, cfg, palette, seconds, windPower, eddies);
   }
 
   const cState = { prev: -1 };

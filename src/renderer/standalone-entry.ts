@@ -5,12 +5,14 @@ import {
   type LoadedImage,
   loadExternalImage,
 } from "./animated-image.js";
+import { canvasPixelRatio } from "./canvas-size.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import { createRenderCache } from "./math.js";
 
 interface StandalonePayload {
   widget: WidgetConfig;
   images?: Record<string, string>;
+  referenceSize?: { width: number; height: number };
 }
 
 async function loadDataUrlAsset(dataUrl: string): Promise<LoadedImage> {
@@ -47,6 +49,7 @@ async function loadAllAssets(payload: StandalonePayload): Promise<ImageMap> {
 
   for (const url of collectWidgetUrls(payload.widget)) {
     if (images[url]) continue;
+
     tasks.push(
       loadExternalImage(url)
         .then((img) => {
@@ -60,7 +63,10 @@ async function loadAllAssets(payload: StandalonePayload): Promise<ImageMap> {
   return images;
 }
 
-function mountStandalonePlayer(widget: WidgetConfig, images: ImageMap): void {
+function mountStandalonePlayer(
+  { widget, referenceSize }: StandalonePayload,
+  images: ImageMap,
+): void {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "display:block;width:100%;height:100%;background:transparent";
   document.body.appendChild(canvas);
@@ -76,7 +82,8 @@ function mountStandalonePlayer(widget: WidgetConfig, images: ImageMap): void {
   const resize = () => {
     width = Math.max(1, window.innerWidth);
     height = Math.max(1, window.innerHeight);
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = canvasPixelRatio(window);
+
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
   };
@@ -84,33 +91,67 @@ function mountStandalonePlayer(widget: WidgetConfig, images: ImageMap): void {
   const render = (seconds: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    drawWidget(ctx, widget, width, height, seconds, images, cache);
+    // Normalized paths fill the viewport. Scale pixel-based effects uniformly.
+    const validRef =
+      referenceSize &&
+      Number.isFinite(referenceSize.width) &&
+      Number.isFinite(referenceSize.height) &&
+      referenceSize.width > 0 &&
+      referenceSize.height > 0;
+    const scale = validRef
+      ? Math.max(1e-6, Math.min(width / referenceSize.width, height / referenceSize.height))
+      : 1;
+
+    ctx.scale(scale, scale);
+    drawWidget(ctx, widget, width / scale, height / scale, seconds, images, cache);
   };
 
-  resize();
   const animated = isWidgetAnimated(widget, images);
   const start = performance.now();
+  let frame = 0;
 
   const tick = (now: number) => {
     render((now - start) / 1000);
-    if (animated) requestAnimationFrame(tick);
+
+    if (animated) frame = requestAnimationFrame(tick);
   };
 
-  window.addEventListener("resize", () => {
+  const onResize = () => {
     resize();
     if (!animated) render(0);
-  });
+  };
 
-  requestAnimationFrame(tick);
+  const resume = () => {
+    resize();
+    window.addEventListener("resize", onResize);
+    window.addEventListener("pagehide", suspend, { once: true });
+    frame = requestAnimationFrame(tick);
+  };
+
+  const suspend = (event: PageTransitionEvent) => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("resize", onResize);
+    if (event.persisted) window.addEventListener("pageshow", resume, { once: true });
+  };
+
+  resume();
 }
 
 async function boot(): Promise<void> {
   const dataEl = document.getElementById("tinsl-data");
   if (!dataEl?.textContent) return;
-  const payload = JSON.parse(dataEl.textContent) as StandalonePayload;
+
+  let payload: StandalonePayload;
+  try {
+    payload = JSON.parse(dataEl.textContent) as StandalonePayload;
+  } catch {
+    return;
+  }
+
   if (!payload?.widget) return;
+
   const images = await loadAllAssets(payload);
-  mountStandalonePlayer(payload.widget, images);
+  mountStandalonePlayer(payload, images);
 }
 
 void boot();

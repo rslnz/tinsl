@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { LiveChunks } from "./live-chunks.ts";
+import { LiveChunks } from "./live-chunks.js";
 
 it("assembles out-of-order parts once and ignores duplicates", () => {
   const chunks = new LiveChunks();

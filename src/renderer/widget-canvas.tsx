@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { WidgetConfig } from "../shared/index.js";
 import type { ImageMap } from "./animated-image.js";
+import { canvasPixelRatio } from "./canvas-size.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import { createRenderCache, type RenderCache } from "./math.js";
 
@@ -11,6 +12,15 @@ export interface WidgetCanvasProps {
   width?: number;
   height?: number;
   className?: string;
+  maxResolution?: number;
+}
+
+function widgetScale(widget: WidgetConfig, width: number, height: number): number {
+  const ref = widget.type === "canvas" ? widget.referenceSize : undefined;
+
+  return ref && Number.isFinite(ref.w) && Number.isFinite(ref.h) && ref.w > 0 && ref.h > 0
+    ? Math.min(width / ref.w, height / ref.h)
+    : 1;
 }
 
 export function WidgetCanvas({
@@ -20,10 +30,16 @@ export function WidgetCanvas({
   width,
   height,
   className,
+  maxResolution = Infinity,
 }: WidgetCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cacheRef = useRef<RenderCache | null>(null);
   const timeRef = useRef<number>(0);
+  const stateRef = useRef({ widget, images: images ?? {}, paused });
+  const syncRef = useRef<
+    | ((nextWidget: WidgetConfig | undefined, nextImages: ImageMap, nextPaused: boolean) => void)
+    | null
+  >(null);
 
   if (!cacheRef.current) {
     cacheRef.current = createRenderCache();
@@ -31,30 +47,31 @@ export function WidgetCanvas({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !widget) return;
+    if (!canvas) return;
 
-    const activeWidget = widget;
-    const activeImages = images ?? {};
     const cache = cacheRef.current ?? createRenderCache();
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
     let rafId = 0;
+    let animated = false;
     let lastTickMs = performance.now();
+    let logicalW = 0;
+    let logicalH = 0;
+    let scale = 1;
+    let dpr = 1;
+
+    const stopRaf = () => {
+      if (!rafId) return;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
 
     const render = (now: number) => {
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      const { widget: activeWidget, images: activeImages, paused: isPaused } = stateRef.current;
+      if (!activeWidget || !logicalW || !logicalH) return;
 
-      const logicalW = width ?? Math.max(1, Math.round(canvas.clientWidth));
-      const logicalH = height ?? Math.max(1, Math.round(canvas.clientHeight));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.max(1, Math.round(logicalW * dpr));
-      const targetH = Math.max(1, Math.round(logicalH * dpr));
-
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-
-      if (!paused) {
+      if (!isPaused) {
         const dt = Math.min(0.1, Math.max(0, (now - lastTickMs) / 1000));
         timeRef.current += dt;
       }
@@ -63,32 +80,84 @@ export function WidgetCanvas({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, logicalW, logicalH);
-      drawWidget(ctx, activeWidget, logicalW, logicalH, timeRef.current, activeImages, cache);
+
+      ctx.scale(scale, scale);
+
+      drawWidget(
+        ctx,
+        activeWidget,
+        logicalW / scale,
+        logicalH / scale,
+        timeRef.current,
+        activeImages,
+        cache,
+      );
     };
 
-    const animated = !paused && isWidgetAnimated(activeWidget, activeImages);
     const tick = (now: number) => {
+      rafId = 0;
       render(now);
-      if (animated) {
-        rafId = requestAnimationFrame(tick);
-      }
+
+      if (animated) rafId = requestAnimationFrame(tick);
     };
 
-    const obs = new ResizeObserver(() => {
-      render(performance.now());
-    });
-    obs.observe(canvas);
+    const sync = (
+      nextWidget: WidgetConfig | undefined,
+      nextImages: ImageMap,
+      nextPaused: boolean,
+    ) => {
+      stateRef.current = { widget: nextWidget, images: nextImages, paused: nextPaused };
+      if (!nextWidget) {
+        animated = false;
+        stopRaf();
+        return;
+      }
 
-    render(performance.now());
-    if (animated) {
-      rafId = requestAnimationFrame(tick);
-    }
+      scale = widgetScale(nextWidget, logicalW || 1, logicalH || 1);
+      animated = !nextPaused && isWidgetAnimated(nextWidget, nextImages);
+      if (!animated) stopRaf();
+
+      lastTickMs = performance.now();
+      render(lastTickMs);
+      if (animated && !rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    const resize = () => {
+      const w = Math.max(1, width ?? canvas.clientWidth);
+      const h = Math.max(1, height ?? canvas.clientHeight);
+      const ratio = Math.min(canvasPixelRatio(window), maxResolution / Math.max(w, h));
+      if (w === logicalW && h === logicalH && ratio === dpr) return;
+
+      logicalW = w;
+      logicalH = h;
+      dpr = ratio;
+      const targetW = Math.max(1, Math.round(w * dpr));
+      const targetH = Math.max(1, Math.round(h * dpr));
+
+      if (canvas.width !== targetW) canvas.width = targetW;
+      if (canvas.height !== targetH) canvas.height = targetH;
+
+      const cur = stateRef.current;
+      sync(cur.widget, cur.images, cur.paused);
+    };
+
+    syncRef.current = sync;
+    const obs = new ResizeObserver(resize);
+    obs.observe(canvas);
+    window.addEventListener("resize", resize);
+    resize();
 
     return () => {
+      syncRef.current = null;
+      window.removeEventListener("resize", resize);
       obs.disconnect();
-      cancelAnimationFrame(rafId);
+      stopRaf();
     };
-  }, [widget, images, paused, width, height]);
+  }, [width, height, maxResolution]);
+
+  useEffect(() => {
+    syncRef.current?.(widget, images ?? {}, paused);
+  }, [widget, images, paused]);
 
   return (
     <canvas

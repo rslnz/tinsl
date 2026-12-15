@@ -1,4 +1,5 @@
 import { curveLength, type EffectParams, type Point2D } from "../shared/index.js";
+import { type EffectPlan, pointsKey } from "./effect-cache.js";
 import {
   hexToRgb,
   mixRgb,
@@ -274,7 +275,7 @@ function buildCapPatchSamples(
   const endLen = Math.min(patchLen * 0.35, Math.max(12, st.h * 1.35));
 
   const samples: CapPatchSample[] = patch.map((sm, idx) => {
-    const edgeDist = Math.min(pDist[idx] ?? 0, patchLen - (pDist[idx] ?? 0));
+    const edgeDist = Math.max(0, Math.min(pDist[idx] ?? 0, patchLen - (pDist[idx] ?? 0)));
     const u = Math.min(1, edgeDist / endLen);
     const endHold = idx < patch.length / 2 ? (firstP?.hold ?? 0) : (lastP?.hold ?? 0);
     const baseTaper = SNOW_END_BASE_TAPER * endHold;
@@ -458,11 +459,7 @@ function measureCapPatch(patch: readonly CapSample[]): {
   return { patchLen, pDist, minY, maxY };
 }
 
-function renderCapPatch(
-  ctx: CanvasRenderingContext2D,
-  patch: readonly CapSample[],
-  st: CapStyle,
-): void {
+function renderCapPatch(plan: EffectPlan, patch: readonly CapSample[], st: CapStyle): void {
   const firstP = patch[0];
   const lastP = patch[patch.length - 1];
   if (patch.length < 2 || !firstP || !lastP) return;
@@ -496,7 +493,7 @@ function renderCapPatch(
     ...botPts.slice().reverse(),
   ];
 
-  paintCapRing(ctx, ring, topPts, st);
+  plan.base(ring, Math.max(12, st.h), (ctx) => paintCapRing(ctx, ring, topPts, st));
 }
 
 export function drawCap(
@@ -505,6 +502,11 @@ export function drawCap(
   pts: readonly Point2D[],
   seed: number,
 ): void {
+  const key = `cap|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.jitter ?? ""}|${layer.overhang ?? ""}|${paletteOf(layer, "#f1f8ff")[0] ?? ""}`;
+  rc.cache.effects.draw(rc, key, (plan) => prepareCap(plan, layer, pts, seed));
+}
+
+function prepareCap(plan: EffectPlan, layer: EffectParams, pts: readonly Point2D[], seed: number) {
   const totalLen = curveLength(pts);
   if (totalLen < 2) return;
 
@@ -546,6 +548,6 @@ export function drawCap(
   };
 
   for (const patch of splitCapPatches(samples, isClosed)) {
-    renderCapPatch(rc.ctx, patch, style);
+    renderCapPatch(plan, patch, style);
   }
 }

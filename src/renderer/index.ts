@@ -4,6 +4,7 @@ export {
   decodeAnimatedImage,
   decodeGifJs,
   detectAnimMime,
+  disposeImage,
   type ImageMap,
   type LoadedImage,
   loadExternalImage,

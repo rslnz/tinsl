@@ -1,4 +1,4 @@
-import { hexToRgb, mixRgb, type RenderCache, type Sprite } from "./math.js";
+import { hexToRgb, lruGet, lruSet, mixRgb, type RenderCache, type Sprite } from "./math.js";
 
 type FlakeDrawer = (
   c: CanvasRenderingContext2D,
@@ -217,15 +217,6 @@ function drawDustFlake(
   c.fill();
 }
 
-function drawSandFlake(c: CanvasRenderingContext2D, _size: number, r: number, color: string): void {
-  c.shadowBlur = 0;
-  const rgb = hexToRgb(color, [230, 190, 138]);
-  c.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.92)`;
-  c.beginPath();
-  c.ellipse(0, 0, r * 0.72, r * 0.46, 0.25, 0, Math.PI * 2);
-  c.fill();
-}
-
 function drawDotFlake(
   c: CanvasRenderingContext2D,
   _size: number,
@@ -266,7 +257,6 @@ const FLAKE_DRAWERS: Record<string, FlakeDrawer> = {
   bubble: drawBubbleFlake,
   ember: drawEmberFlake,
   dust: drawDustFlake,
-  sand: drawSandFlake,
   dot: drawDotFlake,
 };
 
@@ -277,8 +267,8 @@ export function flakeSprite(
   glow: number,
   shape = "dot",
 ): Sprite {
-  const key = ["f", shape, Math.round(size * 2) / 2, color, Math.round(glow)].join("|");
-  const existing = cache.bulbs.get(key);
+  const key = [shape, Math.round(size * 2) / 2, color, Math.round(glow)].join("|");
+  const existing = lruGet(cache.flakes, key);
   if (existing) return existing;
 
   const blur = (size * glow) / 140;
@@ -310,11 +300,6 @@ export function flakeSprite(
     w: canvas.width / scale,
     h: canvas.height / scale,
   };
-  if (cache.bulbs.size >= 160) {
-    const firstKey = cache.bulbs.keys().next().value;
-    if (firstKey !== undefined) cache.bulbs.delete(firstKey);
-  }
-
-  cache.bulbs.set(key, sprite);
+  lruSet(cache.flakes, key, sprite, 160);
   return sprite;
 }

@@ -1,4 +1,5 @@
 import { curveLength, type EffectParams, type Point2D } from "../shared/index.js";
+import { type EffectPlan, pointsKey } from "./effect-cache.js";
 import {
   hexToRgb,
   mixRgb,
@@ -166,7 +167,7 @@ function buildIcicleRimSampler(
     const t = (cl - sg.start) / sg.len;
     const hold = sg.a.hold + (sg.b.hold - sg.a.hold) * t;
     const dGlobal = sg.a.d + (sg.b.d - sg.a.d) * t;
-    const edgeU = Math.min(1, Math.min(d, pLen - d) / Math.max(10, rimBaseH * 2.2));
+    const edgeU = Math.max(0, Math.min(1, Math.min(cl, pLen - cl) / Math.max(10, rimBaseH * 2.2)));
     const rh = rimBaseH * hold * (0.2 + 0.8 * Math.sqrt(edgeU));
     const wTop = smooth1D(dGlobal / Math.max(24, rimBaseH * 3.4) + rimOff, seed + 101);
     const wBot = smooth1D(dGlobal / Math.max(18, rimBaseH * 2.4) + rimOff, seed + 137);
@@ -530,8 +531,6 @@ function paintIciclePatch(
   merged: readonly IcicleItem[],
   rimBaseH: number,
   pal: IciclePalette,
-  sparkle: number,
-  seconds: number,
 ): void {
   let minY = Infinity;
   let maxY = -Infinity;
@@ -582,8 +581,6 @@ function paintIciclePatch(
   traceUnifiedIciclePath(ctx, topPts, botPts);
   ctx.stroke();
   ctx.restore();
-
-  drawIcicleSparkles(ctx, merged, sparkle, seconds);
 }
 
 export function drawIcicles(
@@ -592,6 +589,16 @@ export function drawIcicles(
   pts: readonly Point2D[],
   seed: number,
 ): void {
+  const key = `icicles|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.itemCount ?? ""}|${layer.fullness ?? ""}|${layer.jitter ?? ""}|${layer.sparkle ?? ""}|${paletteOf(layer, "#c8ecff")[0] ?? ""}`;
+  rc.cache.effects.draw(rc, key, (plan) => prepareIcicles(plan, layer, pts, seed));
+}
+
+function prepareIcicles(
+  plan: EffectPlan,
+  layer: EffectParams,
+  pts: readonly Point2D[],
+  seed: number,
+) {
   const totalLen = curveLength(pts);
   if (totalLen < 6) return;
 
@@ -639,6 +646,10 @@ export function drawIcicles(
     );
     const { topPts, botPts } = buildIcicleContour(pLen, merged, rimAt);
     if (topPts.length < 2 || botPts.length < 2) return;
-    paintIciclePatch(rc.ctx, topPts, botPts, merged, rimBaseH, pal, sparkle, rc.seconds);
+    plan.base([...topPts, ...botPts], Math.max(12, rimBaseH * 2), (ctx) =>
+      paintIciclePatch(ctx, topPts, botPts, merged, rimBaseH, pal),
+    );
+    if (sparkle > 0)
+      plan.frame(({ ctx, seconds }) => drawIcicleSparkles(ctx, merged, sparkle, seconds));
   });
 }

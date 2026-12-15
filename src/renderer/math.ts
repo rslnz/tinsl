@@ -1,5 +1,6 @@
-import { catenarySpan, curveLength, type Point2D } from "../shared/index.js";
+import type { Point2D } from "../shared/index.js";
 import { type ImageMap, type LoadedImage, resolveImageFrame } from "./animated-image.js";
+import { EffectCache } from "./effect-cache.js";
 
 export type Rgb = readonly [number, number, number];
 
@@ -68,7 +69,9 @@ export interface AtmoSim {
 }
 
 export interface RenderCache {
+  effects: EffectCache;
   bulbs: Map<string, Sprite>;
+  flakes: Map<string, Sprite>;
   imgBulbs: Map<string, ImageSprite>;
   atmo: Map<string, AtmoSim>;
 }
@@ -84,11 +87,6 @@ export interface RenderContext {
   tinselReflections: TinselReflection[];
 }
 
-export interface CurvePoint extends Array<number> {
-  0: number;
-  1: number;
-}
-
 export interface SmoothCurve extends Array<Point2D> {
   _smooth?: boolean;
 }
@@ -100,10 +98,30 @@ export interface PoolItem {
 
 export function createRenderCache(): RenderCache {
   return {
+    effects: new EffectCache(),
     bulbs: new Map(),
+    flakes: new Map(),
     imgBulbs: new Map(),
     atmo: new Map(),
   };
+}
+
+export function lruGet<K, V>(map: Map<K, V>, key: K): V | undefined {
+  const value = map.get(key);
+  if (value === undefined) return undefined;
+  map.delete(key);
+  map.set(key, value);
+  return value;
+}
+
+export function lruSet<K, V>(map: Map<K, V>, key: K, value: V, limit: number): void {
+  if (map.has(key)) map.delete(key);
+  else if (map.size >= limit) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+
+  map.set(key, value);
 }
 
 export function hash(text: string): number {
@@ -278,6 +296,7 @@ export function smooth1D(x: number, s: number): number {
 }
 
 export function smoothstep(e0: number, e1: number, x: number): number {
+  if (e1 === e0) return x < e0 ? 0 : 1;
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 }
@@ -417,95 +436,6 @@ export function shapeCurve(
   }
 
   return [...curve];
-}
-
-function wireSmoothCurve(
-  points: readonly Point2D[],
-  interval: number,
-  s: number,
-  spansCount: number | undefined,
-): Point2D[] {
-  if (s <= 0.0005 || points.length < 2) return [...points];
-  const totalLen = curveLength(points);
-  if (totalLen < 0.0001) return [...points];
-  const spans =
-    Number.isInteger(spansCount) && (spansCount ?? 0) >= 1
-      ? Math.min(48, spansCount as number)
-      : Math.min(1024, Math.max(1, Math.round(totalLen / Math.max(10, interval))));
-  const spanLen = totalLen / spans;
-  const first = points[0];
-  if (!first) return [];
-  const result: Point2D[] = [first];
-  let walked = 0;
-
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (!a || !b) continue;
-    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    walked += segLen;
-    const u = (walked % spanLen) / spanLen;
-    const horiz = segLen > 0.001 ? Math.abs(b[0] - a[0]) / segLen : 0;
-    const droop = s * spanLen * 0.55 * 4 * u * (1 - u) * horiz;
-    result.push([b[0], b[1] + droop]);
-  }
-
-  return result;
-}
-
-function appendWireSegment(
-  prev: Point2D,
-  curr: Point2D,
-  interval: number,
-  s: number,
-  spansCount: number | undefined,
-  result: Point2D[],
-): void {
-  const dx = curr[0] - prev[0];
-  const dy = curr[1] - prev[1];
-  const len = Math.hypot(dx, dy);
-  if (len < 0.0001) return;
-
-  const spans =
-    Number.isInteger(spansCount) && (spansCount ?? 0) >= 1
-      ? Math.min(48, spansCount as number)
-      : Math.min(1024, Math.max(1, Math.round(len / Math.max(10, interval))));
-  const sdx = dx / spans;
-  const sdy = dy / spans;
-  const slen = len / spans;
-  const horiz = Math.abs(sdx) / slen;
-  const wireLen = s > 0.0005 && horiz > 0.05 ? slen * (1 + (8 / 3) * s * s * horiz * horiz) : 0;
-
-  for (let span = 0; span < spans; span++) {
-    const ax = prev[0] + sdx * span;
-    const ay = prev[1] + sdy * span;
-    const bx = ax + sdx;
-    const by = ay + sdy;
-    if (wireLen > 0) catenarySpan(ax, ay, bx, by, wireLen, result);
-    else result.push([bx, by]);
-  }
-}
-
-export function wireCurve(
-  points: readonly Point2D[],
-  interval: number,
-  sag: number,
-  spansCount: number | undefined,
-  smooth = false,
-): Point2D[] {
-  const s = Math.max(0, sag) / 100;
-  if (smooth) return wireSmoothCurve(points, interval, s, spansCount);
-  const first = points[0];
-  if (!first) return [];
-
-  const result: Point2D[] = [first];
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    if (prev && curr) appendWireSegment(prev, curr, interval, s, spansCount, result);
-  }
-
-  return result;
 }
 
 function appendPoolToken(

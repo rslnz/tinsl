@@ -106,12 +106,7 @@ export function makeEddies(cfg: AtmoConfig, t: number): Eddy[] {
   return eddies;
 }
 
-function sampleGustVelocity(
-  cfg: AtmoConfig,
-  x: number,
-  y: number,
-  t: number,
-): { dx: number; dy: number; energy: number } {
+function addGustVelocity(cfg: AtmoConfig, x: number, y: number, t: number, out: WindSample): void {
   // Horizontal gust varies only with Y and vertical lift varies only with X,
   // keeping d(gx)/dx + d(gy)/dy = 0 so particles never clump into bands.
   const band = y / Math.max(140, cfg.height * 0.45);
@@ -130,16 +125,19 @@ function sampleGustVelocity(
   const liftWave = 0.5 + 0.5 * Math.sin(liftPhase);
   const liftAmp = Math.min(maxLift, 28 + Math.abs(cfg.baseWind) * 0.16 + cfg.swirl * 24);
 
-  return { dx: push, dy: -surge * liftAmp * liftWave, energy: surge };
+  out.gx += push;
+  out.gy -= surge * liftAmp * liftWave;
+  out.gustEnergy = surge;
 }
 
-function sampleCurlVelocity(
+function addCurlVelocity(
   cfg: AtmoConfig,
   x: number,
   y: number,
   t: number,
   flowMag: number,
-): { dx: number; dy: number } {
+  out: WindSample,
+): void {
   const invScale = 1 / (cfg.minDim * CURL_SCALE_RATIO);
   const sx = x * invScale;
   const sy = y * invScale;
@@ -158,21 +156,18 @@ function sampleCurlVelocity(
   const dPsi2Dy = CURL_OCTAVE2_WEIGHT * Math.cos(ax2) * Math.sin(ay2);
   const dPsi2Dx = CURL_OCTAVE2_WEIGHT * Math.sin(ax2) * Math.cos(ay2);
 
-  return {
-    dx: (dPsi1Dy + dPsi2Dy) * amp,
-    dy: -(dPsi1Dx + dPsi2Dx) * amp,
-  };
+  out.gx += (dPsi1Dy + dPsi2Dy) * amp;
+  out.gy -= (dPsi1Dx + dPsi2Dx) * amp;
 }
 
-function sampleEddiesVelocity(
+function addEddiesVelocity(
   cfg: AtmoConfig,
   x: number,
   y: number,
   eddies: readonly Eddy[],
   flowMag: number,
-): { dx: number; dy: number; energy: number } {
-  let dxTotal = 0;
-  let dyTotal = 0;
+  out: WindSample,
+): void {
   let energy = 0;
   const speedCap = Math.min(
     EDDY_MAX_SPEED,
@@ -191,13 +186,15 @@ function sampleEddiesVelocity(
     const ring = falloff * coreRamp;
     const str = ring * cfg.swirl * ed.pulse * speedCap;
 
-    dxTotal += (-dy / d) * ed.dir * str;
-    dyTotal += (dx / d) * ed.dir * str;
+    out.gx += (-dy / d) * ed.dir * str;
+    out.gy += (dx / d) * ed.dir * str;
     energy = Math.max(energy, ring * cfg.swirl);
   }
 
-  return { dx: dxTotal, dy: dyTotal, energy };
+  out.eddyEnergy = energy;
 }
+
+const SHARED_WIND: WindSample = { gx: 0, gy: 0, gustEnergy: 0, eddyEnergy: 0 };
 
 export function sampleWindField(
   cfg: AtmoConfig,
@@ -205,29 +202,22 @@ export function sampleWindField(
   y: number,
   t: number,
   eddies: readonly Eddy[],
+  out: WindSample = SHARED_WIND,
 ): WindSample {
-  let gx = cfg.baseWind;
-  let gy = cfg.speed;
-  let gustEnergy = 0;
-  let eddyEnergy = 0;
+  out.gx = cfg.baseWind;
+  out.gy = cfg.speed;
+  out.gustEnergy = 0;
+  out.eddyEnergy = 0;
 
-  if (cfg.gusts > 0.01) {
-    const gust = sampleGustVelocity(cfg, x, y, t);
-    gx += gust.dx;
-    gy += gust.dy;
-    gustEnergy = gust.energy;
-  }
+  if (cfg.gusts > 0.01) addGustVelocity(cfg, x, y, t, out);
 
   if (cfg.swirl > 0.01) {
     const flowMag = Math.hypot(cfg.baseWind, cfg.speed);
-    const curl = sampleCurlVelocity(cfg, x, y, t, flowMag);
-    const eddy = sampleEddiesVelocity(cfg, x, y, eddies, flowMag);
-    gx += curl.dx + eddy.dx;
-    gy += curl.dy + eddy.dy;
-    eddyEnergy = eddy.energy;
+    addCurlVelocity(cfg, x, y, t, flowMag, out);
+    addEddiesVelocity(cfg, x, y, eddies, flowMag, out);
   }
 
-  return { gx, gy, gustEnergy, eddyEnergy };
+  return out;
 }
 
 function drawWindPuffs(
@@ -368,8 +358,8 @@ export function drawWindHazeAndStreaks(
   palette: readonly string[],
   seconds: number,
   windPower: number,
+  eddies: readonly Eddy[] = makeEddies(cfg, seconds),
 ): void {
-  const eddies = makeEddies(cfg, seconds);
   const c1 = hexToRgb(palette[0], [235, 246, 255]);
   const c2 = hexToRgb(palette[Math.min(1, palette.length - 1)], c1);
   const wr = Math.round(c1[0] * 0.65 + c2[0] * 0.35);

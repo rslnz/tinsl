@@ -3,7 +3,7 @@ import { parseAddress } from "../obs/obs-client.js";
 import { DEFAULT_OBS_ADDRESS, savedPassword } from "../obs/obs-preferences.js";
 import { Button } from "../ui/button.js";
 import { IconButton } from "../ui/icon-button.js";
-import { IconArrowRight, IconClose, IconEye, IconEyeOff } from "../ui/icons.js";
+import { IconArrowRight, IconClose, IconEye, IconEyeOff, IconWarning } from "../ui/icons.js";
 import s from "./connect.module.css";
 import { Help } from "./help.js";
 import type { Session } from "./session.js";
@@ -237,6 +237,19 @@ export function Connect({ session }: { session: Session }) {
       >
         <Endpoint server={server} busy={session.busy} />
         <Credentials server={server} busy={session.busy} />
+
+        {server.issue === "Access blocked" && (
+          <div className={s.notice} role="alert">
+            <IconWarning size={16} className={s.noticeIcon} />
+            <div className={s.noticeBody}>
+              <strong>Browser blocked local access</strong>
+              <p>
+                Allow access to apps on this device or your local network in browser site settings
+                (icon next to the address bar), then try again.
+              </p>
+            </div>
+          </div>
+        )}
 
         <Button variant="primary" type="submit" className={s.cta} disabled={session.busy}>
           {session.busy ? "Connecting…" : server.error ? "Try again" : "Connect"}

@@ -248,6 +248,21 @@ function buildAtmoConfig(w: AtmosphereWidget, width: number, height: number): At
   };
 }
 
+function drawAtmosphereWind(
+  rc: RenderContext,
+  w: AtmosphereWidget,
+  cfg: AtmoConfig,
+  palette: readonly string[],
+  eddies: readonly ReturnType<typeof makeEddies>[number][],
+): void {
+  const fallback = w.windLines ? 60 : 0;
+  const haze = num(w.haze, fallback, 0, 100) / 100;
+  const streaks = num(w.windStreaks, fallback, 0, 100) / 100;
+  if (haze > 0.01 || streaks > 0.01) {
+    drawWindHazeAndStreaks(rc.ctx, cfg, palette, rc.seconds, haze, streaks, eddies, w.hazeColor);
+  }
+}
+
 export function drawAtmosphere(
   rc: RenderContext,
   w: AtmosphereWidget,
@@ -271,10 +286,7 @@ export function drawAtmosphere(
   );
 
   ctx.save();
-  const windPower = Math.max(Math.min(1, Math.abs(cfg.baseWind) / 90), cfg.gusts);
-  if (w.windLines && windPower > 0.08) {
-    drawWindHazeAndStreaks(ctx, cfg, palette, seconds, windPower, eddies);
-  }
+  drawAtmosphereWind(rc, w, cfg, palette, eddies);
 
   const cState = { prev: -1 };
   const pState = { prev: -1 };

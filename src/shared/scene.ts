@@ -21,8 +21,7 @@ export const kinds = {
   tinsel: "Tinsel",
   cap: "Snow cap",
   icicles: "Icicles",
-  snow: "Snowfall",
-  spark: "Sparkles",
+  snow: "Particles",
 };
 
 export type Kind = keyof typeof kinds;
@@ -108,7 +107,7 @@ export function foreground(sources: readonly Source[]): number {
 }
 
 export function isWeather(kind: Kind) {
-  return kind === "snow" || kind === "spark";
+  return kind === "snow";
 }
 
 export function isEmptyShape(item: Placement): boolean {
@@ -120,13 +119,20 @@ export function styleFor(kind: Kind): Style {
 
   const weather = {
     ...createAtmosphereLayer("particles"),
-    size: kind === "spark" ? 14 : 10,
-    density: kind === "spark" ? 60 : 120,
-    speed: kind === "spark" ? 16 : 45,
+    flakeShapes: ["dot", "snowflake"],
+    size: 11,
+    density: 140,
+    speed: 38,
+    wind: 12,
+    gusts: 15,
+    swirl: 12,
+    sway: 65,
+    spin: 22,
+    glow: 20,
+    opacity: 85,
+    jitter: 72,
+    colors: ["#ffffff", "#e8f2fc", "#cfe2f5"],
   };
-
-  if (kind === "spark")
-    Object.assign(weather, { colors: ["#ffdb83", "#fff9de"], flakeShapes: ["star"], glow: 60 });
 
   if (kind === "lights")
     Object.assign(effect, {

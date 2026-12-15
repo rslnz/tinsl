@@ -225,13 +225,13 @@ function drawWindPuffs(
   cfg: AtmoConfig,
   rgbStr: string,
   seconds: number,
-  windPower: number,
+  intensity: number,
 ): void {
   const puffCount = Math.max(
     PUFF_MIN_COUNT,
     Math.min(PUFF_MAX_COUNT, Math.round(8 + Math.abs(cfg.baseWind) / 55 + cfg.swirl * 4)),
   );
-  const puffSpd = Math.max(PUFF_MIN_SPEED, Math.abs(cfg.baseWind) * 0.72 + cfg.gusts * 75);
+  const puffSpd = Math.max(PUFF_MIN_SPEED * 0.45, Math.abs(cfg.baseWind) * 0.72 + cfg.gusts * 75);
   const meanTilt = Math.atan2(cfg.speed * 0.35, Math.abs(cfg.baseWind) + 120) * cfg.windDir;
   const lowBias = cfg.speed <= 0;
 
@@ -248,7 +248,7 @@ function drawWindPuffs(
     const bobFreq = 0.6 + noise(k * 7 + 6, cfg.seed + 851) * 0.6;
     const py = pyBase + Math.sin(seconds * bobFreq + k * 1.9) * (16 + cfg.swirl * 24);
     const pulse = 0.55 + 0.45 * Math.sin(seconds * (0.7 + k * 0.23) + k * 2.7);
-    const alpha = (0.035 + 0.085 * pulse * windPower) * windPower * cfg.baseOpacity;
+    const alpha = (0.04 + 0.1 * pulse) * intensity * cfg.baseOpacity;
 
     ctx.save();
     ctx.translate(px, py);
@@ -298,6 +298,7 @@ function drawWindStreaks(
   eddies: readonly Eddy[],
   rgbStr: string,
   seconds: number,
+  intensity: number,
 ): void {
   const streakCount = Math.max(
     STREAK_MIN_COUNT,
@@ -330,7 +331,7 @@ function drawWindStreaks(
       cfg.swirl * 0.8,
       Math.min(1, Math.abs(cfg.baseWind) / 280),
     );
-    const alpha = (0.04 + 0.1 * pulse * windStrength) * flowVis * cfg.baseOpacity;
+    const alpha = (0.05 + 0.12 * pulse * windStrength) * flowVis * intensity * cfg.baseOpacity;
 
     const g = ctx.createLinearGradient(first[0], first[1], last[0], last[1]);
     g.addColorStop(0, `rgba(${rgbStr},0)`);
@@ -357,16 +358,24 @@ export function drawWindHazeAndStreaks(
   cfg: AtmoConfig,
   palette: readonly string[],
   seconds: number,
-  windPower: number,
+  haze: number,
+  streaks: number,
   eddies: readonly Eddy[] = makeEddies(cfg, seconds),
+  hazeColor?: string,
 ): void {
-  const c1 = hexToRgb(palette[0], [235, 246, 255]);
-  const c2 = hexToRgb(palette[Math.min(1, palette.length - 1)], c1);
-  const wr = Math.round(c1[0] * 0.65 + c2[0] * 0.35);
-  const wg = Math.round(c1[1] * 0.65 + c2[1] * 0.35);
-  const wb = Math.round(c1[2] * 0.65 + c2[2] * 0.35);
-  const rgbStr = `${wr},${wg},${wb}`;
+  const rgb = hazeColor
+    ? hexToRgb(hazeColor, [235, 246, 255])
+    : (() => {
+        const c1 = hexToRgb(palette[0], [235, 246, 255]);
+        const c2 = hexToRgb(palette[Math.min(1, palette.length - 1)], c1);
+        return [
+          Math.round(c1[0] * 0.65 + c2[0] * 0.35),
+          Math.round(c1[1] * 0.65 + c2[1] * 0.35),
+          Math.round(c1[2] * 0.65 + c2[2] * 0.35),
+        ] as const;
+      })();
+  const rgbStr = `${rgb[0]},${rgb[1]},${rgb[2]}`;
 
-  drawWindPuffs(ctx, cfg, rgbStr, seconds, windPower);
-  drawWindStreaks(ctx, cfg, eddies, rgbStr, seconds);
+  if (haze > 0.01) drawWindPuffs(ctx, cfg, rgbStr, seconds, haze);
+  if (streaks > 0.01) drawWindStreaks(ctx, cfg, eddies, rgbStr, seconds, streaks);
 }

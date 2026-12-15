@@ -170,6 +170,9 @@ export interface AtmosphereWidget {
   sway?: number;
   spin?: number;
   windLines?: boolean;
+  haze?: number;
+  windStreaks?: number;
+  hazeColor?: string;
   glow?: number;
   opacity?: number;
   jitter: number;

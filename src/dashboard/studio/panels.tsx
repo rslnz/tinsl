@@ -15,7 +15,6 @@ import { Button } from "../ui/button.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import {
   IconBulb,
-  IconCloudSnow,
   IconDuplicate,
   IconIcicle,
   IconSnowCap,
@@ -36,8 +35,7 @@ export const icons = {
   tinsel: IconTinsel,
   cap: IconSnowCap,
   icicles: IconIcicle,
-  snow: IconCloudSnow,
-  spark: IconSparkles,
+  snow: IconSparkles,
 };
 
 function AreaFields({

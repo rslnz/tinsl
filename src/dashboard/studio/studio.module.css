@@ -32,12 +32,13 @@
 }
 
 .left {
+  --left-inset: calc(var(--panel-inset) - 4px);
   --group-gap: 12px;
   --heading-gap: 4px;
   --preview-height: 40px;
   --scene-height: calc(var(--preview-height) + 12px);
   border-right: 1px solid var(--line);
-  padding: 12px calc(var(--panel-inset) - 4px);
+  padding: 12px var(--left-inset) 0;
 }
 
 .left h2 {
@@ -90,7 +91,7 @@
   }
 
   .left {
-    padding-inline: 8px;
+    --left-inset: 8px;
   }
 }
 
@@ -263,8 +264,31 @@
   flex-direction: column;
   overflow: auto;
   min-height: 0;
+  padding-bottom: 12px;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.sidebarFooter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 40px;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--left-inset));
+  padding-inline: var(--left-inset);
+  border-top: 1px solid var(--line);
+  background: var(--rail);
+  position: sticky;
+  bottom: 0;
+}
+
+.sidebarLink {
+  composes: button icon quiet from "../ui/button.module.css";
+  --button-text: var(--text-3);
+  --button-hover: var(--hover-soft);
+  text-decoration: none;
 }
 .divider {
   display: none;

@@ -1,4 +1,5 @@
 import { screen, sourceKey } from "../../shared/scene.js";
+import { IconFeedback, IconGitHub } from "../ui/icons.js";
 import { Navigation } from "./navigation.js";
 import { SourceList } from "./source-tree.js";
 import st from "./source-tree.module.css";
@@ -69,6 +70,29 @@ export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
           </>
         )}
       </div>
+
+      <footer className={s.sidebarFooter}>
+        <a
+          href="https://forms.gle/9G3pxEXWYU4bFF5T8"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Send feedback"
+          title="Send feedback"
+          className={s.sidebarLink}
+        >
+          <IconFeedback />
+        </a>
+        <a
+          href="https://github.com/rslnz/tinsl"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub"
+          title="GitHub"
+          className={s.sidebarLink}
+        >
+          <IconGitHub />
+        </a>
+      </footer>
     </aside>
   );
 }

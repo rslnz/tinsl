@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { place, type Source, screen, styleFor } from "./scene.js";
+import { batchesFor, batchKey, outputFrame, translatedBox } from "./scene-output.js";
+import { isDecorTrack } from "./widget-schema.js";
+
+const camera: Source = {
+  id: "camera",
+  input: "Camera",
+  name: "Camera",
+  z: 2,
+  box: [120, 70, 360, 240],
+};
+const lights = place("lights", 0, camera, "lights");
+const snow = place("snow", 0, screen, "snow", "snow", [camera]);
+const styles = { lights: styleFor("lights"), snow: styleFor("snow"), cap: styleFor("cap") };
+const video = { width: 1920, height: 1080 };
+
+it("groups decorations by object even at the same level", () => {
+  const cap = place("cap", 0, camera, "cap");
+  const batches = batchesFor({ items: [lights, snow, cap], styles });
+
+  assert.equal(snow.level, lights.level);
+  assert.equal(batches.size, 2);
+  assert.deepEqual(batches.get(batchKey(lights))?.items, [lights, cap]);
+  assert.deepEqual(Object.keys(batches.get(batchKey(snow))?.styles ?? {}), ["snow"]);
+});
+
+it("keeps the channel stable on reorder and separates decorations behind the target", () => {
+  assert.equal(batchKey(lights), batchKey({ ...lights, target: { ...camera, z: 4 }, level: 5 }));
+  assert.notEqual(batchKey(lights), batchKey({ ...lights, level: 1 }));
+});
+
+it("preserves scene coordinates when fitting a browser source to its decoration", () => {
+  const batch = batchesFor({ items: [lights], styles }).get(batchKey(lights));
+  assert.ok(batch);
+
+  const {
+    box: [left, top, width, height],
+    config,
+  } = outputFrame(batch, video, true);
+  assert.ok(width < video.width && height < video.height);
+
+  const layer = config.layers[0];
+  assert.ok(layer && isDecorTrack(layer) && layer.points?.[0]);
+  const [x, y] = layer.points[0];
+
+  assert.equal(Math.round(left + x * width), 180);
+  assert.equal(Math.round(top + y * height), 105);
+});
+
+it("keeps scene-wide effects at canvas resolution", () => {
+  const batch = batchesFor({ items: [snow], styles }).get(batchKey(snow));
+  assert.ok(batch);
+  assert.deepEqual(outputFrame(batch, video, true).box, [0, 0, 1920, 1080]);
+});
+
+it("moves the existing frame without recalculating padding on translation", () => {
+  const before = batchesFor({ items: [lights], styles }).get(batchKey(lights));
+  assert.ok(before);
+
+  const target: Source = { ...camera, box: [146.666667, 90, 360, 240] };
+  const next = { ...before, items: [{ ...lights, target }] };
+  const box: [number, number, number, number] = [130, 65, 635, 462];
+
+  assert.deepEqual(translatedBox(before, next, box, video), [170, 95, 635, 462]);
+});
+
+it("requires a render for size, visibility and effect changes", () => {
+  const before = batchesFor({ items: [lights], styles }).get(batchKey(lights));
+  assert.ok(before);
+
+  const box: [number, number, number, number] = [130, 65, 635, 462];
+  const resized: Source = { ...camera, box: [120, 70, 400, 240] };
+  const resize = { ...before, items: [{ ...lights, target: resized }] };
+  const hidden = { ...before, items: [{ ...lights, hidden: true }] };
+  const recolored = { ...before, styles: { lights: styleFor("cap") } };
+
+  for (const next of [resize, hidden, recolored])
+    assert.equal(translatedBox(before, next, box, video), undefined);
+});

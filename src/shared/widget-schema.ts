@@ -1,13 +1,25 @@
+export const MAX_POOL_ITEMS = 7;
+
+export const CONTOUR_LIGHT_SPACING = { min: 8, max: 240, initial: 40 } as const;
+
 export type Point2D = [number, number];
+
 export type PathPoint = [number, number] | [number, number, number];
+
 export type FramePads = [number, number, number, number];
 
 export type TrackKind = "edges" | "path" | "bar";
+
 export type EffectType = "garland" | "cap" | "icicles" | "fringe" | "tinsel";
+
 export type GarlandKind = "bulbs" | "tinsel" | "fringe";
+
 export type ColorOrderMode = "seq" | "random";
+
 export type WireStyle = "single" | "double" | "braid" | "none" | "wave";
+
 export type WireShape = "straight" | "wave" | "zigzag";
+
 export type BlinkMode =
   | "off"
   | "wave"
@@ -18,16 +30,38 @@ export type BlinkMode =
   | "alternate"
   | "sparkle"
   | "random";
+
 export type BlinkDir = "right" | "left" | "down" | "up" | "diag";
+
 export type BlinkTarget = "strand" | "bulb";
+
 export type FringeMix = "strand" | "bulb" | "seq";
+
 export type FringeAlign = "sag" | "flat";
 
+export type LightMounting = "wire" | "hanging" | "stakes";
+
+export type BulbOrientation =
+  | "down"
+  | "up"
+  | "left"
+  | "right"
+  | "inward"
+  | "outward"
+  | "alternating"
+  | "mixed";
+
 export interface EffectParams {
+  waveOrigin?: "contour" | "zone";
+  savedSag?: number;
+  savedMotion?: BlinkMode;
   kind?: GarlandKind;
   visible?: boolean;
   size?: number;
   overhang?: number;
+  mounting?: LightMounting;
+  mountLength?: number;
+  bulbOrientation?: BulbOrientation;
   fringePct?: number;
   fringeLen?: number;
   spacing?: number;
@@ -71,6 +105,9 @@ export interface DecorEffect extends EffectParams {
   type: EffectType;
   name?: string;
   sideOverrides?: Record<string, EffectParams>;
+  curveGroups?: number[];
+  zoneRuns?: import("./zones.js").ZoneRuns;
+  segmentOverrides?: Record<string, EffectParams>;
   // Legacy per-effect track fields from pre-tracks decor/frame URLs
   attach?: TrackKind;
   edges?: number;
@@ -89,6 +126,8 @@ export interface DecorTrack {
   visible?: boolean;
   edges?: number;
   corners?: Point2D[];
+  keepPerimeterLayout?: boolean;
+  editableContour?: boolean;
   closed?: boolean;
   smooth?: boolean;
   angle?: number;
@@ -142,6 +181,7 @@ export interface AtmosphereWidget {
 }
 
 export interface AtmosphereLayer extends AtmosphereWidget {
+  clipPath?: Point2D[];
   name?: string;
   visible?: boolean;
 }
@@ -149,6 +189,7 @@ export interface AtmosphereLayer extends AtmosphereWidget {
 export type CanvasLayer = DecorTrack | AtmosphereLayer;
 
 export interface CanvasWidget {
+  referenceSize?: StageSize;
   id: string;
   type: "canvas";
   layers: CanvasLayer[];
@@ -174,11 +215,6 @@ export interface EditorWidget {
   allowOverflow: boolean;
 }
 
-export interface EditorAppState {
-  activeWidgetId: string;
-  widgets: EditorWidget[];
-}
-
 export type ColorPreset = readonly [string, readonly string[]];
 
 export const COLOR_PRESETS: readonly ColorPreset[] = [
@@ -188,73 +224,6 @@ export const COLOR_PRESETS: readonly ColorPreset[] = [
   ["Festive", ["#ff6b6b", "#f06595", "#cc5de8", "#ffd43b", "#63e6be"]],
   ["Pine", ["#1d4d38", "#2d6a4f", "#40916c", "#143828"]],
   ["Gold", ["#ffd88a", "#e6b84c", "#c8963e", "#fff3cc"]],
-];
-
-export const SNOW_COLOR_PRESETS: readonly ColorPreset[] = [
-  ["Snow", ["#ffffff", "#eef6ff", "#d8ecff"]],
-  ["Rain", ["#d0ebff", "#a5d8ff", "#74c0fc"]],
-  ["Confetti", ["#ff5c8a", "#ffd166", "#06d6a0", "#4cc9f0", "#b5179e"]],
-  ["Gold", ["#fff3c4", "#ffd166", "#f4b942", "#d99b26"]],
-  ["Sakura", ["#fff0f5", "#ffc2d1", "#ff8fab", "#ffb3c6"]],
-  ["Embers", ["#fff3b0", "#ff9f1c", "#ff595e", "#ffbf69"]],
-];
-
-export const GARLAND_ALL_KEYS: readonly (keyof EffectParams)[] = [
-  "kind",
-  "colors",
-  "colorMode",
-  "shapeMode",
-  "bulbShapes",
-  "assets",
-  "poolOrder",
-  "size",
-  "itemCount",
-  "sag",
-  "spansCount",
-  "wireStyle",
-  "wireShape",
-  "wireColor",
-  "wireOpacity",
-  "fringePct",
-  "fringeBulbs",
-  "fringeMix",
-  "fringeAlign",
-  "glow",
-  "blinkMode",
-  "blinkSmooth",
-  "blinkDuty",
-  "blinkDir",
-  "blinkAngle",
-  "blinkTarget",
-  "cycles",
-  "depth",
-  "fullness",
-  "sparkle",
-  "jitter",
-  "seed",
-];
-
-export const GARLAND_STYLE_KEYS: readonly (keyof EffectParams)[] = [
-  "kind",
-  "colors",
-  "colorMode",
-  "shapeMode",
-  "bulbShapes",
-  "assets",
-  "poolOrder",
-  "size",
-  "glow",
-  "blinkMode",
-  "blinkSmooth",
-  "blinkDuty",
-  "blinkDir",
-  "blinkAngle",
-  "blinkTarget",
-  "cycles",
-  "depth",
-  "fullness",
-  "sparkle",
-  "jitter",
 ];
 
 export function shortId(prefix: string): string {
@@ -345,27 +314,10 @@ export function createEffect(
     sparkle: def.sparkle,
     colors: [def.color],
     colorMode: "seq",
+    shapeMode: "seq",
     assets: [],
     seed: 0,
   };
-}
-
-export function createRandomGarland(trackKind: TrackKind = "path"): DecorEffect {
-  const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
-  const eff = createEffect("garland", true);
-  const preset = pick(COLOR_PRESETS);
-
-  eff.colors = [...preset[1]];
-  eff.bulbShapes = [pick(["classic", "round", "star", "icicle", "lantern"] as const)];
-  eff.size = 16 + Math.floor(Math.random() * 5);
-  eff.itemCount =
-    trackKind === "edges" ? 32 + Math.floor(Math.random() * 9) : 18 + Math.floor(Math.random() * 7);
-  eff.sag = 0;
-  eff.spansCount = trackKind === "edges" ? 2 : 1;
-  eff.blinkMode = pick(["wave", "alternate", "random"] as const);
-  eff.seed = 1 + Math.floor(Math.random() * 99);
-
-  return eff;
 }
 
 export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack {
@@ -403,23 +355,6 @@ export function createAtmosphereLayer(id: string): AtmosphereLayer {
     colorMode: "random",
     assets: [],
     seed: 0,
-  };
-}
-
-export function createEditorWidget(id: string): EditorWidget {
-  return {
-    id,
-    name: "Widget",
-    config: { id, type: "canvas", layers: [] },
-    size: { w: 1920, h: 1080 },
-    allowOverflow: false,
-  };
-}
-
-export function createDefaultAppState(id: string): EditorAppState {
-  return {
-    activeWidgetId: id,
-    widgets: [createEditorWidget(id)],
   };
 }
 

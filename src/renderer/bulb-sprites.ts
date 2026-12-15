@@ -1,5 +1,7 @@
+import { emojiGlyph } from "../shared/index.js";
 import { type LoadedImage, resolveImageFrame } from "./animated-image.js";
 import { BULB_DRAWERS, drawClassicBulb } from "./bulb-shapes.js";
+import { FLAKE_DRAWERS } from "./flake-sprites.js";
 import {
   hexToRgb,
   type ImageSprite,
@@ -34,8 +36,26 @@ export function bulbSprite(
   if (c) {
     c.scale(scale, scale);
     c.translate(w / 2, pad + 1);
-    const drawer = BULB_DRAWERS[shape] ?? drawClassicBulb;
-    drawer(c, size, color, blur, scale);
+    const glyph = emojiGlyph(shape);
+    if (glyph) {
+      c.shadowColor = color;
+      c.shadowBlur = blur * scale;
+      c.font = `${Math.round(size * 0.95)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(glyph, 0, size * 0.56);
+    } else if (BULB_DRAWERS[shape]) {
+      BULB_DRAWERS[shape](c, size, color, blur, scale);
+    } else if (FLAKE_DRAWERS[shape]) {
+      c.translate(0, size * 0.56);
+      c.shadowColor = color;
+      c.shadowBlur = blur * scale;
+      c.fillStyle = color;
+      c.strokeStyle = color;
+      FLAKE_DRAWERS[shape](c, size, size * 0.48, color, glow, blur);
+    } else {
+      drawClassicBulb(c, size, color, blur, scale);
+    }
   }
 
   const sprite: Sprite = {

@@ -1,5 +1,5 @@
 import { resolveLightMounting } from "../../shared/index.js";
-import { BULB_SHAPE_OPTIONS } from "../state/presets.js";
+import { SHARED_BULB_OPTIONS } from "../state/presets.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { ShapePoolEditor } from "../ui/shape-pool-editor.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
@@ -88,7 +88,7 @@ export function GarlandBodyControls(props: GarlandBodyControlsProps) {
         orderNote={sectionOverrideNote(effect, contourSectionCount, ["shapeMode"], {
           side: localSection,
         })}
-        options={BULB_SHAPE_OPTIONS}
+        options={SHARED_BULB_OPTIONS}
         selectedShapes={shapesList}
         assets={assets.value ?? []}
         poolOrder={poolOrder.value}

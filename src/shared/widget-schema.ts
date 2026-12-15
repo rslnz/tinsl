@@ -43,6 +43,34 @@ export type LightMounting = "wire" | "hanging";
 
 export type StrandDirection = "down" | "up";
 
+export const EMOJI_PREFIX = "emoji:";
+
+export function emojiGlyph(shape: string): string | null {
+  return shape.startsWith(EMOJI_PREFIX) ? shape.slice(EMOJI_PREFIX.length) || null : null;
+}
+
+export function firstGrapheme(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  const Seg = (
+    Intl as unknown as {
+      Segmenter?: new (
+        locale?: string,
+        opts?: { granularity: string },
+      ) => { segment(s: string): Iterable<{ segment: string }> };
+    }
+  ).Segmenter;
+
+  if (Seg) {
+    for (const part of new Seg(undefined, { granularity: "grapheme" }).segment(trimmed)) {
+      return part.segment;
+    }
+  }
+
+  return [...trimmed][0] ?? "";
+}
+
 export type BulbOrientation =
   | "down"
   | "up"

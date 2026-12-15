@@ -1,4 +1,4 @@
-import { hexToRgb, noise } from "./math.js";
+import { hexToRgb, lruGet, lruSet, noise, type RenderCache, type Sprite } from "./math.js";
 
 export interface Eddy {
   x: number;
@@ -220,12 +220,41 @@ export function sampleWindField(
   return out;
 }
 
+function puffSprite(cache: RenderCache | undefined, rgbStr: string): HTMLCanvasElement {
+  const key = `puff|${rgbStr}`;
+  const cached = cache && lruGet(cache.flakes, key);
+  if (cached) return cached.canvas;
+
+  const dim = 64;
+  const r = dim / 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = dim;
+  canvas.height = dim;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const cg = c.createRadialGradient(r, r, r * 0.05, r, r, r);
+    cg.addColorStop(0, `rgba(${rgbStr},1)`);
+    cg.addColorStop(0.48, `rgba(${rgbStr},0.45)`);
+    cg.addColorStop(1, `rgba(${rgbStr},0)`);
+    c.fillStyle = cg;
+    c.fillRect(0, 0, dim, dim);
+  }
+
+  if (cache) {
+    const entry: Sprite = { canvas, x: -r, y: -r, w: dim, h: dim };
+    lruSet(cache.flakes, key, entry, 512);
+  }
+
+  return canvas;
+}
+
 function drawWindPuffs(
   ctx: CanvasRenderingContext2D,
   cfg: AtmoConfig,
   rgbStr: string,
   seconds: number,
   intensity: number,
+  cache?: RenderCache,
 ): void {
   const puffCount = Math.max(
     PUFF_MIN_COUNT,
@@ -234,6 +263,7 @@ function drawWindPuffs(
   const puffSpd = Math.max(PUFF_MIN_SPEED * 0.45, Math.abs(cfg.baseWind) * 0.72 + cfg.gusts * 75);
   const meanTilt = Math.atan2(cfg.speed * 0.35, Math.abs(cfg.baseWind) + 120) * cfg.windDir;
   const lowBias = cfg.speed <= 0;
+  const puff = puffSprite(cache, rgbStr);
 
   for (let k = 0; k < puffCount; k++) {
     const rx = cfg.minDim * (0.28 + noise(k * 7 + 1, cfg.seed + 851) * 0.34);
@@ -251,17 +281,10 @@ function drawWindPuffs(
     const alpha = (0.04 + 0.1 * pulse) * intensity * cfg.baseOpacity;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(px, py);
-    ctx.rotate(meanTilt);
-    ctx.scale(1, ry / rx);
-    const cg = ctx.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx);
-    cg.addColorStop(0, `rgba(${rgbStr},${alpha.toFixed(3)})`);
-    cg.addColorStop(0.48, `rgba(${rgbStr},${(alpha * 0.45).toFixed(3)})`);
-    cg.addColorStop(1, `rgba(${rgbStr},0)`);
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
+    if (meanTilt) ctx.rotate(meanTilt);
+    ctx.drawImage(puff, -rx, -ry, rx * 2, ry * 2);
     ctx.restore();
   }
 }
@@ -362,6 +385,7 @@ export function drawWindHazeAndStreaks(
   streaks: number,
   eddies: readonly Eddy[] = makeEddies(cfg, seconds),
   hazeColor?: string,
+  cache?: RenderCache,
 ): void {
   const rgb = hazeColor
     ? hexToRgb(hazeColor, [235, 246, 255])
@@ -376,6 +400,6 @@ export function drawWindHazeAndStreaks(
       })();
   const rgbStr = `${rgb[0]},${rgb[1]},${rgb[2]}`;
 
-  if (haze > 0.01) drawWindPuffs(ctx, cfg, rgbStr, seconds, haze);
+  if (haze > 0.01) drawWindPuffs(ctx, cfg, rgbStr, seconds, haze, cache);
   if (streaks > 0.01) drawWindStreaks(ctx, cfg, eddies, rgbStr, seconds, streaks);
 }

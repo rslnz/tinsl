@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { isUrlRef } from "../../shared/index.js";
+import { emojiGlyph, isUrlRef } from "../../shared/index.js";
 import { projectImages } from "../state/image-library.js";
+import { BULB_SHAPE_OPTIONS, FLAKE_SHAPE_OPTIONS } from "../state/presets.js";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
 import palette from "./color-editor.module.css";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
@@ -8,6 +9,42 @@ import { ICON_SIZE } from "./icons.js";
 import type { PopoverProps } from "./popover.js";
 import { Popover } from "./popover.js";
 import styles from "./shape-pool-editor.module.css";
+
+const BULB_IDS = new Set(BULB_SHAPE_OPTIONS.map((opt) => opt.id));
+const FLAKE_IDS = new Set(FLAKE_SHAPE_OPTIONS.map((opt) => opt.id));
+
+export function ShapeIcon({
+  shape,
+  kind,
+  size = ICON_SIZE.md,
+}: {
+  shape: string;
+  kind: "bulb" | "flake";
+  size?: number;
+}) {
+  const glyph = emojiGlyph(shape);
+  if (glyph) {
+    return (
+      <span className={styles.emojiIcon} style={{ fontSize: size }} aria-hidden="true">
+        {glyph}
+      </span>
+    );
+  }
+
+  if (kind === "bulb") {
+    return BULB_IDS.has(shape) ? (
+      <BulbShapeIcon shape={shape} size={size} />
+    ) : (
+      <FlakeShapeIcon shape={shape} size={size} />
+    );
+  }
+
+  return FLAKE_IDS.has(shape) ? (
+    <FlakeShapeIcon shape={shape} size={size} />
+  ) : (
+    <BulbShapeIcon shape={shape} size={size} />
+  );
+}
 
 export interface ShapePoolRowProps {
   kind: "bulb" | "flake";
@@ -75,10 +112,8 @@ export function ShapePoolRow({
               width={18}
               height={18}
             />
-          ) : kind === "bulb" ? (
-            <BulbShapeIcon shape={id} size={ICON_SIZE.sm} />
           ) : (
-            <FlakeShapeIcon shape={id} size={ICON_SIZE.sm} />
+            <ShapeIcon shape={id} kind={kind} size={ICON_SIZE.sm} />
           )
         }
       >

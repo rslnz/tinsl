@@ -1,10 +1,14 @@
-import { BulbShapeIcon } from "./bulb-shape-icon.js";
+import { useState } from "react";
+import { EMOJI_PREFIX, firstGrapheme } from "../../shared/index.js";
+import { EMOJI_CATEGORIES } from "../state/emoji-catalog.js";
 import { Button } from "./button.js";
-import { FlakeShapeIcon } from "./flake-shape-icon.js";
 import { ICON_SIZE, IconLink, IconTrash, IconUpload } from "./icons.js";
 import { popoverStyles } from "./popover.js";
 import type { ShapePoolEditorProps } from "./shape-pool-editor.js";
 import styles from "./shape-pool-editor.module.css";
+import { ShapeIcon } from "./shape-pool-row.js";
+
+type PickerTab = "icons" | "emoji";
 
 function ShapeChoices({
   kind,
@@ -31,15 +35,77 @@ function ShapeChoices({
             variant={active ? "selected" : "neutral"}
             onClick={() => toggleShape(opt.id)}
           >
-            {kind === "bulb" ? (
-              <BulbShapeIcon shape={opt.id} size={ICON_SIZE.md} />
-            ) : (
-              <FlakeShapeIcon shape={opt.id} size={ICON_SIZE.md} />
-            )}
+            <ShapeIcon shape={opt.id} kind={kind} size={ICON_SIZE.md} />
           </Button>
         );
       })}
     </div>
+  );
+}
+
+function EmojiChoices({
+  selectedShapes,
+  toggleShape,
+  replacing,
+}: {
+  selectedShapes: readonly string[];
+  toggleShape: (id: string) => void;
+  replacing: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const customGlyph = firstGrapheme(draft);
+
+  function addCustom(e: React.FormEvent) {
+    e.preventDefault();
+    if (!customGlyph) return;
+    toggleShape(`${EMOJI_PREFIX}${customGlyph}`);
+    setDraft("");
+  }
+
+  return (
+    <>
+      <div className={styles.emojiCatalog}>
+        {EMOJI_CATEGORIES.map((category) => (
+          <section key={category.id} className={styles.emojiSection}>
+            <div className={styles.emojiCategory}>{category.label}</div>
+            <div className={styles.emojiGrid}>
+              {category.emojis.map((glyph) => {
+                const id = `${EMOJI_PREFIX}${glyph}`;
+                const active = selectedShapes.includes(id);
+
+                return (
+                  <Button
+                    key={glyph}
+                    title={active && !replacing ? `${glyph} (remove)` : glyph}
+                    aria-label={`Emoji ${glyph}`}
+                    aria-pressed={active}
+                    className={styles.emojiBtn}
+                    variant={active ? "selected" : "neutral"}
+                    onClick={() => toggleShape(id)}
+                  >
+                    <span className={styles.emojiIcon}>{glyph}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <form className={styles.emojiForm} onSubmit={addCustom}>
+        <input
+          type="text"
+          className={styles.emojiInput}
+          placeholder="Paste any emoji…"
+          aria-label="Custom emoji"
+          value={draft}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+        />
+        <Button type="submit" disabled={!customGlyph}>
+          Add
+        </Button>
+      </form>
+    </>
   );
 }
 
@@ -51,6 +117,8 @@ type PickerProps = Parameters<typeof ShapeChoices>[0] & {
 };
 
 export function PoolPicker({ canRemove, onRemove, onFile, onUrl, ...choices }: PickerProps) {
+  const [tab, setTab] = useState<PickerTab>("icons");
+
   return (
     <>
       {choices.replacing && (
@@ -69,7 +137,36 @@ export function PoolPicker({ canRemove, onRemove, onFile, onUrl, ...choices }: P
         </>
       )}
 
-      <ShapeChoices {...choices} />
+      <div className={styles.pickerTabs} role="tablist" aria-label="Shape library">
+        <button
+          type="button"
+          role="tab"
+          className={styles.pickerTab}
+          aria-selected={tab === "icons"}
+          onClick={() => setTab("icons")}
+        >
+          Icons
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={styles.pickerTab}
+          aria-selected={tab === "emoji"}
+          onClick={() => setTab("emoji")}
+        >
+          Emoji
+        </button>
+      </div>
+
+      {tab === "icons" ? (
+        <ShapeChoices {...choices} />
+      ) : (
+        <EmojiChoices
+          selectedShapes={choices.selectedShapes}
+          toggleShape={choices.toggleShape}
+          replacing={choices.replacing}
+        />
+      )}
 
       {(onFile || onUrl) && (
         <div className={styles.pickerActions}>

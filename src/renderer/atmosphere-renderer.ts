@@ -19,6 +19,7 @@ import {
   paletteOf,
   pickIndex,
   type RenderContext,
+  type Sprite,
 } from "./math.js";
 
 // Particle simulation & rendering constants
@@ -124,14 +125,64 @@ function drawImageParticle(
   ctx.restore();
 }
 
+interface BaseTransform {
+  a: number;
+  d: number;
+  e: number;
+  f: number;
+  simple: boolean;
+}
+
+function drawSpriteParticle(
+  ctx: CanvasRenderingContext2D,
+  sp: Sprite,
+  p: AtmoParticle,
+  sRat: number,
+  rot: number,
+  scaleY: number,
+  base: BaseTransform,
+): void {
+  const transformed = rot !== 0 || Math.abs(scaleY - 1) > 0.01;
+  if (!transformed) {
+    ctx.drawImage(sp.canvas, p.x + sp.x * sRat, p.y + sp.y * sRat, sp.w * sRat, sp.h * sRat);
+    return;
+  }
+
+  if (base.simple) {
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    ctx.setTransform(
+      base.a * cos,
+      base.a * sin,
+      -base.d * sin * scaleY,
+      base.d * cos * scaleY,
+      base.a * p.x + base.e,
+      base.d * p.y + base.f,
+    );
+    ctx.drawImage(sp.canvas, sp.x * sRat, sp.y * sRat, sp.w * sRat, sp.h * sRat);
+    ctx.setTransform(base.a, 0, 0, base.d, base.e, base.f);
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  if (rot) ctx.rotate(rot);
+  if (Math.abs(scaleY - 1) > 0.01) ctx.scale(1, scaleY);
+  ctx.drawImage(sp.canvas, sp.x * sRat, sp.y * sRat, sp.w * sRat, sp.h * sRat);
+  ctx.restore();
+}
+
 function drawSingleParticle(
   rc: RenderContext,
   cfg: AtmoConfig,
   p: AtmoParticle,
   item: PoolItem,
   color: string,
+  sp: Sprite | null,
+  bucketD: number,
+  base: BaseTransform,
 ): void {
-  const { ctx, cache, seconds } = rc;
+  const { ctx, seconds } = rc;
   const depth = depthOf(cfg.jitter, p.nDepth);
   const d = Math.max(2, cfg.size * depth);
   const isDust = !item.image && item.shape === "dust";
@@ -148,7 +199,7 @@ function drawSingleParticle(
     return;
   }
 
-  if (item.shape === "sand") {
+  if (item.shape === "sand" || !sp) {
     const rG = Math.max(0.75, d * 0.34);
     ctx.globalAlpha = alpha * 0.78;
     ctx.fillStyle = color;
@@ -158,25 +209,11 @@ function drawSingleParticle(
     return;
   }
 
-  const bucketD = Math.max(2, Math.round(d));
-  const sp = flakeSprite(cache, bucketD, color, cfg.glow, item.shape);
   const sRat = d / bucketD;
   const flipY =
     FLAT3D_SHAPES.has(item.shape) && cfg.spin > 0 ? 0.25 + 0.75 * Math.abs(Math.cos(p.flip)) : 1;
   const rainStretch = item.shape === "rain" ? 1 + Math.min(1.6, Math.hypot(p.vx, p.vy) / 240) : 1;
-  const scaleY = flipY * rainStretch;
-
-  if (rot || Math.abs(scaleY - 1) > 0.01) {
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    if (rot) ctx.rotate(rot);
-    if (Math.abs(scaleY - 1) > 0.01) ctx.scale(1, scaleY);
-    ctx.drawImage(sp.canvas, sp.x * sRat, sp.y * sRat, sp.w * sRat, sp.h * sRat);
-    ctx.restore();
-    return;
-  }
-
-  ctx.drawImage(sp.canvas, p.x + sp.x * sRat, p.y + sp.y * sRat, sp.w * sRat, sp.h * sRat);
+  drawSpriteParticle(ctx, sp, p, sRat, rot, flipY * rainStretch, base);
 }
 
 function advanceAtmoSim(
@@ -259,8 +296,40 @@ function drawAtmosphereWind(
   const haze = num(w.haze, fallback, 0, 100) / 100;
   const streaks = num(w.windStreaks, fallback, 0, 100) / 100;
   if (haze > 0.01 || streaks > 0.01) {
-    drawWindHazeAndStreaks(rc.ctx, cfg, palette, rc.seconds, haze, streaks, eddies, w.hazeColor);
+    drawWindHazeAndStreaks(
+      rc.ctx,
+      cfg,
+      palette,
+      rc.seconds,
+      haze,
+      streaks,
+      eddies,
+      w.hazeColor,
+      rc.cache,
+    );
   }
+}
+
+function resolveSpriteTable(
+  rc: RenderContext,
+  cfg: AtmoConfig,
+  pool: readonly PoolItem[],
+  palette: readonly string[],
+  bucketD: number,
+): (Sprite | null)[] {
+  const table: (Sprite | null)[] = new Array(pool.length * palette.length);
+  for (let pi = 0; pi < pool.length; pi++) {
+    const item = pool[pi];
+    for (let ci = 0; ci < palette.length; ci++) {
+      const color = palette[ci] ?? "#ffffff";
+      table[pi * palette.length + ci] =
+        item && !item.image && item.shape !== "sand"
+          ? flakeSprite(rc.cache, bucketD, color, cfg.glow, item.shape)
+          : null;
+    }
+  }
+
+  return table;
 }
 
 export function drawAtmosphere(
@@ -288,18 +357,30 @@ export function drawAtmosphere(
   ctx.save();
   drawAtmosphereWind(rc, w, cfg, palette, eddies);
 
+  // Cache one full-size sprite per (shape, color, glow) once per frame instead of per particle.
+  const bucketD = Math.max(8, Math.ceil(cfg.size / 4) * 4);
+  const sprites = resolveSpriteTable(rc, cfg, pool, palette, bucketD);
+  const m = ctx.getTransform();
+  const base: BaseTransform = {
+    a: m.a,
+    d: m.d,
+    e: m.e,
+    f: m.f,
+    simple: m.b === 0 && m.c === 0,
+  };
+
   const cState = { prev: -1 };
   const pState = { prev: -1 };
+  const palLen = palette.length;
   for (let i = 0; i < cfg.count; i++) {
     const p = sim.particles[i];
     if (!p) continue;
-    const color =
-      palette[pickIndex(i, palette.length, cfg.seed + 41, colorMode, cState)] ?? "#ffffff";
-    const item = pool[pickIndex(i, pool.length, cfg.seed + 83, shapeMode, pState)] ?? {
-      shape: "dot",
-      image: null,
-    };
-    drawSingleParticle(rc, cfg, p, item, color);
+    const ci = pickIndex(i, palLen, cfg.seed + 41, colorMode, cState);
+    const pi = pickIndex(i, pool.length, cfg.seed + 83, shapeMode, pState);
+    const color = palette[ci] ?? "#ffffff";
+    const item = pool[pi] ?? { shape: "dot", image: null };
+    const sp = sprites[pi * palLen + ci] ?? null;
+    drawSingleParticle(rc, cfg, p, item, color, sp, bucketD, base);
   }
 
   ctx.restore();

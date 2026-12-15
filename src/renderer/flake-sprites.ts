@@ -1,3 +1,5 @@
+import { emojiGlyph } from "../shared/index.js";
+import { BULB_DRAWERS } from "./bulb-shapes.js";
 import { hexToRgb, lruGet, lruSet, mixRgb, type RenderCache, type Sprite } from "./math.js";
 
 type FlakeDrawer = (
@@ -244,7 +246,7 @@ function drawDotFlake(
   c.fill();
 }
 
-const FLAKE_DRAWERS: Record<string, FlakeDrawer> = {
+export const FLAKE_DRAWERS: Record<string, FlakeDrawer> = {
   snowflake: drawSnowflakeFlake,
   crystal: drawCrystalFlake,
   star: (c, _s, r) => drawStarPolygon(c, r, 5, 0.42),
@@ -289,8 +291,20 @@ export function flakeSprite(
     c.fillStyle = color;
     c.strokeStyle = color;
 
-    const drawer = FLAKE_DRAWERS[shape] ?? drawDotFlake;
-    drawer(c, size, r, color, glow, blur);
+    const glyph = emojiGlyph(shape);
+    if (glyph) {
+      c.font = `${Math.round(size * 0.92)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(glyph, 0, size * 0.04);
+    } else if (FLAKE_DRAWERS[shape]) {
+      FLAKE_DRAWERS[shape](c, size, r, color, glow, blur);
+    } else if (BULB_DRAWERS[shape]) {
+      c.translate(0, -size * 0.55);
+      BULB_DRAWERS[shape](c, size, color, blur, scale);
+    } else {
+      drawDotFlake(c, size, r, color, glow, blur);
+    }
   }
 
   const sprite: Sprite = {
@@ -300,6 +314,6 @@ export function flakeSprite(
     w: canvas.width / scale,
     h: canvas.height / scale,
   };
-  lruSet(cache.flakes, key, sprite, 160);
+  lruSet(cache.flakes, key, sprite, 512);
   return sprite;
 }

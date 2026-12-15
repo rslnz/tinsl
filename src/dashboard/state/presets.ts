@@ -37,6 +37,17 @@ export const FLAKE_SHAPE_OPTIONS: readonly ShapeOption[] = [
   { id: "heart", label: "Heart" },
 ];
 
+function mergeOptions(
+  primary: readonly ShapeOption[],
+  secondary: readonly ShapeOption[],
+): readonly ShapeOption[] {
+  const seen = new Set(primary.map((opt) => opt.id));
+  return [...primary, ...secondary.filter((opt) => !seen.has(opt.id))];
+}
+
+export const SHARED_BULB_OPTIONS = mergeOptions(BULB_SHAPE_OPTIONS, FLAKE_SHAPE_OPTIONS);
+export const SHARED_FLAKE_OPTIONS = mergeOptions(FLAKE_SHAPE_OPTIONS, BULB_SHAPE_OPTIONS);
+
 export interface AtmoPreset {
   id: string;
   label: string;

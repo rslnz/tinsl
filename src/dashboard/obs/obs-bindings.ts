@@ -11,7 +11,6 @@ export interface Binding {
 type Bindings = Record<string, Binding>;
 
 const STORAGE_KEY = "tinsl-obs-bindings-v2";
-const LEGACY_KEY = "tinsl-obs-bindings";
 
 function readStorage(key: string): Record<string, unknown> {
   try {
@@ -43,19 +42,6 @@ export function loadBindings(address: string): Bindings {
   return parseBindings(readStorage(STORAGE_KEY)[address]);
 }
 
-export function loadLegacyBindings(): Bindings {
-  return parseBindings(readStorage(LEGACY_KEY));
-}
-
-export function loadSavedBinding(address: string, widgetId: string): Binding | undefined {
-  const normalized = URL.canParse(address) ? new URL(address).href : address;
-  const saved = loadBindings(normalized);
-  if (Object.hasOwn(saved, widgetId)) return saved[widgetId];
-
-  const legacy = loadLegacyBindings();
-  return Object.hasOwn(legacy, widgetId) ? legacy[widgetId] : undefined;
-}
-
 export function saveBinding(address: string, widgetId: string, binding: Binding | null): void {
   const saved = readStorage(STORAGE_KEY);
   const bindings = parseBindings(saved[address]);
@@ -70,22 +56,11 @@ export function saveBinding(address: string, widgetId: string, binding: Binding 
     delete bindings[widgetId];
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, [address]: bindings }));
-}
-
-export function claimLegacy(widgetId: string): void {
-  const saved = loadLegacyBindings();
-  delete saved[widgetId];
-  localStorage.setItem(LEGACY_KEY, JSON.stringify(saved));
-}
-
-export function nextRevision(address: string, widgetId: string, id: string): Binding | null {
-  const current = loadBindings(address)[widgetId];
-  if (current?.id !== id) return null;
-
-  const next = { ...current, revision: current.revision + 1 };
-  saveBinding(address, widgetId, next);
-  return next;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, [address]: bindings }));
+  } catch {
+    // Ignore storage quota or privacy restrictions.
+  }
 }
 
 export async function createBinding(): Promise<Binding> {

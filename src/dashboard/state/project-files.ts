@@ -1,0 +1,39 @@
+import { isRecord } from "../../shared/index.js";
+import type { Project } from "../../shared/scene.js";
+import { blobToDataUrl, getAssetBlob, restoreAssetBlobs } from "./asset-store.js";
+import { imageId, projectImageIds } from "./project-images.js";
+
+export async function packImages(project: Project): Promise<Record<string, string>> {
+  const images: Record<string, string> = {};
+
+  for (const id of projectImageIds(project)) {
+    const blob = await getAssetBlob(id);
+    if (!blob) throw Error("A project image is missing.");
+
+    images[id] = await blobToDataUrl(blob);
+  }
+
+  return images;
+}
+
+export async function unpackImages(project: Project, images: unknown): Promise<void> {
+  if (!isRecord(images)) throw Error("Invalid project images.");
+
+  const blobs = new Map<string, Blob>();
+
+  for (const id of projectImageIds(project)) {
+    const url = images[id];
+    if (typeof url !== "string" || !url.startsWith("data:image/"))
+      throw Error("Missing project image.");
+
+    if (!/^img-[a-f0-9]{64}$/.test(id)) throw Error("Invalid image ID.");
+    if (await getAssetBlob(id)) continue;
+
+    const blob = await (await fetch(url)).blob();
+    if ((await imageId(blob)) !== id) throw Error("Corrupt project image.");
+
+    blobs.set(id, blob);
+  }
+
+  await restoreAssetBlobs(blobs);
+}

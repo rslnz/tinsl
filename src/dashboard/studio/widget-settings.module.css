@@ -1,0 +1,44 @@
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 4px var(--group-gap);
+  margin-bottom: var(--group-gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.header h2 {
+  padding: 0;
+}
+
+.options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  border: 0;
+  padding: 2px;
+  border-radius: var(--radius-ctrl);
+  background: var(--card);
+  --button-height: 24px;
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+}
+
+.options button[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}

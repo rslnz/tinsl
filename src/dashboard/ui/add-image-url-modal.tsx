@@ -1,85 +1,109 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./button.js";
 import styles from "./form.module.css";
-import { Modal } from "./modal.js";
+import { Actions, Modal } from "./modal.js";
+import s from "./modal.module.css";
 
-export interface AddImageUrlModalProps {
+interface Props {
   onAdd: (url: string) => void;
   onClose: () => void;
 }
 
-function probeImageUrl(url: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error("Could not load image from this URL."));
-    img.src = url;
-  });
-}
-
-export function AddImageUrlModal({ onAdd, onClose }: AddImageUrlModalProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [url, setUrl] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function AddImageUrlModal({ onAdd, onClose }: Props) {
+  const field = useRef<HTMLInputElement>(null);
+  const pending = useRef<HTMLImageElement | null>(null);
+  const [url, set] = useState("");
+  const [checking, wait] = useState(false);
+  const [error, fail] = useState("");
 
   useEffect(() => {
-    inputRef.current?.focus();
+    field.current?.focus();
+
+    return () => {
+      pending.current = null;
+    };
   }, []);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = url.trim();
-    if (!/^https?:\/\//i.test(trimmed)) {
-      setError("Enter a valid http:// or https:// image URL.");
+  function cancel() {
+    pending.current = null;
+    onClose();
+  }
+
+  async function add() {
+    const value = url.trim();
+
+    if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) {
+      fail("Invalid URL");
+      field.current?.focus();
       return;
     }
 
-    setChecking(true);
-    setError(null);
+    const image = new Image();
+    pending.current = image;
+    wait(true);
+    fail("");
+
     try {
-      await probeImageUrl(trimmed);
-      onAdd(trimmed);
+      image.src = value;
+
+      await image.decode();
+
+      if (pending.current !== image) return;
+
+      onAdd(value);
       onClose();
     } catch {
-      setError("Could not load an image from this URL.");
-      setChecking(false);
+      if (pending.current !== image) return;
+
+      wait(false);
+      fail("Can’t load image");
+      field.current?.focus();
     }
-  };
+  }
 
   return (
-    <Modal title="Add Image URL" onClose={onClose}>
-      <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
+    <Modal title="Add image" close={cancel}>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+
+          if (!checking) void add();
+        }}
+      >
         <label className={styles.label}>
-          Image URL
+          <span className={s.fieldLabel}>
+            Image URL
+            {error && (
+              <span role="alert" id="image-url-error">
+                {error}
+              </span>
+            )}
+          </span>
           <input
-            ref={inputRef}
-            type="url"
-            name="url"
+            ref={field}
             className={styles.field}
-            placeholder="https://example.com/image.png"
+            name="url"
+            type="url"
             autoComplete="off"
-            spellCheck={false}
-            aria-invalid={Boolean(error)}
+            placeholder="https://example.com/image.png"
+            aria-label="Image URL"
+            aria-invalid={!!error}
             aria-describedby={error ? "image-url-error" : undefined}
+            readOnly={checking}
             value={url}
             onChange={(e) => {
-              setUrl(e.target.value);
-              if (error) setError(null);
+              set(e.target.value);
+              fail("");
             }}
           />
         </label>
-        {error && (
-          <p id="image-url-error" className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={`${styles.actions} ${styles.endActions}`}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" disabled={checking || url.trim().length === 0}>
+
+        <Actions cancel={cancel}>
+          <Button type="submit" variant="primary" disabled={checking || !url.trim()}>
             {checking ? "Checking…" : "Add"}
           </Button>
-        </div>
+        </Actions>
       </form>
     </Modal>
   );

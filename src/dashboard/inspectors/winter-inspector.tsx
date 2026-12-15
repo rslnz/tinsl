@@ -1,26 +1,22 @@
 import type { DecorEffect, EffectParams } from "../../shared/index.js";
-import { Card } from "../ui/card.js";
+import { AccordionCard } from "../ui/accordion-card.js";
 import { FieldRow, fieldRowStyles } from "../ui/field-row.js";
-import { ICON_SIZE, IconJitter, IconPalette, IconSize, IconWire } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { SeedControl } from "../ui/seed-control.js";
-import { readEffectValue } from "./effect-value.js";
+import { effectSlider, readEffectValue } from "./effect-value.js";
+import { AdvancedCard } from "./garland-inspector.js";
 import { IcicleControls } from "./icicle-controls.js";
+import { DEFAULT_LIMITS, type ShapeLimits } from "./param-limits.js";
 
 const WINTER_SPEC = {
   cap: {
     sizeLabel: "Depth",
-    defSize: 18,
-    minSize: 6,
-    maxSize: 200,
+    defSize: 24,
     defJitter: 40,
     defColor: "#f1f8ff",
   },
   icicles: {
     sizeLabel: "Length",
-    defSize: 48,
-    minSize: 12,
-    maxSize: 180,
+    defSize: 60,
     defJitter: 55,
     defColor: "#c8ecff",
   },
@@ -29,55 +25,44 @@ const WINTER_SPEC = {
 export interface WinterControlsProps {
   effect: DecorEffect;
   side: number | null;
+  limits?: ShapeLimits;
   onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
   onResetSideKey: (key: keyof EffectParams) => void;
 }
 
-export function WinterControls({ effect, side, onUpdate, onResetSideKey }: WinterControlsProps) {
+export function WinterControls(props: WinterControlsProps) {
+  const { effect, side, limits = DEFAULT_LIMITS, onUpdate, onResetSideKey } = props;
+
   const isCap = effect.type === "cap";
   const spec = isCap ? WINTER_SPEC.cap : WINTER_SPEC.icicles;
-  const size = readEffectValue(effect, side, "size");
-  const overhang = readEffectValue(effect, side, "overhang");
-  const jitter = readEffectValue(effect, side, "jitter");
+  const sizeLimit = isCap ? limits.capDepth : limits.icicleLength;
   const colors = readEffectValue(effect, side, "colors");
-  const seed = readEffectValue(effect, side, "seed");
   const baseColor = colors.value?.[0] ?? spec.defColor;
 
   return (
     <>
-      <Card title="Geometry" icon={<IconSize size={ICON_SIZE.sm} />}>
+      <AccordionCard title="Geometry">
         <ScrubBar
           label={spec.sizeLabel}
-          icon={<IconSize size={ICON_SIZE.sm} />}
-          value={size.value ?? spec.defSize}
-          min={spec.minSize}
-          max={spec.maxSize}
+          {...effectSlider(props, "size", spec.defSize)}
+          min={sizeLimit.min}
+          max={sizeLimit.max}
           unit="px"
-          defaultValue={spec.defSize}
-          overridden={size.overridden}
-          onChange={(v) => onUpdate({ size: v }, false)}
-          onCommit={(v) => onUpdate({ size: v }, true)}
-          onResetOverride={() => onResetSideKey("size")}
         />
 
         {isCap ? (
           <ScrubBar
             label="Overhang"
-            icon={<IconWire size={ICON_SIZE.sm} />}
-            value={overhang.value ?? 35}
+            {...effectSlider(props, "overhang", 35)}
             min={0}
-            max={100}
+            max={80}
             unit="%"
-            defaultValue={35}
-            overridden={overhang.overridden}
-            onChange={(v) => onUpdate({ overhang: v }, false)}
-            onCommit={(v) => onUpdate({ overhang: v }, true)}
-            onResetOverride={() => onResetSideKey("overhang")}
           />
         ) : (
           <IcicleControls
             effect={effect}
             side={side}
+            limits={limits}
             onUpdate={onUpdate}
             onResetSideKey={onResetSideKey}
           />
@@ -85,21 +70,15 @@ export function WinterControls({ effect, side, onUpdate, onResetSideKey }: Winte
 
         <ScrubBar
           label="Variation"
-          icon={<IconJitter size={ICON_SIZE.sm} />}
-          value={jitter.value ?? spec.defJitter}
+          {...effectSlider(props, "jitter", spec.defJitter)}
           min={0}
           max={100}
           unit="%"
-          defaultValue={spec.defJitter}
-          overridden={jitter.overridden}
-          onChange={(v) => onUpdate({ jitter: v }, false)}
-          onCommit={(v) => onUpdate({ jitter: v }, true)}
-          onResetOverride={() => onResetSideKey("jitter")}
         />
-      </Card>
+      </AccordionCard>
 
-      <Card title="Appearance" icon={<IconPalette size={ICON_SIZE.sm} />}>
-        <FieldRow label="Tint Color">
+      <AccordionCard title="Appearance">
+        <FieldRow label="Tint color">
           <input
             type="color"
             className={fieldRowStyles.colorInput}
@@ -108,14 +87,14 @@ export function WinterControls({ effect, side, onUpdate, onResetSideKey }: Winte
             onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
           />
         </FieldRow>
-        <SeedControl
-          value={seed.value ?? 0}
-          overridden={seed.overridden}
-          onChange={(v) => onUpdate({ seed: v }, false)}
-          onCommit={(v) => onUpdate({ seed: v }, true)}
-          onResetOverride={() => onResetSideKey("seed")}
-        />
-      </Card>
+      </AccordionCard>
+
+      <AdvancedCard
+        effect={effect}
+        side={side}
+        onUpdate={onUpdate}
+        onResetSideKey={onResetSideKey}
+      />
     </>
   );
 }

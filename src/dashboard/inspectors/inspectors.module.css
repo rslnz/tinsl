@@ -1,132 +1,159 @@
-.inspectorLayout {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.inspectorHeader {
+.overrideAnchor {
+  align-self: center;
   flex: none;
-  background: var(--rail);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid var(--line);
+  pointer-events: auto;
 }
 
-.inspectorBody {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.overrideAnchor .overrideTrigger {
+  --button-height: 20px;
+  --button-padding: 0;
+  --button-hover: var(--control-hover);
 }
 
-.inspectorTitleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.inspectorTitle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: 24px;
-  font-size: var(--font-lg);
+.overrideDot {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  font-size: var(--font-sm);
   font-weight: 600;
+  border-radius: var(--radius-ctrl);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.overrideList {
+  display: flex;
+  flex-direction: column;
+  width: min(188px, calc(100vw - 32px));
+  max-height: min(154px, 40dvh);
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.overrideRow {
+  font-size: var(--font-sm);
+  display: grid;
+  grid-template-columns: max-content auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0;
+  padding-inline: 6px;
+}
+
+.overrideSectionLink {
+  align-self: baseline;
+  min-height: 28px;
+  text-align: left;
   color: var(--text);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+.overrideRow:where(:has([data-path-reset])) .overrideSectionLink {
+  color: var(--accent-text);
+}
+.overrideSectionLink:hover {
+  text-decoration: underline;
+}
+
+.overrideValue {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overrideColors {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.overrideColor {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.applyAll {
+  width: 100%;
+  margin-top: 4px;
+  --button-height: 28px;
+  --button-font-size: var(--font-sm);
+  --button-text: var(--text);
 }
 
 .pairGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 8px 12px;
 }
 
-.transformActions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.centeredControl {
-  display: flex;
-  justify-content: center;
-}
-
-.fieldGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.lampSizeGrid {
+  composes: pairGrid;
 }
 
 .sliderStack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
-.presetGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+.lampSizeGrid > :only-child {
+  grid-column: 1 / -1;
 }
 
-.sideBar {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
-}
-
-.sideBarFour {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
-}
-
-.sideBtn {
-  --button-height: 28px;
-  --button-padding: 0;
-}
-
-.sideDot {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.headerActions {
+.overflowHint {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  padding: 6px 6px 6px 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--rail);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  line-height: 1.35;
 }
 
-.wireSwatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-border);
+.overflowHint span {
+  flex: 1;
+  min-width: 0;
+}
+
+.overflowIcon {
   flex: none;
+  color: var(--warning);
 }
 
-.wireSwatchActive {
-  border: 2px solid var(--accent);
+.overflowAction {
+  flex: none;
+  --button-height: 26px;
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+  --button-text: var(--text);
 }
 
-.addGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
+.styleHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 2px 0;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.styleReset {
+  flex: none;
+  --button-height: 24px;
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+  --button-text: var(--text);
 }

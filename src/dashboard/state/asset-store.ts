@@ -5,7 +5,7 @@ const STORE_NAME = "images";
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
-export function openAssetDb(): Promise<IDBDatabase | null> {
+export async function openAssetDb(): Promise<IDBDatabase | null> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
     try {
@@ -16,28 +16,30 @@ export function openAssetDb(): Promise<IDBDatabase | null> {
         }
       };
 
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          dbPromise = null;
+        };
+
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+
+        resolve(db);
+      };
+
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
     }
   });
-  return dbPromise;
-}
 
-export async function putAssetBlob(id: string, blob: Blob): Promise<void> {
-  const db = await openAssetDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(blob, id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  const db = await dbPromise;
+  if (!db) dbPromise = null;
+
+  return db;
 }
 
 export async function getAssetBlob(id: string): Promise<Blob | null> {
@@ -50,21 +52,6 @@ export async function getAssetBlob(id: string): Promise<Blob | null> {
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
-    }
-  });
-}
-
-export async function deleteAssetBlob(id: string): Promise<void> {
-  const db = await openAssetDb();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
     }
   });
 }
@@ -87,7 +74,11 @@ export async function decodeBlobToImage(
     const img = new Image() as LoadedImage;
     img._id = id;
     img.onload = () => resolve(img);
-    img.onerror = reject;
+    img.onerror = () => {
+      URL.revokeObjectURL(previewUrl);
+      reject(Error("Could not decode image"));
+    };
+
     img.src = previewUrl;
   });
 

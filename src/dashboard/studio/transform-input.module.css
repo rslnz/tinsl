@@ -1,0 +1,67 @@
+.field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+}
+.field[data-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.field[data-compact="true"] {
+  width: 76px;
+}
+.field:hover:not([data-disabled="true"]) {
+  background: var(--control-hover);
+}
+.field input {
+  width: 0;
+  flex: 1;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-md);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: inherit;
+  outline: none;
+}
+.field input:focus {
+  cursor: text;
+  user-select: text;
+}
+.field span:last-child {
+  font-size: var(--font-sm);
+}
+.rotation {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  --icon-button-size: 26px;
+}
+.left {
+  transform: scaleX(-1);
+}
+
+.link {
+  --icon-button-size: 24px;
+  align-self: center;
+}
+.link[aria-pressed="true"] {
+  color: var(--accent-text);
+}

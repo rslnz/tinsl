@@ -1,0 +1,81 @@
+.connectionDialog {
+  width: min(390px, 94vw);
+  padding: 18px 24px 24px;
+  border-radius: var(--dialog-radius);
+  color: var(--text);
+  background: var(--dialog-bg);
+  box-shadow: var(--dialog-shadow);
+  border: 0;
+  overflow: visible;
+}
+.connectionDialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+}
+
+button small.live {
+  color: var(--danger-text);
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 94vw;
+  pointer-events: none;
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+}
+
+.toast {
+  background: var(--control);
+  box-shadow: var(--menu-shadow);
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 700px) {
+  .notices {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: max-content;
+  }
+}
+
+.help {
+  display: inline-flex;
+}
+
+button.question {
+  padding: 0;
+  min-height: 24px;
+  width: 24px;
+  color: var(--text-2);
+  border-radius: 50%;
+}
+
+button.question:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--accent-text);
+}
+
+.tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-tooltip);
+  width: max-content;
+  max-width: min(100%, 292px);
+  background: var(--control-hover);
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.5;
+  border-radius: var(--radius-ctrl);
+  box-shadow: var(--tip-shadow);
+}

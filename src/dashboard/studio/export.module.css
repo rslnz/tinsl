@@ -1,0 +1,105 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field,
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-2);
+}
+
+.field {
+  min-height: var(--row-height);
+  margin-bottom: 8px;
+}
+
+.fields .field {
+  margin-bottom: 0;
+}
+
+.field > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select {
+  width: 62%;
+  flex: none;
+}
+
+.hint {
+  margin: 12px 0 0;
+  font-size: var(--font-sm);
+  color: var(--text-3);
+  line-height: 1.45;
+}
+
+.field strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.preview {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, calc(45dvh * var(--scene-ratio, 1.77777778)));
+  margin-inline: auto;
+  aspect-ratio: var(--scene-ratio, 1.77777778);
+  margin-top: 12px;
+  overflow: hidden;
+  background: repeating-conic-gradient(var(--rail) 0 25%, var(--card) 0 50%) 0 0 / 20px 20px;
+  border-radius: var(--radius-card);
+}
+
+.caption {
+  font-size: var(--font-sm);
+  margin-top: 8px;
+}
+
+.obsHint {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: var(--font-sm);
+  line-height: 1.45;
+}
+
+.obsHint strong {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.cropRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: var(--font-md);
+}
+
+.overflowNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-ctrl);
+  background: var(--rail);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+}
+
+.overflowIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}

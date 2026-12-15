@@ -1,0 +1,145 @@
+.start {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(95px, 15vh, 150px) 18px 78px;
+  background: radial-gradient(ellipse at 50% 16%, #292427, transparent 65%), #151518;
+}
+
+.center {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.tipTitle,
+.tip button {
+  display: flex;
+  align-items: center;
+}
+
+.tip {
+  position: absolute;
+  z-index: var(--z-floating);
+  top: 14px;
+  left: 14px;
+  width: min(276px, calc(100% - 28px));
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--float-shadow);
+  border-radius: var(--radius-card);
+}
+.tip::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 19px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+
+  border-width: 0 0 1px 1px;
+  transform: rotate(45deg);
+}
+.tip[data-step="1"],
+.tip[data-step="2"] {
+  left: auto;
+  right: 14px;
+}
+.tip[data-step="1"]::before {
+  left: auto;
+  right: -6px;
+  transform: rotate(225deg);
+  top: 20px;
+}
+.tip[data-step="2"]::before {
+  top: -6px;
+  left: auto;
+  right: 22px;
+  transform: rotate(135deg);
+}
+.tip[data-step="2"] {
+  right: calc(14px - var(--inspector-width));
+}
+
+@media (min-width: 961px) {
+  .tip[data-obs="true"][data-step="2"] {
+    left: 0;
+    right: auto;
+  }
+
+  .tip[data-obs="true"][data-step="2"]::before {
+    left: -6px;
+    top: 12px;
+    transform: rotate(45deg);
+    right: auto;
+  }
+}
+
+.tipTitle {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tip p {
+  font-size: var(--font-md);
+  line-height: 1.45;
+  color: var(--text-2);
+  margin: 3px 0 5px;
+}
+
+.tip button {
+  gap: 3px;
+  color: var(--accent-text);
+  font-weight: 550;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+}
+
+.tipTitle button {
+  color: var(--text-2);
+  padding: 0 4px;
+}
+
+.tipFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.tipCount {
+  font-size: var(--font-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.tipActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tip .tipBack {
+  color: var(--text-2);
+}
+
+.tip button:hover {
+  background: var(--hover-soft);
+}
+
+@media (max-width: 960px) {
+  .tip::before {
+    display: none;
+  }
+  .tip[data-step] {
+    top: 6px;
+    right: 8px;
+    left: auto;
+  }
+}

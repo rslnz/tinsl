@@ -31,3 +31,10 @@
 .on .thumb {
   transform: translateX(14px);
 }
+
+.switch[data-mixed] {
+  background: var(--control-hover);
+}
+.switch[data-mixed] .thumb {
+  transform: translateX(7px);
+}

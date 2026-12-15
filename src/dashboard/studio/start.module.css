@@ -1,0 +1,8 @@
+.preview {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: var(--scene-ratio, 1.77777778);
+  width: 100%;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}

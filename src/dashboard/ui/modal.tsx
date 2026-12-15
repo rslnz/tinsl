@@ -1,94 +1,100 @@
-import { type KeyboardEvent, type ReactNode, useLayoutEffect, useRef } from "react";
-import { IconButton } from "./icon-button.js";
-import { ICON_SIZE, IconClose } from "./icons.js";
-import styles from "./modal.module.css";
+import { type ReactNode, useEffect, useRef } from "react";
+import { Help } from "../studio/help.js";
+import { Button } from "./button.js";
+import { IconClose } from "./icons.js";
+import s from "./modal.module.css";
 
-export interface ModalProps {
-  title: string;
-  titleAction?: ReactNode;
-  onClose: () => void;
-  children: ReactNode;
-  dismissOnBackdrop?: boolean;
-}
+export function outsideDialog(
+  dialog: HTMLDialogElement,
+  event: { clientX: number; clientY: number },
+) {
+  const { left, right, top, bottom } = dialog.getBoundingClientRect();
 
-function keepTabInDialog(event: KeyboardEvent<HTMLDivElement>): void {
-  const dialog = event.currentTarget;
-  const controls = [
-    ...dialog.querySelectorAll<HTMLElement>(
-      "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]",
-    ),
-  ].filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
-  const first = controls[0];
-  const last = controls.at(-1);
-  const active = document.activeElement;
-
-  if (!first || (event.shiftKey ? active === first || active === dialog : active === last)) {
-    event.preventDefault();
-    (event.shiftKey ? last : first)?.focus();
-  }
+  return (
+    event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
+  );
 }
 
 export function Modal({
   title,
-  titleAction,
-  onClose,
   children,
-  dismissOnBackdrop = false,
-}: ModalProps) {
-  const dialog = useRef<HTMLDivElement>(null);
+  close,
+  busy = false,
+  failure,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+  busy?: boolean;
+  failure?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const backdropDown = useRef(false);
 
-  useLayoutEffect(() => {
-    const previous = document.activeElement;
-    dialog.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
 
-    return () => {
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true });
-    };
+    return () => dialog?.close();
   }, []);
 
-  useLayoutEffect(() => {
-    if (document.activeElement === document.body) dialog.current?.focus({ preventScroll: true });
-  });
-
   return (
-    <div className={styles.backdrop}>
-      {dismissOnBackdrop && (
-        <button
-          type="button"
-          className={styles.backdropButton}
-          aria-label="Dismiss dialog"
-          tabIndex={-1}
-          onClick={onClose}
-        />
-      )}
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        className={styles.dialog}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            onClose();
-          } else if (event.key === "Tab") {
-            keepTabInDialog(event);
-          }
-        }}
-      >
-        <div className={styles.header}>
-          <div className={styles.heading}>
-            <h2 className={styles.title}>{title}</h2>
-            {titleAction}
-          </div>
-          <IconButton quiet title="Close (Esc)" onClick={onClose}>
-            <IconClose size={ICON_SIZE.sm} />
-          </IconButton>
-        </div>
+    <dialog
+      className={s.dialog}
+      aria-label={title}
+      ref={ref}
+      aria-busy={busy}
+      onPointerDown={(e) => {
+        backdropDown.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          !e.currentTarget.querySelector("[data-popover-menu]") &&
+          outsideDialog(e.currentTarget, e);
+      }}
+      onPointerUp={(e) => {
+        const outside =
+          backdropDown.current &&
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          outsideDialog(e.currentTarget, e);
+        backdropDown.current = false;
+        if (outside && !busy) close();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+
+        if (!busy) close();
+      }}
+    >
+      <header className={s.title}>
+        <h2>{title}</h2>
+        {failure && (
+          <span role="alert" className={s.failure}>
+            Failed<Help label="Error details">{failure}</Help>
+          </span>
+        )}
+
+        <Button quiet iconOnly disabled={busy} aria-label="Close" onClick={close}>
+          <IconClose size={16} />
+        </Button>
+      </header>
+
+      <div className={s.content} inert={busy}>
         {children}
       </div>
+    </dialog>
+  );
+}
+
+export function Actions({ cancel, children }: { cancel?: () => void; children: ReactNode }) {
+  return (
+    <div className={s.actions}>
+      {cancel && (
+        <Button quiet onClick={cancel}>
+          Cancel
+        </Button>
+      )}
+      {children}
     </div>
   );
 }

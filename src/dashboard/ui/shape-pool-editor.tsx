@@ -1,16 +1,20 @@
-import { useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { type ColorOrderMode, isUrlRef } from "../../shared/index.js";
+import { MAX_POOL_ITEMS } from "../../shared/widget-schema.js";
+import { projectImages } from "../state/image-library.js";
+import { storeImages } from "../state/project-images.js";
+import { replacePoolToken, resolveOrderedTokens, splitPool } from "../state/shape-pool.js";
 import { AddImageUrlModal } from "./add-image-url-modal.js";
-import { BulbShapeIcon } from "./bulb-shape-icon.js";
-import { Button } from "./button.js";
-import buttonStyles from "./button.module.css";
-import { FlakeShapeIcon } from "./flake-shape-icon.js";
-import { ICON_SIZE, IconLink, IconPlus, IconUpload } from "./icons.js";
+import palette from "./color-editor.module.css";
+import { ICON_SIZE, IconPlus } from "./icons.js";
 import { OrderToggle } from "./order-toggle.js";
+import { PoolPicker } from "./pool-picker.js";
 import { Popover } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
-import styles from "./shape-pool-editor.module.css";
-import { type PoolDropPos, ShapePoolRow } from "./shape-pool-row.js";
+import { SequenceArrow } from "./sequence-arrow.js";
+import { ShapePoolRow } from "./shape-pool-row.js";
+import { usePoolReorder } from "./use-pool-reorder.js";
 
 export interface ShapeOption {
   id: string;
@@ -24,34 +28,12 @@ export interface ShapePoolEditorProps {
   assets: readonly string[];
   poolOrder?: readonly string[];
   shapeMode?: ColorOrderMode;
-  assetPreviews?: Record<string, string>;
-  onChangeShapes: (shapes: string[], poolOrder: string[]) => void;
-  onUploadFiles?: (files: FileList) => void;
-  onAddUrl?: (url: string) => void;
-  onRemoveAsset?: (id: string) => void;
+
+  labelNote?: ReactNode;
+  orderNote?: ReactNode;
+  onChangeShapes: (shapes: string[], poolOrder: string[], assets?: string[]) => void;
   onReorderPool?: (poolOrder: string[]) => void;
   onChangeMode?: (mode: ColorOrderMode) => void;
-}
-
-function resolveOrderedTokens(
-  shapes: readonly string[],
-  assets: readonly string[],
-  poolOrder?: readonly string[],
-): string[] {
-  const valid = [...shapes.map((s) => `s:${s}`), ...assets.map((a) => `a:${a}`)];
-  const validSet = new Set(valid);
-  const out: string[] = [];
-  if (Array.isArray(poolOrder)) {
-    for (const tok of poolOrder) {
-      if (validSet.has(tok) && !out.includes(tok)) out.push(tok);
-    }
-  }
-
-  for (const tok of valid) {
-    if (!out.includes(tok)) out.push(tok);
-  }
-
-  return out;
 }
 
 function assetLabel(id: string, assets: readonly string[]): string {
@@ -63,191 +45,248 @@ function assetLabel(id: string, assets: readonly string[]): string {
   return `Image ${assets.indexOf(id) + 1}`;
 }
 
-export function ShapePoolEditor({
-  kind,
-  options,
-  selectedShapes,
-  assets,
-  poolOrder,
-  shapeMode = "seq",
-  assetPreviews,
-  onChangeShapes,
-  onUploadFiles,
-  onAddUrl,
-  onRemoveAsset,
-  onReorderPool,
-  onChangeMode,
-}: ShapePoolEditorProps) {
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [urlOpen, setUrlOpen] = useState(false);
-  const [dragTok, setDragTok] = useState<string | null>(null);
-  const [dropHint, setDropHint] = useState<{ tok: string; pos: PoolDropPos } | null>(null);
+function useImageFiles(accept: (ids: string[], target?: string) => void) {
+  const input = useRef<HTMLInputElement>(null);
+  const target = useRef<string | undefined>(undefined);
+  const [error, fail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const latest = useRef<typeof accept | null>(accept);
 
-  const tokens = resolveOrderedTokens(selectedShapes, assets, poolOrder);
-  const labelMap = new Map(options.map((o) => [o.id, o.label]));
+  useLayoutEffect(() => {
+    latest.current = accept;
+
+    return () => {
+      latest.current = null;
+    };
+  });
+
+  function open(token?: string) {
+    if (!input.current || loading) return;
+
+    fail("");
+    target.current = token;
+    input.current.multiple = !token;
+    input.current.click();
+  }
+
+  async function load(files: File[], remaining: number) {
+    if (!files.length) return;
+
+    if (files.length > (target.current ? 1 : remaining)) {
+      fail("Too many images");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const ids = await storeImages(files, projectImages);
+      latest.current?.(ids, target.current);
+    } catch {
+      fail("Can’t load image");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return { input, open, load, error, loading };
+}
+
+function poolActions(props: ShapePoolEditorProps, tokens: string[], remaining: number) {
+  const { selectedShapes, onChangeShapes, assets, poolOrder } = props;
 
   const toggleShape = (id: string) => {
     const exists = selectedShapes.includes(id);
-    if (exists && tokens.length <= 1) return;
+    if (exists ? tokens.length <= 1 : remaining === 0) return;
+
     const nextShapes = exists ? selectedShapes.filter((s) => s !== id) : [...selectedShapes, id];
     onChangeShapes(nextShapes, resolveOrderedTokens(nextShapes, assets, poolOrder));
   };
 
-  const clearDrag = () => {
-    setDragTok(null);
-    setDropHint(null);
-  };
+  function writePool(order: string[]) {
+    const { shapes, assets } = splitPool(order);
+    onChangeShapes(shapes, order, assets);
+  }
 
-  const handleDropOn = (targetTok: string) => {
-    if (!dragTok || dragTok === targetTok || !onReorderPool) {
-      clearDrag();
+  function addImages(ids: string[], previous?: string) {
+    const next = ids.map((id) => `a:${id}`);
+
+    if (previous) {
+      if (tokens.includes(previous) && next[0])
+        writePool(replacePoolToken(tokens, previous, next[0]));
+
       return;
     }
 
-    const fromIdx = tokens.indexOf(dragTok);
-    const toIdx = tokens.indexOf(targetTok);
-    if (fromIdx < 0 || toIdx < 0) {
-      clearDrag();
-      return;
-    }
+    writePool([...new Set([...tokens, ...next])].slice(0, MAX_POOL_ITEMS));
+  }
 
-    const next = [...tokens];
-    next.splice(fromIdx, 1);
-    next.splice(toIdx, 0, dragTok);
-    onReorderPool(next);
-    clearDrag();
-  };
+  return { toggleShape, writePool, addImages };
+}
+
+function usePool(props: ShapePoolEditorProps) {
+  const { selectedShapes, assets, options, shapeMode = "seq", poolOrder, onReorderPool } = props;
+
+  const [urlTarget, setUrlTarget] = useState<string | null>(null);
+
+  const tokens = resolveOrderedTokens(selectedShapes, assets, poolOrder);
+
+  const reorder = usePoolReorder(shapeMode === "seq" && !!onReorderPool, (from, to) => {
+    const order = [...tokens];
+    const [token] = order.splice(from, 1);
+    if (!token) return;
+
+    order.splice(to, 0, token);
+    onReorderPool?.(order);
+  });
+
+  const remaining = Math.max(0, MAX_POOL_ITEMS - tokens.length);
+  const labelMap = new Map(options.map((o) => [o.id, o.label]));
+
+  const nameOf = (token: string) =>
+    token.startsWith("a:")
+      ? assetLabel(token.slice(2), assets)
+      : (labelMap.get(token.slice(2)) ?? token.slice(2));
+
+  const actions = poolActions(props, tokens, remaining);
+
+  const files = useImageFiles(actions.addImages);
+
+  return { tokens, remaining, reorder, nameOf, files, urlTarget, setUrlTarget, ...actions };
+}
+
+type Pool = ReturnType<typeof usePool>;
+
+function picker(props: ShapePoolEditorProps, pool: Pool, close: () => void, token?: string) {
+  const { kind, options, selectedShapes } = props;
+  const { tokens, writePool, toggleShape, files, setUrlTarget } = pool;
 
   return (
-    <div className={sectionStyles.stack}>
-      {onUploadFiles ? (
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            if (e.target.files?.length) onUploadFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      ) : null}
+    <PoolPicker
+      kind={kind}
+      options={options}
+      selectedShapes={selectedShapes}
+      replacing={!!token}
+      canRemove={tokens.length > 1}
+      onRemove={() => {
+        if (token) writePool(tokens.filter((t) => t !== token));
 
-      <div className={sectionStyles.row}>
-        <span className={sectionStyles.label}>Shapes &amp; images</span>
-        <div className={sectionStyles.actions}>
-          {onChangeMode && tokens.length > 1 ? (
-            <OrderToggle value={shapeMode} label="Shape order" onChange={onChangeMode} />
-          ) : null}
-          <Popover
-            trigger={<IconPlus size={ICON_SIZE.xs} />}
-            triggerIcon
-            triggerQuiet
-            triggerClassName={buttonStyles.compact}
-            triggerLabel="Add shape or image"
-          >
-            {(close) => (
-              <>
-                <div className={styles.pickerGrid}>
-                  {options.map((opt) => {
-                    const active = selectedShapes.includes(opt.id);
-                    return (
-                      <Button
-                        key={opt.id}
-                        title={active ? `${opt.label} (remove)` : opt.label}
-                        aria-label={opt.label}
-                        aria-pressed={active}
-                        className={styles.shapeBtn}
-                        variant={active ? "selected" : "neutral"}
-                        onClick={() => toggleShape(opt.id)}
-                      >
-                        {kind === "bulb" ? (
-                          <BulbShapeIcon shape={opt.id} size={ICON_SIZE.md} />
-                        ) : (
-                          <FlakeShapeIcon shape={opt.id} size={ICON_SIZE.md} />
-                        )}
-                      </Button>
-                    );
-                  })}
-                </div>
+        close();
+      }}
+      toggleShape={(id) => {
+        if (!token) return toggleShape(id);
 
-                {onUploadFiles || onAddUrl ? (
-                  <div className={styles.pickerActions}>
-                    {onUploadFiles ? (
-                      <Button
-                        onClick={() => {
-                          close();
-                          fileRef.current?.click();
-                        }}
-                      >
-                        <IconUpload size={ICON_SIZE.sm} />
-                        <span>File</span>
-                      </Button>
-                    ) : null}
-                    {onAddUrl ? (
-                      <Button
-                        onClick={() => {
-                          close();
-                          setUrlOpen(true);
-                        }}
-                      >
-                        <IconLink size={ICON_SIZE.sm} />
-                        <span>URL</span>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>
-            )}
-          </Popover>
-        </div>
-      </div>
+        writePool(replacePoolToken(tokens, token, `s:${id}`));
+        close();
+      }}
+      onFile={
+        files.loading
+          ? undefined
+          : () => {
+              close();
+              files.open(token);
+            }
+      }
+      onUrl={() => {
+        close();
+        setUrlTarget(token ?? "");
+      }}
+    />
+  );
+}
 
-      <ul
-        className={styles.poolList}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHint(null);
-        }}
-      >
-        {tokens.map((tok) => {
-          const isAsset = tok.startsWith("a:");
-          const id = tok.slice(2);
+function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
+  const { tokens, remaining, reorder, nameOf } = pool;
+  const { shapeMode = "seq", onReorderPool, kind } = props;
+
+  return (
+    <div className={palette.poolStack}>
+      <ul className={palette.swatches} aria-label="Shapes & images" {...reorder}>
+        {tokens.map((tok, index) => {
           return (
             <ShapePoolRow
               key={tok}
               kind={kind}
               token={tok}
-              name={isAsset ? assetLabel(id, assets) : (labelMap.get(id) ?? id)}
-              previewUrl={isAsset ? (assetPreviews?.[id] ?? id) : null}
+              name={nameOf(tok)}
+              arrow={shapeMode === "seq" && index % 7 !== 0 && <SequenceArrow />}
               draggable={Boolean(onReorderPool && tokens.length > 1 && shapeMode === "seq")}
-              isDragging={dragTok === tok}
-              dropPos={dropHint?.tok === tok ? dropHint.pos : null}
-              canRemove={tokens.length > 1}
-              onDragStart={() => setDragTok(tok)}
-              onDragOver={() => {
-                if (!dragTok || dragTok === tok) {
-                  setDropHint(null);
-                  return;
-                }
-
-                const fromIdx = tokens.indexOf(dragTok);
-                const toIdx = tokens.indexOf(tok);
-                setDropHint({ tok, pos: fromIdx < toIdx ? "after" : "before" });
-              }}
-              onDragEnd={clearDrag}
-              onDrop={() => handleDropOn(tok)}
-              onRemove={() => {
-                if (isAsset) onRemoveAsset?.(id);
-                else toggleShape(id);
-              }}
-            />
+              index={index}
+            >
+              {(close) => picker(props, pool, close, tok)}
+            </ShapePoolRow>
           );
         })}
-      </ul>
+        {remaining > 0 && (
+          <li className={palette.swatchSlot}>
+            {shapeMode === "seq" && tokens.length % 7 !== 0 && <SequenceArrow />}
 
-      {urlOpen && onAddUrl ? (
-        <AddImageUrlModal onAdd={onAddUrl} onClose={() => setUrlOpen(false)} />
+            <Popover
+              trigger={<IconPlus size={ICON_SIZE.sm} />}
+              triggerIcon
+              triggerClassName={palette.addSwatch}
+              triggerLabel="Add shape or image"
+            >
+              {(close) => picker(props, pool, close)}
+            </Popover>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+export function ShapePoolEditor(props: ShapePoolEditorProps) {
+  const pool = usePool(props);
+
+  const { files, urlTarget, setUrlTarget, addImages, tokens, remaining } = pool;
+  const { labelNote, onChangeMode, orderNote, shapeMode = "seq" } = props;
+
+  return (
+    <div className={sectionStyles.stack}>
+      <input
+        type="file"
+        hidden
+        ref={files.input}
+        accept="image/*"
+        onChange={(e) => {
+          const list = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+
+          void files.load(list, remaining);
+        }}
+      />
+
+      <div className={sectionStyles.row}>
+        <span className={`${sectionStyles.label} ${sectionStyles.labelWithNote}`}>
+          Shapes &amp; images{labelNote}
+        </span>
+        <div className={sectionStyles.actions}>
+          {files.error ? (
+            <span role="alert" className={palette.fileError}>
+              {files.error}
+            </span>
+          ) : files.loading ? (
+            <small>Loading…</small>
+          ) : null}
+          {onChangeMode && tokens.length > 1 && (
+            <OrderToggle
+              value={shapeMode}
+              label="Shape order"
+              note={orderNote}
+              onChange={onChangeMode}
+            />
+          )}
+        </div>
+      </div>
+
+      <Slots props={props} pool={pool} />
+
+      {urlTarget !== null ? (
+        <AddImageUrlModal
+          onAdd={(url) => addImages([url], urlTarget)}
+          onClose={() => setUrlTarget(null)}
+        />
       ) : null}
     </div>
   );

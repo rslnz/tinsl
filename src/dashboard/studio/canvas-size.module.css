@@ -1,0 +1,28 @@
+.size {
+  display: flex;
+  width: 124px;
+  min-width: 0;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-3);
+  font-size: var(--font-md);
+}
+
+.size input {
+  width: 0;
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0 4px;
+  text-align: center;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: var(--control);
+  border: none;
+  border-radius: var(--radius-ctrl);
+}
+
+.size input:focus {
+  outline: 1px solid var(--accent);
+}

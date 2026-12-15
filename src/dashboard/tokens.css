@@ -1,35 +1,78 @@
 :root {
-  --stage: #18181b;
-  --rail: #1f1f23;
-  --card: #27272b;
-  --control: #323238;
+  /* Surfaces */
+  --stage: #141416;
+  --rail: #1d1d21;
+  --dialog-bg: #222227;
+  --card: #26262b;
+  --surface-float: #27272bea;
+  --control: #333339;
   --control-hover: #3d3d45;
-  --text: #f2f2f5;
-  --text-2: #c8c8d0;
-  --line: rgba(255, 255, 255, 0.09);
-  --surface-border: rgba(255, 255, 255, 0.12);
+  --input-bg: #17171a;
+  --hover-soft: rgba(255, 255, 255, 0.08);
+  --scrollbar-thumb: #414149;
 
-  --accent: #e87a35;
-  --accent-soft: rgba(232, 122, 53, 0.2);
-  --accent-bar: rgba(232, 122, 53, 0.3);
-  --accent-text: #fdba74;
-  --cta: #c96428;
-  --cta-hover: #d97132;
-  --cta-ink: #faf6f2;
+  /* Borders & elevation */
+  --line: rgba(255, 255, 255, 0.08);
+  --surface-border: rgba(255, 255, 255, 0.12);
+  --backdrop: rgba(8, 8, 12, 0.82);
+  --dialog-shadow: 0 20px 64px rgba(0, 0, 0, 0.53);
+  --menu-shadow: 0 10px 28px rgba(0, 0, 0, 0.53);
+  --float-shadow: 0 6px 24px rgba(0, 0, 0, 0.27);
+  --tip-shadow: 0 4px 14px rgba(0, 0, 0, 0.33);
+
+  /* Text */
+  --text: #f1f1f3;
+  --text-2: #c8c8d0;
+  --text-3: #9d9da8;
+
+  /* Accent & CTA */
+  --accent: #ff964a;
+  --accent-soft: rgba(255, 150, 74, 0.14);
+  --accent-bar: rgba(255, 150, 74, 0.28);
+  --accent-surface: #392b22;
+  --accent-text: #ffb878;
+  --cta: #ffa359;
+  --cta-hover: #ffb576;
+  --cta-active: #ed843b;
+  --cta-ink: #20140c;
+
+  /* Feedback */
   --danger: #f87171;
+  --danger-text: #ff9994;
   --danger-soft: rgba(248, 113, 113, 0.16);
-  --success: #86d9aa;
-  --success-soft: rgba(134, 217, 170, 0.15);
+  --danger-cta: #b6343c;
+  --danger-cta-hover: #cb414a;
+  --success: #75d9ac;
+  --success-soft: rgba(117, 217, 172, 0.15);
   --warning: #facc68;
 
-  --control-transition: 100ms;
+  /* Layout & geometry */
+  --row-height: 32px;
+  --panel-inset: 16px;
+  --icon-size: 28px;
+  --radius-ctrl: 6px;
   --radius-card: 8px;
-  --radius-ctrl: 4px;
-  --font-xs: 11px;
+  --dialog-radius: 12px;
+  --control-transition: 100ms;
+
+  /* Typography */
   --font-sm: 12px;
   --font-md: 13px;
   --font-lg: 14px;
+  --font-xl: 16px;
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Z-index layers */
+  --z-sticky: 10;
+  --z-overlay: 30;
+  --z-overlay-handle: 31;
+  --z-overlay-active: 32;
+  --z-selection: 44;
+  --z-floating: 60;
+  --z-toast: 100;
+  --z-popover: 1000;
+  --z-tooltip: 1100;
+
   color-scheme: dark;
 }
 
@@ -45,11 +88,12 @@ body,
   width: 100%;
   height: 100%;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--font-md);
   line-height: 1.4;
   color: var(--text);
   background: var(--stage);
   -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
 
 button,
@@ -57,6 +101,12 @@ input,
 select {
   font: inherit;
   color: inherit;
+}
+
+input,
+textarea,
+[role="alert"] {
+  user-select: text;
 }
 
 button {
@@ -75,6 +125,11 @@ button {
   :root {
     --control-transition: 0ms;
   }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
 ::-webkit-scrollbar {

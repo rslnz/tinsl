@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { place, type Source, screen, styleFor } from "../../shared/scene.js";
+import {
+  type Archive,
+  archiveDelta,
+  archiveImages,
+  parseArchive,
+  recoverPosition,
+} from "./archive-record.js";
+import { applyOverlayPosition } from "./scene-archive.js";
+import { missingAssets } from "./widget-publisher.js";
+
+const style = styleFor("lights");
+style.effect.assets = ["a", "b"];
+
+const record: Archive = {
+  version: 1,
+  id: "source",
+  scene: "game",
+  revision: 2,
+  project: { items: [place("lights", 0, screen, "lights")], styles: { lights: style } },
+  box: [0, 0, 1920, 1080],
+};
+
+const image = "data:image/png;base64,AA==";
+
+it("only sends added files when images are reordered or replaced", () => {
+  const previous = new Set(["b", "a"]);
+
+  assert.deepEqual(missingAssets(["a", "b"], previous), []);
+  assert.deepEqual(missingAssets(["a", "c"], previous), ["c"]);
+});
+
+it("updates the archive without resending existing files and clears removed ones", () => {
+  const patch = archiveDelta(record, new Set(["a", "c"]), { b: image });
+
+  assert.deepEqual(patch, { tinsl: JSON.stringify(record), tinsl_b: image, tinsl_c: "" });
+  assert.deepEqual(archiveImages({ tinsl_a: image, ...patch }, record.project), {
+    a: image,
+    b: image,
+  });
+});
+
+it("keeps embedded images readable after editing a legacy archive", () => {
+  const legacy = JSON.stringify({ ...record, revision: 1, images: { a: image } });
+  const patch = archiveDelta(record, new Set(["a"]), { b: image }, true);
+  const settings = { tinsl: legacy, ...patch };
+
+  assert.equal(settings.tinsl, legacy);
+  assert.equal(parseArchive(patch.tinslState)?.revision, 2);
+  assert.deepEqual(archiveImages(settings, record.project), { a: image, b: image });
+});
+
+it("rejects invalid or unrecognized checkpoints", () => {
+  assert.equal(parseArchive("{"), undefined);
+  assert.equal(parseArchive(JSON.stringify({ ...record, version: 9 })), undefined);
+});
+
+it("preserves the OBS position after a rollback while recovering a newer style", () => {
+  const target: Source = {
+    id: "camera",
+    input: "Camera",
+    name: "Camera",
+    z: 0,
+    box: [20, 5, 200, 100],
+  };
+  const shifted: Source = { ...target, box: [60, 5, 200, 100] };
+  const saved = {
+    ...record,
+    project: { ...record.project, items: [place("lights", 0, target, "lights")] },
+  };
+  const item = { ...place("lights", 0, shifted, "lights"), offset: 17 };
+  const latest = { ...record, revision: 3, project: { ...record.project, items: [item] } };
+  const scene = { key: "game", name: "Game", sources: [target] };
+  const video = { width: 1920, height: 1080 };
+  const result = recoverPosition(latest, saved, scene, video);
+
+  assert.equal(result.revision, 3);
+  assert.equal(result.project.items[0]?.offset, 17);
+  assert.deepEqual(result.project.items[0]?.target.box, target.box);
+  assert.equal(recoverPosition(latest, saved, { ...scene, sources: [shifted] }, video), latest);
+});
+
+it("shifts decoration coordinates when a tinsl overlay is moved in OBS", () => {
+  const customBox: Source = {
+    id: "area",
+    uid: "local",
+    input: "",
+    name: "Frame 1",
+    z: 0,
+    box: [100, 100, 400, 300],
+  };
+  const base: Archive = {
+    ...record,
+    box: [80, 90, 440, 340],
+    project: { ...record.project, items: [place("lights", 0, customBox, "lights")] },
+  };
+  const video = { width: 1920, height: 1080 };
+
+  assert.equal(applyOverlayPosition(base, [80.4, 90.2], video), base);
+
+  const moved = applyOverlayPosition(base, [230, 165], video);
+
+  assert.deepEqual(moved.box, [230, 165, 440, 340]);
+  assert.deepEqual(moved.project.items[0]?.target.box, [200, 150, 400, 300]);
+  assert.deepEqual(moved.project.items[0]?.points?.[0], [200, 150]);
+});

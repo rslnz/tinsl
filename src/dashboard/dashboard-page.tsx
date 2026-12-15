@@ -1,162 +1,120 @@
-import { useEffect, useMemo, useReducer, useState } from "react";
-import { CanvasSettings } from "./canvas-settings.js";
-import { DashboardElements } from "./dashboard-elements.js";
-import { DashboardInspector } from "./dashboard-inspector.js";
-import { DashboardObsDialog, DashboardOutput } from "./dashboard-output.js";
-import styles from "./dashboard-page.module.css";
-import { DashboardSidebar } from "./dashboard-sidebar.js";
-import { DashboardStage } from "./dashboard-stage.js";
-import type { ElementKind } from "./elements/add-element-menu.js";
-import { KeysModal } from "./keys-modal.js";
-import type { SelectedVertex } from "./stage/stage-geometry.js";
-import { selectedWidget } from "./state/editor-project.js";
-import { editorReducer, loadInitialStoreState, persistAppState } from "./state/editor-store.js";
+import { SceneContext } from "./studio/scene-context.js";
 import "./tokens.css";
-import { Topbar } from "./topbar.js";
-import { UrlModal } from "./url-modal.js";
-import { useDashboardExport } from "./use-dashboard-export.js";
-import { useDashboardPreview } from "./use-dashboard-preview.js";
-import { useDashboardShortcuts } from "./use-dashboard-shortcuts.js";
-import { useAppendAssets, useSelectionEdits } from "./use-editor-actions.js";
-import { useWidgetCommands } from "./use-widget-commands.js";
-import { WidgetDialog } from "./widget-dialog.js";
-import { widgetSize } from "./widget-snapshot.js";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Editor } from "./studio/app.js";
+import { Connect } from "./studio/connect.js";
+import start from "./studio/first-run.module.css";
+import s from "./studio/journey.module.css";
+import { type Session, useSession } from "./studio/session.js";
+import { PreviewContext } from "./studio/sources.js";
+import { prepareStorage } from "./studio/storage.js";
+import { Button } from "./ui/button.js";
+import { outsideDialog } from "./ui/modal.js";
 
-export function DashboardPage() {
-  const [state, dispatch] = useReducer(editorReducer, undefined, loadInitialStoreState);
-  const [paused, setPaused] = useState(
-    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
-  );
-  const [selectedVertex, setSelectedVertex] = useState<SelectedVertex | null>(null);
-  const [keysOpen, setKeysOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+function ConnectionDialog({ session }: { session: Session }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const backdropDown = useRef(false);
 
-  const { app } = state;
-  const widget = selectedWidget(app);
-  const { config: activeWidget } = widget;
-
-  useEffect(() => {
-    persistAppState(app);
-  }, [app]);
-
-  const preview = useDashboardPreview(activeWidget);
-
-  const { pads, width, height } = useMemo(() => widgetSize(widget), [widget]);
-  const output = useDashboardExport(app, activeWidget, pads);
-  const widgets = useWidgetCommands(app, dispatch, () => setSelectedVertex(null));
-  const deletedWidget = state.removedWidgets.find(
-    ({ widget }) => widget.id === widgets.lastDeletedId,
-  )?.widget;
-  const appendAssets = useAppendAssets(widget.id, preview.uploadFiles, dispatch);
-
-  const { deleteSelected, nudgeSelected } = useSelectionEdits(
-    state,
-    selectedVertex,
-    dispatch,
-    setSelectedVertex,
-  );
-
-  useDashboardShortcuts({
-    dispatch,
-    keysOpen,
-    urlModalOpen: output.urlModalOpen,
-    closeWidgetDialog: widgets.dialog ? widgets.close : undefined,
-    closeSidebar:
-      sidebarOpen && !keysOpen && !output.urlModalOpen ? () => setSidebarOpen(false) : undefined,
-    selectedVertex,
-    setSelectedVertex,
-    setKeysOpen,
-    setUrlModalOpen: output.setUrlModalOpen,
-    setPaused,
-    deleteSelected,
-    nudgeSelected,
-  });
-
-  function addElement(kind: ElementKind) {
-    setSelectedVertex(null);
-    dispatch(kind === "line" ? { type: "addTrack", preset: "line" } : { type: "addAtmosphere" });
-  }
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
 
   return (
-    <div className={styles.shell}>
-      <Topbar
-        app={app}
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={() => setSidebarOpen((open) => !open)}
-        obsStatus={output.obs.status}
-        onOpenObsConnection={() => output.setObsDialog("connection")}
-        onOpenKeys={() => setKeysOpen(true)}
-      />
+    <dialog
+      className={s.connectionDialog}
+      aria-label="Connect OBS"
+      ref={ref}
+      onPointerDown={(e) => {
+        backdropDown.current =
+          e.button === 0 && e.target === e.currentTarget && outsideDialog(e.currentTarget, e);
+      }}
+      onPointerUp={(e) => {
+        const outside =
+          backdropDown.current &&
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          outsideDialog(e.currentTarget, e);
+        backdropDown.current = false;
+        if (outside) session.stop();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        session.stop();
+      }}
+    >
+      <Connect session={session} />
+    </dialog>
+  );
+}
 
-      <main className={styles.body}>
-        <DashboardSidebar
-          widgets={app.widgets}
-          activeWidgetId={widget.id}
-          commands={widgets.commands}
-          open={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          widgetOutput={<DashboardOutput widget={widget} pads={pads} output={output} />}
-          deletedWidget={deletedWidget}
-          onRestoreDeleted={() => {
-            setSelectedVertex(null);
-            dispatch({ type: "restoreDeletedWidget" });
-          }}
-        >
-          <CanvasSettings
-            key={`canvas-${widget.id}`}
-            widget={widget}
-            width={width}
-            height={height}
-            dispatch={dispatch}
-          />
-          <DashboardElements
-            key={`elements-${widget.id}`}
-            onAddElement={addElement}
-            state={state}
-            clearVertex={() => setSelectedVertex(null)}
-            dispatch={dispatch}
-          />
-        </DashboardSidebar>
+function ProjectStorage({ children }: { children: React.ReactNode }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
-        <DashboardStage
-          onAddElement={addElement}
-          widget={widget}
-          pads={pads}
-          preview={preview}
-          selectedTrackIds={state.selectedLayerIds}
-          selectedVertex={selectedVertex}
-          setSelectedVertex={setSelectedVertex}
-          paused={paused}
-          widgetHistory={state.widgetHistory.get(widget.id)}
-          setPaused={setPaused}
-          dispatch={dispatch}
-        />
-        <aside className={styles.panel}>
-          <DashboardInspector
-            state={state}
-            selectedVertex={selectedVertex}
-            setSelectedVertex={setSelectedVertex}
-            assetPreviews={preview.assetPreviews}
-            dispatch={dispatch}
-            appendAssets={appendAssets}
-          />
-        </aside>
-      </main>
+  useEffect(() => {
+    if (status !== "loading") return;
 
-      <DashboardObsDialog output={output} />
-      {widgets.dialog && (
-        <WidgetDialog
-          key={widgets.dialog.widget.id}
-          {...widgets.dialog}
-          widgets={app.widgets}
-          onConfirm={widgets.confirm}
-          onClose={widgets.close}
-        />
-      )}
-      {keysOpen && <KeysModal onClose={() => setKeysOpen(false)} />}
-      {output.urlModalOpen && (
-        <UrlModal url={output.obsUrl} onClose={() => output.setUrlModalOpen(false)} />
-      )}
-    </div>
+    void prepareStorage().then(
+      () => setStatus("ready"),
+      () => setStatus("failed"),
+    );
+  }, [status]);
+
+  if (status === "ready") return children;
+
+  return (
+    <main className={start.start}>
+      <div className={start.center}>
+        {status === "loading" ? (
+          "Opening projects…"
+        ) : (
+          <>
+            <p role="alert">Couldn’t open saved projects.</p>
+            <Button onClick={() => setStatus("loading")}>Try again</Button>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Workspace({ session }: { session: Session }) {
+  const { widgets, history, screen, version } = session;
+  if (!history) return null;
+
+  return (
+    <Editor
+      key={screen + (screen === "obs" ? version : widgets.current?.id)}
+      workspace={screen}
+      session={session}
+      history={history}
+    />
+  );
+}
+
+function Dashboard() {
+  const session = useSession();
+  const { scenes, program, scope, writable, published, complete } = session;
+  const sceneContext = useMemo(
+    () => ({ scenes, program, scope, writable, published, complete }),
+    [scenes, program, scope, writable, published, complete],
+  );
+
+  return (
+    <SceneContext.Provider value={sceneContext}>
+      <PreviewContext.Provider value={session.feed}>
+        <Workspace session={session} />
+        {session.dialog && <ConnectionDialog session={session} />}
+      </PreviewContext.Provider>
+    </SceneContext.Provider>
+  );
+}
+
+export function DashboardPage() {
+  return (
+    <ProjectStorage>
+      <Dashboard />
+    </ProjectStorage>
   );
 }

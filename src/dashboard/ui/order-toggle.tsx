@@ -1,23 +1,31 @@
+import type { ReactNode } from "react";
 import type { ColorOrderMode } from "../../shared/index.js";
-import { ICON_SIZE, IconShuffle } from "./icons.js";
-import { Segmented, type SegmentedOption } from "./segmented.js";
+import { IconButton } from "./icon-button.js";
+import { IconShuffle } from "./icons.js";
+import styles from "./section-header.module.css";
 
 export interface OrderToggleProps {
   value: ColorOrderMode;
   label: string;
+  note?: ReactNode;
   onChange: (mode: ColorOrderMode) => void;
 }
 
-const ORDER_OPTIONS: readonly SegmentedOption<ColorOrderMode>[] = [
-  { value: "seq", label: "Seq", title: "In sequence" },
-  {
-    value: "random",
-    label: "Mix",
-    title: "Random order",
-    icon: <IconShuffle size={ICON_SIZE.xs} />,
-  },
-];
+export function OrderToggle({ value, label, note, onChange }: OrderToggleProps) {
+  const active = value === "random";
 
-export function OrderToggle({ value, label, onChange }: OrderToggleProps) {
-  return <Segmented label={label} value={value} options={ORDER_OPTIONS} onChange={onChange} />;
+  return (
+    <span className={styles.actions}>
+      <IconButton
+        title={label === "Color order" ? "Shuffle colors" : "Shuffle shapes"}
+        active={active}
+        quiet={!active}
+        onClick={() => onChange(active ? "seq" : "random")}
+      >
+        <IconShuffle size={14} />
+      </IconButton>
+
+      {note}
+    </span>
+  );
 }

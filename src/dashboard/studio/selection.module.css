@@ -1,0 +1,60 @@
+.menu,
+.nav {
+  display: flex;
+  background: var(--card);
+
+  border-radius: var(--radius-card);
+  padding: 4px;
+  box-shadow: var(--menu-shadow);
+  color: var(--text);
+  font-size: var(--font-md);
+}
+
+.menu {
+  position: absolute;
+  z-index: var(--z-selection);
+  width: min(225px, 55%);
+  max-height: min(230px, 100%);
+  overflow: auto;
+  flex-direction: column;
+}
+
+.menu button,
+.nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-radius: var(--radius-ctrl);
+  min-height: var(--row-height);
+  padding: 4px 8px;
+  gap: 4px;
+}
+
+.menu button[aria-pressed="true"],
+.nav button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.nav {
+  gap: 6px;
+  box-shadow: none;
+  background: transparent;
+  align-items: center;
+}
+
+.navName {
+  min-width: 140px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.navCount {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

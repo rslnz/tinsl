@@ -1,7 +1,7 @@
 .button {
   display: inline-flex;
   touch-action: manipulation;
-  justify-content: center;
+  justify-content: var(--button-justify, center);
   align-items: center;
   gap: var(--button-gap, 6px);
   min-height: var(--button-height, 32px);
@@ -10,7 +10,7 @@
   background: var(--button-background, var(--control));
   color: var(--button-text, var(--text-2));
   font-size: var(--button-font-size, var(--font-md));
-  font-weight: 500;
+  font-weight: var(--button-font-weight, 500);
   transition:
     background var(--control-transition) ease,
     color var(--control-transition) ease;
@@ -22,7 +22,7 @@
 }
 
 .button:hover:not(:disabled),
-.button[aria-expanded="true"] {
+.button[aria-expanded="true"]:where(:not(.quiet.icon)) {
   background: var(--button-hover, var(--control-hover));
   color: var(--button-hover-text, var(--text));
 }
@@ -43,6 +43,15 @@
   font-weight: 600;
 }
 
+.primary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.primary:active:not(:disabled) {
+  background: var(--cta-active);
+}
+
 .danger {
   --button-text: var(--danger);
   --button-hover-text: var(--danger);
@@ -58,9 +67,4 @@
 
 .quiet {
   --button-background: transparent;
-}
-
-.compact {
-  --button-height: 26px;
-  --icon-button-size: var(--button-height);
 }

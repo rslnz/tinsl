@@ -1,0 +1,6 @@
+.trigger {
+  composes: textTrigger from "./popover.module.css";
+
+  --button-height: 28px;
+  --button-padding: 0 4px;
+}

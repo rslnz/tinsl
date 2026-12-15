@@ -1,6 +1,6 @@
 import { requestObsNetworkAccess } from "./obs-network.js";
 
-const OBS_EVENTS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 7); // Config, scenes, inputs, scene items
+const OBS_EVENTS = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 19); // Include scene item transforms.
 
 export class ObsPasswordError extends Error {
   constructor() {
@@ -51,6 +51,8 @@ export function parseAddress(address: string): URL {
 }
 
 export class ObsClient {
+  readonly id = crypto.randomUUID();
+  onCustom?: (event: unknown) => void;
   private socket: WebSocket | null = null;
   private pending = new Map<string, PendingRequest>();
   private removedInputs = new Map<string, string | undefined>();
@@ -61,7 +63,7 @@ export class ObsClient {
     address: string,
     password: string,
     onDisconnect: () => void,
-    onEvent: (type: string) => void = () => {},
+    onEvent: (type: string, data: ObsObject) => void = () => {},
   ): Promise<void> {
     const url = parseAddress(address);
     this.close();
@@ -135,9 +137,15 @@ export class ObsClient {
       }, 10000);
 
       this.pending.set(id, { resolve, reject, timer });
-      socket.send(
-        JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } }),
-      );
+      try {
+        socket.send(
+          JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } }),
+        );
+      } catch (error) {
+        window.clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error instanceof Error ? error : new Error("Failed to send OBS request"));
+      }
     });
   }
 
@@ -176,7 +184,11 @@ export class ObsClient {
     return false;
   }
 
-  private receiveMessage(socket: WebSocket, raw: string, onEvent: (type: string) => void): void {
+  private receiveMessage(
+    socket: WebSocket,
+    raw: string,
+    onEvent: (type: string, data: ObsObject) => void,
+  ): void {
     try {
       const message = asObject(JSON.parse(raw));
       if (this.socket !== socket) return;
@@ -184,8 +196,10 @@ export class ObsClient {
       const data = asObject(message.d);
       if (message.op === 7) this.receive(data);
       if (message.op === 5 && typeof data.eventType === "string") {
-        this.trackInputEvent(data.eventType, asObject(data.eventData));
-        onEvent(data.eventType);
+        const event = asObject(data.eventData);
+        if (data.eventType === "CustomEvent") this.onCustom?.(event.tinsl);
+        this.trackInputEvent(data.eventType, event);
+        onEvent(data.eventType, event);
       }
     } catch {
       socket.close();

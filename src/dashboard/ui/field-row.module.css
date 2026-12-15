@@ -25,3 +25,9 @@
   cursor: pointer;
   flex: none;
 }
+
+.label:has([data-path-reset]) {
+  align-items: baseline;
+  gap: 0;
+  color: var(--accent-text);
+}

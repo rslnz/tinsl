@@ -1,7 +1,0 @@
-.urlBox {
-  --field-height: 76px;
-
-  font-size: var(--font-sm);
-  resize: vertical;
-  overflow-wrap: anywhere;
-}

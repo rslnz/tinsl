@@ -1,0 +1,29 @@
+.scene,
+.source,
+.source img {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.scene {
+  inset: 0;
+  background: repeating-conic-gradient(var(--card) 0 25%, var(--rail) 0 50%) 0 0 / 20px 20px;
+  isolation: isolate;
+}
+
+.scene[data-anchored="true"] {
+  background: none;
+}
+
+.source span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  background: var(--control);
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
+}

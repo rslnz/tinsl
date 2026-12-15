@@ -1,0 +1,130 @@
+.connection {
+  width: 100%;
+  font-size: var(--font-md);
+  color: var(--text);
+  text-align: left;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.line,
+.field,
+.remember {
+  display: flex;
+  align-items: center;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -6px 14px 0;
+}
+
+.heading h1 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.skip {
+  display: flex;
+  margin: 12px auto -4px;
+}
+
+.line {
+  position: relative;
+  min-height: 24px;
+  gap: 3px;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.line [role="tooltip"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin-left: auto;
+  color: var(--danger-text);
+  font-size: var(--font-sm);
+  font-weight: 400;
+  text-align: right;
+}
+
+.field {
+  position: relative;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 11px;
+  font-size: var(--font-lg);
+  background: var(--input-bg);
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--surface-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+
+.field input[autocomplete="current-password"] {
+  padding-right: 44px;
+}
+
+.field input[type="password"] {
+  letter-spacing: 0.08em;
+}
+
+.reveal {
+  position: absolute;
+  right: 3px;
+  --icon-button-size: 34px;
+}
+
+.remember {
+  gap: 8px;
+  min-height: 24px;
+  width: fit-content;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.remember input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--cta);
+}
+
+.cta {
+  width: 100%;
+  --button-height: 44px;
+  --button-font-size: var(--font-lg);
+  --button-gap: 8px;
+  margin-top: 4px;
+  border-radius: var(--radius-card);
+}
+
+.cta:disabled {
+  --button-background: var(--control);
+  --button-text: var(--text-2);
+  opacity: 1;
+  cursor: wait;
+}
+
+.field :disabled,
+.remember:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}

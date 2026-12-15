@@ -5,26 +5,36 @@
   min-width: 0;
 }
 
-.scrub {
+.control {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 30px;
+}
+
+.heading {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.scrub {
+  position: relative;
+  height: 18px;
   border-radius: var(--radius-ctrl);
-  background: var(--control);
-  overflow: hidden;
   cursor: ew-resize;
   user-select: none;
   touch-action: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 8px;
-  transition: background var(--control-transition) ease;
 }
-
-.scrub:hover {
+.scrub::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 3px;
+  border-radius: 2px;
+  transform: translateY(-50%);
   background: var(--control-hover);
 }
 
@@ -35,9 +45,11 @@
 
 .fill {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  background: var(--accent-bar);
+  top: 50%;
+  height: 3px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  background: var(--accent);
   pointer-events: none;
 }
 
@@ -64,25 +76,55 @@
   text-overflow: ellipsis;
 }
 
-.label svg {
-  flex: none;
-}
-
-.dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex: none;
+.label > span {
+  align-self: baseline;
 }
 
 .val {
-  position: relative;
-  z-index: 1;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  padding: 0 0 0 4px;
   font-size: var(--font-md);
   font-weight: 500;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
   white-space: nowrap;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.valueButton {
+  cursor: text;
+  border-radius: var(--radius-ctrl);
+}
+.valueButton:hover {
+  background: var(--control);
+}
+
+.valueInput {
+  width: 7ch;
+  max-width: 50%;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  text-align: right;
+}
+.label:has([data-path-reset]) {
+  overflow: visible;
+  color: var(--accent-text);
+}
+
+.label > [data-path-reset] {
+  margin-left: -6px;
 }

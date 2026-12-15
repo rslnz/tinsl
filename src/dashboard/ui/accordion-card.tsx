@@ -1,49 +1,71 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
 import { Card } from "./card.js";
+import styles from "./card.module.css";
 
 export interface AccordionCardProps {
   title: string;
-  icon?: ReactNode;
+  preferenceKey?: string;
   defaultOpen?: boolean;
+  forceOpen?: boolean;
   enabled?: boolean;
+  summary?: ReactNode;
   actions?: ReactNode;
+  collapsedNote?: ReactNode;
+  onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
 }
 
 export function AccordionCard({
   title,
-  icon,
+  preferenceKey = title,
   defaultOpen = true,
+  forceOpen = false,
   enabled = true,
+  summary,
   actions,
+  collapsedNote,
+  onOpenChange,
   children,
 }: AccordionCardProps) {
-  const [open, setOpen] = useState(() => enabled && loadCardOpen(title, defaultOpen));
+  const [open, setOpen] = useState(
+    () => enabled && (forceOpen || loadCardOpen(preferenceKey, defaultOpen)),
+  );
   const prevEnabledRef = useRef(enabled);
+  const prevForceRef = useRef(forceOpen);
 
   useEffect(() => {
-    if (!prevEnabledRef.current && enabled) {
+    if ((!prevEnabledRef.current && enabled) || (!prevForceRef.current && forceOpen)) {
       setOpen(true);
-      saveCardOpen(title, true);
+      saveCardOpen(preferenceKey, true);
     }
 
     prevEnabledRef.current = enabled;
-  }, [enabled, title]);
+    prevForceRef.current = forceOpen;
+  }, [enabled, forceOpen, preferenceKey]);
 
   const toggle = () => {
-    setOpen((prev) => {
-      const next = !prev;
-      saveCardOpen(title, next);
-      return next;
-    });
+    const next = !open;
+    setOpen(next);
+    saveCardOpen(preferenceKey, next);
+    onOpenChange?.(next);
   };
+
+  const headerActions =
+    (!open || !enabled) && summary ? (
+      <span className={styles.summaryRow}>
+        <span className={styles.summary}>{summary}</span>
+        {actions}
+      </span>
+    ) : (
+      actions
+    );
 
   return (
     <Card
       title={title}
-      icon={icon}
-      actions={actions}
+      titleNote={enabled && open ? undefined : collapsedNote}
+      actions={headerActions}
       expanded={open}
       onToggle={enabled ? toggle : undefined}
     >

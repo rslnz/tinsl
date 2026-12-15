@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { requests } from "./features.js";
 import { ObsClient, ObsPasswordError, parseAddress } from "./obs-client.js";
 import {
-  resumeAddress,
+  clearTabSession,
+  resumeCredentials,
+  saveAddress,
   saveConnection,
   savedAddress,
-  savedPassword,
   savePassword,
+  saveTabSession,
 } from "./obs-preferences.js";
 
 type ConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "failed";
@@ -26,15 +29,20 @@ const SOURCE_EVENTS = new Set([
   "InputCreated",
   "InputRemoved",
   "InputNameChanged",
+  "InputSettingsChanged",
   "SceneListChanged",
   "SceneNameChanged",
-  "CurrentProgramSceneChanged",
+  "SceneCreated",
+  "SceneRemoved",
+  "SceneItemListReindexed",
+  "SceneItemEnableStateChanged",
+  "SceneItemTransformChanged",
   "SceneItemCreated",
   "SceneItemRemoved",
 ]);
 
 interface ConnectionEvents {
-  onEvent: (type: string) => void;
+  onEvent: (type: string, data: Record<string, unknown>) => void;
   setSession: (session: ObsSession | null) => void;
   setStatus: (status: ConnectionStatus) => void;
   setError: (error: string) => void;
@@ -91,8 +99,12 @@ function connectWithRetry(
       await next.connect(attempt.address, attempt.password, retry, onEvent);
       if (stopped) return false;
 
-      savePassword(attempt.address, attempt.remember ? attempt.password : undefined);
-      saveConnection(attempt.address, true);
+      // A retry must not restore credentials the user removed during the session.
+      if (!automatic) {
+        savePassword(attempt.address, attempt.remember ? attempt.password : undefined);
+        saveConnection(attempt.address, attempt.remember);
+        saveTabSession(attempt.address, attempt.password);
+      }
 
       automatic = true;
       delay = 1000;
@@ -123,15 +135,29 @@ function useConnectionLifecycle() {
   const [status, setStatus] = useState<ConnectionStatus>("idle");
   const [error, setError] = useState("");
   const [passwordRejected, setPasswordRejected] = useState(false);
+  const { onAir, setOnAir } = useStreamStatus(session);
   const [sourceVersion, setSourceVersion] = useState(0);
   const [collectionChanging, setCollectionChanging] = useState(false);
   const running = useRef<() => void>(() => {});
 
-  const onEvent = useCallback((type: string) => {
-    if (type === "CurrentSceneCollectionChanging") setCollectionChanging(true);
-    if (type === "CurrentSceneCollectionChanged") setCollectionChanging(false);
-    if (SOURCE_EVENTS.has(type)) setSourceVersion((version) => version + 1);
-  }, []);
+  const sceneChange = useRef<((name?: string) => void) | null>(null);
+
+  const onEvent = useCallback(
+    (type: string, data: Record<string, unknown>) => {
+      if (type === "CurrentSceneCollectionChanging") setCollectionChanging(true);
+      if (type === "CurrentSceneCollectionChanged") setCollectionChanging(false);
+      if (type === "StreamStateChanged") setOnAir(data.outputActive === true);
+      if (type === "CurrentProgramSceneChanged") setSourceVersion((version) => version + 1);
+
+      if (!SOURCE_EVENTS.has(type)) return;
+
+      const local = type === "SceneItemTransformChanged";
+      sceneChange.current?.(
+        local && typeof data.sceneName === "string" ? data.sceneName : undefined,
+      );
+    },
+    [setOnAir],
+  );
 
   const start = useCallback(
     (attempt: Attempt, automatic: boolean) => {
@@ -169,6 +195,8 @@ function useConnectionLifecycle() {
     error,
     session,
     sourceVersion,
+    onAir,
+    sceneChange,
     collectionChanging,
     passwordRejected,
     setError,
@@ -178,7 +206,35 @@ function useConnectionLifecycle() {
   };
 }
 
-export function useObsConnection() {
+function useStreamStatus(session: ObsSession | null) {
+  const [onAir, setOnAir] = useState<boolean>();
+
+  useEffect(() => {
+    setOnAir(undefined);
+    if (!session) return;
+
+    let cancelled = false;
+    const { client } = session;
+
+    async function refresh() {
+      const names = await requests(client);
+      if (cancelled || !names.has("GetStreamStatus")) return;
+
+      const status = await client.request("GetStreamStatus");
+      if (!cancelled) setOnAir((current) => current ?? status.outputActive === true);
+    }
+
+    void refresh().catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return { onAir: onAir === true, setOnAir };
+}
+
+export function useObsConnection(resume = true) {
   const [address, setAddress] = useState(savedAddress);
   const {
     start,
@@ -187,6 +243,8 @@ export function useObsConnection() {
     error,
     session,
     sourceVersion,
+    onAir,
+    sceneChange,
     collectionChanging,
     passwordRejected,
     setError,
@@ -198,7 +256,7 @@ export function useObsConnection() {
   async function connect(input: string, password: string, remember: boolean): Promise<boolean> {
     try {
       const normalized = parseAddress(input).href;
-      saveConnection(normalized, false);
+      saveAddress(normalized);
       setAddress(normalized);
 
       return await start({ address: normalized, password, remember }, false);
@@ -212,6 +270,7 @@ export function useObsConnection() {
     stop();
 
     saveConnection(address, false);
+    clearTabSession();
 
     setSession(null);
     setStatus("idle");
@@ -219,22 +278,12 @@ export function useObsConnection() {
     setPasswordRejected(false);
   }
 
-  function forgetPassword(input: string): void {
-    savePassword(input);
-    if (parseAddress(input).href !== parseAddress(address).href) return;
-    // Stop retries with the forgotten credential.
-    disconnect();
-  }
-
   useEffect(() => {
-    const previous = resumeAddress();
-    if (previous) {
-      const password = savedPassword(previous);
-      if (password !== undefined) void start({ address: previous, password, remember: true }, true);
-    }
+    const previous = resume ? resumeCredentials() : null;
+    if (previous) void start(previous, true);
 
     return stop;
-  }, [start, stop]);
+  }, [start, stop, resume]);
 
   return {
     address,
@@ -242,10 +291,11 @@ export function useObsConnection() {
     error,
     session,
     sourceVersion,
+    onAir,
+    sceneChange,
     collectionChanging,
     passwordRejected,
     connect,
     disconnect,
-    forgetPassword,
   };
 }

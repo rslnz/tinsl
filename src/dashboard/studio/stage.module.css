@@ -1,0 +1,208 @@
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 var(--panel-inset);
+
+  container-type: size;
+}
+
+.viewport {
+  grid-row: 2;
+  width: 100%;
+  max-width: calc((100cqh - 128px) * var(--scene-ratio, 1.77777778));
+  margin: auto;
+}
+
+.stage {
+  width: 100%;
+  aspect-ratio: var(--scene-ratio, 1.77777778);
+  position: relative;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+
+  cursor: pointer;
+}
+.inner {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.inner button {
+  pointer-events: auto;
+}
+
+.stage[data-pending="true"] {
+  cursor: crosshair;
+}
+
+.dimmed {
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.layer,
+.guide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.guide,
+.targetHint {
+  z-index: var(--z-overlay);
+}
+
+.under {
+  composes: bar from "./bar.module.css";
+  grid-row: 3;
+  justify-content: center;
+  color: var(--text-3);
+  font-size: var(--font-sm);
+  align-self: start;
+  margin-top: 10px;
+}
+
+.tools,
+.targetHint {
+  background: var(--surface-float);
+  color: var(--text);
+  padding: 4px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--float-shadow);
+}
+
+.tools {
+  composes: bar from "./bar.module.css";
+  gap: 4px;
+}
+.tools button:where([aria-pressed="true"]) {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.targetHint {
+  position: absolute;
+  font-size: var(--font-sm);
+  pointer-events: none;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+
+.targetHint small {
+  margin-left: 8px;
+}
+
+@media (max-width: 1190px) {
+  .workspace {
+    padding: 0 10px;
+  }
+
+  .tools button {
+    padding: 0 5px;
+  }
+}
+
+@media (max-width: 959px) {
+  .tools button svg {
+    display: none;
+  }
+
+  .viewport {
+    max-width: min(100%, calc((100cqh - 36px) * var(--scene-ratio, 1.77777778)));
+  }
+}
+
+.guide > polyline {
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 2;
+}
+.guide[data-highlight="source"] > polyline {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.guide[data-highlight="hover"] > polyline {
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.guide[data-highlight="source"][data-fill] > polyline {
+  fill: rgba(255, 255, 255, 0.04);
+}
+
+.stage[data-empty-line]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--text-2);
+  opacity: 0.65;
+}
+
+.circle {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--text-2);
+  border-radius: 50%;
+}
+
+.stage[data-auto="true"] {
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+
+.stage[data-auto="true"][data-dragging="true"] {
+  overflow-clip-margin: 100vmax;
+}
+
+.checkerAnchor {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.checkerAnchor::before {
+  content: "";
+  position: absolute;
+  inset: -24000px;
+  background: repeating-conic-gradient(var(--card) 0 25%, var(--rail) 0 50%) 0 0 / 20px 20px;
+}
+
+.overflowHatch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.overflowStripes {
+  position: absolute;
+  pointer-events: none;
+}
+
+.overflowStripes::before {
+  content: "";
+  position: absolute;
+  inset: -24000px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.04) 0 6px,
+    rgba(0, 0, 0, 0.38) 6px 12px
+  );
+}
+
+.overflowShade {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  outline: 1px dashed rgba(255, 255, 255, 0.28);
+}

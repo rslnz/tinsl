@@ -1,0 +1,20 @@
+.branch > button[aria-expanded="true"] {
+  background: var(--control-hover);
+}
+
+.list {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  position: fixed;
+  z-index: var(--z-sticky);
+  display: grid;
+  width: min(196px, calc(100vw - 16px));
+  max-height: min(340px, calc(100dvh - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--menu-shadow);
+}

@@ -1,10 +1,12 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 3px;
 }
 
 .row {
+  min-height: 26px;
+  --icon-button-size: 26px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,14 +20,6 @@
   flex: none;
 }
 
-.title {
-  margin: 0;
-  min-width: 0;
-  color: var(--text);
-  font-size: var(--font-md);
-  font-weight: 600;
-}
-
 .label {
   min-width: 0;
   color: var(--text-2);
@@ -33,26 +27,67 @@
   font-weight: 500;
 }
 
-.sidebarSection {
+.labelWithNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The empty inline box ends at the text baseline. Its height follows the font. */
+.customTag {
+  position: relative;
+  display: inline-block;
+  align-self: baseline;
+  width: 20px;
+  height: 1cap;
   flex: none;
-  min-height: 40px;
-  padding: 6px 12px;
+  color: var(--accent-text);
+  pointer-events: auto;
 }
 
-.disclosureHeading {
-  flex: 1;
+.sharedButton {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
 }
 
-.disclosure {
+.sharedButton > svg {
+  width: 1em;
+  height: 1em;
+}
+.sharedButton:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.labelWithNote:has(.customTag) {
+  align-items: baseline;
+}
+.labelWithNote:has(.customTag),
+.labelWithNote:has(.customTag) .label {
+  color: var(--accent-text);
+  gap: 0;
+}
+
+.customTip {
+  position: fixed;
+  z-index: var(--z-tooltip);
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  min-height: 28px;
+  padding: 7px 10px;
+  max-width: min(224px, 95vw);
+  background: var(--control);
+  color: var(--text);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-ctrl);
-  text-align: left;
-}
-
-.disclosure:hover {
-  color: var(--accent-text);
+  box-shadow: var(--tip-shadow);
+  font-size: var(--font-sm);
+  pointer-events: none;
 }

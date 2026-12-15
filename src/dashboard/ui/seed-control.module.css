@@ -1,13 +1,13 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .stepper {
-  flex: 1;
+  flex: 0 1 124px;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   display: flex;
   align-items: center;
   border-radius: var(--radius-ctrl);
@@ -30,4 +30,17 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   outline: none;
+}
+
+.seedLabel {
+  display: inline-flex;
+  align-items: baseline;
+  margin-right: auto;
+  font-weight: 500;
+  color: var(--text-2);
+  font-size: var(--font-md);
+}
+
+.seedLabel[data-custom="true"] {
+  color: var(--accent-text);
 }

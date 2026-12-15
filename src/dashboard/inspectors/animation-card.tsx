@@ -1,22 +1,13 @@
 import { useRef } from "react";
-import type { BlinkMode } from "../../shared/index.js";
+import { type BlinkMode, resolveLightMounting, sectionLightMounting } from "../../shared/index.js";
 import { AccordionCard } from "../ui/accordion-card.js";
-import { FieldRow } from "../ui/field-row.js";
-import {
-  ICON_SIZE,
-  IconAlternate,
-  IconBreathe,
-  IconContrast,
-  IconDuty,
-  IconSparkles,
-  IconSpeed,
-  IconWave,
-} from "../ui/icons.js";
+import { ChoiceSelect } from "../ui/choice-select.js";
+import { ICON_SIZE, IconAlternate, IconBreathe, IconSparkles, IconWave } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { Segmented } from "../ui/segmented.js";
+import { SharedButton } from "../ui/shared-button.js";
 import { Switch } from "../ui/switch.js";
 import { BlinkDetailControls } from "./blink-detail-controls.js";
-import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
+import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const ACTIVE_BLINK_MODES = [
@@ -26,114 +17,131 @@ const ACTIVE_BLINK_MODES = [
   { value: "random", label: "Twinkle", icon: <IconSparkles size={ICON_SIZE.sm} /> },
 ] as const;
 
-export function AnimationCard({ effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps) {
+export function AnimationCard(props: GarlandSubCardProps) {
+  const { effect, side, onUpdate, onResetSideKey } = props;
+
   const blinkMode = readEffectValue(effect, side, "blinkMode");
-  const fringePct = readEffectValue(effect, side, "fringePct");
-  const cycles = readEffectValue(effect, side, "cycles");
-  const depth = readEffectValue(effect, side, "depth");
-  const blinkSmooth = readEffectValue(effect, side, "blinkSmooth");
-  const blinkDuty = readEffectValue(effect, side, "blinkDuty");
+  const baseMounting = resolveLightMounting(
+    effect,
+    effect.type === "fringe" || effect.kind === "fringe",
+  );
+  const section = side === null ? undefined : effect.sideOverrides?.[side];
 
   const modeVal: BlinkMode = blinkMode.value ?? "wave";
   const enabled = modeVal !== "off";
-  const hasFringe = (fringePct.value ?? 0) > 0;
+
+  const hasFringe =
+    (section ? sectionLightMounting(baseMounting, section) : baseMounting) !== "wire";
+
   const lastActiveRef = useRef<BlinkMode>("wave");
 
   if (enabled) {
     lastActiveRef.current = modeVal;
   }
 
+  const modeLabel = ACTIVE_BLINK_MODES.find((m) => m.value === modeVal)?.label;
+
   return (
     <AccordionCard
       title="Motion"
-      icon={<IconWave size={ICON_SIZE.sm} />}
+      defaultOpen={false}
       enabled={enabled}
+      summary={enabled ? (effect.mixed?.includes("blinkMode") ? "Mixed" : modeLabel) : "Off"}
       actions={
-        <Switch
-          label="Toggle motion"
-          checked={enabled}
-          onChange={(on) => onUpdate({ blinkMode: on ? lastActiveRef.current : "off" }, true)}
-        />
+        <>
+          {blinkMode.overridden && (
+            <SharedButton label="motion" onClick={() => onResetSideKey("blinkMode")} />
+          )}
+          <Switch
+            label="Toggle motion"
+            mixed={effect.switches?.motion}
+            checked={enabled}
+            onChange={(on) =>
+              onUpdate(
+                on
+                  ? {
+                      blinkMode:
+                        readEffectValue(effect, side, "savedMotion").value ?? lastActiveRef.current,
+                    }
+                  : { blinkMode: "off", savedMotion: modeVal },
+                true,
+              )
+            }
+          />
+        </>
       }
     >
       <div className={styles.sliderStack}>
         <div className={styles.pairGrid}>
           <ScrubBar
             label="Speed"
-            icon={<IconSpeed size={ICON_SIZE.sm} />}
-            value={cycles.value ?? 22}
-            min={4}
+            {...effectSlider(props, "cycles", 24)}
+            min={6}
             max={60}
             unit="/min"
-            defaultValue={22}
-            overridden={cycles.overridden}
-            onChange={(v) => onUpdate({ cycles: v }, false)}
-            onCommit={(v) => onUpdate({ cycles: v }, true)}
-            onResetOverride={() => onResetSideKey("cycles")}
           />
           <ScrubBar
             label="Contrast"
-            icon={<IconContrast size={ICON_SIZE.sm} />}
-            value={depth.value ?? 56}
-            min={10}
+            {...effectSlider(props, "depth", 70)}
+            min={15}
             max={100}
             unit="%"
-            defaultValue={56}
-            overridden={depth.overridden}
-            onChange={(v) => onUpdate({ depth: v }, false)}
-            onCommit={(v) => onUpdate({ depth: v }, true)}
-            onResetOverride={() => onResetSideKey("depth")}
           />
         </div>
 
         <div className={styles.pairGrid}>
           <ScrubBar
             label="Smooth"
-            icon={<IconWave size={ICON_SIZE.sm} />}
-            value={blinkSmooth.value ?? 75}
+            {...effectSlider(props, "blinkSmooth", 75)}
             min={0}
             max={100}
             unit="%"
-            defaultValue={75}
-            overridden={blinkSmooth.overridden}
-            onChange={(v) => onUpdate({ blinkSmooth: v }, false)}
-            onCommit={(v) => onUpdate({ blinkSmooth: v }, true)}
-            onResetOverride={() => onResetSideKey("blinkSmooth")}
           />
           <ScrubBar
             label="Duty"
-            icon={<IconDuty size={ICON_SIZE.sm} />}
-            value={blinkDuty.value ?? 50}
-            min={10}
-            max={90}
+            {...effectSlider(props, "blinkDuty", 50)}
+            min={15}
+            max={85}
             unit="%"
-            defaultValue={50}
-            overridden={blinkDuty.overridden}
-            onChange={(v) => onUpdate({ blinkDuty: v }, false)}
-            onCommit={(v) => onUpdate({ blinkDuty: v }, true)}
-            onResetOverride={() => onResetSideKey("blinkDuty")}
           />
         </div>
       </div>
 
-      <div className={styles.fieldGroup}>
-        <FieldRow label="Mode" />
-        <Segmented<BlinkMode>
+      <div className={styles.sliderStack}>
+        <ChoiceSelect<BlinkMode>
+          label="Mode"
+          mixed={effect.mixed?.includes("blinkMode")}
           value={modeVal}
-          columns={2}
           options={ACTIVE_BLINK_MODES}
           onChange={(v) => onUpdate({ blinkMode: v }, true)}
         />
-      </div>
 
-      <BlinkDetailControls
-        effect={effect}
-        side={side}
-        modeVal={modeVal}
-        hasFringe={hasFringe}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
+        {side !== null && modeVal === "wave" && (
+          <ChoiceSelect<"contour" | "zone">
+            label="Origin"
+            labelNote={
+              section?.waveOrigin && (
+                <SharedButton label="origin" onClick={() => onResetSideKey("waveOrigin")} />
+              )
+            }
+            mixed={effect.mixed?.includes("waveOrigin")}
+            value={section?.waveOrigin ?? "contour"}
+            options={[
+              { label: "Entire contour", value: "contour" },
+              { label: "Segment start", value: "zone" },
+            ]}
+            onChange={(waveOrigin) => onUpdate({ waveOrigin }, true)}
+          />
+        )}
+        <BlinkDetailControls
+          effect={effect}
+          side={side}
+          modeVal={modeVal}
+          hasFringe={hasFringe}
+          onUpdate={onUpdate}
+          onResetSideKey={onResetSideKey}
+        />
+      </div>
     </AccordionCard>
   );
 }

@@ -1,0 +1,127 @@
+.editor,
+.editor svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.editor {
+  z-index: var(--z-overlay-handle);
+  touch-action: none;
+}
+
+.editor svg {
+  fill: none;
+}
+
+.hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: move;
+  touch-action: none;
+}
+
+.line {
+  stroke: var(--accent-text);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  filter: drop-shadow(0 1px 1px #000);
+}
+
+.point,
+.mid {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 50%;
+}
+
+.point::before,
+.mid::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent-text);
+  border-radius: 50%;
+  background: var(--rail);
+  box-shadow: 0 1px 3px #0009;
+}
+
+.mid {
+  cursor: copy;
+}
+.mid::before {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  width: 8px;
+  height: 8px;
+}
+
+.editor button:hover::before,
+.editor button:focus-visible::before {
+  background: var(--accent);
+}
+
+.point[data-hover="true"]:not([aria-pressed="true"])::before {
+  background: var(--text);
+  border-color: var(--rail);
+  box-shadow:
+    0 0 0 2px var(--text),
+    0 0 6px #000;
+}
+
+.point[data-end] {
+  width: 16px;
+}
+
+.point[data-end="start"] {
+  transform: translate(-100%, -50%);
+}
+
+.point[data-end="end"] {
+  transform: translate(0, -50%);
+}
+
+.controls {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+  opacity: 0.55;
+}
+
+.point[aria-pressed="true"]::before {
+  background: var(--accent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.corner::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--rail);
+}

@@ -1,167 +1,85 @@
-import { type EditorWidget, isRecord, localAssetIds } from "../../shared/index.js";
+import {
+  type EditorWidget,
+  isRecord,
+  localAssetIds,
+  type WidgetConfig,
+} from "../../shared/index.js";
 import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
 import { LiveAssets } from "./live-assets.js";
-import { type Binding, nextRevision, widgetUrl } from "./obs-bindings.js";
+import { type Binding, loadBindings, saveBinding, widgetUrl } from "./obs-bindings.js";
 import { emitEnvelope, makeEnvelope } from "./obs-publish.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
-interface Target {
-  binding: Binding;
-  inputName: string;
-}
-
-export interface WidgetUpdate {
-  widget: EditorWidget;
-  target: Target;
-}
-
-interface Receipt {
-  resolve: () => void;
-  reject: (error: Error) => void;
-}
-
-function sameUpdate(previous: WidgetUpdate | undefined, next: WidgetUpdate): boolean {
-  return (
-    previous?.widget.config === next.widget.config &&
-    previous.target.binding.id === next.target.binding.id &&
-    previous.target.inputName === next.target.inputName &&
-    previous.widget.size.w === next.widget.size.w &&
-    previous.widget.size.h === next.widget.size.h &&
-    previous.widget.allowOverflow === next.widget.allowOverflow
-  );
+export function missingAssets(ids: string[], previous: ReadonlySet<string>): string[] {
+  return ids.filter((id) => !previous.has(id));
 }
 
 export class WidgetPublisher {
-  private assets = new LiveAssets();
-  private latest?: WidgetUpdate;
-  private pending?: WidgetUpdate;
-  private full = false;
-  private receipts: Receipt[] = [];
-  private sending = false;
-  private timer?: number;
+  private readonly assets = new LiveAssets();
+  private sent = new Set<string>();
   private retries: number[] = [];
-  private assetSignature?: string;
-  private dimensions?: string;
   private closed = false;
 
-  constructor(
-    private session: ObsSession,
-    private report: (error?: string) => void,
-  ) {}
-
-  queue(update: WidgetUpdate, full = false): void {
-    if (!full && sameUpdate(this.latest, update)) return;
-
-    this.latest = update;
-    this.pending = update;
-    this.full ||= full;
-    this.schedule();
-  }
-
-  resend(update: WidgetUpdate): Promise<void> {
-    if (this.closed) return Promise.reject(new Error("OBS is disconnected."));
-
-    return new Promise((resolve, reject) => {
-      this.receipts.push({ resolve, reject });
-      this.queue(update, true);
-    });
-  }
+  constructor(private readonly session: ObsSession) {}
 
   close(): void {
     this.closed = true;
-    window.clearTimeout(this.timer);
     this.clearRetries();
-    for (const receipt of this.receipts) receipt.reject(new Error("OBS is disconnected."));
-    this.receipts = [];
   }
 
-  private schedule(): void {
-    if (this.closed || this.sending || this.timer !== undefined || !this.pending) return;
+  private clearRetries() {
+    for (const timer of this.retries) window.clearTimeout(timer);
 
-    this.timer = window.setTimeout(() => {
-      this.timer = undefined;
-      void this.flush();
-    }, 50);
+    this.retries = [];
   }
 
-  private async flush(): Promise<void> {
-    const update = this.pending;
-    if (!update || this.closed) return;
-
-    this.pending = undefined;
-    this.sending = true;
-    const full = this.full;
-    this.full = false;
-    const receipts = this.receipts;
-    this.receipts = [];
-
-    try {
-      await this.publish(update, full);
-      if (this.closed) throw new Error("OBS is disconnected.");
-
-      this.report();
-      for (const receipt of receipts) receipt.resolve();
-    } catch (cause) {
-      this.latest = undefined;
-      const error = cause instanceof Error ? cause : new Error("Unable to send widget.");
-      if (!this.closed && !receipts.length) this.report(error.message);
-      for (const receipt of receipts) receipt.reject(error);
-    } finally {
-      this.sending = false;
-      this.schedule();
-    }
+  async restore(binding: Binding, widget: WidgetConfig): Promise<void> {
+    await this.deliver(binding, widget, false);
   }
 
-  private async publish({ widget, target }: WidgetUpdate, full: boolean): Promise<void> {
+  async publish(widget: EditorWidget, target: Binding, fresh: boolean): Promise<Binding> {
     const { client, address } = this.session;
     const { pads, width, height } = widgetSize(widget);
-    const snapshot = sanitizeForExport(widget.config, pads);
+    const inputName = target.inputName;
+    if (!inputName || this.closed) throw Error("OBS source unavailable.");
 
-    const assets = localAssetIds(snapshot);
-    const signature = JSON.stringify(assets.slice().sort());
-    const includeImages = full || signature !== this.assetSignature;
-    const images = includeImages ? await this.assets.forSnapshot(assets) : undefined;
+    const { inputSettings } = await client.request("GetInputSettings", { inputName });
+    if (!isRecord(inputSettings) || inputSettings.url !== widgetUrl(target))
+      throw Error("OBS source changed. Refresh scenes first.");
 
-    if (this.closed) return;
-
-    const binding = nextRevision(address, widget.id, target.binding.id);
-    if (!binding) throw new Error("Widget binding changed. Reconnect the source.");
-
-    const envelope = await makeEnvelope(binding, snapshot, images);
-    if (this.closed) return;
-
-    const dimensions = JSON.stringify([target.inputName, width, height]);
-    if (dimensions !== this.dimensions) {
-      const { inputSettings } = await client.request("GetInputSettings", {
-        inputName: target.inputName,
-      });
-
-      if (this.closed) return;
-      if (!isRecord(inputSettings) || inputSettings.url !== widgetUrl(binding)) {
-        throw new Error("OBS source changed. Reconnect the widget.");
-      }
-
+    if (inputSettings.width !== width || inputSettings.height !== height)
       await client.request("SetInputSettings", {
-        inputName: target.inputName,
+        inputName,
         inputSettings: { width, height },
         overlay: true,
       });
-      this.dimensions = dimensions;
-    }
 
-    const send = () => emitEnvelope(client, envelope, () => !this.closed);
-    await send();
-    if (this.closed || !includeImages) return;
+    const current = loadBindings(address)[widget.id];
+    if (current?.id !== target.id) throw Error("Widget binding changed. Refresh scenes first.");
 
-    this.assetSignature = signature;
-    this.clearRetries();
-    this.retries = [1000, 3000, 6000].map((delay) =>
-      window.setTimeout(() => void send().catch(() => {}), delay),
-    );
+    const binding = { ...current, revision: current.revision + 1 };
+    await this.deliver(binding, sanitizeForExport(widget.config, pads), fresh);
+    saveBinding(address, widget.id, binding);
+    return binding;
   }
 
-  private clearRetries(): void {
-    for (const timer of this.retries) window.clearTimeout(timer);
-    this.retries = [];
+  private async deliver(binding: Binding, snapshot: WidgetConfig, full: boolean) {
+    this.clearRetries();
+    const ids = localAssetIds(snapshot);
+    const images = await this.assets.forSnapshot(full ? ids : missingAssets(ids, this.sent));
+    const envelope = await makeEnvelope(binding, snapshot, images);
+
+    const send = () => emitEnvelope(this.session.client, envelope, () => !this.closed);
+    await send();
+    if (this.closed) throw Error("OBS is disconnected.");
+
+    this.sent = new Set(ids);
+
+    // A new browser source may still be loading when OBS accepts the first event.
+    if (full) {
+      this.retries = [1000, 3000, 6000].map((delay) =>
+        window.setTimeout(() => void send().catch(() => {}), delay),
+      );
+    }
   }
 }

@@ -1,0 +1,47 @@
+.action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: var(--radius-ctrl);
+  min-height: var(--row-height);
+  font-size: var(--font-md);
+  color: var(--text);
+}
+
+.action > span:first-of-type {
+  flex: 1;
+}
+
+.action > svg:first-child {
+  color: var(--text-2);
+}
+.action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.action[aria-pressed="true"] {
+  color: var(--accent-text);
+}
+.action:hover:where(:enabled),
+.action:focus-visible {
+  background: var(--control-hover);
+}
+.action[data-danger="true"] {
+  color: var(--danger);
+}
+.action[data-danger="true"]:hover,
+.action[data-danger="true"]:focus-visible {
+  background: var(--danger-soft);
+}
+.action:is([aria-pressed="true"], [data-danger="true"]) > svg:first-child {
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .action {
+    min-height: 40px;
+  }
+}

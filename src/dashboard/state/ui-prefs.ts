@@ -1,11 +1,13 @@
+import type { FrameSelection } from "../frame-selection.js";
+
 const PREFS_KEY = "tinsl-ui-prefs-v1";
 
+export type InspectorTab = "style" | "shape";
+
 interface UiPrefs {
-  elementsCollapsed?: boolean;
-  widgetsCollapsed?: boolean;
-  elementsHeight?: number;
-  widgetListHeight?: number;
   collapsedCards?: Record<string, boolean>;
+  inspectorTab?: InspectorTab;
+  frameSelection?: FrameSelection | null;
 }
 
 function readPrefs(): UiPrefs {
@@ -28,41 +30,6 @@ function writePrefs(patch: Partial<UiPrefs>): void {
   }
 }
 
-export function loadElementsCollapsed(): boolean {
-  return Boolean(readPrefs().elementsCollapsed);
-}
-
-export function saveElementsCollapsed(collapsed: boolean): void {
-  writePrefs({ elementsCollapsed: collapsed });
-}
-
-export function loadWidgetsCollapsed(): boolean {
-  return readPrefs().widgetsCollapsed === true;
-}
-
-export function saveWidgetsCollapsed(collapsed: boolean): void {
-  writePrefs({ widgetsCollapsed: collapsed });
-}
-
-export const MIN_WIDGET_LIST_HEIGHT = 48;
-export const MAX_WIDGET_LIST_HEIGHT = 480;
-
-export function loadWidgetListHeight(): number | undefined {
-  const { widgetListHeight, elementsHeight } = readPrefs();
-  const height = widgetListHeight ?? elementsHeight;
-  if (
-    typeof height === "number" &&
-    height >= MIN_WIDGET_LIST_HEIGHT &&
-    height <= MAX_WIDGET_LIST_HEIGHT
-  ) {
-    return height;
-  }
-}
-
-export function saveWidgetListHeight(height: number): void {
-  writePrefs({ widgetListHeight: Math.round(height) });
-}
-
 export function loadCardOpen(title: string, defaultOpen: boolean): boolean {
   const saved = readPrefs().collapsedCards?.[title];
   return typeof saved === "boolean" ? !saved : defaultOpen;
@@ -71,4 +38,46 @@ export function loadCardOpen(title: string, defaultOpen: boolean): boolean {
 export function saveCardOpen(title: string, open: boolean): void {
   const prev = readPrefs().collapsedCards ?? {};
   writePrefs({ collapsedCards: { ...prev, [title]: !open } });
+}
+
+function isIndexList(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry) => typeof entry === "number" && Number.isInteger(entry) && entry >= 0)
+  );
+}
+
+function isFrameSelection(value: unknown): value is FrameSelection {
+  if (!value || typeof value !== "object") return false;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.trackId !== "string" || !raw.trackId) return false;
+
+  if (raw.edit === "contour") {
+    return (
+      isIndexList(raw.vertices) && (raw.points === undefined || typeof raw.points === "boolean")
+    );
+  }
+
+  if (raw.edit === "zones") {
+    return isIndexList(raw.zones) && typeof raw.boundaries === "boolean";
+  }
+
+  return false;
+}
+
+export function loadInspectorTab(): InspectorTab {
+  return readPrefs().inspectorTab === "shape" ? "shape" : "style";
+}
+
+export function saveInspectorTab(inspectorTab: InspectorTab): void {
+  writePrefs({ inspectorTab });
+}
+
+export function loadFrameSelection(): FrameSelection | null {
+  const saved = readPrefs().frameSelection;
+  return isFrameSelection(saved) ? saved : null;
+}
+
+export function saveFrameSelection(frameSelection: FrameSelection | null): void {
+  writePrefs({ frameSelection });
 }

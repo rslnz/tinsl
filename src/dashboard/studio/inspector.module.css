@@ -1,0 +1,337 @@
+.heading {
+  position: sticky;
+  top: calc(-1 * var(--inspector-top));
+  z-index: var(--z-sticky);
+  background: var(--rail);
+  margin-top: calc(-1 * var(--inspector-top));
+  margin-bottom: 8px;
+  padding: var(--inspector-top) 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.heading:not(:first-child) {
+  margin-top: 0;
+  padding-top: 4px;
+}
+
+.heading h2 {
+  display: flex;
+  gap: 8px;
+  min-height: 28px;
+  font-size: var(--font-xl);
+  line-height: 28px;
+}
+
+.heading h2 small {
+  flex: none;
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+.heading h2 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleRename {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 4px;
+  margin-left: -4px;
+  border-radius: var(--radius-ctrl);
+  text-align: left;
+  transition: background var(--control-transition) ease;
+}
+
+.titleRename:hover {
+  background: var(--card);
+}
+
+.titleInput {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-ctrl);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 28px;
+}
+
+.confirmBox {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-ctrl);
+  background: var(--rail);
+  border: 1px solid var(--surface-border);
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  --button-height: 26px;
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+}
+
+.tabs {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  position: relative;
+  height: 30px;
+  padding: 0 2px;
+  font-size: var(--font-md);
+  font-weight: 500;
+  color: var(--text-2);
+  transition: color var(--control-transition) ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.scopeBar {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 8px;
+  border-radius: var(--radius-ctrl);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--font-md);
+  --icon-button-size: 26px;
+  transition: background var(--control-transition) ease;
+}
+
+.scopeBar:hover {
+  background: var(--control);
+}
+
+.scopeBar[data-scoped="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.scopeBar[data-scoped="true"]:hover {
+  background: var(--accent-bar);
+}
+
+.scopeTriggerWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.scopeTrigger {
+  width: 100%;
+  justify-content: space-between;
+  --button-height: 32px;
+  --button-padding: 0 10px 0 12px;
+  --button-font-size: var(--font-md);
+  --button-text: inherit;
+  --button-hover: transparent;
+}
+
+.scopeMenu {
+  width: 100%;
+}
+
+.scopeList {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.scopeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.scopeCheck {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 30px;
+  flex: none;
+  cursor: pointer;
+}
+
+.scopeInput {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.scopeBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1.5px solid var(--text-3);
+  color: var(--cta-ink);
+  transition:
+    background var(--control-transition) ease,
+    border-color var(--control-transition) ease;
+}
+
+.scopeCheck:hover .scopeBox,
+.scopeWhole:hover .scopeBox {
+  border-color: var(--text);
+}
+
+.scopeInput:checked + .scopeBox,
+.scopeBox[data-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.scopeInput:focus-visible + .scopeBox {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.scopeMenu .scopeWhole {
+  padding: 0 8px;
+  gap: 8px;
+}
+
+.scopeLead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  flex: none;
+}
+
+.scopeMenu .scopeLabel {
+  padding-left: 0;
+}
+
+.pinTrigger {
+  display: inline-flex;
+  align-items: baseline;
+  pointer-events: auto;
+}
+
+.pinBtn {
+  --button-height: 22px;
+  --button-padding: 0 6px;
+  --button-gap: 3px;
+  --button-font-size: var(--font-sm);
+  --button-text: var(--text-3);
+  --button-hover: var(--control);
+  --button-font-weight: 400;
+  line-height: 1;
+}
+
+.pinTrigger[data-pinned="true"] .pinBtn {
+  --button-background: var(--accent-soft);
+  --button-hover: var(--accent-bar);
+  --button-text: var(--accent-text);
+  --button-hover-text: var(--accent-text);
+}
+
+.segmentBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  --map-bg: var(--card);
+  --map-height: 120px;
+  --map-padding: 32px 24px 16px;
+}
+
+.mapRow {
+  position: relative;
+  --map-height: 128px;
+  --map-padding: 36px 24px 18px;
+}
+
+.allBtn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-ctrl);
+  background: var(--control);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background var(--control-transition) ease,
+    color var(--control-transition) ease;
+}
+
+.allBtn:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.allBtn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.mapActions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  --icon-button-size: 22px;
+}
+
+@media (max-width: 700px) {
+  .heading {
+    padding-top: 6px;
+  }
+}

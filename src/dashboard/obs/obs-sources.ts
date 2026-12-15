@@ -4,8 +4,11 @@ import { widgetUrl } from "./obs-bindings.js";
 import type { ObsClient } from "./obs-client.js";
 
 export class DuplicateInputsError extends Error {
-  constructor(readonly inputs: string[]) {
+  readonly inputs: string[];
+
+  constructor(inputs: string[]) {
     super("Choose an OBS source for this widget.");
+    this.inputs = inputs;
   }
 }
 
@@ -22,12 +25,14 @@ export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput
     if (!isRecord(input) || typeof input.inputName !== "string") return [];
 
     const uuid = typeof input.inputUuid === "string" ? input.inputUuid : undefined;
+
     return client.inputWasRemoved(input.inputName, uuid) ? [] : [input.inputName];
   });
 
   const results = await Promise.allSettled(
     names.map(async (name) => {
       const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
+
       return {
         name,
         url:
@@ -44,6 +49,7 @@ export function findInput(inputs: BrowserInput[], url: string, preferred?: strin
 
   if (preferred && matches.includes(preferred)) return preferred;
   if (matches.length > 1) throw new DuplicateInputsError(matches);
+
   return matches[0] ?? null;
 }
 
@@ -88,30 +94,8 @@ export async function sceneHasSource(
   sources: readonly string[],
 ): Promise<boolean> {
   if (!sources.length) return false;
-  return (await sceneItems(client, scene)).some(({ sourceName }) => sources.includes(sourceName));
-}
 
-export async function removeWidgetFromScene(
-  client: ObsClient,
-  sceneName: string,
-  binding: Binding,
-  sources: readonly string[],
-): Promise<void> {
-  const inputs = await listBrowserInputs(client);
-  const matching = new Set(
-    inputs
-      .filter(({ name, url }) => sources.includes(name) && url === widgetUrl(binding))
-      .map(({ name }) => name),
-  );
-  const items = await sceneItems(client, sceneName);
-  for (const item of items) {
-    if (matching.has(item.sourceName) && item.sceneItemId !== undefined) {
-      await client.request("RemoveSceneItem", {
-        sceneName,
-        sceneItemId: item.sceneItemId,
-      });
-    }
-  }
+  return (await sceneItems(client, scene)).some(({ sourceName }) => sources.includes(sourceName));
 }
 
 function availableInputName(client: ObsClient, inputs: BrowserInput[], base: string): string {
@@ -130,6 +114,7 @@ export function sceneNamesInDisplayOrder(scenes: unknown): string[] {
 
   const entries = scenes.flatMap((scene: unknown) => {
     if (!isRecord(scene) || typeof scene.sceneName !== "string") return [];
+
     const index =
       typeof scene.sceneIndex === "number" && Number.isInteger(scene.sceneIndex)
         ? scene.sceneIndex
@@ -146,27 +131,6 @@ export function sceneNamesInDisplayOrder(scenes: unknown): string[] {
   return entries.map(({ name }) => name);
 }
 
-export function visibleSceneNames(
-  names: readonly string[],
-  program: string | undefined,
-  query: string,
-): string[] {
-  const search = query.trim().toLowerCase();
-  const matches = names.filter((name) => name.toLowerCase().includes(search));
-  if (program === undefined || !matches.includes(program)) return matches;
-
-  return [program, ...matches.filter((name) => name !== program)];
-}
-
-export async function listScenes(client: ObsClient) {
-  const { scenes, currentProgramSceneName } = await client.request("GetSceneList");
-
-  return {
-    names: sceneNamesInDisplayOrder(scenes),
-    program: typeof currentProgramSceneName === "string" ? currentProgramSceneName : undefined,
-  };
-}
-
 export async function attachSource(
   client: ObsClient,
   binding: Binding,
@@ -175,42 +139,36 @@ export async function attachSource(
   width: number,
   height: number,
   preferred?: string,
+  sceneItemEnabled = true,
 ): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
+
   const inputs = await listBrowserInputs(client);
+
   const existing = findInput(inputs, url, preferred);
 
   if (existing) {
     const added = !(await sceneHasSource(client, sceneName, [existing]));
-    if (added) await client.request("CreateSceneItem", { sceneName, sourceName: existing });
+
+    if (added)
+      await client.request("CreateSceneItem", {
+        sceneName,
+        sourceName: existing,
+        sceneItemEnabled,
+      });
+
     return { inputName: existing, added };
   }
 
   const inputName = availableInputName(client, inputs, `tinsl ${name} ${binding.id.slice(0, 8)}`);
+
   await client.request("CreateInput", {
     sceneName,
     inputName,
     inputKind: "browser_source",
     inputSettings: { url, width, height, shutdown: false, restart_when_active: false },
-    sceneItemEnabled: true,
+    sceneItemEnabled,
   });
 
   return { inputName, added: true };
-}
-
-export async function replaceSource(
-  client: ObsClient,
-  input: BrowserInput,
-  binding: Binding,
-): Promise<void> {
-  const current = (await listBrowserInputs(client)).find(({ name }) => name === input.name);
-  if (current?.url !== input.url || !isLiveInput(current)) {
-    throw new Error("OBS source changed. Select it again.");
-  }
-
-  await client.request("SetInputSettings", {
-    inputName: input.name,
-    inputSettings: { url: widgetUrl(binding) },
-    overlay: true,
-  });
 }

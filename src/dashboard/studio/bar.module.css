@@ -1,0 +1,29 @@
+.line,
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:where(.bar) > :where(button:not([role="switch"])),
+:where(.footer) > :where(button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-height: var(--row-height);
+  border-radius: var(--radius-ctrl);
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+:where(.bar, .footer) > :where(button:hover:enabled:not([role="switch"])) {
+  background: var(--hover-soft);
+  color: var(--text);
+}
+
+:where(.footer) > :where(button[aria-pressed="true"]) {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}

@@ -1,0 +1,314 @@
+.tree {
+  --icon-button-size: var(--icon-size);
+  --button-height: var(--icon-button-size);
+  --button-padding: 0;
+  --button-text: var(--text-2);
+  padding-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.tree h2 {
+  min-height: var(--row-height);
+  padding: 0 0 0 4px;
+}
+
+.source {
+  composes: row from "./list-row.module.css";
+}
+
+.effect {
+  composes: row from "./list-row.module.css";
+  padding-left: 12px;
+}
+
+.name {
+  composes: label from "./list-row.module.css";
+}
+
+.source .name {
+  padding-left: 0;
+}
+
+.name svg {
+  flex: none;
+}
+
+.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  width: 20px;
+  height: var(--icon-button-size);
+  justify-content: center;
+  color: var(--text-2);
+  flex: none;
+}
+
+.fold:hover {
+  color: var(--text);
+}
+
+.effect:where([data-hidden="true"]) .name {
+  opacity: 0.5;
+}
+
+.nested {
+  margin-left: 16px;
+}
+.menu {
+  width: min(182px, calc(100vw - 32px));
+  max-height: 62dvh;
+  overflow: auto;
+}
+
+.action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  border-radius: var(--radius-ctrl);
+  color: var(--text-2);
+}
+.action:hover,
+.action:focus-visible {
+  background: var(--control-hover);
+}
+
+.effect .name {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .source:not(:hover, :focus-within, [data-selected="true"], [data-active="true"])
+    > div:not(:has([aria-expanded="true"])) {
+    opacity: 0.64;
+  }
+}
+
+@media (pointer: coarse) {
+  .tree {
+    --icon-button-size: 36px;
+    --row-height: 40px;
+  }
+}
+
+.tree > .effect {
+  padding-left: 0;
+}
+
+.effect:has(> .fold) {
+  padding-left: 0;
+}
+
+.effect:has(> .fold) .name {
+  padding-left: 0;
+}
+
+.picker {
+  display: grid;
+  gap: 6px;
+}
+
+.pickerBack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: var(--radius-ctrl);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+}
+
+.pickerBack:hover {
+  color: var(--accent-text);
+}
+
+.starter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.starterCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  transition:
+    background var(--control-transition) ease,
+    color var(--control-transition) ease;
+}
+
+.starterCard:hover {
+  background: var(--control);
+  color: var(--text);
+}
+
+.treeActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.clearCanvas {
+  --button-hover: var(--danger-soft);
+  --button-hover-text: var(--danger);
+}
+
+.effect:has(.inlineName:focus) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.inlineName {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  line-height: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  outline: none;
+  user-select: text;
+}
+
+.sourceSection {
+  flex: none;
+  padding-bottom: var(--group-gap);
+  margin-bottom: var(--group-gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.treeList {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 32px;
+  flex: 1;
+  user-select: none;
+}
+
+.shapeGroup {
+  position: relative;
+  margin-bottom: 4px;
+}
+
+.shapeHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  color: var(--text-3);
+}
+
+.shapeGroup[data-active="true"] .shapeHead {
+  color: var(--text);
+}
+
+.shapeName {
+  composes: label from "./list-row.module.css";
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: inherit;
+  cursor: grab;
+}
+
+.shapeName svg {
+  flex: none;
+}
+
+.shapeName span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shapeChildren {
+  list-style: none;
+  margin: 0 0 0 13px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--line);
+  transition: border-color var(--control-transition) ease;
+}
+
+.shapeGroup[data-active="true"] .shapeChildren {
+  border-left-color: var(--accent-soft);
+}
+
+.shapeEmpty {
+  display: flex;
+  align-items: center;
+  min-height: var(--row-height);
+  margin: 0 0 0 13px;
+  padding: 0 8px 0 16px;
+  border-left: 1px dashed var(--line);
+  color: var(--text-3);
+  font-size: var(--font-sm);
+}
+
+.shapeChildren > * {
+  padding-left: 0;
+}
+
+.shapeGroup[data-dragging="true"],
+.effect[data-dragging="true"] {
+  opacity: 0.4;
+}
+
+.effect[data-drop] {
+  position: relative;
+}
+
+.shapeGroup[data-drop="before"]::before,
+.shapeGroup[data-drop="after"]::after,
+.effect[data-drop="before"]::before,
+.effect[data-drop="after"]::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.shapeGroup[data-drop="before"]::before {
+  top: -3px;
+}
+
+.shapeGroup[data-drop="after"]::after {
+  bottom: -3px;
+}
+
+.effect[data-drop="before"]::before {
+  top: -1px;
+}
+
+.effect[data-drop="after"]::after {
+  bottom: -1px;
+}

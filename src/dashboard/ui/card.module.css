@@ -1,10 +1,10 @@
 .card {
-  background: var(--card);
+  padding: 8px 12px;
   border-radius: var(--radius-card);
-  padding: 9px 12px;
+  background: var(--card);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .header {
@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 20px;
+  min-height: 24px;
 }
 
 .title,
@@ -26,19 +26,58 @@
   line-height: 1.2;
   color: var(--text);
 }
+.title[data-inactive="true"] {
+  color: var(--text-2);
+}
+
+.inactiveChevron {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.32;
+}
 
 .titleBtn {
+  min-height: 24px;
   flex: 1;
   text-align: left;
 }
-
 .titleBtn:hover {
   color: var(--accent-text);
+}
+
+.titleWithNote {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--font-lg);
+}
+
+.titleWithNote .titleBtn {
+  flex: none;
+}
+
+.titleWithNote :is(.title, .titleBtn) > span {
+  align-self: baseline;
+}
+
+.actions,
+.summaryRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.summary {
+  font-size: var(--font-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-bottom: 3px;
+  gap: 10px;
 }

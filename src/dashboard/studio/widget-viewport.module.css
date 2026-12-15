@@ -1,0 +1,82 @@
+.workspace {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-hover) transparent;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.space {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.sheetWrap {
+  margin: auto;
+  flex: none;
+}
+
+.sheet {
+  flex: none;
+}
+
+.sheet > [role="application"] {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sheet > [data-pending="false"] {
+  touch-action: pan-x pan-y;
+}
+
+.scroll[data-pan="true"],
+.scroll[data-pan="true"] * {
+  cursor: grab;
+  user-select: none;
+}
+
+.scroll[data-pan="true"]:active {
+  cursor: grabbing;
+}
+
+.tools {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.dimensions {
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: auto;
+  --icon-button-size: 30px;
+}
+
+.controls .percent {
+  min-width: 56px;
+  --button-height: 30px;
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}

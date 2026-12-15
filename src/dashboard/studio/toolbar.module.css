@@ -1,0 +1,160 @@
+.header {
+  display: flex;
+  composes: bar from "./bar.module.css";
+  grid-column: 1 / -1;
+  height: 52px;
+  min-height: 52px;
+  background: var(--rail);
+  border-bottom: 1px solid var(--line);
+  padding-inline: var(--panel-inset);
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.previewToggle {
+  display: none;
+}
+
+@media (max-width: 619px) {
+  .previewToggle {
+    display: inline-flex;
+    --button-padding: 4px 8px;
+    --button-font-size: var(--font-sm);
+  }
+}
+
+@media (max-width: 480px) {
+  .previewToggle span,
+  .extension {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  .header {
+    padding: 0 8px;
+    gap: 4px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .export {
+    --button-padding: 5px 8px;
+    --button-font-size: var(--font-sm);
+  }
+}
+
+.shortcutList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px 10px;
+}
+
+.shortcutGroup + .shortcutGroup {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.shortcutGroup h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 20px;
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-2);
+}
+
+.shortcuts dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text);
+}
+
+.logo span {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.header .logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 12px;
+  margin-left: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+
+.header button[aria-label="Undo"] {
+  margin-left: 5px;
+}
+
+@media (max-width: 700px) {
+  .header .logo {
+    margin-right: 4px;
+  }
+}
+
+.replay {
+  width: 100%;
+  color: var(--accent-text);
+  padding: 7px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.commands {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.export {
+  --button-padding: 5px 12px;
+  --button-text: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .commands {
+    gap: 2px;
+  }
+
+  .header button[aria-label="Undo"] {
+    margin-left: 0;
+  }
+}
+
+.shortcutsTrigger {
+  margin-left: auto;
+}
+
+:where(footer) > div + .shortcutsTrigger {
+  margin-left: 0;
+}
+
+.compare {
+  touch-action: none;
+  user-select: none;
+}
+
+.compare:active {
+  color: var(--accent-text);
+}

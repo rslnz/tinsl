@@ -5,6 +5,7 @@ import { DisclosureChevron } from "./disclosure-chevron.js";
 export interface CardProps {
   title?: string;
   icon?: ReactNode;
+  titleNote?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -12,7 +13,16 @@ export interface CardProps {
   expanded?: boolean;
 }
 
-export function Card({ title, icon, actions, children, className, onToggle, expanded }: CardProps) {
+export function Card({
+  title,
+  icon,
+  titleNote,
+  actions,
+  children,
+  className,
+  onToggle,
+  expanded,
+}: CardProps) {
   const heading = (
     <>
       {icon}
@@ -20,24 +30,35 @@ export function Card({ title, icon, actions, children, className, onToggle, expa
     </>
   );
 
+  const titleControl = onToggle ? (
+    <button type="button" className={styles.titleBtn} aria-expanded={expanded} onClick={onToggle}>
+      <DisclosureChevron open={Boolean(expanded)} />
+      {heading}
+    </button>
+  ) : (
+    <h3 className={styles.title} data-inactive={expanded === false}>
+      {expanded === false && (
+        <span className={styles.inactiveChevron} aria-hidden="true">
+          <DisclosureChevron open={false} />
+        </span>
+      )}
+      {heading}
+    </h3>
+  );
+
   return (
     <section className={`${styles.card} ${className ?? ""}`}>
       {(title || icon || actions) && (
         <div className={styles.header}>
-          {onToggle ? (
-            <button
-              type="button"
-              className={styles.titleBtn}
-              aria-expanded={expanded}
-              onClick={onToggle}
-            >
-              <DisclosureChevron open={Boolean(expanded)} />
-              {heading}
-            </button>
+          {titleNote ? (
+            <div className={styles.titleWithNote}>
+              {titleControl}
+              {titleNote}
+            </div>
           ) : (
-            <h3 className={styles.title}>{heading}</h3>
+            titleControl
           )}
-          {actions}
+          {actions && <div className={styles.actions}>{actions}</div>}
         </div>
       )}
       {children && <div className={styles.body}>{children}</div>}

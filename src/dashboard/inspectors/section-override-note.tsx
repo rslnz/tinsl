@@ -132,10 +132,12 @@ const labels: Partial<Record<keyof EffectParams, string>> = {
   bulbShapes: "shapes and images",
   shapeMode: "shape order",
   colorMode: "color order",
-  fringeAlign: "bottom alignment",
+  fringeAlign: "alignment",
   fringeMix: "coloring",
   mounting: "mounting",
+  mountDirection: "direction",
   mountLength: "length",
+  strandWidth: "thickness",
   bulbOrientation: "bulb orientation",
   fringeBulbs: "bulb count",
 };
@@ -242,19 +244,22 @@ function SectionOverrideList({
   );
 }
 
-const MOUNT_LABELS = { wire: "On wire", stakes: "Stakes", hanging: "Hanging" };
+const MOUNT_LABELS = { wire: "On wire", hanging: "Strands" };
 
 const VALUE_LABELS: Partial<Record<keyof EffectParams, (values: EffectParams) => string>> = {
   size: ({ size }) => `${size} px`,
   glow: ({ glow }) => `${glow}%`,
   fringePct: ({ fringePct }) => (fringePct === 0 ? "Off" : `${fringePct}%`),
+  mountDirection: ({ mountDirection }) => (mountDirection === "up" ? "Up" : "Down"),
   mountLength: ({ mountLength, fringePct }) => `${mountLength ?? fringePct}%`,
+  strandWidth: ({ strandWidth }) => `${strandWidth ?? 1} px`,
   mounting: (values) => MOUNT_LABELS[resolveLightMounting(values)],
   bulbOrientation: ({ bulbOrientation = "down" }) =>
     bulbOrientation.charAt(0).toUpperCase() + bulbOrientation.slice(1),
   fringeBulbs: ({ fringeBulbs }) => String(fringeBulbs),
   fringeMix: ({ fringeMix }) => (fringeMix === "strand" ? "Per strand" : "Per bulb"),
-  fringeAlign: ({ fringeAlign }) => (fringeAlign === "flat" ? "Flat bottom" : "Follow sag"),
+  fringeAlign: ({ fringeAlign, mountDirection }) =>
+    fringeAlign === "flat" ? (mountDirection === "up" ? "Flat top" : "Flat bottom") : "Follow sag",
   shapeMode: ({ shapeMode }) => (shapeMode === "random" ? "Shuffle" : "In sequence"),
   colorMode: ({ colorMode }) => (colorMode === "random" ? "Shuffle" : "In sequence"),
   colors: ({ colors }) => colors?.join(", ") || "Default color",

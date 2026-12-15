@@ -39,7 +39,9 @@ export type FringeMix = "strand" | "bulb" | "seq";
 
 export type FringeAlign = "sag" | "flat";
 
-export type LightMounting = "wire" | "hanging" | "stakes";
+export type LightMounting = "wire" | "hanging";
+
+export type StrandDirection = "down" | "up";
 
 export type BulbOrientation =
   | "down"
@@ -60,7 +62,9 @@ export interface EffectParams {
   size?: number;
   overhang?: number;
   mounting?: LightMounting;
+  mountDirection?: StrandDirection;
   mountLength?: number;
+  strandWidth?: number;
   bulbOrientation?: BulbOrientation;
   fringePct?: number;
   fringeLen?: number;

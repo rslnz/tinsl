@@ -54,7 +54,7 @@ export function GarlandBodyControls(props: GarlandBodyControlsProps) {
         )}
         {spacingControl === undefined && (
           <ScrubBar
-            label={mounting === "wire" ? "Count" : mounting === "stakes" ? "Stakes" : "Strands"}
+            label={mounting === "wire" ? "Count" : "Strands"}
             {...effectSlider(props, "itemCount", 36)}
             min={2}
             max={120}

@@ -1,4 +1,9 @@
-import type { EffectParams, LightMounting } from "../shared/index.js";
+import {
+  type EffectParams,
+  type LightMounting,
+  strandDirection,
+  strandThickness,
+} from "../shared/index.js";
 import { drawLight } from "./bulb-sprites.js";
 import { blinkAlpha } from "./light-motion.js";
 import { noise, num, type PoolItem, pick2D, type RenderContext, strokeCurve } from "./math.js";
@@ -38,9 +43,9 @@ function drawFringeWire(
   x: number,
   y: number,
   length: number,
-  stakes: boolean,
+  width: number,
 ): void {
-  if (layer.wireStyle === "none" && !stakes && layer.mounting === undefined) return;
+  if (layer.wireStyle === "none" && layer.mounting === undefined) return;
 
   const wAlpha = (num(layer.wireOpacity, 100, 0, 100) / 100) * FRINGE_WIRE_ALPHA_RATIO;
   if (wAlpha <= 0.01) return;
@@ -54,7 +59,7 @@ function drawFringeWire(
       [x, y + length],
     ],
     layer.wireColor || "#8d9c91",
-    stakes ? 2.5 : 1,
+    width,
   );
 
   ctx.globalAlpha = 1;
@@ -123,6 +128,13 @@ function strandBulbAngle(
   return orientation + sign * (0.22 + noise(index * 7 + 3, fc.seed) * (0.14 + fc.jitter * 0.16));
 }
 
+function flatStrandLength(fc: FringeContext, y: number, len: number, up: boolean): number {
+  const target = up
+    ? Math.min(fc.minCurveY - 6, fc.maxCurveY - len)
+    : Math.max(fc.maxCurveY + 6, fc.minCurveY + len);
+  return up ? y - target : target - y;
+}
+
 export function drawFringeStrand(
   fc: FringeContext,
   x: number,
@@ -139,16 +151,14 @@ export function drawFringeStrand(
   const spread = jitter * FRINGE_LENGTH_JITTER_MAX;
   const rawLen = fLen * (1 - spread + noise(globalIdx, seed) * spread);
 
-  const stakes = fc.mounting === "stakes";
-  const direction = stakes ? -1 : 1;
-  const isFlat = !stakes && layer.fringeAlign === "flat";
-  const flatTarget = Math.max(fc.maxCurveY + 6, fc.minCurveY + rawLen);
-  const length = isFlat ? Math.max(4, flatTarget - y) : rawLen;
+  const up = strandDirection(layer) === "up";
+  const direction = up ? -1 : 1;
+  const isFlat = layer.fringeAlign === "flat";
+  const length = isFlat ? Math.max(4, flatStrandLength(fc, y, rawLen, up)) : rawLen;
 
-  drawFringeWire(rc.ctx, layer, x, y, length * direction, stakes);
+  drawFringeWire(rc.ctx, layer, x, y, length * direction, strandThickness(layer));
 
-  const flatRef = Math.max(fc.maxCurveY + 6, fc.minCurveY + fLen);
-  const refLen = isFlat ? Math.max(1, flatRef - y) : Math.max(1, fLen);
+  const refLen = isFlat ? Math.max(1, flatStrandLength(fc, y, fLen, up)) : Math.max(1, fLen);
 
   const count =
     Number.isInteger(layer.fringeBulbs) && (layer.fringeBulbs ?? 0) >= 1

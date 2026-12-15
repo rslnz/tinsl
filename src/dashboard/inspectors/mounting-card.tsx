@@ -9,8 +9,10 @@ import {
   mountLengthPercent,
   ownsMounting,
   resolveLightMounting,
-  STAKE_HEIGHT,
+  type StrandDirection,
   sectionLightMounting,
+  strandDirection,
+  strandThickness,
 } from "../../shared/index.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
@@ -23,8 +25,12 @@ import { OverflowHint, sectionOverrideNote } from "./section-override-note.js";
 
 const MOUNTS = [
   { value: "wire", label: "On wire" },
-  { value: "hanging", label: "Hanging" },
-  { value: "stakes", label: "Stakes" },
+  { value: "hanging", label: "Strands" },
+] as const;
+
+const DIRECTIONS = [
+  { value: "down", label: "Down" },
+  { value: "up", label: "Up" },
 ] as const;
 
 const ORIENTATIONS = [
@@ -48,9 +54,14 @@ const MIX_OPTIONS = [
   { value: "bulb", label: "Per bulb" },
 ] as const;
 
-const ALIGN_OPTIONS = [
+const ALIGN_DOWN = [
   { value: "sag", label: "Follow sag" },
   { value: "flat", label: "Flat bottom" },
+] as const;
+
+const ALIGN_UP = [
+  { value: "sag", label: "Follow sag" },
+  { value: "flat", label: "Flat top" },
 ] as const;
 
 const TYPE_KEYS = ["mounting", "fringePct"] as const;
@@ -78,9 +89,11 @@ export function MountingCard({
   );
   const mounting = section ? sectionLightMounting(baseMount, section) : baseMount;
 
+  const values = section ? lightSectionParams(effect, section) : effect;
+  const dir = strandDirection(values);
   const orientation = readEffectValue(effect, side, "bulbOrientation");
   const options = closed ? CONTOUR_ORIENTATIONS : ORIENTATIONS;
-  const defaultOrientation = mounting === "stakes" ? "up" : "down";
+  const defaultOrientation = mounting === "hanging" && dir === "up" ? "up" : "down";
   const direction =
     options.find(({ value }) => value === orientation.value)?.value ?? defaultOrientation;
 
@@ -115,21 +128,11 @@ export function MountingCard({
           }
           value={mounting}
           options={MOUNTS}
-          onChange={(value) =>
-            onUpdate(
-              {
-                mounting: value,
-                ...(side === null &&
-                  value === "stakes" &&
-                  mounting === "wire" && { fringeBulbs: 1 }),
-              },
-              true,
-            )
-          }
+          onChange={(value) => onUpdate({ mounting: value }, true)}
         />
         {side === null && !effect.mixed?.includes("mounting") && mounting !== "wire" && (
           <OverflowHint
-            direction={mounting === "stakes" ? "up" : "down"}
+            direction={dir}
             effect={effect}
             isDisabled={(local) => local?.mounting === "wire"}
             disablePatch={{ mounting: "wire" }}
@@ -177,7 +180,7 @@ function supportNote(
   { effect, side, onResetSideKey, contourSectionCount }: MountingProps,
   section: EffectParams | undefined,
   independent: boolean,
-  key: "fringeMix" | "fringeAlign",
+  key: "mountDirection" | "fringeMix" | "fringeAlign",
   label: string,
 ) {
   if (independent) return null;
@@ -189,14 +192,14 @@ function supportNote(
 
 function SupportOptions(
   props: MountingProps & {
-    mounting: LightMounting;
     values: EffectParams;
     section: EffectParams | undefined;
     independent: boolean;
     bulbsVal: number;
+    dir: StrandDirection;
   },
 ) {
-  const { effect, mounting, values, section, independent, bulbsVal, onUpdate } = props;
+  const { effect, values, section, independent, bulbsVal, dir, onUpdate } = props;
 
   return (
     <>
@@ -210,13 +213,13 @@ function SupportOptions(
           onChange={(fringeMix) => onUpdate({ fringeMix }, true)}
         />
       )}
-      {mounting === "hanging" && (values.sag ?? 0) > 0 && (
+      {(values.sag ?? 0) > 0 && (
         <ChoiceSelect<FringeAlign>
-          label="Bottom Alignment"
+          label="Alignment"
           mixed={effect.mixed?.includes("fringeAlign")}
-          labelNote={supportNote(props, section, independent, "fringeAlign", "bottom alignment")}
+          labelNote={supportNote(props, section, independent, "fringeAlign", "alignment")}
           value={values.fringeAlign ?? "sag"}
-          options={ALIGN_OPTIONS}
+          options={dir === "up" ? ALIGN_UP : ALIGN_DOWN}
           onChange={(fringeAlign) => onUpdate({ fringeAlign }, true)}
         />
       )}
@@ -232,29 +235,38 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
     onUpdate,
     onResetSideKey,
     contourSectionCount,
-    mounting,
   } = props;
   const section = side === null ? undefined : effect.sideOverrides?.[side];
   const values = section ? lightSectionParams(effect, section) : effect;
   const independent = ownsMounting(section);
-  const stakes = mounting === "stakes";
-  const defaultBulbs = stakes ? 1 : 4;
-  const bulbsVal = values.fringeBulbs ?? defaultBulbs;
-  const lengthVal = mountLengthPercent(values, mounting);
+  const dir = strandDirection(values);
+  const lengthVal = mountLengthPercent(values);
+  const widthVal = strandThickness(values);
   const bulbsLimit = limits.strandBulbs(lengthVal, values.size ?? 24);
+  const defaultBulbs = Math.min(4, bulbsLimit.max);
+  const bulbsVal = Math.min(bulbsLimit.max, values.fringeBulbs ?? defaultBulbs);
 
   return (
     <>
+      <ChoiceSelect<StrandDirection>
+        label="Direction"
+        mixed={effect.mixed?.includes("mountDirection")}
+        labelNote={supportNote(props, section, independent, "mountDirection", "direction")}
+        value={dir}
+        options={DIRECTIONS}
+        onChange={(mountDirection) => onUpdate({ mountDirection }, true)}
+      />
+
       <div className={side !== null ? styles.sliderStack : styles.pairGrid}>
         <ScrubBar
-          label={stakes ? "Height" : "Length"}
+          label="Length"
           labelNote={sectionOverrideNote(effect, contourSectionCount, ["mountLength"])}
           value={lengthVal}
           formatValue={mixedValue(effect.mixed?.includes("mountLength"))}
           min={5}
           max={60}
           unit="%"
-          defaultValue={stakes ? STAKE_HEIGHT : 18}
+          defaultValue={18}
           overridden={!independent && section?.mountLength !== undefined}
           onChange={(mountLength) => onUpdate({ mountLength }, false)}
           onCommit={(mountLength) => onUpdate({ mountLength }, true)}
@@ -275,12 +287,29 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
         />
       </div>
 
+      <ScrubBar
+        label="Thickness"
+        labelNote={sectionOverrideNote(effect, contourSectionCount, ["strandWidth"])}
+        value={widthVal}
+        formatValue={mixedValue(effect.mixed?.includes("strandWidth"))}
+        min={1}
+        max={6}
+        step={0.5}
+        unit="px"
+        defaultValue={1}
+        overridden={!independent && section?.strandWidth !== undefined}
+        onChange={(strandWidth) => onUpdate({ strandWidth }, false)}
+        onCommit={(strandWidth) => onUpdate({ strandWidth }, true)}
+        onResetOverride={() => onResetSideKey("strandWidth")}
+      />
+
       <SupportOptions
         {...props}
         values={values}
         section={section}
         independent={independent}
         bulbsVal={bulbsVal}
+        dir={dir}
       />
     </>
   );

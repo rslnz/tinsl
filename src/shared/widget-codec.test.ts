@@ -91,7 +91,7 @@ describe("widget-codec", () => {
 });
 
 describe("geometry", () => {
-  it("adds overflow space above a line of stakes", () => {
+  it("adds overflow space above a line of upward strands", () => {
     const track = createTrack("path");
 
     track.points = [
@@ -99,7 +99,9 @@ describe("geometry", () => {
       [0.8, 0.08],
     ];
 
-    track.effects = [{ ...createEffect("garland"), mounting: "stakes", mountLength: 20 }];
+    track.effects = [
+      { ...createEffect("garland"), mounting: "hanging", mountDirection: "up", mountLength: 20 },
+    ];
 
     const [top, , bottom] = autoFramePads({ tracks: [track] }, 1280, 720);
 
@@ -149,8 +151,10 @@ describe("light mounting", () => {
 
   it("resets the whole mounting block without changing orientation or appearance", () => {
     const local = {
-      mounting: "stakes",
+      mounting: "hanging",
+      mountDirection: "up",
       mountLength: 40,
+      strandWidth: 3,
       fringePct: 20,
       fringeLen: 100,
       fringeBulbs: 7,
@@ -187,17 +191,17 @@ describe("light mounting", () => {
     const legacy = { fringePct: 24 };
 
     assert.equal(resolveLightMounting(legacy), "hanging");
-    assert.equal(sectionLightMounting("stakes", { fringePct: 0 }), "wire");
+    assert.equal(sectionLightMounting("hanging", { fringePct: 0 }), "wire");
 
-    const base = { mounting: "stakes", mountLength: 12 } as const;
+    const base = { mounting: "hanging", mountDirection: "up", mountLength: 12 } as const;
     const section = { mountLength: 8 };
     const mounting = sectionLightMounting(base.mounting, section);
 
-    assert.equal(mounting, "stakes");
+    assert.equal(mounting, "hanging");
     assert.equal(lightMountLength(lightSectionParams(base, section), mounting, 20, 1012), 80);
 
-    assert.deepEqual(editLightSection(legacy, { mounting: "stakes" }), {
-      mounting: "stakes",
+    assert.deepEqual(editLightSection(legacy, { mounting: "hanging" }), {
+      mounting: "hanging",
       mountLength: 24,
     });
   });

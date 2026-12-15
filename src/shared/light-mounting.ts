@@ -1,6 +1,4 @@
-import type { EffectParams, LightMounting } from "./widget-schema.js";
-
-export const STAKE_HEIGHT = 5;
+import type { EffectParams, LightMounting, StrandDirection } from "./widget-schema.js";
 
 export function resolveLightMounting(effect: EffectParams, legacyFringe = false): LightMounting {
   return (
@@ -9,8 +7,21 @@ export function resolveLightMounting(effect: EffectParams, legacyFringe = false)
   );
 }
 
+export function strandDirection(effect: EffectParams): StrandDirection {
+  return effect.mountDirection ?? "down";
+}
+
+export function strandThickness(effect: EffectParams): number {
+  const width = effect.strandWidth;
+  return typeof width === "number" && Number.isFinite(width)
+    ? Math.max(0.5, Math.min(6, width))
+    : 1;
+}
+
 export const MOUNT_FIELDS = [
+  "mountDirection",
   "mountLength",
+  "strandWidth",
   "fringeBulbs",
   "fringeMix",
   "fringeAlign",
@@ -54,10 +65,12 @@ export function lightSectionParams(base: EffectParams, section: EffectParams): E
     ...base,
     ...section,
     mounting,
-    mountLength: mountLengthPercent(section, mounting),
+    mountDirection: section.mountDirection ?? "down",
+    mountLength: mountLengthPercent(section),
+    strandWidth: section.strandWidth ?? 1,
     fringePct: section.fringePct,
     fringeLen: section.fringeLen,
-    fringeBulbs: section.fringeBulbs ?? (mounting === "stakes" ? 1 : 4),
+    fringeBulbs: section.fringeBulbs ?? 4,
     fringeMix: section.fringeMix ?? "strand",
     fringeAlign: section.fringeAlign ?? "sag",
   };
@@ -76,8 +89,8 @@ export function editLightSection(current: EffectParams, patch: EffectParams): Ef
   return next;
 }
 
-export function mountLengthPercent(effect: EffectParams, mounting: LightMounting): number {
-  const legacy = effect.fringePct || (mounting === "stakes" ? STAKE_HEIGHT : 25);
+export function mountLengthPercent(effect: EffectParams): number {
+  const legacy = effect.fringePct || 25;
   return Math.max(1, Math.min(100, effect.mountLength ?? legacy));
 }
 
@@ -100,5 +113,5 @@ export function lightMountLength(
     if (legacyFringe) return Math.max(10, Math.min(600, effect.size ?? 90));
   }
 
-  return (Math.max(10, refHeight - size * 0.6) * mountLengthPercent(effect, mounting)) / 100;
+  return (Math.max(10, refHeight - size * 0.6) * mountLengthPercent(effect)) / 100;
 }

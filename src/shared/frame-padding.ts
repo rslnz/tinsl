@@ -4,6 +4,7 @@ import {
   lightSectionParams,
   resolveLightMounting,
   sectionLightMounting,
+  strandDirection,
 } from "./light-mounting.js";
 import type {
   DecorEffect,
@@ -48,7 +49,7 @@ function mountReach(
   const length = lightMountLength(eff, mounting, sz, bh);
   const reach = Math.ceil(length + sz + bulbGlow);
 
-  return mounting === "stakes"
+  return strandDirection(eff) === "up"
     ? { top: reach, bot: bulbGlow + sz, side: bulbGlow + sz, sag, isFringe: true }
     : { top: bulbGlow + sz, bot: reach, side: bulbGlow + sz, sag, isFringe: true };
 }

@@ -8,6 +8,7 @@ import {
   lightMountLength,
   type Point2D,
   resolveLightMounting,
+  strandDirection,
 } from "../shared/index.js";
 
 import { drawLight } from "./bulb-sprites.js";
@@ -160,7 +161,7 @@ function bulbPainter(fc: FringeContext, states: PickStates, drawFringe: boolean)
     const mounted = side?.fringe ?? drawFringe;
 
     const orientation = bulbOrientationAngle(
-      layer.bulbOrientation ?? (mounted && style.mounting === "stakes" ? "up" : "down"),
+      layer.bulbOrientation ?? (mounted && strandDirection(layer) === "up" ? "up" : "down"),
       tangent,
       fc.winding,
       globalIdx,

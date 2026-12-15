@@ -33,6 +33,7 @@ function standaloneRendererPlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: process.env.BASE_PATH ?? "/",
   plugins: [react(), standaloneRendererPlugin()],
   server: {
     port: 5173,

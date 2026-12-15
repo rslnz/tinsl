@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { isWidgetPathname } from "./shared/routes.js";
 
 const DashboardPage = lazy(() =>
   import("./dashboard/dashboard-page").then((mod) => ({ default: mod.DashboardPage })),
@@ -16,7 +17,7 @@ function hasWidgetParam(search: string, hash: string): boolean {
 
 function isWidgetRoute(location: Location): boolean {
   const { pathname, search, hash } = location;
-  return pathname === "/w" || pathname.startsWith("/w/") || hasWidgetParam(search, hash);
+  return isWidgetPathname(pathname) || hasWidgetParam(search, hash);
 }
 
 const rootElement = document.getElementById("root");

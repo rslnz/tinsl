@@ -1,4 +1,5 @@
 import { isRecord } from "../../shared/index.js";
+import { widgetPath } from "../../shared/routes.js";
 import type { Binding } from "./obs-bindings.js";
 import { widgetUrl } from "./obs-bindings.js";
 import type { ObsClient } from "./obs-client.js";
@@ -59,9 +60,11 @@ export function isLiveInput(input: BrowserInput): boolean {
   const url = new URL(input.url);
   const params = new URLSearchParams(url.hash.slice(1));
 
+  const targetPath = widgetPath();
+
   return (
     url.origin === location.origin &&
-    url.pathname === "/w" &&
+    (url.pathname === targetPath || url.pathname === `${targetPath}/`) &&
     Boolean(params.get("live")) &&
     /^[A-Za-z0-9_-]{43}$/.test(params.get("key") ?? "")
   );

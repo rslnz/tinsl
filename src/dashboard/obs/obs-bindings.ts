@@ -1,5 +1,6 @@
 import { createLiveWidgetKey, exportLiveWidgetKey } from "../../live/crypto.js";
 import { isRecord } from "../../shared/index.js";
+import { widgetPath } from "../../shared/routes.js";
 
 export interface Binding {
   id: string;
@@ -69,5 +70,5 @@ export async function createBinding(): Promise<Binding> {
 }
 
 export function widgetUrl(binding: Binding): string {
-  return `${location.origin}/w#live=${binding.id}&key=${binding.key}`;
+  return `${location.origin}${widgetPath()}#live=${binding.id}&key=${binding.key}`;
 }

@@ -1,8 +1,8 @@
+import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
-import type { Video } from "../../shared/obs-geometry.js";
-import type { Box, Project, Scene } from "../../shared/scene.js";
-import { batchesFor, batchKey, outputFrame } from "../../shared/scene-output.js";
-import { isSceneProject } from "../../shared/scene-validation.js";
+import { batchesFor, batchKey, outputFrame } from "../../shared/scene/output.js";
+import type { Box, Project, Scene } from "../../shared/scene/scene.js";
+import { isSceneProject } from "../../shared/scene/validation.js";
 import { projectImageIds } from "../state/project-images.js";
 
 export interface Archive {

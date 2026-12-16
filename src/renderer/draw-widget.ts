@@ -6,10 +6,10 @@ import {
   isDecorTrack,
   type WidgetConfig,
 } from "../shared/index.js";
-import type { ImageMap } from "./animated-image.js";
-import { drawAtmosphere } from "./atmosphere-renderer.js";
-import { drawTinselReflections } from "./decor-tinsel.js";
+import { drawAtmosphere } from "./atmosphere/renderer.js";
+import { drawTinselReflections } from "./decor/tinsel.js";
 import { buildTrackRuns, drawContourLights, drawModifiers } from "./draw-track.js";
+import type { ImageMap } from "./images/animated-image.js";
 import { createRenderCache, num, type RenderCache, type RenderContext } from "./math.js";
 
 const DEFAULT_CACHE = createRenderCache();

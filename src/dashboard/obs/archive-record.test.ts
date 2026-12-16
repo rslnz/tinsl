@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { place, type Source, screen, styleFor } from "../../shared/scene.js";
+import { place, type Source, screen, styleFor } from "../../shared/scene/scene.js";
 import {
   type Archive,
   archiveDelta,

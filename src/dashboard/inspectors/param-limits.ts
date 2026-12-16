@@ -1,6 +1,14 @@
-import type { Video } from "../../shared/obs-geometry.js";
-import { bounds, closedPath, H, isWeather, type Placement, pathOf, W } from "../../shared/scene.js";
-import { ruler } from "../../shared/zones.js";
+import type { Video } from "../../shared/geometry/obs-geometry.js";
+import {
+  bounds,
+  closedPath,
+  H,
+  isWeather,
+  type Placement,
+  pathOf,
+  W,
+} from "../../shared/scene/scene.js";
+import { ruler } from "../../shared/zones/zones.js";
 
 export interface RangeLimit {
   min: number;

@@ -1,14 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Project, Style } from "../../shared/scene.js";
+import type { Project, Style } from "../../shared/scene/scene.js";
 import { coordinate } from "../obs/coordination.js";
+import { resumeCredentials } from "../obs/preferences.js";
 import { useObsConnection } from "../obs/use-obs-connection.js";
-import type { Catalog } from "./obs-scenes.js";
+import type { Catalog } from "./obs/scenes.js";
+import { useCatalog } from "./obs/use-catalog.js";
+import { useWidgets } from "./persistence/use-widgets.js";
 import { noScenes } from "./scene-context.js";
-import { useCatalog } from "./use-catalog.js";
-import { useWidgets } from "./use-widgets.js";
-import { initialWorkspace, rememberWorkspace, type Workspace } from "./workspace-mode.js";
 
-export type { Workspace } from "./workspace-mode.js";
+export type Workspace = "manual" | "obs";
+
+const workspaceKey = "tinsl-workspace";
+
+function initialWorkspace() {
+  try {
+    const last = localStorage.getItem(workspaceKey);
+    const hasSaved = resumeCredentials() !== null;
+    const resume = last !== "manual" && hasSaved;
+
+    return { connect: hasSaved, resume, prompt: false };
+  } catch {
+    return { connect: false, resume: false, prompt: false };
+  }
+}
+
+function rememberWorkspace(mode: Workspace) {
+  try {
+    localStorage.setItem(workspaceKey, mode);
+  } catch {
+    // The editor can still switch modes in memory.
+  }
+}
 
 function useNavigation(initial: ReturnType<typeof initialWorkspace>, hasScenes: boolean) {
   const [screen, visit] = useState<Workspace>("manual");

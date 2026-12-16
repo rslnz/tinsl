@@ -1,9 +1,15 @@
 import { type FocusEvent, type PointerEvent, useEffect, useRef, useState } from "react";
-import { custom, type Placement, type Source, type Style, sourceKey } from "../../shared/scene.js";
+import {
+  custom,
+  type Placement,
+  type Source,
+  type Style,
+  sourceKey,
+} from "../../shared/scene/scene.js";
 import { activeSelection, type FrameSelection } from "../frame-selection.js";
 import { loadFrameSelection, saveFrameSelection } from "../state/ui-prefs.js";
-import type { Backup } from "./backup.js";
-import { historyStep } from "./path-history.js";
+import { historyStep } from "./canvas/path-history.js";
+import type { Backup } from "./persistence/backup.js";
 import { useScenes } from "./scene-context.js";
 import type { DocumentState, useHistory, WorkspaceHistory } from "./use-history.js";
 

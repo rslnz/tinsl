@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { WidgetConfig } from "../shared/index.js";
-import type { ImageMap } from "./animated-image.js";
-import { canvasPixelRatio } from "./canvas-size.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
-import { createRenderCache, type RenderCache } from "./math.js";
+import type { ImageMap } from "./images/animated-image.js";
+import { canvasPixelRatio, createRenderCache, type RenderCache } from "./math.js";
 
 export interface WidgetCanvasProps {
   widget?: WidgetConfig;

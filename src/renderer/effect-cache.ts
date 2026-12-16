@@ -1,6 +1,6 @@
 import type { Point2D, WidgetConfig } from "../shared/index.js";
+import type { ZonePlan } from "./lights/zone-plan.js";
 import type { RenderContext, Sprite } from "./math.js";
-import type { ZonePlan } from "./zone-plan.js";
 
 export function pointsKey(pts: readonly Point2D[]): string {
   const n = pts.length;
@@ -133,7 +133,7 @@ export class EffectCache {
     return { canvas, x: left, y: top, w, h };
   }
 
-  contour(key: string, prepare: () => import("./zone-plan.js").ZonePlan) {
+  contour(key: string, prepare: () => import("./lights/zone-plan.js").ZonePlan) {
     const hit = this.contours.get(key);
     if (hit) return hit;
     const layout = prepare();

@@ -1,6 +1,6 @@
 import { type Archive, parseArchive } from "./archive-record.js";
+import type { ObsClient } from "./client.js";
 import { requests } from "./features.js";
-import type { ObsClient } from "./obs-client.js";
 
 function slot(id: string) {
   return { realm: "OBS_WEBSOCKET_DATA_REALM_GLOBAL", slotName: `tinsl.archive.${id}` };

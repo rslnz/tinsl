@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ObsClient, ObsPasswordError, parseAddress } from "./client.js";
 import { requests } from "./features.js";
-import { ObsClient, ObsPasswordError, parseAddress } from "./obs-client.js";
 import {
   clearTabSession,
   resumeCredentials,
@@ -9,7 +9,7 @@ import {
   savedAddress,
   savePassword,
   saveTabSession,
-} from "./obs-preferences.js";
+} from "./preferences.js";
 
 type ConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "failed";
 

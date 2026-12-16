@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { blank, type Project, type Scene, type Source } from "../../shared/scene.js";
-import type { WidgetLayout } from "../../shared/widget-layout.js";
+import { blank, type Project, type Scene, type Source } from "../../shared/scene/scene.js";
+import type { WidgetLayout } from "../../shared/widget/layout.js";
 import type { FrameSelection } from "../frame-selection.js";
-import { editedScenes } from "./auto-apply.js";
-import { loadDocument, saveDocument } from "./drafts.js";
-import { mergePublished } from "./merge-published.js";
-import { reconcileDocument } from "./reconcile.js";
+import { editedScenes } from "./obs/auto-apply.js";
+import { loadDocument, saveDocument } from "./obs/drafts.js";
+import { mergePublished } from "./obs/merge-published.js";
+import { reconcileDocument } from "./obs/reconcile.js";
+import { empty, hasUnsavedChanges } from "./persistence/storage.js";
 import { useScenes } from "./scene-context.js";
 import type { Workspace } from "./session.js";
-import { empty, hasUnsavedChanges } from "./storage.js";
 
 export type DocumentState = { layout?: WidgetLayout; project: Project; scene: number; id: string };
 

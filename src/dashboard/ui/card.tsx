@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import styles from "./card.module.css";
-import { DisclosureChevron } from "./disclosure-chevron.js";
+import { DisclosureChevron } from "./icons.js";
 
 export interface CardProps {
   title?: string;

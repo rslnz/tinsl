@@ -6,31 +6,30 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Placement, Source } from "../../shared/scene.js";
-import { batchKey } from "../../shared/scene-output.js";
+import { batchKey } from "../../shared/scene/output.js";
+import type { Placement, Source } from "../../shared/scene/scene.js";
 import { Button } from "../ui/button.js";
 import { IconTrash } from "../ui/icons.js";
 import { Actions, Modal } from "../ui/modal.js";
-import { BackupDialog } from "./backup-dialog.js";
-import { CanvasTransfer, useCommitTransfer } from "./canvas-transfer.js";
-import { useCorners } from "./corner-tools.js";
-import { Export } from "./export.js";
-import { Hints, useHints } from "./first-run.js";
-import { Inspector } from "./inspector.js";
+import { Hints, useHints } from "./canvas/first-run.js";
+import { Stage } from "./canvas/stage.js";
+import type { WidgetView } from "./canvas/zoom.js";
+import { useCorners } from "./inspector/corner-tools.js";
+import { Inspector } from "./inspector/inspector.js";
+import { Transfer } from "./inspector/panels.js";
 import j from "./journey.module.css";
-import { Transfer } from "./panels.js";
+import { useOutput } from "./obs/use-output.js";
+import { BackupDialog } from "./persistence/backup-dialog.js";
+import { Export } from "./persistence/export.js";
+import { empty } from "./persistence/storage.js";
 import type { Session, Workspace } from "./session.js";
-import { Stage } from "./stage.js";
-import { empty } from "./storage.js";
+import { CanvasTransfer, useCommitTransfer } from "./sidebar/canvas-transfer.js";
+import { ActiveWidgetSize, DeleteWidget } from "./sidebar/widget-picker.js";
+import { SourcePanel } from "./sidebar/workspace.js";
 import s from "./studio.module.css";
 import { Toolbar } from "./toolbar.js";
-
 import { initialDocument, type WorkspaceHistory } from "./use-history.js";
-import { useOutput } from "./use-output.js";
 import { type Studio, useStudio } from "./use-studio.js";
-import { ActiveWidgetSize, DeleteWidget } from "./widget-picker.js";
-import { SourcePanel } from "./workspace.js";
-import type { WidgetView } from "./zoom.js";
 
 interface EditorProps {
   workspace: Workspace;
@@ -52,7 +51,8 @@ function usePanels(studio: Studio) {
       !window.matchMedia("(max-width: 619px) and (max-height: 519px)").matches,
   );
   const previous = useRef(item?.id);
-  const [outputSize, setOutputSize] = useState<import("../../shared/obs-geometry.js").Video>();
+  const [outputSize, setOutputSize] =
+    useState<import("../../shared/geometry/obs-geometry.js").Video>();
 
   useEffect(() => {
     const narrowDock = window.matchMedia(

@@ -1,0 +1,113 @@
+import { H, isWeather, type Kind, type Placement, W } from "../scene/scene.js";
+import type { Point2D } from "../widget/schema.js";
+import type { Video } from "./obs-geometry.js";
+import { initialPath, movePath } from "./path-edit.js";
+
+export function widgetPlacement(item: Placement, kind: Kind, items: Placement[]): Placement {
+  if (isWeather(kind)) return { ...item, points: undefined, offset: 0 };
+
+  const points = initialPath();
+  const rows = items.flatMap((entry) => entry.points?.[0]?.[1] ?? []);
+  let dy = 0;
+  for (let i = 0; i <= items.length; i++) {
+    const offset = Math.ceil(i / 2) * 56 * (i % 2 === 0 ? -1 : 1);
+    if (Math.abs(offset) > H / 2 - 24) break;
+    if (rows.every((y) => Math.abs(y - H / 2 - offset) > 25)) {
+      dy = offset;
+      break;
+    }
+  }
+
+  return {
+    ...item,
+    contour: item.id,
+    offset: 0,
+    points: movePath(points, null, 0, dy),
+  };
+}
+
+export function circleBox(
+  size: Video,
+  diameter = Math.min(size.width, size.height),
+): [number, number, number, number] {
+  const width = (W * diameter) / size.width;
+  const height = (H * diameter) / size.height;
+  return [(W - width) / 2, (H - height) / 2, width, height];
+}
+
+export function copyShape(item: Placement): Partial<Placement> {
+  const { target, points, closed, joinAnchor, offset, insets, edge } = item;
+  return structuredClone({
+    target,
+    points,
+    rounding: item.rounding,
+    corners: item.corners,
+    curves: item.curves,
+    rotation: item.rotation,
+    rotationBase: item.rotationBase,
+    lockRatio: item.lockRatio,
+    closed,
+    joinAnchor,
+    offset,
+    insets,
+    edge,
+    savedPath: undefined,
+    savedClosed: undefined,
+  });
+}
+
+export function duplicateShape(item: Placement, id: string): Placement {
+  const copy = structuredClone({
+    ...item,
+    id,
+    contour: item.contour ? id : undefined,
+    rotationBase: undefined,
+    style: id,
+    hidden: undefined,
+  });
+  if (copy.points) {
+    const dy = copy.points.every(([, y]) => y <= H - 36) ? 36 : -36;
+    copy.points = movePath(copy.points, null, 0, dy);
+  }
+
+  return copy;
+}
+
+export function lineGeometry(points: Point2D[], size: Video, rotate = false) {
+  const [a, b] = points;
+  if (!a || !b || points.length !== 2) return;
+  const dx = ((b[0] - a[0]) * size.width) / W;
+  const dy = ((b[1] - a[1]) * size.height) / H;
+  const length = Math.hypot(dx, dy);
+  if (!length) return;
+
+  const angle = Math.atan2(dy, dx) + (rotate ? Math.PI / 2 : 0);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const max = Math.min(size.width / Math.abs(ux), size.height / Math.abs(uy));
+
+  const cx = (a[0] + b[0]) / 2,
+    cy = (a[1] + b[1]) / 2;
+
+  function resize(value: number, radians = angle): Point2D[] {
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const limited = Math.min(value, size.width / Math.abs(cos), size.height / Math.abs(sin));
+    const w = (cos * limited * W) / size.width;
+    const h = (sin * limited * H) / size.height;
+    const x = Math.max(Math.abs(w) / 2, Math.min(W - Math.abs(w) / 2, cx));
+    const y = Math.max(Math.abs(h) / 2, Math.min(H - Math.abs(h) / 2, cy));
+    return [
+      [x - w / 2, y - h / 2],
+      [x + w / 2, y + h / 2],
+    ];
+  }
+
+  return {
+    length: Math.round(length),
+    max: Math.round(max),
+    resize,
+    angle: Math.round((angle * 180) / Math.PI),
+    turn: (degrees: number) => resize(length, (degrees * Math.PI) / 180),
+  };
+}

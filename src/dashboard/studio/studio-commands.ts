@@ -1,5 +1,9 @@
-import { ellipse } from "../../shared/bezier.js";
-import { circleBox, duplicateShape, widgetPlacement } from "../../shared/decoration-shape.js";
+import { ellipse } from "../../shared/geometry/bezier.js";
+import {
+  circleBox,
+  duplicateShape,
+  widgetPlacement,
+} from "../../shared/geometry/decoration-shape.js";
 import type { Point2D } from "../../shared/index.js";
 import {
   blank,
@@ -21,11 +25,11 @@ import {
   sourceKey,
   styleFor,
   W,
-} from "../../shared/scene.js";
-import { lineEdge } from "../../shared/standalone-frame.js";
-import { aspectOf, preset } from "../../shared/widget-contour.js";
-import type { WidgetLayout } from "../../shared/widget-layout.js";
-import { cornerStops, splitCorners } from "../../shared/zone-anchors.js";
+} from "../../shared/scene/scene.js";
+import { aspectOf, preset } from "../../shared/widget/contour.js";
+import type { WidgetLayout } from "../../shared/widget/layout.js";
+import { lineEdge } from "../../shared/widget/standalone-frame.js";
+import { cornerStops, splitCorners } from "../../shared/zones/anchors.js";
 import { selectContour } from "../frame-selection.js";
 import type { useEditing } from "./use-editing.js";
 import type { DocumentState, useHistory } from "./use-history.js";

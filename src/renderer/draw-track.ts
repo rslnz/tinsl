@@ -7,10 +7,10 @@ import {
   type PathPoint,
   smoothPolyline,
 } from "../shared/index.js";
-import { drawCap } from "./decor-cap.js";
-import { drawIcicles } from "./decor-icicles.js";
-import { drawGarland, drawZonedLights } from "./decor-lights.js";
-import { drawTinsel } from "./decor-tinsel.js";
+import { drawCap } from "./decor/cap.js";
+import { drawIcicles } from "./decor/icicles.js";
+import { drawTinsel } from "./decor/tinsel.js";
+import { drawGarland, drawZonedLights } from "./lights/lights.js";
 import { hash, num, type PickStates, type RenderContext, type SmoothCurve } from "./math.js";
 
 function drawEffectRun(

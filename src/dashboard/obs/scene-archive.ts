@@ -1,5 +1,6 @@
+import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
-import type { Video } from "../../shared/obs-geometry.js";
+import { batchKey, type OutputBatch } from "../../shared/scene/output.js";
 import {
   type Box,
   closedPath,
@@ -10,9 +11,8 @@ import {
   pathOf,
   type Scene,
   W,
-} from "../../shared/scene.js";
-import { batchKey, type OutputBatch } from "../../shared/scene-output.js";
-import type { Point2D } from "../../shared/widget-schema.js";
+} from "../../shared/scene/scene.js";
+import type { Point2D } from "../../shared/widget/schema.js";
 import { unpackImages } from "../state/project-files.js";
 import { projectImageIds } from "../state/project-images.js";
 import {
@@ -22,12 +22,12 @@ import {
   parseArchive,
   recoverPosition,
 } from "./archive-record.js";
+import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
 import { canCheckpoint, checkpoint, readCheckpoint } from "./checkpoint.js";
+import type { ObsClient } from "./client.js";
 import { requests, supportsArchive } from "./features.js";
 import { LiveAssets } from "./live-assets.js";
-import { type Binding, loadBindings, saveBinding, widgetUrl } from "./obs-bindings.js";
-import type { ObsClient } from "./obs-client.js";
-import { type BrowserInput, isLiveInput } from "./obs-sources.js";
+import { type BrowserInput, isLiveInput } from "./sources.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
 export function prefixFor(scope: string, scene: Scene): string {

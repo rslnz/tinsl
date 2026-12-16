@@ -1,4 +1,4 @@
-import type { ObsClient } from "./obs-client.js";
+import type { ObsClient } from "./client.js";
 
 const versions = new WeakMap<ObsClient, Promise<Set<string>>>();
 

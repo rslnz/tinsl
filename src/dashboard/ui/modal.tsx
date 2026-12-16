@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { Help } from "../studio/help.js";
+import { Help } from "../studio/obs/help.js";
 import { Button } from "./button.js";
 import { IconClose } from "./icons.js";
 import s from "./modal.module.css";

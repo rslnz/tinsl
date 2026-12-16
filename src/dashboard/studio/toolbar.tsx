@@ -12,10 +12,10 @@ import {
 } from "../ui/icons.js";
 import { Popover } from "../ui/popover.js";
 import bar from "./bar.module.css";
+import type { useOutput } from "./obs/use-output.js";
 import { ProjectMenu } from "./project-menu.js";
 import type { Workspace } from "./session.js";
 import s from "./toolbar.module.css";
-import type { useOutput } from "./use-output.js";
 import type { Studio } from "./use-studio.js";
 
 interface ToolbarProps {

@@ -2,12 +2,12 @@ import { SceneContext } from "./studio/scene-context.js";
 import "./tokens.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Editor } from "./studio/app.js";
-import { Connect } from "./studio/connect.js";
-import start from "./studio/first-run.module.css";
+import start from "./studio/canvas/first-run.module.css";
+import { PreviewContext } from "./studio/canvas/sources.js";
 import s from "./studio/journey.module.css";
+import { Connect } from "./studio/obs/connect.js";
+import { prepareStorage } from "./studio/persistence/storage.js";
 import { type Session, useSession } from "./studio/session.js";
-import { PreviewContext } from "./studio/sources.js";
-import { prepareStorage } from "./studio/storage.js";
 import { Button } from "./ui/button.js";
 import { outsideDialog } from "./ui/modal.js";
 

@@ -1,4 +1,4 @@
-import { mapHandles } from "../../shared/bezier.js";
+import { mapHandles } from "../../shared/geometry/bezier.js";
 import {
   blank,
   foreground,
@@ -9,7 +9,7 @@ import {
   type Style,
   screen,
   sourceKey,
-} from "../../shared/scene.js";
+} from "../../shared/scene/scene.js";
 
 export function withStyle(project: Project, item: Placement, source: Style): Project {
   const linked = project.items.some((p) => p.id !== item.id && p.style === item.style);

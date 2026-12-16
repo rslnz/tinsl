@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { type Placement, place, screen, styleFor } from "../shared/scene.js";
+import { type Placement, place, screen, styleFor } from "../shared/scene/scene.js";
 import {
   activeSelection,
   inspectorModes,

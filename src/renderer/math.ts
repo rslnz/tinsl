@@ -1,6 +1,6 @@
 import type { Point2D } from "../shared/index.js";
-import { type ImageMap, type LoadedImage, resolveImageFrame } from "./animated-image.js";
 import { EffectCache } from "./effect-cache.js";
+import { type ImageMap, type LoadedImage, resolveImageFrame } from "./images/animated-image.js";
 
 export type Rgb = readonly [number, number, number];
 
@@ -507,4 +507,9 @@ export function buildItemPool(
 
   if (!pool.length) pool.push({ shape: fallbackShape, image: null });
   return pool;
+}
+
+// OBS already supplies the physical output resolution through its browser viewport.
+export function canvasPixelRatio(view: Window): number {
+  return "obsstudio" in view ? 1 : Math.min(2, view.devicePixelRatio || 1);
 }

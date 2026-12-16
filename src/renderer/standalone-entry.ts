@@ -1,8 +1,7 @@
 import { collectWidgetUrls, type WidgetConfig } from "../shared/index.js";
-import { type ImageMap, loadDataUrlImage, loadExternalImage } from "./animated-image.js";
-import { canvasPixelRatio } from "./canvas-size.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
-import { createRenderCache } from "./math.js";
+import { type ImageMap, loadDataUrlImage, loadExternalImage } from "./images/animated-image.js";
+import { canvasPixelRatio, createRenderCache } from "./math.js";
 
 interface StandalonePayload {
   widget: WidgetConfig;

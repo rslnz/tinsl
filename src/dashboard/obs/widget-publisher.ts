@@ -5,9 +5,9 @@ import {
   type WidgetConfig,
 } from "../../shared/index.js";
 import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
+import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
 import { LiveAssets } from "./live-assets.js";
-import { type Binding, loadBindings, saveBinding, widgetUrl } from "./obs-bindings.js";
-import { emitEnvelope, makeEnvelope } from "./obs-publish.js";
+import { emitEnvelope, makeEnvelope } from "./publish.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
 export function missingAssets(ids: string[], previous: ReadonlySet<string>): string[] {

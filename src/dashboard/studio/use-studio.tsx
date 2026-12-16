@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { containProject, containProjectItems } from "../../shared/contain.js";
-import { syncProjectDividers } from "../../shared/dividers.js";
+import { containProject, containProjectItems } from "../../shared/geometry/contain.js";
 import type { Point2D } from "../../shared/index.js";
 import {
   blank,
@@ -14,13 +13,15 @@ import {
   type Style,
   sourceKey,
   W,
-} from "../../shared/scene.js";
-import { lineEdge, onLine } from "../../shared/standalone-frame.js";
-import type { WidgetLayout } from "../../shared/widget-layout.js";
+} from "../../shared/scene/scene.js";
+import type { WidgetLayout } from "../../shared/widget/layout.js";
+import { lineEdge, onLine } from "../../shared/widget/standalone-frame.js";
+import { syncProjectDividers } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import { IconTrash, IconUndo } from "../ui/icons.js";
-import { sameProject } from "./merge-published.js";
-import { editPath } from "./path-history.js";
+import { editPath } from "./canvas/path-history.js";
+import { sameProject } from "./obs/merge-published.js";
+import { useWidgetSave } from "./persistence/widget-storage.js";
 import { useScenes } from "./scene-context.js";
 import type { Session } from "./session.js";
 import s from "./studio.module.css";
@@ -28,7 +29,6 @@ import { drawingCommands, resizeCircles, styleCommands } from "./studio-commands
 import { useEditing } from "./use-editing.js";
 import { type DocumentState, useHistory, type WorkspaceHistory } from "./use-history.js";
 import { withStyle } from "./widget-copy.js";
-import { useWidgetSave } from "./widget-storage.js";
 
 function placementActions(
   doc: DocumentState,

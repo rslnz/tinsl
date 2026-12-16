@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
-import { isSceneProject } from "../../shared/scene-validation.js";
+import { isSceneProject } from "../../shared/scene/validation.js";
 import { IconDownload, IconReset, IconUpload } from "../ui/icons.js";
 import { popoverStyles as menu, Popover } from "../ui/popover.js";
 import { Action } from "./action.js";
-import { downloadBackup, parseBackup } from "./backup.js";
-import { discardChanges } from "./drafts.js";
+import { discardChanges } from "./obs/drafts.js";
+import type { State } from "./obs/use-output.js";
+import { downloadBackup, parseBackup } from "./persistence/backup.js";
+import { empty, read as readStored } from "./persistence/storage.js";
 import type { Workspace } from "./session.js";
-import { empty, read as readStored } from "./storage.js";
-import type { State } from "./use-output.js";
 import type { Studio } from "./use-studio.js";
 
 export function ProjectMenu({

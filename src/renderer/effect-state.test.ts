@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { DecorEffect } from "../shared/widget-schema.js";
+import type { DecorEffect } from "../shared/widget/schema.js";
 import { isWidgetAnimated } from "./draw-widget.js";
 
 it("keeps a static garland active when a single segment blinks", () => {

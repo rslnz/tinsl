@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, place, type Source, screen } from "../../shared/scene.js";
+import { blank, place, type Source, screen } from "../../shared/scene/scene.js";
 import { formatFullness, formatGlow, formatSparkle, shapeLimits } from "./param-limits.js";
 
 const hd = { width: 1920, height: 1080 };

@@ -3,10 +3,9 @@ import type { ColorOrderMode, ColorPreset } from "../../shared/index.js";
 import styles from "./color-editor.module.css";
 import { ColorPicker } from "./color-picker.js";
 import { ICON_SIZE, IconDice, IconPlus } from "./icons.js";
-import { OrderToggle } from "./order-toggle.js";
+import { OrderToggle, SequenceArrow } from "./order-toggle.js";
 import { Popover, popoverStyles } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
-import { SequenceArrow } from "./sequence-arrow.js";
 import { usePoolReorder } from "./use-pool-reorder.js";
 
 export interface ColorEditorProps {

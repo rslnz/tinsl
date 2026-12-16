@@ -1,20 +1,52 @@
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { type ColorOrderMode, isUrlRef } from "../../shared/index.js";
-import { MAX_POOL_ITEMS } from "../../shared/widget-schema.js";
+import { MAX_POOL_ITEMS } from "../../shared/widget/schema.js";
 import { projectImages } from "../state/image-library.js";
 import { storeImages } from "../state/project-images.js";
-import { replacePoolToken, resolveOrderedTokens, splitPool } from "../state/shape-pool.js";
 import { AddImageUrlModal } from "./add-image-url-modal.js";
 import palette from "./color-editor.module.css";
 import { ICON_SIZE, IconPlus } from "./icons.js";
-import { OrderToggle } from "./order-toggle.js";
+import { OrderToggle, SequenceArrow } from "./order-toggle.js";
 import { PoolPicker } from "./pool-picker.js";
 import { Popover } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
-import { SequenceArrow } from "./sequence-arrow.js";
 import { ShapePoolRow } from "./shape-pool-row.js";
 import { usePoolReorder } from "./use-pool-reorder.js";
+
+function resolveOrderedTokens(
+  shapes: readonly string[],
+  assets: readonly string[],
+  poolOrder?: readonly string[],
+): string[] {
+  const valid = [...shapes.map((s) => `s:${s}`), ...assets.map((a) => `a:${a}`)];
+  const validSet = new Set(valid);
+  const out: string[] = [];
+
+  if (Array.isArray(poolOrder)) {
+    for (const tok of poolOrder) {
+      if (validSet.has(tok) && !out.includes(tok)) out.push(tok);
+    }
+  }
+
+  for (const tok of valid) {
+    if (!out.includes(tok)) out.push(tok);
+  }
+
+  return out;
+}
+
+function replacePoolToken(tokens: readonly string[], previous: string, next: string) {
+  return tokens.map((token) => (token === previous ? next : token === next ? previous : token));
+}
+
+function splitPool(order: string[]) {
+  return {
+    shapes: order.filter((token) => token.startsWith("s:")).map((token) => token.slice(2)),
+    assets: order.filter((token) => token.startsWith("a:")).map((token) => token.slice(2)),
+    poolOrder: order,
+  };
+}
 
 export interface ShapeOption {
   id: string;

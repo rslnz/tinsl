@@ -1,5 +1,5 @@
 import { isRecord } from "../../shared/index.js";
-import type { Project } from "../../shared/scene.js";
+import type { Project } from "../../shared/scene/scene.js";
 import { blobToDataUrl, getAssetBlob, restoreAssetBlobs } from "./asset-store.js";
 import { imageId, projectImageIds } from "./project-images.js";
 

@@ -1,5 +1,5 @@
-import type { Project } from "../../shared/scene.js";
-import { isUrlRef } from "../../shared/widget-codec.js";
+import type { Project } from "../../shared/scene/scene.js";
+import { isUrlRef } from "../../shared/widget/codec.js";
 import type { ImageLibrary } from "./image-library.js";
 
 export async function imageId(blob: Blob): Promise<string> {

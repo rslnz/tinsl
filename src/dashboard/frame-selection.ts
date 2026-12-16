@@ -1,4 +1,4 @@
-import type { Placement, Style } from "../shared/scene.js";
+import type { Placement, Style } from "../shared/scene/scene.js";
 
 export type InspectorMode = "general" | "contour" | "zones";
 

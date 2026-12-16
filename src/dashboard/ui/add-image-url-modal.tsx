@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isUrlRef } from "../../shared/widget-codec.js";
+import { isUrlRef } from "../../shared/widget/codec.js";
 import { Button } from "./button.js";
 import styles from "./form.module.css";
 import { Actions, Modal } from "./modal.js";

@@ -462,3 +462,7 @@ export const IconFeedback = (p: IconProps) => (
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </Svg>
 );
+
+export function DisclosureChevron({ open }: { open: boolean }) {
+  return open ? <IconChevronDown size={ICON_SIZE.sm} /> : <IconChevronRight size={ICON_SIZE.sm} />;
+}

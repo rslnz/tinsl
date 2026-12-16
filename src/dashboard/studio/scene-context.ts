@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Project, Scene } from "../../shared/scene.js";
+import type { Project, Scene } from "../../shared/scene/scene.js";
 
 export const noScenes: Scene[] = [];
 

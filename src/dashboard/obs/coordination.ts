@@ -1,6 +1,6 @@
 import { isRecord } from "../../shared/index.js";
+import type { ObsClient } from "./client.js";
 import { requests } from "./features.js";
-import type { ObsClient } from "./obs-client.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
 const realm = "OBS_WEBSOCKET_DATA_REALM_GLOBAL";

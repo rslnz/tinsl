@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, H, place, type Source, screen, styleFor, W } from "../../shared/scene.js";
+import { blank, H, place, type Source, screen, styleFor, W } from "../../shared/scene/scene.js";
 import { appendCanvas, pasteZones, sourceProject, withStyle } from "./widget-copy.js";
 
 const webcam: Source = { id: "cam", name: "Camera", box: [100, 50, W / 2, H / 2], z: 4 };

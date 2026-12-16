@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ColorOrderMode } from "../../shared/index.js";
+import colorStyles from "./color-editor.module.css";
 import { IconButton } from "./icon-button.js";
 import { IconShuffle } from "./icons.js";
 import styles from "./section-header.module.css";
@@ -26,6 +27,14 @@ export function OrderToggle({ value, label, note, onChange }: OrderToggleProps) 
       </IconButton>
 
       {note}
+    </span>
+  );
+}
+
+export function SequenceArrow() {
+  return (
+    <span className={colorStyles.seqArrow} aria-hidden="true">
+      ›
     </span>
   );
 }

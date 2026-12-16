@@ -1,0 +1,146 @@
+import { contourGeometry } from "../geometry/contour.js";
+import type { Video } from "../geometry/obs-geometry.js";
+import type {
+  CanvasLayer,
+  CanvasWidget,
+  DecorEffect,
+  PathPoint,
+  Point2D,
+} from "../widget/schema.js";
+import { intervals } from "../zones/dividers.js";
+import { ruler, zoneRuns } from "../zones/zones.js";
+import {
+  closedPath,
+  H,
+  isEmptyShape,
+  isWeather,
+  outline,
+  type Placement,
+  pathOf,
+  type Source,
+  type Style,
+  sourceKey,
+  W,
+} from "./scene.js";
+
+export const sides = ["Top", "Right", "Bottom", "Left"] as const;
+
+function sideIndex(item: Placement): number {
+  return item.points || item.edge === "Around" ? -1 : sides.indexOf(item.edge);
+}
+
+function renderEffect(item: Placement, style: Style) {
+  const effect = { ...style.effect, id: item.id };
+  const local = effect.segmentOverrides;
+  if (style.dividers || !local || style.kind !== "lights" || item.points) return effect;
+
+  const edge = sideIndex(item);
+  const stride = item.target.shape === "round" ? 12 : 1;
+  const overrides: NonNullable<DecorEffect["segmentOverrides"]> = {};
+
+  for (let i = 0; i < (edge < 0 ? 4 : 1) * stride; i++) {
+    const patch = local[edge < 0 ? Math.floor(i / stride) : edge];
+    if (patch) overrides[i] = patch;
+  }
+
+  return { ...effect, segmentOverrides: overrides };
+}
+
+function assignRuns(
+  effect: DecorEffect,
+  item: Placement,
+  style: Style,
+  path: Point2D[],
+  size?: Video,
+  indices?: number[],
+) {
+  if (indices && (item.curves || item.rounding || item.corners)) {
+    effect.curveGroups = indices;
+  }
+
+  if (style.dividers) {
+    const video = size ?? { width: W, height: H };
+    const { total } = ruler(path, closedPath(item), video);
+    const items = intervals(style.dividers).map((z) => ({
+      start: z.start * total,
+      length: z.length * total,
+    }));
+    effect.zoneRuns = zoneRuns(path, closedPath(item), { items, size: video, reference: total });
+  }
+}
+
+export function layer(item: Placement, style: Style, size?: Video): CanvasLayer {
+  const id = item.id;
+
+  if (isWeather(style.kind))
+    return {
+      ...style.weather,
+      id,
+      clipPath: (item.points && item.points.length >= 3 ? pathOf(item) : outline(item)).map(
+        ([x, y]) => [x / W, y / H],
+      ),
+    };
+
+  const effect = renderEffect(item, style);
+  const contour = item.points
+    ? contourGeometry(
+        item.points,
+        closedPath(item),
+        item.rounding ?? 0,
+        item.aspect ?? 1,
+        item.corners,
+        item.curves,
+      )
+    : undefined;
+  const split =
+    !style.dividers && contour && effect.segmentOverrides && (item.rounding || item.corners)
+      ? contour
+      : undefined;
+  if (split && effect.segmentOverrides) {
+    const overrides = effect.segmentOverrides;
+    effect.segmentOverrides = Object.fromEntries(
+      split.indices.flatMap((index, i) => {
+        const patch = overrides[index];
+        return patch ? [[i, patch]] : [];
+      }),
+    );
+  }
+
+  const path = contour?.points ?? pathOf(item);
+  assignRuns(effect, item, style, path, size, contour?.indices);
+  const points: PathPoint[] = path.map(([x, y]) => [x / W, y / H, 1]);
+
+  return {
+    id,
+    kind: "path",
+    points,
+    editableContour: style.kind === "lights",
+    closed: closedPath(item),
+    effects: [effect],
+  };
+}
+
+export function widget(
+  items: Placement[],
+  styles: Record<string, Style>,
+  size?: Video,
+): CanvasWidget {
+  return {
+    id: "studio",
+    type: "canvas",
+    layers: items
+      .filter((p) => !isEmptyShape(p) && Boolean(styles[p.style]))
+      .map((p) => layer(p, styles[p.style] as Style, size)),
+  };
+}
+
+export function exportItems(items: Placement[], source?: Source): Placement[] {
+  return items
+    .filter(
+      (item) =>
+        !item.hidden &&
+        !isEmptyShape(item) &&
+        (!source || sourceKey(item.target) === sourceKey(source)),
+    )
+    .sort((a, b) => a.level - b.level);
+}

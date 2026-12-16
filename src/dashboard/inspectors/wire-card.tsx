@@ -54,9 +54,8 @@ export function WireCard(props: GarlandSubCardProps) {
   const wireShape = readEffectValue(effect, side, "wireShape");
   const wireColor = readEffectValue(effect, side, "wireColor");
 
-  const legacyWave = wireStyle.value === "wave";
-  const styleVal: WireStyle = legacyWave ? "single" : (wireStyle.value ?? "single");
-  const shapeVal: WireShape = wireShape.value ?? (legacyWave ? "wave" : "straight");
+  const styleVal: WireStyle = wireStyle.value ?? "single";
+  const shapeVal: WireShape = wireShape.value ?? "straight";
 
   const activeWireColor = wireColor.value ?? "#314339";
 
@@ -79,9 +78,7 @@ export function WireCard(props: GarlandSubCardProps) {
           mixed={effect.mixed?.includes("wireStyle")}
           value={styleVal}
           options={isTinsel ? TINSEL_STYLES : BULB_STYLES}
-          onChange={(v) =>
-            onUpdate({ wireStyle: v, ...(legacyWave && { wireShape: shapeVal }) }, true)
-          }
+          onChange={(v) => onUpdate({ wireStyle: v }, true)}
         />
         <ChoiceSelect<WireShape>
           label="Path Shape"

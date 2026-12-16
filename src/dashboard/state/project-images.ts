@@ -1,5 +1,5 @@
 import type { Project } from "../../shared/scene.js";
-import { restoreAssetBlobs } from "./asset-store.js";
+import { isUrlRef } from "../../shared/widget-codec.js";
 import type { ImageLibrary } from "./image-library.js";
 
 export async function imageId(blob: Blob): Promise<string> {
@@ -41,48 +41,8 @@ function* imageNodes(project: Project) {
   for (const { effect, weather } of Object.values(project.styles)) {
     yield effect;
     yield weather;
-    yield* Object.values(effect.sideOverrides ?? {});
     yield* Object.values(effect.segmentOverrides ?? {});
   }
-}
-
-export function replaceInlineImages(project: Project, ids: ReadonlyMap<string, string>): void {
-  const replace = (id: string) => ids.get(id) ?? id;
-
-  for (const node of imageNodes(project)) {
-    if (node.asset) node.asset = replace(node.asset);
-    if (node.assets) node.assets = node.assets.map(replace);
-
-    if (node.poolOrder)
-      node.poolOrder = node.poolOrder.map((token) =>
-        token.startsWith("a:") ? `a:${replace(token.slice(2))}` : token,
-      );
-  }
-}
-
-export async function migrateImages(project: Project): Promise<void> {
-  const urls = new Set<string>();
-
-  for (const node of imageNodes(project)) {
-    for (const id of [node.asset, ...(node.assets ?? [])]) {
-      if (id?.startsWith("data:image/")) urls.add(id);
-    }
-  }
-
-  if (!urls.size) return;
-
-  const ids = new Map<string, string>();
-  const blobs = new Map<string, Blob>();
-
-  for (const url of urls) {
-    const blob = await (await fetch(url)).blob();
-    const id = await imageId(blob);
-    ids.set(url, id);
-    blobs.set(id, blob);
-  }
-
-  await restoreAssetBlobs(blobs);
-  replaceInlineImages(project, ids);
 }
 
 export function projectImageIds(project: Project): Set<string> {
@@ -90,7 +50,7 @@ export function projectImageIds(project: Project): Set<string> {
 
   for (const node of imageNodes(project)) {
     for (const id of [node.asset, ...(node.assets ?? [])]) {
-      if (id && !/^https?:\/\//i.test(id)) ids.add(id);
+      if (id && !isUrlRef(id)) ids.add(id);
     }
   }
 

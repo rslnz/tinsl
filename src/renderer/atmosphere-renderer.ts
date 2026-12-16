@@ -292,9 +292,8 @@ function drawAtmosphereWind(
   palette: readonly string[],
   eddies: readonly ReturnType<typeof makeEddies>[number][],
 ): void {
-  const fallback = w.windLines ? 60 : 0;
-  const haze = num(w.haze, fallback, 0, 100) / 100;
-  const streaks = num(w.windStreaks, fallback, 0, 100) / 100;
+  const haze = num(w.haze, 0, 0, 100) / 100;
+  const streaks = num(w.windStreaks, 0, 0, 100) / 100;
   if (haze > 0.01 || streaks > 0.01) {
     drawWindHazeAndStreaks(
       rc.ctx,

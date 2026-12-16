@@ -183,7 +183,7 @@ export class StudioOutput {
       const key = prefixFor(this.catalog.scope, scene) + batch.key;
       this.check();
       try {
-        if (!(await this.target(scene, { key, binding, legacy: false }))) continue;
+        if (!(await this.target(scene, { key, binding }))) continue;
 
         const { config } = outputFrame(batch, this.catalog, crop);
         await this.sender(binding.id).restore(binding, config);

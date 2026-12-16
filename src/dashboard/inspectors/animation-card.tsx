@@ -21,11 +21,8 @@ export function AnimationCard(props: GarlandSubCardProps) {
   const { effect, side, onUpdate, onResetSideKey } = props;
 
   const blinkMode = readEffectValue(effect, side, "blinkMode");
-  const baseMounting = resolveLightMounting(
-    effect,
-    effect.type === "fringe" || effect.kind === "fringe",
-  );
-  const section = side === null ? undefined : effect.sideOverrides?.[side];
+  const baseMounting = resolveLightMounting(effect);
+  const section = side === null ? undefined : effect.segmentOverrides?.[side];
 
   const modeVal: BlinkMode = blinkMode.value ?? "wave";
   const enabled = modeVal !== "off";

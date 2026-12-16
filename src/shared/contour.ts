@@ -130,29 +130,6 @@ export function measurePath(points: Point2D[], closed: boolean, aspect: number) 
   return { stops, at, nearest, total };
 }
 
-export function inRange([a, b]: StyleRange, t: number) {
-  return a <= b ? t >= a && t <= b : t >= a || t <= b;
-}
-
-export function splitRanges(
-  points: Point2D[],
-  closed: boolean,
-  aspect: number,
-  ranges: StyleRange[],
-  boundaries: number[] = [],
-) {
-  const { stops, at } = measurePath(points, closed, aspect);
-  const cuts = Array.from(new Set([...stops, ...ranges.flat(), ...boundaries])).sort(
-    (a, b) => a - b,
-  );
-  const indices = cuts.slice(1).map((end, i) => {
-    const mid = ((cuts[i] ?? 0) + end) / 2;
-    return ranges.findIndex((range) => inRange(range, mid));
-  });
-
-  return { points: (closed ? cuts.slice(0, -1) : cuts).map(at), indices };
-}
-
 function sampleContour(
   points: Point2D[],
   closed: boolean,

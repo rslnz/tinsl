@@ -1,10 +1,5 @@
 import { collectWidgetUrls, type WidgetConfig } from "../shared/index.js";
-import {
-  decodeAnimatedImage,
-  type ImageMap,
-  type LoadedImage,
-  loadExternalImage,
-} from "./animated-image.js";
+import { type ImageMap, loadDataUrlImage, loadExternalImage } from "./animated-image.js";
 import { canvasPixelRatio } from "./canvas-size.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import { createRenderCache } from "./math.js";
@@ -15,31 +10,13 @@ interface StandalonePayload {
   referenceSize?: { width: number; height: number };
 }
 
-async function loadDataUrlAsset(dataUrl: string): Promise<LoadedImage> {
-  const img = await new Promise<LoadedImage>((resolve, reject) => {
-    const el = new Image() as LoadedImage;
-    el.onload = () => resolve(el);
-    el.onerror = reject;
-    el.src = dataUrl;
-  });
-
-  try {
-    const buf = await (await fetch(dataUrl)).arrayBuffer();
-    img._gif = await decodeAnimatedImage(buf);
-  } catch {
-    // Keep static image when animated decoding is unavailable
-  }
-
-  return img;
-}
-
 async function loadAllAssets(payload: StandalonePayload): Promise<ImageMap> {
   const images: ImageMap = {};
   const tasks: Promise<void>[] = [];
 
   for (const [id, dataUrl] of Object.entries(payload.images ?? {})) {
     tasks.push(
-      loadDataUrlAsset(dataUrl)
+      loadDataUrlImage(dataUrl)
         .then((img) => {
           images[id] = img;
         })

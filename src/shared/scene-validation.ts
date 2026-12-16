@@ -42,10 +42,6 @@ function validCurves(value: unknown) {
   );
 }
 
-function positive(n: unknown) {
-  return typeof n === "number" && Number.isFinite(n) && n > 0;
-}
-
 function validDividers(value: unknown) {
   if (value === undefined) return true;
   if (!isRecord(value) || typeof value.closed !== "boolean" || !Array.isArray(value.cuts))
@@ -76,25 +72,6 @@ function orderedCuts(cuts: number[], closed: boolean) {
   return true;
 }
 
-function validZones(value: unknown) {
-  if (value === undefined) return true;
-  if (
-    !isRecord(value) ||
-    !isRecord(value.size) ||
-    !positive(value.size.width) ||
-    !positive(value.size.height)
-  )
-    return false;
-  return (
-    positive(value.reference) &&
-    (value.percent === undefined || typeof value.percent === "boolean") &&
-    Array.isArray(value.items) &&
-    value.items.every(
-      (z) => isRecord(z) && (z.start === 0 || positive(z.start)) && positive(z.length),
-    )
-  );
-}
-
 function validTransform({ rotation, rotationBase: base, lockRatio }: Record<string, unknown>) {
   if (rotation !== undefined && !Number.isFinite(rotation)) return false;
   if (lockRatio !== undefined && typeof lockRatio !== "boolean") return false;
@@ -118,16 +95,7 @@ function validContour(value: Record<string, unknown>) {
     (value.rounding === undefined ||
       (typeof value.rounding === "number" && value.rounding >= 0 && value.rounding <= 100)) &&
     (value.aspect === undefined ||
-      (typeof value.aspect === "number" && Number.isFinite(value.aspect) && value.aspect > 0)) &&
-    (value.ranges === undefined ||
-      (Array.isArray(value.ranges) &&
-        value.ranges.every(
-          (pair) =>
-            Array.isArray(pair) &&
-            coordinates(pair, 2) &&
-            pair.every((n: number) => n >= 0 && n <= 1) &&
-            pair[0] !== pair[1],
-        )))
+      (typeof value.aspect === "number" && Number.isFinite(value.aspect) && value.aspect > 0))
   );
 }
 
@@ -203,7 +171,7 @@ function validStyle(value: unknown): boolean {
   if (!isRecord(value.effect) || !validEffect(value.effect) || !validEffect(value.weather))
     return false;
 
-  if (!validDividers(value.dividers) || !validZones(value.zones)) return false;
+  if (!validDividers(value.dividers)) return false;
   const overrides = value.effect.segmentOverrides;
 
   return (

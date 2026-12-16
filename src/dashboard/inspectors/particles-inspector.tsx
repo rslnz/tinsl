@@ -54,8 +54,8 @@ function PresetsCard({ onUpdate }: Pick<ParticlesControlsProps, "onUpdate">) {
 }
 
 function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather" | "onUpdate">) {
-  const hazeVal = weather.haze ?? (weather.windLines ? 60 : 0);
-  const streaksVal = weather.windStreaks ?? (weather.windLines ? 60 : 0);
+  const hazeVal = weather.haze ?? 0;
+  const streaksVal = weather.windStreaks ?? 0;
   const activeHazeColor = weather.hazeColor ?? weather.colors[0] ?? "#e6f0fa";
 
   return (
@@ -135,8 +135,8 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
             max={100}
             unit="%"
             defaultValue={0}
-            onChange={(haze) => onUpdate({ haze, windLines: false }, false)}
-            onCommit={(haze) => onUpdate({ haze, windLines: false }, true)}
+            onChange={(haze) => onUpdate({ haze }, false)}
+            onCommit={(haze) => onUpdate({ haze }, true)}
           />
           <ScrubBar
             label="Wind streaks"
@@ -145,8 +145,8 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
             max={100}
             unit="%"
             defaultValue={0}
-            onChange={(windStreaks) => onUpdate({ windStreaks, windLines: false }, false)}
-            onCommit={(windStreaks) => onUpdate({ windStreaks, windLines: false }, true)}
+            onChange={(windStreaks) => onUpdate({ windStreaks }, false)}
+            onCommit={(windStreaks) => onUpdate({ windStreaks }, true)}
           />
         </div>
         {(hazeVal > 0 || streaksVal > 0) && (

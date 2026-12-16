@@ -22,12 +22,8 @@ export function withStyle(project: Project, item: Placement, source: Style): Pro
   const dividers = project.styles[item.style]?.dividers;
   if (dividers) next.dividers = dividers;
   else delete next.dividers;
-  const zones = project.styles[item.style]?.zones;
-  if (zones) next.zones = zones;
-  else delete next.zones;
   const original = project.styles[item.style]?.effect;
   if (original?.segmentOverrides) next.effect.segmentOverrides = original.segmentOverrides;
-  if (original?.sideOverrides) next.effect.sideOverrides = original.sideOverrides;
 
   return { items, styles: { ...project.styles, [key]: next } };
 }
@@ -124,17 +120,8 @@ export function appendCanvas(
 }
 
 export function pasteZones(style: Style, source: Style, indices: number[]): Style {
-  const {
-    id,
-    type,
-    seed,
-    visible,
-    segmentOverrides,
-    sideOverrides,
-    zoneRuns,
-    curveGroups,
-    ...patch
-  } = source.effect;
+  const { id, type, seed, visible, segmentOverrides, zoneRuns, curveGroups, ...patch } =
+    source.effect;
   const overrides = { ...style.effect.segmentOverrides };
   for (const index of indices) {
     const hidden = overrides[index]?.visible === false;

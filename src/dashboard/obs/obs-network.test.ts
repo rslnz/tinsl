@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { after, it } from "node:test";
-import {
-  isLocalObsAddress,
-  needsSecureDomainHint,
-  requestObsNetworkAccess,
-} from "./obs-network.js";
+import { requestObsNetworkAccess } from "./obs-network.js";
 
 interface ProbeOptions {
   targetAddressSpace?: string;
@@ -62,28 +58,6 @@ it("does not probe public WebSocket addresses", async () => {
   await requestObsNetworkAccess(new URL("wss://obs.example.com:4455"));
   await requestObsNetworkAccess(new URL("ws://obs.example.com:4455"));
   assert.equal(calls.length, 0);
-});
-
-it("shows the permission hint for local WebSocket addresses", () => {
-  for (const address of [
-    "ws://127.0.0.1:4455",
-    "wss://localhost:4455",
-    "ws://192.168.1.20:4455",
-    "ws://stream-pc.local:4455",
-    "ws://[::1]:4455",
-  ]) {
-    assert.equal(isLocalObsAddress(address), true, address);
-  }
-
-  for (const address of ["", "https://localhost", "wss://obs.example.com"]) {
-    assert.equal(isLocalObsAddress(address), false, address);
-  }
-});
-
-it("explains insecure custom domains without warning on local or secure addresses", () => {
-  assert.equal(needsSecureDomainHint("ws://obs.home:4455"), true);
-  assert.equal(needsSecureDomainHint("ws://obs.local:4455"), false);
-  assert.equal(needsSecureDomainHint("wss://obs.home:4455"), false);
 });
 
 it("waits for a permission decision before timing out the HTTP probe", async () => {

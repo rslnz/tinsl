@@ -2,7 +2,6 @@ import { useLayoutEffect, useState } from "react";
 import type { Video } from "../../shared/obs-geometry.js";
 import { blank, type Project } from "../../shared/scene.js";
 import { isSceneProject } from "../../shared/scene-validation.js";
-import { upgradeContours } from "../../shared/widget-contour.js";
 import { initialLayout, shapeItem, type WidgetLayout } from "../../shared/widget-layout.js";
 import { isRecord } from "../../shared/widget-schema.js";
 import { empty, hasUnsavedChanges, read, storedKeys, write } from "./storage.js";
@@ -95,10 +94,6 @@ function restore(id: string, { name, created, document }: SavedWidget): LocalWid
       layout: { ...initialLayout(layout.size), crop: layout.crop },
       project: { ...project, items: project.items.map((item) => shapeItem(item, layout)) },
     };
-  }
-
-  if (document.layout && document.project.items.length) {
-    document = { ...document, project: upgradeContours(document.project, document.layout.size) };
   }
 
   return {

@@ -64,7 +64,7 @@ const ALIGN_UP = [
   { value: "flat", label: "Flat top" },
 ] as const;
 
-const TYPE_KEYS = ["mounting", "fringePct"] as const;
+const TYPE_KEYS = ["mounting"] as const;
 
 const GROUP_KEYS = [...MOUNT_KEYS, "bulbOrientation"] as const;
 
@@ -82,11 +82,8 @@ export function MountingCard({
   contourSectionCount,
   closed = false,
 }: MountingProps) {
-  const section = side === null ? undefined : effect.sideOverrides?.[side];
-  const baseMount = resolveLightMounting(
-    effect,
-    effect.type === "fringe" || effect.kind === "fringe",
-  );
+  const section = side === null ? undefined : effect.segmentOverrides?.[side];
+  const baseMount = resolveLightMounting(effect);
   const mounting = section ? sectionLightMounting(baseMount, section) : baseMount;
 
   const values = section ? lightSectionParams(effect, section) : effect;
@@ -236,7 +233,7 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
     onResetSideKey,
     contourSectionCount,
   } = props;
-  const section = side === null ? undefined : effect.sideOverrides?.[side];
+  const section = side === null ? undefined : effect.segmentOverrides?.[side];
   const values = section ? lightSectionParams(effect, section) : effect;
   const independent = ownsMounting(section);
   const dir = strandDirection(values);

@@ -3,10 +3,9 @@ import { it } from "node:test";
 import { divide, ellipse, remapCurves } from "./bezier.js";
 import { roundedPath } from "./contour.js";
 import { intervals, moveDivider, removeDivider, splitZone } from "./dividers.js";
-import { blank, layer, place, screen, styleFor } from "./scene.js";
+import { styleFor } from "./scene.js";
 import { resizeShape } from "./transform-path.js";
 import type { Point2D } from "./widget-schema.js";
-import { upgradeZones } from "./zone-migration.js";
 import { layoutZones, ruler, styledRuns, zoneRuns } from "./zones.js";
 
 const size = { width: 1280, height: 720 };
@@ -89,18 +88,6 @@ it("limits divider motion to adjacent zones", () => {
   assert.equal(moved.cuts[1], 0.6);
 });
 
-it("retains previous absolute areas and fills gaps during migration", () => {
-  const item = { ...place("lights", blank, screen, "a"), points: rect.slice(0, 2), closed: false };
-  const style = styleFor("lights");
-  style.zones = { size, reference: 100, items: [{ start: 20, length: 30 }] };
-  style.effect.segmentOverrides = { 0: { glow: 72 } };
-  const next = upgradeZones({ items: [item], styles: { [item.style]: style } }, size).styles[
-    item.style
-  ];
-  assert.deepEqual(next?.dividers?.cuts, [0.2, 0.5]);
-  assert.deepEqual(next?.effect.segmentOverrides, { 1: { glow: 72 } });
-});
-
 it("styles a subrange without adding anchors to the wire", () => {
   const points: Point2D[] = [
     [0, 0],
@@ -121,20 +108,6 @@ it("styles a subrange without adding anchors to the wire", () => {
     [75, 0],
   ]);
   assert.equal(points.length, 2);
-});
-
-it("preserves old side overrides as independent zones", () => {
-  const item = { ...place("lights", blank, screen, "a"), points: rect, closed: true };
-  const style = styleFor("lights");
-  style.effect.segmentOverrides = { 2: { size: 15 } };
-  const project = upgradeZones({ items: [item], styles: { [item.style]: style } }, size);
-  const migrated = project.styles[item.style];
-  assert.ok(migrated);
-  assert.deepEqual(migrated.dividers?.cuts, [0.5, 0.75]);
-  const track = layer(item, migrated);
-  assert.ok(!("type" in track));
-  assert.deepEqual(track.effects[0]?.zoneRuns?.[2], [[0, 1, 0]]);
-  assert.equal(upgradeZones(project, size), project);
 });
 
 it("keeps the opposite corner fixed during a proportional resize", () => {

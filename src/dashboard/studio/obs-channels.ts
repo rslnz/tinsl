@@ -8,24 +8,21 @@ import type { Output } from "./use-output.js";
 export interface Channel {
   key: string;
   binding: Binding;
-  legacy: boolean;
 }
 
 export function channelList(address: string, scope: string, scene: Scene): Channel[] {
   const prefix = prefixFor(scope, scene);
 
-  return Object.entries(loadBindings(address)).flatMap(([key, binding]) => {
-    if (!key.startsWith(prefix)) return [];
-
-    return [{ key, binding, legacy: /^-?\d+$/.test(key.slice(prefix.length)) }];
-  });
+  return Object.entries(loadBindings(address)).flatMap(([key, binding]) =>
+    key.startsWith(prefix) ? [{ key, binding }] : [],
+  );
 }
 
 export async function createChannel(address: string, key: string): Promise<Channel> {
   const binding = await createBinding();
   saveBinding(address, key, binding);
 
-  return { key, binding, legacy: false };
+  return { key, binding };
 }
 
 export function channelFor(
@@ -33,10 +30,7 @@ export function channelFor(
   prefix: string,
   batch: OutputBatch,
 ): Channel | undefined {
-  return (
-    channels.find((channel) => channel.key === prefix + batch.key) ??
-    channels.find((channel) => channel.legacy && channel.key === prefix + batch.level)
-  );
+  return channels.find((channel) => channel.key === prefix + batch.key);
 }
 
 export function restoredOutput(

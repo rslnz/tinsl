@@ -56,8 +56,7 @@
   pointer-events: none;
 }
 
-.guide,
-.targetHint {
+.guide {
   z-index: var(--z-overlay);
 }
 
@@ -71,34 +70,18 @@
   margin-top: 10px;
 }
 
-.tools,
-.targetHint {
+.tools {
+  composes: bar from "./bar.module.css";
   background: var(--surface-float);
   color: var(--text);
   padding: 4px;
   border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
-}
-
-.tools {
-  composes: bar from "./bar.module.css";
   gap: 4px;
 }
 .tools button:where([aria-pressed="true"]) {
   color: var(--accent-text);
   background: var(--accent-soft);
-}
-
-.targetHint {
-  position: absolute;
-  font-size: var(--font-sm);
-  pointer-events: none;
-  padding: 5px 8px;
-  border-radius: 5px;
-}
-
-.targetHint small {
-  margin-left: 8px;
 }
 
 @media (max-width: 1190px) {

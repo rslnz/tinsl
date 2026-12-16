@@ -30,10 +30,7 @@ export function GarlandBodyControls(props: GarlandBodyControlsProps) {
 
   const shapesList = bulbShapes.value ?? (assets.value?.length ? [] : ["classic"]);
 
-  const mounting = resolveLightMounting(
-    effect,
-    effect.type === "fringe" || effect.kind === "fringe",
-  );
+  const mounting = resolveLightMounting(effect);
 
   const spacing = limits.lightsSpacing;
   const size = limits.lightsSize;

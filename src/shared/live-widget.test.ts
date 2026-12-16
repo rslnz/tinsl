@@ -13,7 +13,7 @@ const snapshot = {
   version: LIVE_WIDGET_VERSION,
   id: "widget-id",
   revision: 1,
-  widget: { id: "decor", type: "decor", tracks: [] },
+  widget: { id: "canvas", type: "canvas", layers: [] },
 };
 
 describe("live widget snapshot", () => {

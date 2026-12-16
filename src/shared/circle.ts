@@ -32,25 +32,6 @@ function isRound(u: Point, v: Point, aspect: number) {
   );
 }
 
-export function legacyCircle(points: Point[], aspect: number) {
-  const [a, b, c, d] = points;
-  if (points.length !== 4 || !a || !b || !c || !d || !near(add(a, c), add(b, d))) return;
-  if (!isRound(diff(a, b), diff(b, c), aspect)) return;
-  const center = scale(add(a, c), 0.5);
-  const nodes = [d, a, b, c].map((prev, i) => scale(add(prev, points[i] ?? prev), 0.5));
-  const curves: Curves = {};
-  for (const [i, node] of nodes.entries()) {
-    const tangent = diff(nodes[(i + 1) % 4] ?? node, center);
-    curves[i] = {
-      smooth: true,
-      incoming: scale(tangent, -ellipseHandle),
-      outgoing: scale(tangent, ellipseHandle),
-    };
-  }
-
-  return { points: nodes, curves };
-}
-
 export function circleGeometry(nodes: Point[], curves: Curves, aspect: number) {
   const axes = ellipseAxes(nodes, curves);
   if (!axes || !isRound(axes.u, axes.v, aspect)) return;

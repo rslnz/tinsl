@@ -8,15 +8,15 @@ export type PathPoint = [number, number] | [number, number, number];
 
 export type FramePads = [number, number, number, number];
 
-export type TrackKind = "edges" | "path" | "bar";
+export type TrackKind = "path";
 
-export type EffectType = "garland" | "cap" | "icicles" | "fringe" | "tinsel";
+export type EffectType = "garland" | "cap" | "icicles" | "tinsel";
 
 export type GarlandKind = "bulbs" | "tinsel" | "fringe";
 
 export type ColorOrderMode = "seq" | "random";
 
-export type WireStyle = "single" | "double" | "braid" | "none" | "wave";
+export type WireStyle = "single" | "double" | "braid" | "none";
 
 export type WireShape = "straight" | "wave" | "zigzag";
 
@@ -94,8 +94,6 @@ export interface EffectParams {
   mountLength?: number;
   strandWidth?: number;
   bulbOrientation?: BulbOrientation;
-  fringePct?: number;
-  fringeLen?: number;
   spacing?: number;
   fringeBulbs?: number;
   fringeMix?: FringeMix;
@@ -136,54 +134,21 @@ export interface DecorEffect extends EffectParams {
   id: string;
   type: EffectType;
   name?: string;
-  sideOverrides?: Record<string, EffectParams>;
   curveGroups?: number[];
   zoneRuns?: import("./zones.js").ZoneRuns;
   segmentOverrides?: Record<string, EffectParams>;
-  // Legacy per-effect track fields from pre-tracks decor/frame URLs
-  attach?: TrackKind;
-  edges?: number;
-  corners?: Point2D[];
-  points?: PathPoint[];
-  closed?: boolean;
-  smooth?: boolean;
-  angle?: number;
 }
 
 export interface DecorTrack {
   id: string;
   kind: TrackKind;
-  attach?: TrackKind;
   name?: string;
   visible?: boolean;
-  edges?: number;
-  corners?: Point2D[];
-  keepPerimeterLayout?: boolean;
   editableContour?: boolean;
   closed?: boolean;
   smooth?: boolean;
-  angle?: number;
   points?: PathPoint[];
   effects: DecorEffect[];
-}
-
-export interface DecorWidget {
-  id: string;
-  type: "decor" | "frame";
-  pad?: number;
-  pads?: FramePads;
-  tracks: DecorTrack[];
-  effects?: DecorEffect[];
-}
-
-export interface LineWidget {
-  id?: string;
-  type: "line";
-  pad?: number;
-  shape?: "path" | "bar";
-  points?: PathPoint[];
-  angle?: number;
-  effects?: DecorEffect[];
 }
 
 export interface AtmosphereWidget {
@@ -197,7 +162,6 @@ export interface AtmosphereWidget {
   swirl?: number;
   sway?: number;
   spin?: number;
-  windLines?: boolean;
   haze?: number;
   windStreaks?: number;
   hazeColor?: string;
@@ -235,7 +199,7 @@ export function isDecorTrack(layer: CanvasLayer): layer is DecorTrack {
   return !("type" in layer);
 }
 
-export type WidgetConfig = CanvasWidget | DecorWidget | LineWidget | AtmosphereWidget;
+export type WidgetConfig = CanvasWidget;
 
 export interface StageSize {
   w: number;
@@ -334,7 +298,6 @@ export function createEffect(
     visible: enabled,
     size: def.size,
     overhang: 35,
-    fringePct: 0,
     fringeBulbs: 4,
     bulbShapes: ["classic"],
     glow: 60,
@@ -352,28 +315,6 @@ export function createEffect(
     shapeMode: "seq",
     assets: [],
     seed: 0,
-  };
-}
-
-export function createTrack(kind: TrackKind = "path", name?: string): DecorTrack {
-  return {
-    id: shortId("t"),
-    kind,
-    name,
-    visible: true,
-    edges: 15,
-    corners: [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 1],
-    ],
-    closed: false,
-    points: [
-      [0, 0],
-      [1, 0],
-    ],
-    effects: [],
   };
 }
 
@@ -417,15 +358,5 @@ export function isCanvasWidget(value: unknown): value is CanvasWidget {
 }
 
 export function isWidgetConfig(value: unknown): value is WidgetConfig {
-  if (!isRecord(value)) {
-    return false;
-  }
-
-  return (
-    isCanvasWidget(value) ||
-    value.type === "decor" ||
-    value.type === "frame" ||
-    value.type === "line" ||
-    value.type === "snow"
-  );
+  return isCanvasWidget(value);
 }

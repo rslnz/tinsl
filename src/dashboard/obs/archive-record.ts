@@ -53,17 +53,9 @@ export function parseArchive(json: unknown): Archive | undefined {
 
 export function archiveImages(settings: Record<string, unknown>, project: Project) {
   const images: Record<string, string> = {};
-  let original: unknown;
-  try {
-    if (typeof settings.tinsl === "string") original = JSON.parse(settings.tinsl);
-  } catch {
-    original = undefined;
-  }
-
-  const legacy = isRecord(original) ? original.images : undefined;
 
   for (const id of projectImageIds(project)) {
-    const value = settings[`tinsl_${id}`] ?? (isRecord(legacy) ? legacy[id] : undefined);
+    const value = settings[`tinsl_${id}`];
     if (typeof value === "string" && value.startsWith("data:image/")) images[id] = value;
   }
 

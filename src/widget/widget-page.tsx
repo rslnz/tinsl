@@ -1,45 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  decodeAnimatedImage,
   disposeImage,
   type ImageMap,
   type LoadedImage,
+  loadDataUrlImage,
   loadExternalImage,
   WidgetCanvas,
 } from "../renderer/index.js";
-import {
-  collectWidgetUrls,
-  decodeWidgetParam,
-  isWidgetConfig,
-  type WidgetConfig,
-} from "../shared/index.js";
+import { collectWidgetUrls, isWidgetConfig, type WidgetConfig } from "../shared/index.js";
 import { useLiveWidget } from "./use-live-widget.js";
 
-function parseCurrentWidget(): WidgetConfig | null {
-  return decodeWidgetParam(window.location.hash, window.location.search);
-}
-
-async function loadDataUrlImage(id: string, dataUrl: string): Promise<LoadedImage> {
-  const image = await new Promise<LoadedImage>((resolve, reject) => {
-    const img = new Image() as LoadedImage;
-    img._id = id;
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = dataUrl;
-  });
-
-  try {
-    const blob = await (await fetch(dataUrl)).blob();
-    image._gif = await decodeAnimatedImage(await blob.arrayBuffer(), blob.type);
-  } catch {
-    // Static image fallback for browsers without animated image support.
-  }
-
-  return image;
-}
-
 export function WidgetPage() {
-  const [widget, setWidget] = useState<WidgetConfig | null>(() => parseCurrentWidget());
+  const [widget, setWidget] = useState<WidgetConfig | null>(null);
   const [hash, setHash] = useState(() => location.hash);
   const [images, setImages] = useState<ImageMap>({});
   const imagesRef = useRef<ImageMap>({});
@@ -69,7 +41,7 @@ export function WidgetPage() {
         if (liveAssetUrls.current.get(id) === url) continue;
 
         liveAssetUrls.current.set(id, url);
-        loadDataUrlImage(id, url)
+        loadDataUrlImage(url, id)
           .then((img) => {
             if (liveAssetUrls.current.get(id) === url) putImage(id, img);
             else disposeImage(img);
@@ -96,7 +68,7 @@ export function WidgetPage() {
       setHash(location.hash);
       liveAssetUrls.current.clear();
       clearImages();
-      setWidget(parseCurrentWidget());
+      setWidget(null);
     };
 
     const onMessage = (e: MessageEvent) => {
@@ -112,7 +84,7 @@ export function WidgetPage() {
       setWidget(msg.payload.widget);
       const embedded = msg.payload.images ?? {};
       for (const [id, dataUrl] of Object.entries(embedded)) {
-        loadDataUrlImage(id, dataUrl)
+        loadDataUrlImage(dataUrl, id)
           .then((img) => {
             if (seq === loadSeq) putImage(id, img);
             else disposeImage(img);

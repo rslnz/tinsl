@@ -1,5 +1,5 @@
 import { type Curves, mapHandles } from "./bezier.js";
-import { ellipseAxes, legacyCircle } from "./circle.js";
+import { ellipseAxes } from "./circle.js";
 import { roundedPath } from "./contour.js";
 import type { Video } from "./obs-geometry.js";
 import { bounds, H, type Placement, W } from "./scene.js";
@@ -27,13 +27,8 @@ export function rotateShape(
   degrees: number,
   scale = 1,
   closed = false,
-  rounded = false,
 ): { points: Point2D[]; curves: Curves | undefined } {
   const aspect = aspectOf(size);
-  if (rounded && closed && !curves) {
-    const circle = legacyCircle(points, aspect);
-    if (circle) return rotateShape(circle.points, circle.curves, size, degrees, scale, true);
-  }
 
   const angle = (degrees * Math.PI) / 180,
     c = Math.cos(angle),
@@ -145,13 +140,10 @@ export function rotateTo(item: Placement, size: Video, angle: number) {
     curves: item.curves,
     angle: item.rotation ?? 0,
   };
-  const rounded =
-    item.target.shape === "round" &&
-    base.points.every((_, i) => (item.corners?.[i] ?? item.rounding) === 100);
   const delta = rotation - base.angle;
   const shape =
     delta % 360 === 0
       ? { points: base.points, curves: base.curves }
-      : rotateShape(base.points, base.curves, size, delta, 1, item.closed, rounded);
+      : rotateShape(base.points, base.curves, size, delta, 1, item.closed);
   return { ...shape, rotation, rotationBase: base };
 }

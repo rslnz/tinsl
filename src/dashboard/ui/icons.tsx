@@ -138,15 +138,6 @@ export const IconSparkles = (p: IconProps) => (
   </Svg>
 );
 
-export const IconCloudSnow = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M17.5 15a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 7.2 7.2 4 4 0 0 0 6.5 15h11z" />
-    <circle cx="8" cy="19" r="1.25" fill="currentColor" stroke="none" />
-    <circle cx="12" cy="20.5" r="1.25" fill="currentColor" stroke="none" />
-    <circle cx="16" cy="19" r="1.25" fill="currentColor" stroke="none" />
-  </Svg>
-);
-
 export const IconExpand = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M8 8h8v8H8z" />
@@ -244,12 +235,6 @@ export const IconLink = (p: IconProps) => (
 export const IconUnlink = (p: IconProps) => (
   <Svg {...p}>
     <path d="M9 15 7 17a3 3 0 0 1-4-4l3-3m9-1 2-2a3 3 0 0 1 4 4l-3 3M4 4l16 16" />
-  </Svg>
-);
-
-export const IconCode = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
   </Svg>
 );
 

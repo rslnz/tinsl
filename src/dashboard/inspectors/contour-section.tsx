@@ -50,7 +50,7 @@ function ContourSectionControls({
     sag: new Set(values.map((v) => (v.sag ?? 0) > 0)).size > 1,
     motion: new Set(values.map((v) => v.blinkMode !== "off")).size > 1,
   };
-  const scoped = { ...effect, sideOverrides: overrides, mixed, switches };
+  const scoped = { ...effect, segmentOverrides: overrides, mixed, switches };
   const fields = { effect: scoped, side: index, limits, onUpdate: change, onResetSideKey: reset };
 
   function change(patch: EffectParams, record?: boolean) {

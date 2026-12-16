@@ -1,16 +1,7 @@
 import { autoFramePads } from "./frame-padding.js";
 import { contourSections } from "./geometry.js";
 import type { Video } from "./obs-geometry.js";
-import {
-  type Box,
-  exportItems,
-  isWeather,
-  type Kind,
-  type Placement,
-  type Project,
-  screen,
-  widget,
-} from "./scene.js";
+import { type Box, exportItems, type Placement, type Project, screen, widget } from "./scene.js";
 import { fitWidget } from "./scene-output.js";
 import { type CanvasWidget, type FramePads, isDecorTrack } from "./widget-schema.js";
 import { styledRuns } from "./zones.js";
@@ -26,13 +17,6 @@ export function lineEdge(size?: Video): LineEdge {
 }
 
 export type LineEdge = "Top" | "Left" | undefined;
-
-export function supportsLine(kind: Kind, line: LineEdge): boolean {
-  if (!line) return true;
-  if (isWeather(kind)) return false;
-
-  return line === "Top" || (kind !== "icicles" && kind !== "cap");
-}
 
 export function onLine(item: Placement, size?: Video): Placement {
   const edge = lineEdge(size);

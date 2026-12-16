@@ -7,6 +7,7 @@ export {
   disposeImage,
   type ImageMap,
   type LoadedImage,
+  loadDataUrlImage,
   loadExternalImage,
   resolveImageFrame,
 } from "./animated-image.js";

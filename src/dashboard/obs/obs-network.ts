@@ -25,20 +25,6 @@ function addressSpace(hostname: string): AddressSpace | null {
   return null;
 }
 
-export function isLocalObsAddress(address: string): boolean {
-  const input = address.trim();
-  if (!URL.canParse(input)) return false;
-  const url = new URL(input);
-  return (url.protocol === "ws:" || url.protocol === "wss:") && addressSpace(url.hostname) !== null;
-}
-
-export function needsSecureDomainHint(address: string): boolean {
-  const input = address.trim();
-  if (!URL.canParse(input)) return false;
-  const url = new URL(input);
-  return url.protocol === "ws:" && addressSpace(url.hostname) === null;
-}
-
 function probeAddress(url: URL, targetAddressSpace: AddressSpace, signal: AbortSignal) {
   const httpUrl = new URL(url);
   httpUrl.protocol = url.protocol === "wss:" ? "https:" : "http:";

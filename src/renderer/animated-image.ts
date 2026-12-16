@@ -206,6 +206,20 @@ export async function loadExternalImage(
   return img;
 }
 
+export async function loadDataUrlImage(dataUrl: string, id?: string): Promise<LoadedImage> {
+  const img = await loadImgElement(dataUrl, false);
+  if (id !== undefined) img._id = id;
+
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    img._gif = await decodeAnimatedImage(await blob.arrayBuffer(), blob.type);
+  } catch {
+    // Keep static image when animated decoding is unavailable.
+  }
+
+  return img;
+}
+
 export function resolveImageFrame(
   image: LoadedImage,
   seconds: number,

@@ -1,17 +1,14 @@
-import { contourGeometry, roundedPath, type StyleRange } from "./contour.js";
-import { type Dividers, intervals } from "./dividers.js";
-import type { Video } from "./obs-geometry.js";
+import { roundedPath } from "./contour.js";
+import type { Dividers } from "./dividers.js";
 import {
   type AtmosphereLayer,
-  type CanvasLayer,
-  type CanvasWidget,
   createAtmosphereLayer,
   createEffect,
   type DecorEffect,
-  type PathPoint,
   type Point2D,
 } from "./widget-schema.js";
-import { ruler, type Zones, zoneRuns } from "./zones.js";
+
+export { exportItems, layer, sides, widget } from "./scene-widget.js";
 
 export const W = 1280,
   H = 720;
@@ -70,7 +67,6 @@ export type Placement = {
   rounding?: number;
   corners?: import("./corners.js").Corners;
   aspect?: number;
-  ranges?: StyleRange[];
   closed?: boolean;
   joinAnchor?: "start" | "end";
   savedPath?: Point2D[];
@@ -81,7 +77,6 @@ export type Placement = {
 
 export type Style = {
   dividers?: Dividers;
-  zones?: Zones;
   kind: Kind;
   effect: DecorEffect;
   weather: AtmosphereLayer;
@@ -287,102 +282,6 @@ export function pathOf(item: Placement): Point2D[] {
   return item.edge === "Bottom" || item.edge === "Left" ? part.reverse() : part;
 }
 
-export const sides = ["Top", "Right", "Bottom", "Left"] as const;
-
-export function sideIndex(item: Placement): number {
-  return item.points || item.edge === "Around" ? -1 : sides.indexOf(item.edge);
-}
-
-function renderEffect(item: Placement, style: Style) {
-  const effect = { ...style.effect, id: item.id };
-  const local = effect.segmentOverrides;
-  if (style.dividers || style.zones || !local || style.kind !== "lights" || item.points)
-    return effect;
-
-  const edge = sideIndex(item);
-
-  const stride = item.target.shape === "round" ? 12 : 1;
-
-  const overrides: NonNullable<DecorEffect["segmentOverrides"]> = {};
-
-  for (let i = 0; i < (edge < 0 ? 4 : 1) * stride; i++) {
-    const patch = local[edge < 0 ? Math.floor(i / stride) : edge];
-
-    if (patch) overrides[i] = patch;
-  }
-
-  return { ...effect, segmentOverrides: overrides };
-}
-
-export function layer(item: Placement, style: Style, size?: Video): CanvasLayer {
-  const id = item.id;
-
-  if (isWeather(style.kind))
-    return {
-      ...style.weather,
-      id,
-      clipPath: (item.points && item.points.length >= 3 ? pathOf(item) : outline(item)).map(
-        ([x, y]) => [x / W, y / H],
-      ),
-    };
-
-  const effect = renderEffect(item, style);
-  const contour = item.points
-    ? contourGeometry(
-        item.points,
-        closedPath(item),
-        item.rounding ?? 0,
-        item.aspect ?? 1,
-        item.corners,
-        item.curves,
-      )
-    : undefined;
-  const split =
-    !style.dividers &&
-    !style.zones &&
-    contour &&
-    effect.segmentOverrides &&
-    (item.rounding || item.corners)
-      ? contour
-      : undefined;
-  if (split && effect.segmentOverrides) {
-    const overrides = effect.segmentOverrides;
-    effect.segmentOverrides = Object.fromEntries(
-      split.indices.flatMap((index, i) => {
-        const patch = overrides[index];
-        return patch ? [[i, patch]] : [];
-      }),
-    );
-  }
-
-  const path = contour?.points ?? pathOf(item);
-  assignRuns(effect, item, style, path, size, contour?.indices);
-  const points: PathPoint[] = path.map(([x, y]) => [x / W, y / H, 1]);
-
-  return {
-    id,
-    kind: "path",
-    points,
-    editableContour: style.kind === "lights",
-    closed: closedPath(item),
-    effects: [effect],
-  };
-}
-
-export function widget(
-  items: Placement[],
-  styles: Record<string, Style>,
-  size?: Video,
-): CanvasWidget {
-  return {
-    id: "studio",
-    type: "canvas",
-    layers: items
-      .filter((p) => !isEmptyShape(p) && Boolean(styles[p.style]))
-      .map((p) => layer(p, styles[p.style] as Style, size)),
-  };
-}
-
 export function hit(source: Source, [x, y]: Point2D): boolean {
   const [a, b, w, h] = source.box;
   if (source.shape === "round") return ((x - a) / w - 0.5) ** 2 + ((y - b) / h - 0.5) ** 2 <= 0.25;
@@ -518,38 +417,4 @@ export function decorationName(item: Placement, project: Project): string {
     .findIndex((p) => p.id === item.id);
 
   return index > 0 ? `${kinds[kind]} ${index + 1}` : kinds[kind];
-}
-
-export function exportItems(items: Placement[], source?: Source): Placement[] {
-  return items
-    .filter(
-      (item) =>
-        !item.hidden &&
-        !isEmptyShape(item) &&
-        (!source || sourceKey(item.target) === sourceKey(source)),
-    )
-    .sort((a, b) => a.level - b.level);
-}
-
-function assignRuns(
-  effect: DecorEffect,
-  item: Placement,
-  style: Style,
-  path: Point2D[],
-  size?: Video,
-  indices?: number[],
-) {
-  if (indices && (item.curves || item.rounding || item.corners)) {
-    effect.curveGroups = indices;
-  }
-
-  if (style.dividers) {
-    const video = size ?? { width: W, height: H };
-    const { total } = ruler(path, closedPath(item), video);
-    const items = intervals(style.dividers).map((z) => ({
-      start: z.start * total,
-      length: z.length * total,
-    }));
-    effect.zoneRuns = zoneRuns(path, closedPath(item), { items, size: video, reference: total });
-  } else if (style.zones) effect.zoneRuns = zoneRuns(path, closedPath(item), style.zones, size);
 }

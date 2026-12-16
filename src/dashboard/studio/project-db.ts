@@ -1,8 +1,5 @@
-import { isSceneProject } from "../../shared/scene-validation.js";
 import { isRecord } from "../../shared/widget-schema.js";
-import { migrateImages } from "../state/project-images.js";
 
-const prefix = "tinsl-studio-";
 const store = "projects";
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -33,12 +30,7 @@ function readProjects(db: IDBDatabase): Promise<Map<string, unknown>> {
   });
 }
 
-export function persist(
-  db: IDBDatabase,
-  key: string,
-  value: unknown,
-  importing = false,
-): Promise<void> {
+export function persist(db: IDBDatabase, key: string, value: unknown): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, "readwrite");
     const projects = tx.objectStore(store);
@@ -47,7 +39,6 @@ export function persist(
     tx.onabort = () => reject(tx.error);
 
     if (value === null) projects.delete(key);
-    else if (importing) projects.add({ key, value });
     else projects.put({ key, value });
 
     // A reload can close the page before IndexedDB schedules its automatic commit.
@@ -55,53 +46,11 @@ export function persist(
   });
 }
 
-function legacyKeys(): string[] {
-  return Object.keys(localStorage)
-    .filter((key) => key.startsWith(prefix))
-    .map((key) => key.slice(prefix.length))
-    .filter((key) => key === "canvas" || key.startsWith("project-") || key.startsWith("output-"));
-}
-
-async function importProject(db: IDBDatabase, key: string, raw: string) {
-  let value: unknown;
-
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return;
-  }
-
-  if (!isRecord(value) || !isSceneProject(value.project)) return;
-
-  await migrateImages(value.project);
-  await persist(db, key, value, true);
-
-  return value;
-}
-
-async function importProjects(db: IDBDatabase, projects: Map<string, unknown>) {
-  for (const key of legacyKeys()) {
-    const raw = localStorage.getItem(prefix + key);
-    if (!raw || projects.has(key)) continue;
-
-    if (raw !== "null") {
-      const value = await importProject(db, key, raw);
-      if (!value) continue;
-
-      projects.set(key, value);
-    }
-
-    if (localStorage.getItem(prefix + key) === raw) localStorage.removeItem(prefix + key);
-  }
-}
-
 export async function openProjects() {
   const db = await openDatabase();
 
   try {
     const projects = await readProjects(db);
-    await importProjects(db, projects);
-
     return { db, projects };
   } catch (error) {
     db.close();

@@ -59,7 +59,7 @@ function pathStyles(doc: DocumentState, item: Placement, before: Point2D[], poin
       continue;
     }
 
-    if (!style || style.dividers || style.zones || !overrides) continue;
+    if (!style || style.dividers || !overrides) continue;
 
     const segmentOverrides = remapSections(overrides, before, points);
     styles[placement.style] = { ...style, effect: { ...style.effect, segmentOverrides } };

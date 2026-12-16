@@ -1,5 +1,8 @@
-import type { Style } from "./scene.js";
+import type { Video } from "./obs-geometry.js";
+import { blank, closedPath, type Placement, type Project, type Style } from "./scene.js";
+import { onLine } from "./standalone-frame.js";
 import type { EffectParams } from "./widget-schema.js";
+import { anchored, cornerStops } from "./zone-anchors.js";
 import type { Zone } from "./zones.js";
 
 export interface Dividers {
@@ -102,11 +105,66 @@ export function moveDivider(d: Dividers, index: number, value: number, minimum =
 }
 
 export function repartition(style: Style, closed: boolean, cuts: number[], rows: Zone[]) {
-  const dividers = { closed, cuts, percent: style.dividers?.percent ?? style.zones?.percent };
+  const dividers = { closed, cuts, percent: style.dividers?.percent };
   const owners = intervals(dividers).map((zone) =>
     sideOf(rows, wrap(zone.start + zone.length / 2)),
   );
-  const next = assign(style, dividers, owners);
-  delete next.zones;
+  return assign(style, dividers, owners);
+}
+
+function changeSeam(original: Style, existing: NonNullable<Style["dividers"]>, closed: boolean) {
+  const internal = existing.cuts.filter((n) => n > 0).sort((a, b) => a - b);
+  const patches = original.effect.segmentOverrides;
+  const rows = intervals(existing);
+  const same =
+    JSON.stringify(patches?.[0] ?? {}) === JSON.stringify(patches?.[rows.length - 1] ?? {});
+  const join = closed && existing.splitSeam && same;
+  const next = repartition(original, closed, closed && !join ? [0, ...internal] : internal, rows);
+  if (!next.dividers) return next;
+
+  // An open path has no divider at zero. Remember if that divider followed the first corner.
+  const seam = existing.cuts.indexOf(0);
+  if (!closed && seam < 0) next.dividers.splitSeam = true;
+  if (!closed && existing.pins?.[seam] === 0) next.dividers.pinnedStart = true;
+  if (existing.pins) {
+    next.dividers.pins = next.dividers.cuts.map((c) =>
+      c === 0 && existing.pinnedStart ? 0 : (existing.pins?.[existing.cuts.indexOf(c)] ?? -1),
+    );
+  }
+
   return next;
+}
+
+function syncStyleDividers(item: Placement, original: Style, size: Video): Style {
+  const existing = original.dividers;
+  if (!existing) return original;
+
+  const closed = closedPath(item);
+  if (existing.closed === closed) {
+    if (!existing.pins) return original;
+    const dividers = anchored(existing, cornerStops(item, size));
+    return dividers.cuts.every((n, i) => Math.abs(n - (existing.cuts[i] ?? 0)) < 1e-9)
+      ? original
+      : { ...original, dividers };
+  }
+
+  return changeSeam(original, existing, closed);
+}
+
+export function syncProjectDividers(project: Project, size: Video): Project {
+  let styles = project.styles;
+  for (const item of project.items) {
+    const style = styles[item.style];
+    if (!style) continue;
+
+    // A one-pixel widget keeps its original points for restoring the frame.
+    const path = item.scene === blank ? onLine(item, size) : item;
+    const next = syncStyleDividers(path, style, size);
+    if (next === style) continue;
+
+    if (styles === project.styles) styles = { ...styles };
+    styles[item.style] = next;
+  }
+
+  return styles === project.styles ? project : { ...project, styles };
 }

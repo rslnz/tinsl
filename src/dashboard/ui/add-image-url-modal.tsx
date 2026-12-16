@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isUrlRef } from "../../shared/widget-codec.js";
 import { Button } from "./button.js";
 import styles from "./form.module.css";
 import { Actions, Modal } from "./modal.js";
@@ -32,7 +33,7 @@ export function AddImageUrlModal({ onAdd, onClose }: Props) {
   async function add() {
     const value = url.trim();
 
-    if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) {
+    if (!isUrlRef(value) || !URL.canParse(value)) {
       fail("Invalid URL");
       field.current?.focus();
       return;

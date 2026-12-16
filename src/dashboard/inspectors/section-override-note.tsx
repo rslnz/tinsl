@@ -249,9 +249,8 @@ const MOUNT_LABELS = { wire: "On wire", hanging: "Strands" };
 const VALUE_LABELS: Partial<Record<keyof EffectParams, (values: EffectParams) => string>> = {
   size: ({ size }) => `${size} px`,
   glow: ({ glow }) => `${glow}%`,
-  fringePct: ({ fringePct }) => (fringePct === 0 ? "Off" : `${fringePct}%`),
   mountDirection: ({ mountDirection }) => (mountDirection === "up" ? "Up" : "Down"),
-  mountLength: ({ mountLength, fringePct }) => `${mountLength ?? fringePct}%`,
+  mountLength: ({ mountLength }) => `${mountLength}%`,
   strandWidth: ({ strandWidth }) => `${strandWidth ?? 1} px`,
   mounting: (values) => MOUNT_LABELS[resolveLightMounting(values)],
   bulbOrientation: ({ bulbOrientation = "down" }) =>

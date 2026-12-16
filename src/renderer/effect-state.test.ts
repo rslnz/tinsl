@@ -11,5 +11,11 @@ it("keeps a static garland active when a single segment blinks", () => {
     segmentOverrides: { 0: { blinkMode: "wave" } },
   };
 
-  assert.ok(isWidgetAnimated({ type: "line", effects: [effect] }));
+  assert.ok(
+    isWidgetAnimated({
+      id: "canvas",
+      type: "canvas",
+      layers: [{ id: "track", kind: "path", effects: [effect] }],
+    }),
+  );
 });

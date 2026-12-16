@@ -260,7 +260,7 @@ function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, 
     layer.spansCount,
     !!pts._smooth,
   );
-  const wShape = layer.wireShape || (layer.wireStyle === "wave" ? "wave" : "straight");
+  const wShape = layer.wireShape || "straight";
   const baseCurve = shapeCurve(rawCurve, wShape, seed, Math.max(0.85, radius / 12));
   const curves = buildTinselCurves(baseCurve, layer.wireStyle || "single", radius, seed);
 

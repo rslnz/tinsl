@@ -9,7 +9,6 @@ import {
 import type {
   DecorEffect,
   DecorTrack,
-  DecorWidget,
   EffectParams,
   FramePads,
   LightMounting,
@@ -57,9 +56,7 @@ function mountReach(
 function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number): Reach {
   const isTinsel = eff.type === "tinsel" || (eff.type === "garland" && eff.kind === "tinsel");
 
-  const mounting = isTinsel
-    ? "wire"
-    : resolveLightMounting(eff, eff.type === "fringe" || eff.kind === "fringe");
+  const mounting = isTinsel ? "wire" : resolveLightMounting(eff);
   const isFringe = mounting !== "wire";
 
   const sag = resolveEffectSag(eff, isFringe, isTinsel);
@@ -140,55 +137,6 @@ function expandPadsForRun(
   pads[3] = Math.max(pads[3], padPixels(reach.side - minX));
 }
 
-function evalEdgesEffectPads(
-  pads: FramePads,
-  track: DecorTrack,
-  eff: DecorEffect,
-  bw: number,
-  bh: number,
-  defaultCorners: readonly Point2D[],
-): void {
-  const c: readonly Point2D[] =
-    Array.isArray(track.corners) && track.corners.length === 4
-      ? track.corners.map(([nx, ny]) => [nx * bw, ny * bh] as Point2D)
-      : defaultCorners;
-  const mask = Number.isInteger(track.edges) ? (track.edges as number) : 15;
-
-  for (let i = 0; i < 4; i++) {
-    if (!(mask & (1 << i))) continue;
-
-    const a = c[i] as Point2D;
-    const b = c[(i + 1) % 4] as Point2D;
-    if (eff.type === "cap" && Math.abs(b[0] - a[0]) <= 1) continue;
-
-    const ov = eff.sideOverrides?.[String(i)];
-    if (ov?.visible === false) continue;
-
-    expandPadsForRun(pads, ov ? { ...eff, ...lightSectionParams(eff, ov) } : eff, [a, b], bw, bh);
-  }
-}
-
-function barTrackPoints(angleDeg: number, bw: number, bh: number): Point2D[] {
-  const ang = (angleDeg * Math.PI) / 180;
-  const cosA = Math.cos(ang);
-  const sinA = Math.sin(ang);
-
-  const half = Math.min(
-    Math.max(10, bw / 2) / Math.max(0.1, Math.abs(cosA)),
-    Math.abs(sinA) > 0.001 ? Math.max(10, bh / 2) / Math.abs(sinA) : Infinity,
-  );
-
-  const dx = cosA * half;
-  const dy = sinA * half;
-  const cx = bw / 2;
-  const cy = Math.min(bh / 2, 12 + Math.abs(dy));
-
-  return [
-    [cx - dx, cy - dy],
-    [cx + dx, cy + dy],
-  ];
-}
-
 function evalContourPads(
   pads: FramePads,
   track: DecorTrack,
@@ -222,49 +170,31 @@ function evalTrackEffectPads(
   eff: DecorEffect,
   bw: number,
   bh: number,
-  defaultCorners: readonly Point2D[],
 ): void {
-  if (track.kind === "edges") {
-    evalEdgesEffectPads(pads, track, eff, bw, bh, defaultCorners);
+  if ((track.points?.length ?? 0) < 2) return;
+
+  if (track.editableContour) {
+    evalContourPads(pads, track, eff, bw, bh);
     return;
   }
 
-  if (track.kind === "bar") {
-    expandPadsForRun(pads, eff, barTrackPoints(track.angle ?? 0, bw, bh), bw, bh);
-    return;
-  }
+  const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
 
-  if (track.kind === "path" && (track.points?.length ?? 0) >= 2) {
-    if (track.editableContour) {
-      evalContourPads(pads, track, eff, bw, bh);
-      return;
-    }
+  if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
 
-    const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
-
-    if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
-
-    const contourLights = track.editableContour && eff.type === "garland" && eff.kind !== "tinsel";
-    expandPadsForRun(pads, eff, pts, bw, bh, contourLights);
-  }
+  expandPadsForRun(pads, eff, pts, bw, bh, false);
 }
 
-function evalTrackPads(
-  pads: FramePads,
-  track: DecorTrack,
-  bw: number,
-  bh: number,
-  defaultCorners: readonly Point2D[],
-): void {
+function evalTrackPads(pads: FramePads, track: DecorTrack, bw: number, bh: number): void {
   for (const eff of track.effects ?? []) {
     if (eff.visible === false) continue;
 
-    evalTrackEffectPads(pads, track, eff, bw, bh, defaultCorners);
+    evalTrackEffectPads(pads, track, eff, bw, bh);
   }
 }
 
 export function autoFramePads(
-  widget: Pick<DecorWidget, "tracks">,
+  widget: { tracks: readonly DecorTrack[] },
   baseW: number,
   baseH: number,
 ): FramePads {
@@ -273,16 +203,9 @@ export function autoFramePads(
 
   const pads: FramePads = [0, 0, 0, 0];
 
-  const corners: Point2D[] = [
-    [0, 0],
-    [bw, 0],
-    [bw, bh],
-    [0, bh],
-  ];
-
   for (const track of widget.tracks ?? []) {
     if (track.visible !== false) {
-      evalTrackPads(pads, track, bw, bh, corners);
+      evalTrackPads(pads, track, bw, bh);
     }
   }
 

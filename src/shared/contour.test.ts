@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { inRange, measurePath, roundedPath, splitRanges } from "./contour.js";
+import { measurePath, roundedPath } from "./contour.js";
 import { circleBox } from "./decoration-shape.js";
-import { blank, changePlacement, H, layer, place, screen, styleFor, W } from "./scene.js";
-import { aspectOf, preset, rotateContour, upgradeContours } from "./widget-contour.js";
-import { isDecorTrack, type Point2D } from "./widget-schema.js";
+import { blank, changePlacement, H, place, screen, W } from "./scene.js";
+import { aspectOf, preset, rotateContour } from "./widget-contour.js";
+import type { Point2D } from "./widget-schema.js";
 
 const size = { width: 1024, height: 768 };
 const rect = preset("rectangle", size).points ?? [];
@@ -99,79 +99,4 @@ it("measures range boundaries by arc length across a corner", () => {
   );
   assert.deepEqual(path.at(0.75), [100, 100]);
   assert.equal(path.nearest([102, 100]), 0.75);
-});
-
-it("does not create another style range when inserting a point", () => {
-  const split = splitRanges(
-    [
-      [0, 0],
-      [40, 0],
-      [100, 0],
-    ],
-    false,
-    1,
-    [[0.2, 0.6]],
-  );
-  assert.deepEqual(split.indices, [-1, 0, 0, -1]);
-});
-
-it("supports ranges straddling the start of a closed contour", () => {
-  assert(inRange([0.8, 0.1], 0.9));
-  assert(inRange([0.8, 0.1], 0.05));
-});
-
-it("restores old side overrides with the same style", () => {
-  const style = styleFor("lights");
-  style.effect.segmentOverrides = { 1: { size: 57 } };
-  const item = { ...base, offset: 0 };
-  const project = upgradeContours(
-    { items: [item], styles: { lights: style } },
-    { width: 100, height: 100 },
-  );
-  const current = project.items[0],
-    restored = project.styles.lights;
-  assert.ok(current && restored);
-  assert.equal(current.ranges, undefined);
-  const track = layer(current, restored);
-  assert.ok(isDecorTrack(track));
-  assert.equal(track.effects?.[0]?.segmentOverrides?.[1]?.size, 57);
-});
-
-it("turns saved range boundaries into editable nodes", () => {
-  const style = styleFor("lights");
-  style.effect.segmentOverrides = { 0: { size: 53 } };
-  const item = {
-    ...base,
-    contour: "a",
-    points: line,
-    closed: false,
-    ranges: [[0.2, 0.7] as Point2D],
-  };
-  const project = upgradeContours({ items: [item], styles: { lights: style } }, size);
-  assert.deepEqual(project.items[0]?.points, [
-    [0, 0],
-    [20, 0],
-    [70, 0],
-    [100, 0],
-  ]);
-  assert.deepEqual(project.styles.lights?.effect.segmentOverrides, { 1: { size: 53 } });
-});
-
-it("shares restored nodes across linked decorations without sharing their styles", () => {
-  const style = styleFor("lights");
-  style.effect.segmentOverrides = { 0: { size: 53 } };
-  const item = {
-    ...base,
-    contour: "a",
-    points: line,
-    closed: false,
-    ranges: [[0.2, 0.7] as Point2D],
-  };
-  const linked = { ...item, style: "other", id: "other", ranges: [] };
-  const project = upgradeContours(
-    { items: [item, linked], styles: { lights: style, other: styleFor("lights") } },
-    size,
-  );
-  assert.deepEqual(project.items[0]?.points, project.items[1]?.points);
-  assert.equal(project.styles.other?.effect.segmentOverrides?.[1], undefined);
 });

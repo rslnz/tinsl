@@ -53,7 +53,6 @@ function CopySection({
           ...style.effect,
           ...lightSectionParams(style.effect, style.effect.segmentOverrides?.[index] ?? {}),
           segmentOverrides: undefined,
-          sideOverrides: undefined,
           visible: style.effect.visible,
         };
         session.sidebar.copyStyle(structuredClone({ ...style, effect }));
@@ -135,7 +134,7 @@ export function DecorationActions({
             copyStyle(
               structuredClone({
                 ...style,
-                effect: { ...style.effect, segmentOverrides: undefined, sideOverrides: undefined },
+                effect: { ...style.effect, segmentOverrides: undefined },
               }),
             );
             session.notify("Style copied");

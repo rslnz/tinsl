@@ -59,9 +59,6 @@
   opacity: 0.5;
 }
 
-.nested {
-  margin-left: 16px;
-}
 .menu {
   width: min(182px, calc(100vw - 32px));
   max-height: 62dvh;
@@ -168,11 +165,6 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-}
-
-.clearCanvas {
-  --button-hover: var(--danger-soft);
-  --button-hover-text: var(--danger);
 }
 
 .effect:has(.inlineName:focus) {

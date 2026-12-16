@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { splitZone } from "./dividers.js";
+import { splitZone, syncProjectDividers } from "./dividers.js";
 import { blank, place, screen, styleFor } from "./scene.js";
 import { anchored, splitCorners } from "./zone-anchors.js";
-import { upgradeZones } from "./zone-migration.js";
 
 it("follows a resized corner and interpolates free dividers", () => {
   const style = splitCorners(styleFor("lights"), true, [0, 0.3, 0.5, 0.8]);
@@ -19,11 +18,11 @@ it("restores a zone spanning the seam after opening and closing the path", () =>
   style.effect.segmentOverrides = { 1: { glow: 40 } };
   const item = place("lights", blank, screen, "a");
   const size = { width: 1280, height: 720 };
-  const opened = upgradeZones(
+  const opened = syncProjectDividers(
     { items: [{ ...item, edge: "Top" }], styles: { [item.style]: style } },
     size,
   );
-  const closed = upgradeZones({ ...opened, items: [{ ...item, edge: "Around" }] }, size);
+  const closed = syncProjectDividers({ ...opened, items: [{ ...item, edge: "Around" }] }, size);
   assert.deepEqual(closed.styles[item.style]?.dividers?.cuts, [0.25, 0.75]);
   assert.deepEqual(
     closed.styles[item.style]?.effect.segmentOverrides,
@@ -44,12 +43,12 @@ it("uses open dividers on a one-pixel widget without losing the closed path or i
   style.effect.segmentOverrides = { 1: { glow: 25 } };
   const project = { items: [item], styles: { a: style } };
 
-  const line = upgradeZones(project, { width: 1920, height: 1 });
+  const line = syncProjectDividers(project, { width: 1920, height: 1 });
   assert.equal(line.items[0], item);
   assert.equal(line.styles.a?.dividers?.closed, false);
   assert.deepEqual(line.styles.a?.dividers?.cuts, [0.32, 0.5, 0.82]);
 
-  const restored = upgradeZones(line, { width: 1920, height: 1080 });
+  const restored = syncProjectDividers(line, { width: 1920, height: 1080 });
   assert.equal(restored.styles.a?.dividers?.closed, true);
   assert.deepEqual(restored.styles.a?.dividers?.cuts, style.dividers?.cuts);
   assert.deepEqual(restored.styles.a?.dividers?.pins, style.dividers?.pins);

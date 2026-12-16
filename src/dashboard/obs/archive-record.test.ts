@@ -42,16 +42,6 @@ it("updates the archive without resending existing files and clears removed ones
   });
 });
 
-it("keeps embedded images readable after editing a legacy archive", () => {
-  const legacy = JSON.stringify({ ...record, revision: 1, images: { a: image } });
-  const patch = archiveDelta(record, new Set(["a"]), { b: image }, true);
-  const settings = { tinsl: legacy, ...patch };
-
-  assert.equal(settings.tinsl, legacy);
-  assert.equal(parseArchive(patch.tinslState)?.revision, 2);
-  assert.deepEqual(archiveImages(settings, record.project), { a: image, b: image });
-});
-
 it("rejects invalid or unrecognized checkpoints", () => {
   assert.equal(parseArchive("{"), undefined);
   assert.equal(parseArchive(JSON.stringify({ ...record, version: 9 })), undefined);

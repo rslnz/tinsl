@@ -312,7 +312,7 @@ export function drawGarland(
 
   const interval = num(layer.interval, 260, 10, 6000);
   const sag = num(layer.sag, useFringe ? 0 : 16, 0, 200);
-  const wShape = layer.wireShape || (layer.wireStyle === "wave" ? "wave" : "straight");
+  const wShape = layer.wireShape || "straight";
   const key = `${seed}|${pointsKey(pts)}|${Number(!!pts._smooth)}|${interval}|${sag}|${layer.spansCount ?? ""}|${wShape}|${spacing}|${forcedSlots}|${Number(!!frame)}|${contourRuns ? contourRuns.map((run) => run.length).join(",") : ""}`;
 
   const { curve, frameCurves, layout } = rc.cache.effects.wire(key, () => {

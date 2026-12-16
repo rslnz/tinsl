@@ -29,22 +29,6 @@ it("preserves circle dimensions and output padding through repeated rotations", 
   assert.ok(Math.abs((item.points[0]?.[0] ?? 0) - 1280) < 1e-6);
 });
 
-it("rotates a legacy fully rounded square without fitting its invisible corners", () => {
-  const size = { width: 1920, height: 1080 };
-  const [x, y, w, h] = circleBox(size);
-  const points: [number, number][] = [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
-  const rotated = rotateShape(points, undefined, size, 45, 1, true, true);
-  assert.deepEqual(
-    decorationBox({ ...base, ...rotated, closed: true }, size).map(Math.round),
-    [420, 0, 1080, 1080],
-  );
-});
-
 it("still swaps the physical axes of an elongated ellipse", () => {
   const size = { width: 1280, height: 720 };
   const oval = ellipse([440, 260, 400, 200]);

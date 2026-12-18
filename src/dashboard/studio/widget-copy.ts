@@ -1,4 +1,4 @@
-import { mapHandles } from "../../shared/geometry/bezier.js";
+import { remapGeometry } from "../../shared/geometry/decoration-transform.js";
 import {
   blank,
   foreground,
@@ -28,25 +28,6 @@ export function withStyle(project: Project, item: Placement, source: Style): Pro
   return { items, styles: { ...project.styles, [key]: next } };
 }
 
-function mapGeometry(
-  item: Placement,
-  from: Source["box"],
-  to: Source["box"],
-): Pick<Placement, "points" | "curves"> {
-  const [fx, fy, fw, fh] = from;
-  const [tx, ty, tw, th] = to;
-  if (!fw || !fh) return { points: item.points, curves: item.curves };
-
-  const mapPoint = ([px, py]: [number, number]): [number, number] => [
-    tx + ((px - fx) * tw) / fw,
-    ty + ((py - fy) * th) / fh,
-  ];
-  const points = item.points?.map(mapPoint);
-  const curves = mapHandles(item.curves, mapPoint);
-
-  return { points, curves };
-}
-
 export function sourceProject(
   items: Placement[],
   styles: Project["styles"],
@@ -59,15 +40,12 @@ export function sourceProject(
       const style = styles[item.style];
       if (style) selected[item.style] = style;
 
-      const { points, curves } = mapGeometry(item, source.box, screen.box);
-
       return {
         ...item,
         scene: blank,
         level: 1,
         target: { ...screen, shape: item.target.shape },
-        points,
-        curves,
+        ...remapGeometry(item, source.box, screen.box),
         layerAnchor: undefined,
         suspended: undefined,
       };
@@ -92,7 +70,6 @@ export function appendCanvas(
     const style = canvas.styles[item.style];
     if (style) styles[id] = structuredClone(style);
 
-    const { points, curves } = mapGeometry(item, screen.box, destination.box);
     let contour: string | undefined;
     if (item.contour) {
       contour = contours.get(item.contour) ?? crypto.randomUUID();
@@ -102,8 +79,7 @@ export function appendCanvas(
     return {
       ...item,
       target: { ...destination, shape: item.target.shape },
-      points,
-      curves,
+      ...remapGeometry(item, screen.box, destination.box),
       contour,
       id,
       style: style ? id : "",

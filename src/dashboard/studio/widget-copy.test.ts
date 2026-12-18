@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, H, place, type Source, screen, styleFor, W } from "../../shared/scene/scene.js";
+import {
+  blank,
+  H,
+  type Placement,
+  place,
+  type Source,
+  screen,
+  styleFor,
+  W,
+} from "../../shared/scene/scene.js";
 import { appendCanvas, pasteZones, sourceProject, withStyle } from "./widget-copy.js";
 
 const webcam: Source = { id: "cam", name: "Camera", box: [100, 50, W / 2, H / 2], z: 4 };
@@ -140,6 +149,28 @@ it("pastes only local appearance and keeps the destination seed and visibility",
   assert.equal(result.effect.segmentOverrides?.[1]?.visible, false);
   assert.equal(result.effect.segmentOverrides?.[1]?.seed, undefined);
   assert.equal(result.effect.segmentOverrides?.[1]?.wireStyle, "braid");
+});
+
+it("scales relative handles without the destination offset when copying in either direction", () => {
+  const item: Placement = {
+    ...place("lights", blank, screen, "a"),
+    points: [
+      [0, 100],
+      [300, 120],
+    ],
+    curves: { 0: { outgoing: [20, 10] } },
+  };
+  const { project } = appendCanvas(
+    { items: [item], styles: { a: style } },
+    empty,
+    0,
+    [webcam],
+    webcam,
+  );
+  assert.deepEqual(project.items[0]?.points?.[0], [100, 100]);
+  assert.deepEqual(project.items[0]?.curves?.[0]?.outgoing, [10, 5]);
+  const restored = sourceProject(project.items, project.styles, webcam);
+  assert.deepEqual(restored.items[0]?.curves?.[0]?.outgoing, [20, 10]);
 });
 
 it("keeps empty contours valid when copying a widget to OBS", () => {

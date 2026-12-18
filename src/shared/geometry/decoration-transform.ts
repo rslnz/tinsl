@@ -5,6 +5,21 @@ import type { Video } from "./obs-geometry.js";
 import { resizeTo } from "./oriented-frame.js";
 import { shapeExtent } from "./transform-path.js";
 
+export function remapGeometry(item: Placement, from: Box, to: Box): Partial<Placement> {
+  if (!item.points?.length || !from[2] || !from[3] || from.every((n, i) => n === to[i])) return {};
+
+  const sx = to[2] / from[2];
+  const sy = to[3] / from[3];
+  return {
+    points: item.points.map(
+      ([x, y]): Point2D => [to[0] + (x - from[0]) * sx, to[1] + (y - from[1]) * sy],
+    ),
+    // Bézier handles are relative to their point and must not be translated.
+    curves: mapHandles(item.curves, ([x, y]) => [x * sx, y * sy]),
+    rotationBase: undefined,
+  };
+}
+
 function clampRange(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }

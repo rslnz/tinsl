@@ -1,53 +1,16 @@
+import { remapGeometry } from "../../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
-  type Box,
   custom,
   foreground,
   type Placement,
   type Scene,
   sourceKey,
 } from "../../../shared/scene/scene.js";
-import type { Point2D } from "../../../shared/widget/schema.js";
 import { syncProjectDividers } from "../../../shared/zones/dividers.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
 import type { Output } from "./use-output.js";
-
-function sameBox(a: Box, b: Box) {
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
-}
-
-function remapPoints(points: Point2D[], from: Box, to: Box): Point2D[] {
-  const sx = to[2] / (from[2] || 1);
-  const sy = to[3] / (from[3] || 1);
-  return points.map(([x, y]) => [to[0] + (x - from[0]) * sx, to[1] + (y - from[1]) * sy]);
-}
-
-function remapCurves(curves: Placement["curves"], from: Box, to: Box): Placement["curves"] {
-  if (!curves) return curves;
-  const sx = to[2] / (from[2] || 1);
-  const sy = to[3] / (from[3] || 1);
-  const scaleHandle = (h?: Point2D): Point2D | undefined => (h ? [h[0] * sx, h[1] * sy] : h);
-  const next: NonNullable<Placement["curves"]> = {};
-  for (const [key, entry] of Object.entries(curves)) {
-    next[Number(key)] = {
-      ...entry,
-      ...(entry.incoming ? { incoming: scaleHandle(entry.incoming) } : undefined),
-      ...(entry.outgoing ? { outgoing: scaleHandle(entry.outgoing) } : undefined),
-      ...(entry.inactive ? { inactive: scaleHandle(entry.inactive) } : undefined),
-    };
-  }
-
-  return next;
-}
-
-function scaledGeometry(item: Placement, from: Box, to: Box) {
-  if (!item.points?.length || sameBox(from, to)) return undefined;
-  return {
-    points: remapPoints(item.points, from, to),
-    curves: remapCurves(item.curves, from, to),
-  };
-}
 
 function layer(item: Placement, scene: Scene, old?: Scene): number {
   if (item.layerAnchor) {
@@ -91,7 +54,7 @@ export function reattach(item: Placement, scene: Scene, old?: Scene): Placement 
 
   const result = {
     ...item,
-    ...scaledGeometry(item, target.box, source.box),
+    ...remapGeometry(item, target.box, source.box),
     target: { ...source, shape: target.shape },
     level: position,
   };

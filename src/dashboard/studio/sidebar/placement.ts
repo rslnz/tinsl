@@ -1,4 +1,5 @@
-import { type Placement, place, type Source, type Style } from "../../../shared/scene/scene.js";
+import { remapGeometry } from "../../../shared/geometry/decoration-transform.js";
+import { foreground, type Placement, type Source, screen } from "../../../shared/scene/scene.js";
 
 export function levels(sources: Source[]) {
   const levels = new Map<number, string>();
@@ -18,21 +19,31 @@ export function layerName(sources: Source[], level: number) {
     : (levels(sources).find(([n]) => n === level)?.[1] ?? "Foreground");
 }
 
-export function moveTo(
-  p: Placement,
-  style: Style,
+export function copyToScene(
+  item: Placement,
   scene: number,
-  src: Source,
+  source: Source | "original",
   sources: Source[],
 ): Placement {
-  const dest = place(style.kind, scene, src, p.id, p.style, sources);
+  const id = crypto.randomUUID();
+  const target =
+    source === "original" ? { ...item.target, uid: id } : { ...source, shape: item.target.shape };
+  const behind = item.level === item.target.z - 1 && target.z > 0;
+  const level =
+    source === "original" || target.id === screen.id
+      ? foreground(sources)
+      : target.z + (behind ? -1 : 1);
 
   return {
-    ...dest,
-    target: { ...dest.target, shape: p.target.shape },
-    edge: p.edge,
-    offset: p.offset,
-    insets: p.insets,
-    level: p.level === p.target.z - 1 && src.z > 0 ? src.z - 1 : dest.level,
+    ...item,
+    ...remapGeometry(item, item.target.box, target.box),
+    id,
+    scene,
+    target,
+    level,
+    contour: item.contour ? id : undefined,
+    layerAnchor: undefined,
+    suspended: undefined,
+    hidden: false,
   };
 }

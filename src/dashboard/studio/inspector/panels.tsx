@@ -25,7 +25,7 @@ import { Actions } from "../../ui/modal.js";
 import { Select } from "../../ui/select.js";
 import { SceneView } from "../canvas/sources.js";
 import { useScenes } from "../scene-context.js";
-import { moveTo } from "../sidebar/placement.js";
+import { copyToScene } from "../sidebar/placement.js";
 import { InsetFields } from "./inset-fields.js";
 import s from "./panels.module.css";
 import { TransformInput } from "./transform-input.js";
@@ -136,92 +136,72 @@ export function PlacementPanel({ children, line, item, style, patch }: Props) {
 export function Transfer({
   close,
   item,
-  style,
   done,
 }: {
   item: Placement;
-  style: Style;
   close: () => void;
   done: (a: Placement[], linked: boolean) => void;
 }) {
   const { scenes } = useScenes();
 
-  const [targets, set] = useState<Record<number, string>>({});
-
   const [linked, link] = useState(true);
-  const [choices, remember] = useState<Record<number, string>>({});
-
+  const [choices, set] = useState<Record<string, { id: string; checked: boolean }>>({});
   const free = ["area", "path"].includes(item.target.id);
+  const rows = scenes.flatMap((scene, index) => {
+    if (index === item.scene || index === blank) return [];
+    const choice = choices[scene.key];
+    const id = choice?.id ?? defaultTarget(item, scene.sources);
+    const sources = [screen, ...scene.sources];
+    const source = id === "original" ? id : sources.find((src) => src.id === id);
+    const checked = choice?.checked ?? false;
+    const change = (id: string, checked: boolean) =>
+      set({ ...choices, [scene.key]: { id, checked } });
+    return [{ scene, index, sources, source, id, checked, change } as const];
+  });
+  const selected = rows.filter((row) => row.checked);
 
   function transfer() {
-    const result = Object.entries(targets).map(([key, id]) => {
-      const scene = Number(key);
-      const sources = scenes[scene]?.sources ?? [];
-
-      const p =
-        id === "original"
-          ? {
-              ...item,
-              scene,
-              target: { ...item.target, uid: crypto.randomUUID() },
-              level: (sources[0]?.z ?? 0) + 1,
-            }
-          : moveTo(item, style, scene, sources.find((src) => src.id === id) ?? screen, sources);
-
-      return { ...p, id: crypto.randomUUID(), hidden: false };
-    });
+    const result: Placement[] = [];
+    for (const { scene, index, source } of selected) {
+      if (!source) return;
+      result.push(copyToScene(item, index, source, scene.sources));
+    }
 
     done(result, linked);
   }
 
   return (
     <>
-      {scenes.map((scene, i) => {
-        if (i === item.scene || i === blank) return null;
-
-        const auto = defaultTarget(item, scene.sources);
-
-        return (
-          <div className={s.destination} key={scene.name}>
-            <label>
-              <input
-                type="checkbox"
-                checked={i in targets}
-                onChange={(e) => {
-                  const next = { ...targets };
-
-                  if (e.target.checked) next[i] = choices[i] ?? auto;
-                  else delete next[i];
-
-                  set(next);
-                }}
-              />
-              <span aria-hidden="true" className={s.mini}>
-                <SceneView scene={i} />
-              </span>
-              <span className={s.sceneName}>{scene.name}</span>
-            </label>
-            <Select
-              label={`${scene.name} target`}
-              className={s.select}
-              value={choices[i] ?? auto}
-              placeholder={!auto ? "Choose source" : undefined}
-              invalid={i in targets && !targets[i]}
-              options={[
-                ...(free ? [{ value: "original", label: "Same position" }] : []),
-                ...[screen, ...scene.sources].map((x) => ({
-                  value: x.id,
-                  label: sourceName(x, i),
-                })),
-              ]}
-              onChange={(next) => {
-                remember({ ...choices, [i]: next });
-                set({ ...targets, [i]: next });
-              }}
+      {rows.map(({ scene, index, sources, source, id, checked, change }) => (
+        <div className={s.destination} key={scene.key}>
+          <label>
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => change(id, e.target.checked)}
             />
-          </div>
-        );
-      })}
+            <span aria-hidden="true" className={s.mini}>
+              <SceneView scene={index} />
+            </span>
+            <span className={s.sceneName}>{scene.name}</span>
+          </label>
+          <Select
+            label={`${scene.name} target`}
+            className={s.select}
+            value={source ? id : ""}
+            placeholder="Choose source"
+            invalid={checked && !source}
+            options={[
+              ...(free ? [{ value: "original", label: "Same position" }] : []),
+              ...sources.map((x) => ({
+                value: x.id,
+                label: sourceName(x, index),
+              })),
+            ]}
+            onChange={(next) => change(next, true)}
+          />
+        </div>
+      ))}
       <label className={s.link}>
         <input type="checkbox" checked={linked} onChange={(e) => link(e.target.checked)} />
         Link style
@@ -230,7 +210,7 @@ export function Transfer({
       <Actions cancel={close}>
         <Button
           variant="primary"
-          disabled={!Object.keys(targets).length || Object.values(targets).includes("")}
+          disabled={!selected.length || selected.some(({ source }) => !source)}
           onClick={transfer}
         >
           <IconDuplicate size={15} />

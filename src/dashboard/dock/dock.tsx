@@ -214,7 +214,7 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
       <Notices notice={session.notice}>{studio.message}</Notices>
       {modal === "transfer" && item && style && (
         <Modal title="Copy to scenes" close={close}>
-          <Transfer close={close} item={item} style={style} done={studio.copy} />
+          <Transfer close={close} item={item} done={studio.copy} />
         </Modal>
       )}
       {modal && typeof modal === "object" && (

@@ -80,3 +80,21 @@ it("scales explicit contour points when a bound OBS source moves or resizes", ()
     [100, 200],
   ]);
 });
+
+it("scales handles independently on each axis and drops the old rotation base", () => {
+  const points: [number, number][] = [
+    [10, 10],
+    [30, 20],
+  ];
+  const contoured = {
+    ...lights,
+    points,
+    curves: { 0: { outgoing: [4, 6] as [number, number] } },
+    rotationBase: { points, angle: 0 },
+  };
+  const resized: Source = { ...camera, box: [100, 50, 600, 150] };
+  const next = reattach(contoured, { ...game, sources: [resized] }, game);
+  assert.deepEqual(next.points?.[0], [120, 55]);
+  assert.deepEqual(next.curves?.[0]?.outgoing, [8, 3]);
+  assert.equal(next.rotationBase, undefined);
+});

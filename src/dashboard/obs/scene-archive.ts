@@ -277,7 +277,7 @@ function shiftProjectItems(items: Placement[], dx: number, dy: number): Placemen
         }
       : item.target;
 
-    return { ...item, points: pts, closed, target };
+    return { ...item, points: pts, closed, target, rotationBase: undefined };
   });
 }
 

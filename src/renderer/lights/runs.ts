@@ -1,5 +1,4 @@
 import {
-  curveLength,
   type EffectParams,
   lightMountLength,
   lightSectionParams,
@@ -7,6 +6,7 @@ import {
   type Point2D,
   sectionLightMounting,
 } from "../../shared/index.js";
+import type { Part } from "../../shared/zones/geometry.js";
 import {
   assetsOf,
   buildItemPool,
@@ -43,20 +43,10 @@ export function buildGarlandPool(rc: RenderContext, layer: EffectParams): PoolIt
 }
 
 export interface FrameBulbRun {
-  start: number;
-  end: number;
   shown: boolean;
   fringe?: boolean;
-  count?: number;
-  curve: Point2D[];
   context: FringeContext;
   states: PickStates;
-}
-
-export interface GarlandFrameSide {
-  shown: boolean;
-  allowFringe?: boolean;
-  override?: EffectParams;
 }
 
 export function newPickStates(): PickStates {
@@ -84,59 +74,32 @@ function localBulbStyle(
   };
 }
 
-function frameBulbRun(
-  fc: FringeContext,
-  curve: Point2D[],
-  start: number,
-  side: GarlandFrameSide | undefined,
-  allowFringe: boolean,
-  refH: number,
-): FrameBulbRun {
-  const run = {
-    start,
-    end: start + curveLength(curve),
-    curve,
-    shown: side?.shown ?? true,
-    states: newPickStates(),
-  };
+function sectionContext(fc: FringeContext, { local, curve }: Part, refH: number) {
+  if (!local) return { context: fc };
 
-  const local = side?.override;
-  if (!local) return { ...run, context: fc };
-
-  const layer = lightSectionParams(fc.layer, local);
+  const layer = lightSectionParams(fc.layer, { ...local, itemCount: undefined });
   const context = localBulbStyle(fc, layer, local);
   context.mounting = sectionLightMounting(fc.mounting, local);
   context.fLen = lightMountLength(layer, context.mounting, context.bulbSize, refH);
 
-  const customMounting = ownsMounting(local);
-  const fringe = customMounting
-    ? (allowFringe || local.mounting !== undefined) && context.fLen > 0.5
-    : undefined;
-
+  const fringe = ownsMounting(local) ? context.fLen > 0.5 : undefined;
   if (fringe) {
-    const bounds = curveYBounds(curve);
-    context.minCurveY = bounds.minY;
-    context.maxCurveY = bounds.maxY;
+    const { minY, maxY } = curveYBounds(curve);
+    context.minCurveY = minY;
+    context.maxCurveY = maxY;
   }
 
-  const count =
-    local.itemCount === undefined ? undefined : Math.round(num(local.itemCount, 1, 1, 400));
-
-  return { ...run, fringe, count, context };
+  return { context, fringe };
 }
 
-export function buildFrameBulbRuns(
-  fc: FringeContext,
-  curves: Point2D[][],
-  sides: readonly GarlandFrameSide[],
-  refH: number,
-): FrameBulbRun[] {
-  let offset = 0;
-
-  return curves.map((curve, index) => {
-    const side = sides[index];
-    const run = frameBulbRun(fc, curve, offset, side, side?.allowFringe ?? index === 0, refH);
-    offset = run.end;
-    return run;
+export function buildFrameBulbRuns(fc: FringeContext, parts: Part[], refH: number): FrameBulbRun[] {
+  const states = new Map<string, PickStates>();
+  return parts.map((part) => {
+    const { context, fringe } = sectionContext(fc, part, refH);
+    const { colors, colorMode, bulbShapes, assets, poolOrder, shapeMode } = context.layer;
+    const id = JSON.stringify([colors, colorMode, bulbShapes, assets, poolOrder, shapeMode]);
+    const picks = states.get(id) ?? newPickStates();
+    states.set(id, picks);
+    return { shown: part.style.visible !== false, context, fringe, states: picks };
   });
 }

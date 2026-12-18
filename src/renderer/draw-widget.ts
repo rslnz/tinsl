@@ -8,7 +8,7 @@ import {
 } from "../shared/index.js";
 import { drawAtmosphere } from "./atmosphere/renderer.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
-import { buildTrackRuns, drawContourLights, drawModifiers } from "./draw-track.js";
+import { drawContourLights, drawModifiers } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
 import { createRenderCache, num, type RenderCache, type RenderContext } from "./math.js";
 
@@ -100,7 +100,7 @@ function drawLayers(
     ) {
       drawContourLights(rc, layer, pl, pt, iw, ih);
     } else {
-      drawModifiers(rc, layer.effects, () => buildTrackRuns(layer, pl, pt, iw, ih), ih);
+      drawModifiers(rc, layer, pl, pt, iw, ih);
     }
   }
 }

@@ -25,7 +25,6 @@ export interface EffectPlan {
 
 interface WireLayout {
   curve: Point2D[];
-  frameCurves?: Point2D[][];
   layout: { step: number; offset: number };
 }
 

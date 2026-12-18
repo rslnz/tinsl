@@ -1,7 +1,6 @@
 import {
   CONTOUR_LIGHT_SPACING,
   contourSections,
-  curveLength,
   type DecorEffect,
   type DecorTrack,
   type PathPoint,
@@ -11,97 +10,54 @@ import { drawCap } from "./decor/cap.js";
 import { drawIcicles } from "./decor/icicles.js";
 import { drawTinsel } from "./decor/tinsel.js";
 import { drawGarland, drawZonedLights } from "./lights/lights.js";
-import { hash, num, type PickStates, type RenderContext, type SmoothCurve } from "./math.js";
-
-function drawEffectRun(
-  rc: RenderContext,
-  eff: DecorEffect,
-  pts: SmoothCurve,
-  seed: number,
-  itemOffset: number,
-  forcedSlots: number,
-  refH: number,
-  pickStates: PickStates,
-): number {
-  rc.ctx.globalAlpha = 1;
-
-  if (eff.type === "garland") {
-    if (eff.kind === "tinsel") {
-      drawTinsel(rc, eff, pts, seed);
-      return 0;
-    }
-
-    return drawGarland(
-      rc,
-      eff,
-      pts,
-      eff.kind === "fringe",
-      seed,
-      itemOffset,
-      forcedSlots,
-      refH,
-      pickStates,
-    );
-  }
-
-  if (eff.type === "tinsel") drawTinsel(rc, eff, pts, seed);
-  else if (eff.type === "cap") drawCap(rc, eff, pts, seed);
-  else if (eff.type === "icicles") drawIcicles(rc, eff, pts, seed);
-
-  return 0;
-}
+import { hash, num, type RenderContext, type SmoothCurve } from "./math.js";
 
 export function drawModifiers(
   rc: RenderContext,
-  effects: readonly DecorEffect[] | undefined,
-  runFactory: (eff: DecorEffect) => SmoothCurve[],
-  refH: number,
-  sharedStates: PickStates | null = null,
-  startOffset = 0,
-): number {
-  const { ctx } = rc;
-  ctx.save();
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  let itemOffset = startOffset;
-
-  for (const eff of effects ?? []) {
-    if (eff.visible === false) continue;
-
-    const seed = hash(`${eff.id || ""}:${eff.seed || 0}`);
-    const runs = runFactory(eff).filter((pts) => pts.length >= 2);
-    const runLens = runs.map((pts) => curveLength(pts));
-    const totalRunLen = runLens.reduce((a, b) => a + b, 0) || 1;
-    const totalCount =
-      Number.isInteger(eff.itemCount) && (eff.itemCount ?? 0) >= 1
-        ? Math.min(400, eff.itemCount as number)
-        : 0;
-    itemOffset = startOffset;
-    const pickStates: PickStates = sharedStates ?? { color: { prev: -1 }, pool: { prev: -1 } };
-
-    runs.forEach((pts, rIdx) => {
-      const forcedSlots =
-        totalCount > 0
-          ? runs.length === 1
-            ? totalCount
-            : Math.max(1, Math.round((totalCount * (runLens[rIdx] ?? 0)) / totalRunLen))
-          : 0;
-
-      itemOffset += drawEffectRun(rc, eff, pts, seed, itemOffset, forcedSlots, refH, pickStates);
-    });
-  }
-
-  ctx.restore();
-  return itemOffset;
-}
-
-export function buildTrackRuns(
   track: DecorTrack,
   pl: number,
   pt: number,
   iw: number,
   ih: number,
-): SmoothCurve[] {
+): void {
+  const pts = trackCurve(track, pl, pt, iw, ih);
+  if (pts.length < 2) return;
+
+  const { ctx } = rc;
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  for (const effect of track.effects ?? []) {
+    if (effect.visible === false) continue;
+    drawEffect(rc, effect, pts, ih);
+  }
+
+  ctx.restore();
+}
+
+function drawEffect(rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, height: number) {
+  rc.ctx.globalAlpha = 1;
+  const seed = hash(`${effect.id || ""}:${effect.seed || 0}`);
+
+  if (effect.type === "tinsel" || (effect.type === "garland" && effect.kind === "tinsel"))
+    drawTinsel(rc, effect, pts, seed);
+  else if (effect.type === "cap") drawCap(rc, effect, pts, seed);
+  else if (effect.type === "icicles") drawIcicles(rc, effect, pts, seed);
+  else if (effect.type === "garland") {
+    const count = effect.itemCount ?? 0;
+    const slots = Number.isInteger(count) && count > 0 ? Math.min(400, count) : 0;
+    drawGarland(rc, effect, pts, effect.kind === "fringe", seed, slots, height);
+  }
+}
+
+function trackCurve(
+  track: DecorTrack,
+  pl: number,
+  pt: number,
+  iw: number,
+  ih: number,
+): SmoothCurve {
   if (!track.points || track.points.length < 2) return [];
 
   const pts: PathPoint[] = track.points.map(([nx, ny, sh]) =>
@@ -111,7 +67,7 @@ export function buildTrackRuns(
   if (track.smooth && pts.length >= 3) {
     const curved: SmoothCurve = smoothPolyline(pts, !!track.closed);
     curved._smooth = true;
-    return [curved];
+    return curved;
   }
 
   const out: SmoothCurve = pts.map(([x, y]) => [x, y]);
@@ -119,7 +75,7 @@ export function buildTrackRuns(
 
   if (track.closed && out.length >= 3 && first) out.push(first);
 
-  return [out];
+  return out;
 }
 
 export function drawContourLights(

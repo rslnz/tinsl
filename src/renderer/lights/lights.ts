@@ -23,7 +23,7 @@ import {
   shapeCurve,
 } from "../math.js";
 import { drawLight } from "./bulb-sprites.js";
-import { frameRuns, garlandBulbLayout } from "./frame-runs.js";
+import { garlandBulbLayout } from "./frame-runs.js";
 import { blinkAlpha } from "./motion.js";
 import { bulbOrientationAngle, contourWinding } from "./orientation.js";
 import {
@@ -31,7 +31,6 @@ import {
   buildGarlandPool,
   curveYBounds,
   type FrameBulbRun,
-  type GarlandFrameSide,
   newPickStates,
 } from "./runs.js";
 import {
@@ -123,7 +122,7 @@ function bulbPainter(fc: FringeContext, states: PickStates, drawFringe: boolean)
   let prevStrandCols: number[] = [];
   let prevStrandPool: number[] = [];
 
-  return ({ x, y, tangent }: BulbSample, globalIdx: number, side?: FrameBulbRun, skip = false) => {
+  return ({ x, y, tangent }: BulbSample, globalIdx: number, side?: FrameBulbRun) => {
     const style = side?.context ?? fc;
     const { layer, palette, pool } = style;
 
@@ -143,7 +142,7 @@ function bulbPainter(fc: FringeContext, states: PickStates, drawFringe: boolean)
       states.pool,
     );
 
-    if (skip || side?.shown === false) return;
+    if (side?.shown === false) return;
 
     const { colorIndex, poolIndex } = sectionPick(
       fc,
@@ -189,74 +188,6 @@ function bulbPainter(fc: FringeContext, states: PickStates, drawFringe: boolean)
   };
 }
 
-function drawGarlandBulbs(
-  fc: FringeContext,
-  curve: SmoothCurve,
-  layout: { step: number; offset: number },
-  itemOffset: number,
-  drawFringe: boolean,
-  pickStates: PickStates | null,
-  frame?: readonly FrameBulbRun[],
-): number {
-  const paint = bulbPainter(fc, pickStates ?? newPickStates(), drawFringe);
-  const { step, offset } = layout;
-
-  let countOut = 0;
-
-  distribute(curve, step, offset, (x, y, dx, dy, i) => {
-    const distance = offset + step * i;
-    if (offset === 0 && distance >= (frame?.at(-1)?.end ?? Infinity) - 1e-6) return;
-
-    const side = frame?.find((run) => distance < run.end) ?? frame?.at(-1);
-    countOut = i + 1;
-    paint({ x, y, tangent: [dx, dy] }, itemOffset + i, side, side?.count !== undefined);
-  });
-
-  for (const side of frame ?? []) {
-    if (!side.shown || !side.count || side.end <= side.start) continue;
-
-    const gap = (side.end - side.start) / side.count;
-    const sectionOffset = itemOffset + Math.max(0, Math.ceil((side.start - offset) / step));
-    const paintSection = bulbPainter(side.context, newPickStates(), drawFringe);
-
-    distribute(side.curve, gap, gap * 0.5, (x, y, dx, dy, i) =>
-      paintSection({ x, y, tangent: [dx, dy] }, sectionOffset + i, side),
-    );
-  }
-
-  return countOut;
-}
-
-function paintFrameWire(
-  ctx: CanvasRenderingContext2D,
-  curve: SmoothCurve,
-  layer: EffectParams,
-  seed: number,
-  runs?: Point2D[][],
-  frame?: readonly GarlandFrameSide[],
-) {
-  if (!runs || !frame?.some((side) => !side.shown)) {
-    drawWire(ctx, curve, layer, seed);
-    return;
-  }
-
-  runs.forEach((run, index) => {
-    if (frame[index]?.shown) drawWire(ctx, run, layer, seed);
-  });
-}
-
-function wireSections(
-  pts: SmoothCurve,
-  interval: number,
-  sag: number,
-  spans?: number,
-  contourRuns?: readonly Point2D[][],
-) {
-  return (contourRuns ?? pts.slice(1).map((end, i) => [pts[i] ?? end, end])).map((run) =>
-    buildWire(run, interval, sag, spans),
-  );
-}
-
 function garlandContext(
   rc: RenderContext,
   layer: EffectParams,
@@ -295,13 +226,9 @@ export function drawGarland(
   pts: SmoothCurve,
   fringe: boolean,
   seed: number,
-  itemOffset = 0,
-  forcedSlots = 0,
-  refH = rc.height,
-  pickStates: PickStates | null = null,
-  frame?: readonly GarlandFrameSide[],
-  contourRuns?: readonly Point2D[][],
-): number {
+  forcedSlots: number,
+  refH: number,
+): void {
   const size = num(layer.size, 18, 2, 120);
   const mounting = resolveLightMounting(layer, fringe);
   const fLen = lightMountLength(layer, mounting, size, refH, fringe);
@@ -312,51 +239,23 @@ export function drawGarland(
   const interval = num(layer.interval, 260, 10, 6000);
   const sag = num(layer.sag, useFringe ? 0 : 16, 0, 200);
   const wShape = layer.wireShape || "straight";
-  const key = `${seed}|${pointsKey(pts)}|${Number(!!pts._smooth)}|${interval}|${sag}|${layer.spansCount ?? ""}|${wShape}|${spacing}|${forcedSlots}|${Number(!!frame)}|${contourRuns ? contourRuns.map((run) => run.length).join(",") : ""}`;
+  const key = `${seed}|${pointsKey(pts)}|${Number(!!pts._smooth)}|${interval}|${sag}|${layer.spansCount ?? ""}|${wShape}|${spacing}|${forcedSlots}`;
 
-  const { curve, frameCurves, layout } = rc.cache.effects.wire(key, () => {
+  const { curve, layout } = rc.cache.effects.wire(key, () => {
     const base = buildWire(pts, interval, sag, layer.spansCount, !!pts._smooth);
     const curve = shapeCurve(base, wShape, seed, 1);
-    const frameCurves =
-      frame &&
-      frameRuns(
-        curve,
-        wireSections(pts, interval, sag, layer.spansCount, contourRuns),
-        wShape !== "straight",
-      );
-
-    const layout = garlandBulbLayout(
-      curveLength(curve),
-      spacing,
-      forcedSlots,
-      contourRuns ? frameCurves : undefined,
-    );
-
-    return { curve, frameCurves, layout };
+    return { curve, layout: garlandBulbLayout(curveLength(curve), spacing, forcedSlots) };
   });
 
-  paintFrameWire(rc.ctx, curve, layer, seed, frameCurves, frame);
+  drawWire(rc.ctx, curve, layer, seed);
 
   const isVertical =
-    !layer.mounting &&
-    !contourRuns &&
-    pts.length === 2 &&
-    pts[0] &&
-    pts[1] &&
-    Math.abs(pts[1][0] - pts[0][0]) < 1;
-
+    !layer.mounting && pts.length === 2 && pts[0] && pts[1] && Math.abs(pts[1][0] - pts[0][0]) < 1;
   const fc = garlandContext(rc, layer, pts, curve, seed, mounting, fLen, size);
-  const bulbRuns =
-    frameCurves && frame ? buildFrameBulbRuns(fc, frameCurves, frame, refH) : undefined;
-  return drawGarlandBulbs(
-    fc,
-    curve,
-    layout,
-    itemOffset,
-    useFringe && !isVertical,
-    pickStates,
-    bulbRuns,
-  );
+  const paint = bulbPainter(fc, newPickStates(), useFringe && !isVertical);
+  distribute(curve, layout.step, layout.offset, (x, y, dx, dy, i) => {
+    paint({ x, y, tangent: [dx, dy] }, i);
+  });
 }
 
 export function drawZonedLights(
@@ -382,32 +281,7 @@ export function drawZonedLights(
   const size = num(layer.size, 18, 2, 120);
   const length = lightMountLength(layer, mounting, size, refH);
   const fc = garlandContext(rc, layer, plan.curve, plan.curve, seed, mounting, length, size);
-  const sides = plan.parts.map(({ local, style }) => ({
-    shown: style.visible !== false,
-    allowFringe: true,
-    override: local && { ...local, itemCount: undefined },
-  }));
-  const sections = buildFrameBulbRuns(
-    fc,
-    plan.parts.map((p) => p.curve),
-    sides,
-    refH,
-  );
-  const states = new Map<string, PickStates>();
-  for (const side of sections) {
-    const { layer: style } = side.context;
-    const id = JSON.stringify([
-      style.colors,
-      style.colorMode,
-      style.bulbShapes,
-      style.assets,
-      style.poolOrder,
-      style.shapeMode,
-    ]);
-    const state = states.get(id) ?? newPickStates();
-    states.set(id, state);
-    side.states = state;
-  }
+  const sections = buildFrameBulbRuns(fc, plan.parts, refH);
 
   const paint = bulbPainter(fc, newPickStates(), length > 0.5);
   plan.slots.forEach(({ part, phase, x, y, dx, dy }, i) => {

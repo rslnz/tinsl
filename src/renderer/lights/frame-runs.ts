@@ -1,5 +1,4 @@
 import { curveLength, type Point2D } from "../../shared/index.js";
-import { sampleCurve } from "../math.js";
 
 const POSITION_EPSILON = 1e-6;
 
@@ -82,34 +81,4 @@ export function garlandBulbLayout(
   const step = length / slots;
 
   return { step, offset: step / 2 };
-}
-
-export function frameRuns(
-  curve: Point2D[],
-  sideCurves: readonly Point2D[][],
-  shaped: boolean,
-): Point2D[][] {
-  let start = 0;
-  let baseDistance = 0;
-  const source = sideCurves.flatMap((side, index) => (index ? side.slice(1) : side));
-
-  const samples = shaped ? sampleCurve(source, 3) : null;
-
-  return sideCurves.map((side, index) => {
-    baseDistance += curveLength(side);
-
-    let end = start + side.length - 1;
-
-    if (samples) {
-      end = start;
-
-      while ((samples[end + 1]?.[4] ?? Infinity) <= baseDistance + 1e-7) end++;
-    }
-
-    if (index === sideCurves.length - 1) end = curve.length - 1;
-
-    const run = curve.slice(start, end + 1);
-    start = end;
-    return run;
-  });
 }

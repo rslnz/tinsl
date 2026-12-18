@@ -11,6 +11,7 @@ import {
 } from "../../ui/icons.js";
 import { popoverStyles as menu, Popover } from "../../ui/popover.js";
 import { Action } from "../action.js";
+import { DecorationNameInput } from "../decoration-name.js";
 import { icons } from "../inspector/panels.js";
 import { useScenes } from "../scene-context.js";
 import type { Session } from "../session.js";
@@ -131,11 +132,6 @@ function DecorationOptions({
   );
 }
 
-function selectInput(input: HTMLInputElement | null) {
-  input?.focus();
-  input?.select();
-}
-
 export function DecorationRow({
   item,
   studio,
@@ -158,13 +154,6 @@ export function DecorationRow({
   const name = decorationName(item, studio.project);
   const active = studio.item?.id === item.id;
 
-  function commitName(raw: string) {
-    const trimmed = raw.trim();
-    const next = trimmed || undefined;
-    if (next !== item.name) studio.patch(item, { name: next });
-    setRenaming(false);
-  }
-
   return (
     <li
       className={s.effect}
@@ -181,23 +170,11 @@ export function DecorationRow({
       {renaming ? (
         <div className={s.name}>
           <Icon size={14} />
-          <input
-            ref={selectInput}
+          <DecorationNameInput
+            studio={studio}
+            item={item}
             className={s.inlineName}
-            aria-label="Decoration name"
-            defaultValue={name}
-            maxLength={48}
-            onBlur={(e) => commitName(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setRenaming(false);
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                e.currentTarget.blur();
-              }
-            }}
+            close={() => setRenaming(false)}
           />
         </div>
       ) : (

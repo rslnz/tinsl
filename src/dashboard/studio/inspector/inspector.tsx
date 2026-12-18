@@ -12,6 +12,7 @@ import { AdvancedCard } from "../../inspectors/garland-inspector.js";
 import { type InspectorTab, loadInspectorTab, saveInspectorTab } from "../../state/ui-prefs.js";
 import { IconChevronLeft, IconSettings } from "../../ui/icons.js";
 import { useSheet } from "../../ui/use-sheet.js";
+import { DecorationNameInput } from "../decoration-name.js";
 import s from "../studio.module.css";
 import type { Studio } from "../use-studio.js";
 import { PointsPanel } from "./contour-panel.js";
@@ -34,42 +35,18 @@ interface DecorationProps {
   style: Style;
 }
 
-function selectTitle(input: HTMLInputElement | null) {
-  input?.focus();
-  input?.select();
-}
-
 function InspectorTitle({ studio, item }: { studio: Studio; item: Placement }) {
   const [renaming, setRenaming] = useState(false);
   const name = decorationName(item, studio.project);
 
-  function commit(raw: string) {
-    const trimmed = raw.trim();
-    const next = trimmed || undefined;
-    if (next !== item.name) studio.patch(item, { name: next });
-    setRenaming(false);
-  }
-
   if (renaming) {
     return (
       <h2>
-        <input
-          ref={selectTitle}
+        <DecorationNameInput
+          studio={studio}
+          item={item}
           className={css.titleInput}
-          aria-label="Decoration name"
-          defaultValue={name}
-          maxLength={48}
-          onBlur={(e) => commit(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Escape") {
-              e.preventDefault();
-              setRenaming(false);
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
+          close={() => setRenaming(false)}
         />
       </h2>
     );

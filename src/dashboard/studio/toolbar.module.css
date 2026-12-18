@@ -13,12 +13,12 @@
   overflow: hidden;
 }
 
-.previewToggle {
+.header .previewToggle {
   display: none;
 }
 
 @media (max-width: 619px) {
-  .previewToggle {
+  .header .previewToggle {
     display: inline-flex;
     --button-padding: 4px 8px;
     --button-font-size: var(--font-sm);

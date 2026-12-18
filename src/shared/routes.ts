@@ -15,7 +15,7 @@ export function widgetPath(base = basePath()): string {
 
 export function isWidgetPathname(pathname: string, base = basePath()): boolean {
   const target = widgetPath(base);
-  return pathname === target.slice(0, -1) || pathname.startsWith(target);
+  return pathname === target.slice(0, -1) || pathname === target;
 }
 
 // OBS keeps the original URL in its input settings even after a directory redirect.

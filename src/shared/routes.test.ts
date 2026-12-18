@@ -8,9 +8,9 @@ it("builds widget paths for root and subpath deployments", () => {
   assert.equal(widgetPath("/tinsl"), "/tinsl/w/");
 });
 
-it("matches widget routes only under the active base path", () => {
+it("recognizes only canonical and legacy OBS paths under the active base", () => {
   assert.equal(isWidgetPathname("/w", "/"), true);
-  assert.equal(isWidgetPathname("/w/live", "/"), true);
+  assert.equal(isWidgetPathname("/w/live", "/"), false);
   assert.equal(isWidgetPathname("/widget", "/"), false);
 
   assert.equal(isWidgetPathname("/tinsl/w", "/tinsl/"), true);

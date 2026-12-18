@@ -7,6 +7,7 @@ import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } fro
 const VIRTUAL_ID = "virtual:tinsl-standalone-js";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PAGES = path.resolve(ROOT_DIR, "pages");
 const STANDALONE_ENTRY = path.resolve(ROOT_DIR, "src/renderer/standalone-entry.ts");
 
 function standaloneRendererPlugin(): Plugin {
@@ -46,9 +47,21 @@ function directoryRedirects(server: ViteDevServer | PreviewServer): void {
 }
 
 export default defineConfig({
+  root: PAGES,
   appType: "mpa",
+  envDir: ROOT_DIR,
+  publicDir: path.resolve(ROOT_DIR, "public"),
+  resolve: {
+    alias: { "/src": path.resolve(ROOT_DIR, "src") },
+  },
   build: {
-    rollupOptions: { input: ["index.html", "studio/index.html", "w/index.html"] },
+    outDir: path.resolve(ROOT_DIR, "dist"),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: ["index.html", "studio/index.html", "w/index.html"].map((file) =>
+        path.resolve(PAGES, file),
+      ),
+    },
   },
   base: process.env.BASE_PATH ?? "/",
   plugins: [

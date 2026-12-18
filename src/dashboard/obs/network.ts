@@ -1,6 +1,8 @@
 type AddressSpace = "local" | "loopback";
 
-function addressSpace(hostname: string): AddressSpace | null {
+export type NetworkIssue = "access-denied" | "unreachable";
+
+export function addressSpace(hostname: string): AddressSpace | null {
   const host = hostname.toLowerCase();
   if (
     host === "localhost" ||
@@ -41,23 +43,11 @@ function probeAddress(url: URL, targetAddressSpace: AddressSpace, signal: AbortS
   );
 }
 
-async function observePermission(
-  targetAddressSpace: AddressSpace,
-  startTimeout: () => void,
-): Promise<PermissionStatus | undefined> {
+async function localPermission(space: AddressSpace): Promise<PermissionStatus | undefined> {
   try {
-    const name = targetAddressSpace === "loopback" ? "loopback-network" : "local-network";
-    const permission = await navigator.permissions.query({ name: name as PermissionName });
-
-    if (permission.state === "prompt") {
-      permission.addEventListener("change", startTimeout);
-    } else {
-      startTimeout();
-    }
-
-    return permission;
+    const name = space === "loopback" ? "loopback-network" : "local-network";
+    return await navigator.permissions.query({ name: name as PermissionName });
   } catch {
-    startTimeout();
     return undefined;
   }
 }
@@ -65,7 +55,7 @@ async function observePermission(
 export async function requestObsNetworkAccess(
   url: URL,
   signal?: AbortSignal,
-): Promise<string | undefined> {
+): Promise<NetworkIssue | undefined> {
   const targetAddressSpace = addressSpace(url.hostname);
   if (
     window.location.protocol !== "https:" ||
@@ -75,30 +65,25 @@ export async function requestObsNetworkAccess(
     return;
   }
 
+  const permission = await localPermission(targetAddressSpace);
+  const initial = permission?.state;
+  if (signal?.aborted || initial === "granted") return;
+  if (initial === "denied") return "access-denied";
+
+  // The HTTP request only prompts for permission. OBS itself speaks WebSocket.
+  // A blocked prompt may never produce a permission change event.
   const controller = new AbortController();
-  const probe = probeAddress(
-    url,
-    targetAddressSpace,
-    signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
-  );
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const startTimeout = () => {
-    if (timer === undefined) timer = setTimeout(() => controller.abort(), 15000);
-  };
-
-  const permission = await observePermission(targetAddressSpace, startTimeout);
+  const timeout = AbortSignal.timeout(permission ? 30000 : 15000);
+  const signals = [controller.signal, timeout];
+  if (signal) signals.push(signal);
+  const finish = () => controller.abort();
+  permission?.addEventListener("change", finish);
   try {
-    const reached = await probe;
-
-    if (!reached && permission?.state === "denied") {
-      return "Local access is blocked. Allow access to apps on this device or the local network in browser site settings.";
-    }
-
-    if (!reached && permission?.state === "prompt") {
-      return "Cannot reach OBS or request local access. Check OBS is running and content blockers allow this connection.";
-    }
+    const reached = await probeAddress(url, targetAddressSpace, AbortSignal.any(signals));
+    const state = permission?.state;
+    if (state === "denied") return "access-denied";
+    if (!reached && state === "prompt") return "unreachable";
   } finally {
-    permission?.removeEventListener("change", startTimeout);
-    if (timer !== undefined) clearTimeout(timer);
+    permission?.removeEventListener("change", finish);
   }
 }

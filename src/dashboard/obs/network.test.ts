@@ -60,49 +60,26 @@ it("does not probe public WebSocket addresses", async () => {
   assert.equal(calls.length, 0);
 });
 
-it("waits for a permission decision before timing out the HTTP probe", async () => {
-  const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  const oldFetch = globalThis.fetch;
-  const oldSetTimeout = globalThis.setTimeout;
-  const oldClearTimeout = globalThis.clearTimeout;
+it("continues to WebSocket as soon as the local permission is granted", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const previous = globalThis.fetch;
   const permission = new FakePermission();
-  let finish: (() => void) | undefined;
-  let timeoutStarted = false;
-  let timeoutCleared = false;
-
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: { permissions: { query: async () => permission } },
   });
-  globalThis.fetch = () =>
-    new Promise<Response>((resolve) => {
-      finish = () => resolve(new Response());
+  globalThis.fetch = (_, options) =>
+    new Promise((_, reject) => {
+      options?.signal?.addEventListener("abort", () => reject(Error("cancelled")));
+      permission.state = "granted";
+      permission.dispatchEvent(new Event("change"));
     });
-  globalThis.setTimeout = (() => {
-    timeoutStarted = true;
-    return 1;
-  }) as unknown as typeof globalThis.setTimeout;
-
-  globalThis.clearTimeout = () => {
-    timeoutCleared = true;
-  };
-
   try {
-    const pending = requestObsNetworkAccess(new URL("ws://127.0.0.1:4455"));
-    await Promise.resolve();
-    assert.equal(timeoutStarted, false);
-    permission.state = "granted";
-    permission.dispatchEvent(new Event("change"));
-    assert.equal(timeoutStarted, true);
-    finish?.();
-    await pending;
-    assert.equal(timeoutCleared, true);
+    assert.equal(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), undefined);
   } finally {
-    if (navigatorDescriptor) Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
+    globalThis.fetch = previous;
+    if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor);
     else Reflect.deleteProperty(globalThis, "navigator");
-    globalThis.fetch = oldFetch;
-    globalThis.setTimeout = oldSetTimeout;
-    globalThis.clearTimeout = oldClearTimeout;
   }
 });
 
@@ -120,7 +97,7 @@ it("skips the probe when the browser does not support local network requests", a
   }
 });
 
-it("explains failures before and after permission was denied", async () => {
+it("distinguishes an unreachable server from denied access", async () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const permission = new FakePermission();
 
@@ -131,19 +108,15 @@ it("explains failures before and after permission was denied", async () => {
 
   try {
     permission.state = "prompt";
-    assert.match(
-      (await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455"))) ?? "",
-      /content blockers/,
-    );
+    assert.equal(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), "unreachable");
 
+    calls.length = 0;
     permission.state = "denied";
-    assert.match(
-      (await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455"))) ?? "",
-      /browser site settings/,
-    );
+    assert.equal(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), "access-denied");
 
     permission.state = "granted";
     assert.equal(await requestObsNetworkAccess(new URL("ws://127.0.0.1:4455")), undefined);
+    assert.equal(calls.length, 0);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor);
     else Reflect.deleteProperty(globalThis, "navigator");

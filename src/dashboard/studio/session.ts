@@ -21,9 +21,9 @@ function initialWorkspace(dock: boolean) {
     const hasSaved = resumeCredentials() !== null;
     const resume = (dock || last !== "manual") && hasSaved;
 
-    return { connect: hasSaved, resume, prompt: false };
+    return { connect: hasSaved, resume };
   } catch {
-    return { connect: false, resume: false, prompt: false };
+    return { connect: false, resume: false };
   }
 }
 
@@ -41,8 +41,7 @@ function useNavigation(
   dock: boolean,
 ) {
   const [screen, visit] = useState<Workspace>("manual");
-  const [dialog, open] = useState(initial.prompt);
-  const [welcome, setWelcome] = useState(initial.prompt);
+  const [dialog, open] = useState(false);
   const pending = useRef(false);
   const requested = useRef<"resume" | "connect" | null>(initial.resume ? "resume" : null);
   const preferScenes = useRef(initial.resume);
@@ -55,7 +54,6 @@ function useNavigation(
   // Automatic fallback changes the visible workspace only.
   const activate = useCallback((next: Workspace) => {
     requested.current = null;
-    setWelcome(false);
     open(false);
     visit(next);
   }, []);
@@ -101,7 +99,6 @@ function useNavigation(
     dialog,
     open,
     pending,
-    welcome,
     requested,
     activate,
     cancelResume,
@@ -186,7 +183,7 @@ function useCredentials(obs: Connection, nav: Navigation, catalog: ReturnType<ty
     return true;
   }
 
-  function connect(address: string, password: string, save: boolean) {
+  function connect(address: URL, password: string, save: boolean) {
     catalog.clearError();
     requested.current = "connect";
 

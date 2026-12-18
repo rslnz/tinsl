@@ -1,6 +1,12 @@
-import { requestObsNetworkAccess } from "./network.js";
+import { type NetworkIssue, requestObsNetworkAccess } from "./network.js";
 
 const OBS_EVENTS = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 19); // Include scene item transforms.
+
+export class ObsNetworkError extends Error {
+  constructor(readonly code: NetworkIssue = "unreachable") {
+    super(code);
+  }
+}
 
 export class ObsPasswordError extends Error {
   constructor() {
@@ -80,16 +86,10 @@ export class ObsClient {
     await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         socket.close();
-        reject(new Error("OBS connection timed out"));
+        reject(new ObsNetworkError(accessIssue));
       }, 10000);
 
-      socket.onerror = () =>
-        reject(
-          new Error(
-            accessIssue ??
-              "Unable to connect to OBS. Check the address, OBS WebSocket settings, and browser network permissions.",
-          ),
-        );
+      socket.onerror = () => reject(new ObsNetworkError(accessIssue));
 
       socket.onclose = (event) => {
         window.clearTimeout(timer);
@@ -100,7 +100,7 @@ export class ObsClient {
         }
 
         const message =
-          event.code === 4009 ? new ObsPasswordError() : new Error("OBS connection closed");
+          event.code === 4009 ? new ObsPasswordError() : new ObsNetworkError(accessIssue);
         reject(message);
       };
 

@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { parseAddress } from "../../obs/client.js";
+import { addressSpace } from "../../obs/network.js";
 import { DEFAULT_OBS_ADDRESS, savedPassword } from "../../obs/preferences.js";
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
-import { IconArrowRight, IconClose, IconEye, IconEyeOff, IconWarning } from "../../ui/icons.js";
+import { IconArrowRight, IconClose, IconEye, IconEyeOff } from "../../ui/icons.js";
 import { useSheet } from "../../ui/use-sheet.js";
 import type { Session } from "../session.js";
 import s from "./connect.module.css";
@@ -18,21 +19,16 @@ function passwordFor(input: string) {
   return savedPassword(value.includes("://") ? value : `ws://${value}`);
 }
 
-function serverIssue(message: string) {
-  if (!message) return "";
-  if (message.startsWith("Local access is blocked")) return "Access blocked";
+const issueLabels = {
+  "access-denied": "Access blocked",
+  unreachable: "Can’t reach OBS",
+  invalid: "Invalid address",
+  failed: "Connection failed",
+};
 
-  if (message.includes("WebSocket address") || message === "Invalid OBS address")
-    return "Invalid address";
-
-  if (
-    message.startsWith("Unable to connect to OBS") ||
-    message === "OBS connection closed" ||
-    message === "OBS connection timed out"
-  )
-    return "Can’t reach OBS";
-
-  return "Connection failed";
+function serverIssue(error: Session["error"]): keyof typeof issueLabels | "" {
+  if (!error) return "";
+  return typeof error === "string" ? "failed" : error.code;
 }
 
 function Field({
@@ -77,7 +73,9 @@ function useServer(session: Session) {
 
   const error = session.busy || dismissed ? "" : session.error;
   const wrong = !!error && session.wrong;
-  const issue = invalid ? "Invalid address" : serverIssue(wrong ? "" : error);
+  const issue: ReturnType<typeof serverIssue> = invalid
+    ? "invalid"
+    : serverIssue(wrong ? "" : error);
 
   function changeAddress(value: string) {
     // Never send a prefilled OBS password to a different server.
@@ -96,17 +94,11 @@ function useServer(session: Session) {
   function submit() {
     if (session.busy) return;
 
-    const raw = address.trim();
-    if (!raw) {
-      setAddress(formatAddress(DEFAULT_OBS_ADDRESS));
-      setInvalid(false);
-      dismiss(false);
-      session.connect(DEFAULT_OBS_ADDRESS, password, remember);
-      return;
-    }
+    const raw = address.trim() || DEFAULT_OBS_ADDRESS;
+    if (!address.trim()) setAddress(formatAddress(raw));
 
     try {
-      const next = parseAddress(raw.includes("://") ? raw : `ws://${raw}`).href;
+      const next = parseAddress(raw.includes("://") ? raw : `ws://${raw}`);
       setInvalid(false);
       dismiss(false);
       session.connect(next, password, remember);
@@ -140,14 +132,14 @@ function Endpoint({ server, busy }: { server: ReturnType<typeof useServer>; busy
   }, [invalid]);
 
   const help =
-    issue === "Invalid address"
+    issue === "invalid"
       ? "Enter a host and port, e.g. 127.0.0.1:4455."
-      : issue && issue !== "Can’t reach OBS"
+      : issue === "failed" && typeof error === "string"
         ? error
         : "In OBS, open Tools → WebSocket Server Settings. Enable the server and check the address and local network access.";
 
   return (
-    <Field id="obs-address" label="Server" help={help} issue={issue}>
+    <Field id="obs-address" label="Server" help={help} issue={issue && issueLabels[issue]}>
       <input
         ref={input}
         id="obs-address"
@@ -229,6 +221,30 @@ function Credentials({ server, busy }: { server: ReturnType<typeof useServer>; b
   );
 }
 
+function ConnectionNotice({
+  session,
+  issue,
+}: {
+  session: Session;
+  issue: ReturnType<typeof serverIssue>;
+}) {
+  if (issue === "access-denied")
+    return (
+      <div className={s.notice}>Allow local network access in your browser’s site settings.</div>
+    );
+
+  if (issue !== "unreachable" || !addressSpace(new URL(session.server).hostname)) return null;
+
+  return (
+    <div className={s.notice}>
+      <div>Make sure OBS is running and WebSocket is enabled.</div>
+      {location.protocol === "https:" && (
+        <div>Using an ad blocker? Allow this site and reload.</div>
+      )}
+    </div>
+  );
+}
+
 export function Connect({ session }: { session: Session }) {
   const server = useServer(session);
 
@@ -260,29 +276,13 @@ export function Connect({ session }: { session: Session }) {
         <Endpoint server={server} busy={session.busy} />
         <Credentials server={server} busy={session.busy} />
 
-        {server.issue === "Access blocked" && (
-          <div className={s.notice} role="alert">
-            <IconWarning size={16} className={s.noticeIcon} />
-            <div className={s.noticeBody}>
-              <strong>Browser blocked local access</strong>
-              <p>
-                Allow access to apps on this device or your local network in browser site settings
-                (icon next to the address bar), then try again.
-              </p>
-            </div>
-          </div>
-        )}
+        <ConnectionNotice session={session} issue={server.issue} />
 
         <Button variant="primary" type="submit" className={s.cta} disabled={session.busy}>
           {session.busy ? "Connecting…" : server.error ? "Try again" : "Connect"}
           <IconArrowRight size={16} />
         </Button>
       </form>
-      {session.welcome && (
-        <Button quiet className={s.skip} onClick={session.stop}>
-          Continue without OBS
-        </Button>
-      )}
     </div>
   );
 }

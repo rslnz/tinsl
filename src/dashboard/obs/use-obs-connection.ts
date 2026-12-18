@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ObsClient, ObsPasswordError, parseAddress } from "./client.js";
+import { ObsClient, ObsNetworkError, ObsPasswordError } from "./client.js";
 import { requests } from "./features.js";
 import {
   clearTabSession,
@@ -11,6 +11,7 @@ import {
   saveTabSession,
 } from "./preferences.js";
 
+type ConnectionError = string | ObsNetworkError;
 type ConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "failed";
 
 interface Attempt {
@@ -51,7 +52,7 @@ interface ConnectionEvents {
   onEvent: (type: string, data: Record<string, unknown>) => void;
   setSession: (session: ObsSession | null) => void;
   setStatus: (status: ConnectionStatus) => void;
-  setError: (error: string) => void;
+  setError: (error: ConnectionError) => void;
   setPasswordRejected: (rejected: boolean) => void;
   setCollectionChanging: (changing: boolean) => void;
 }
@@ -97,13 +98,13 @@ function connectWithRetry(
   function failed(cause: unknown): void {
     if (stopped) return;
 
-    const message = cause instanceof Error ? cause.message : "Unable to connect to OBS";
-
-    setError(message);
+    const error = cause instanceof Error ? cause : new ObsNetworkError();
+    const denied = error instanceof ObsNetworkError && error.code === "access-denied";
+    setError(error instanceof ObsNetworkError ? error : error.message);
     const rejected = cause instanceof ObsPasswordError;
     setPasswordRejected(rejected);
 
-    if (automatic && !rejected && !message.startsWith("Local access is blocked")) retry();
+    if (automatic && !rejected && !denied) retry();
     else setStatus("failed");
   }
 
@@ -149,7 +150,7 @@ function connectWithRetry(
 function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
   const [session, setSession] = useState<ObsSession | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("idle");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ConnectionError>("");
   const [passwordRejected, setPasswordRejected] = useState(false);
   const { onAir, setOnAir } = useStreamStatus(session);
   const [sourceVersion, setSourceVersion] = useState(0);
@@ -270,17 +271,10 @@ export function useObsConnection(resume = true) {
     setPasswordRejected,
   } = useConnectionLifecycle(setRetry);
 
-  async function connect(input: string, password: string, remember: boolean): Promise<boolean> {
-    try {
-      const normalized = parseAddress(input).href;
-      saveAddress(normalized);
-      setAddress(normalized);
-
-      return await start({ address: normalized, password, remember }, false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Invalid OBS address");
-      return false;
-    }
+  function connect(input: URL, password: string, remember: boolean): Promise<boolean> {
+    saveAddress(input.href);
+    setAddress(input.href);
+    return start({ address: input.href, password, remember }, false);
   }
 
   function disconnect(): void {

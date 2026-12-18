@@ -17,14 +17,6 @@
   fill: none;
 }
 
-.hit {
-  stroke: transparent;
-  stroke-width: 14;
-  pointer-events: stroke;
-  cursor: move;
-  touch-action: none;
-}
-
 .line {
   stroke: var(--accent-text);
   stroke-width: 1.5;
@@ -104,24 +96,4 @@
   background: var(--accent);
   border-color: var(--text);
   box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.corner {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  transform: translate(-50%, -50%);
-  cursor: grab;
-  touch-action: none;
-}
-
-.corner::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  background: var(--rail);
 }

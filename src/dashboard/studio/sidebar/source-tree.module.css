@@ -14,20 +14,12 @@
   padding: 0 0 0 4px;
 }
 
-.source {
-  composes: row from "./list-row.module.css";
-}
-
 .effect {
   composes: row from "./list-row.module.css";
 }
 
 .name {
   composes: label from "./list-row.module.css";
-}
-
-.source .name {
-  padding-left: 0;
 }
 
 .name svg {
@@ -40,20 +32,6 @@
   white-space: nowrap;
 }
 
-.fold {
-  display: flex;
-  align-items: center;
-  width: 20px;
-  height: var(--icon-button-size);
-  justify-content: center;
-  color: var(--text-2);
-  flex: none;
-}
-
-.fold:hover {
-  color: var(--text);
-}
-
 .effect:where([data-hidden="true"]) .name {
   opacity: 0.5;
 }
@@ -64,30 +42,9 @@
   overflow: auto;
 }
 
-.action {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--icon-button-size);
-  height: var(--icon-button-size);
-  border-radius: var(--radius-ctrl);
-  color: var(--text-2);
-}
-.action:hover,
-.action:focus-visible {
-  background: var(--control-hover);
-}
-
 .effect .name {
   overflow: hidden;
   white-space: nowrap;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .source:not(:hover, :focus-within, [data-selected="true"], [data-active="true"])
-    > div:not(:has([aria-expanded="true"])) {
-    opacity: 0.64;
-  }
 }
 
 @media (pointer: coarse) {

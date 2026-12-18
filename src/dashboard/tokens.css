@@ -4,7 +4,6 @@
   --rail: #1d1d21;
   --dialog-bg: #222227;
   --card: #26262b;
-  --surface-float: #27272bea;
   --control: #333339;
   --control-hover: #3d3d45;
   --input-bg: #17171a;
@@ -29,7 +28,6 @@
   --accent: #ff964a;
   --accent-soft: rgba(255, 150, 74, 0.14);
   --accent-bar: rgba(255, 150, 74, 0.28);
-  --accent-surface: #392b22;
   --accent-text: #ffb878;
   --cta: #ffa359;
   --cta-hover: #ffb576;
@@ -43,7 +41,6 @@
   --danger-cta: #b6343c;
   --danger-cta-hover: #cb414a;
   --success: #75d9ac;
-  --success-soft: rgba(117, 217, 172, 0.15);
   --warning: #facc68;
 
   /* Layout & geometry */

@@ -48,15 +48,6 @@
 .field span:last-child {
   font-size: var(--font-sm);
 }
-.rotation {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  --icon-button-size: 26px;
-}
-.left {
-  transform: scaleX(-1);
-}
 
 .link {
   --icon-button-size: 24px;

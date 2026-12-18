@@ -45,44 +45,15 @@
 }
 
 .track {
-  position: relative;
-  height: 18px;
-  border-radius: var(--radius-ctrl);
-  cursor: ew-resize;
-  user-select: none;
-  touch-action: none;
-}
-
-.track::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 3px;
-  border-radius: 2px;
-  transform: translateY(-50%);
-  background: var(--control-hover);
+  composes: scrub from "./scrub-bar.module.css";
 }
 
 .fill {
-  position: absolute;
-  top: 50%;
-  height: 3px;
-  border-radius: 2px;
-  transform: translateY(-50%);
-  background: var(--accent);
-  pointer-events: none;
+  composes: fill from "./scrub-bar.module.css";
 }
 
 .thumb {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--text);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  composes: thumb from "./scrub-bar.module.css";
   transition: transform var(--control-transition) ease;
 }
 

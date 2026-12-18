@@ -14,7 +14,8 @@ import {
   sourceOutline,
   W,
 } from "../../../shared/scene/scene.js";
-import { lineEdge, type StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
+import { lineEdge } from "../../../shared/widget/layout.js";
+import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { isPointEditing } from "../../frame-selection.js";
 import { PathEditor, type PathPreview } from "./path-editor.js";
 import { PickerOverlay, type useSelection } from "./selection.js";

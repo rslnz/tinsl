@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { Project } from "../../../shared/scene/scene.js";
-import { onLine, standaloneFrame } from "../../../shared/widget/standalone-frame.js";
+import { onLine } from "../../../shared/widget/layout.js";
+import { standaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import {
   createWidget,
   deleteWidget,

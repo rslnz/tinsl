@@ -19,12 +19,11 @@ import {
   pathOf,
   type Source,
   type Style,
+  sides,
   sourceKey,
   usesParticleInsets,
   W,
 } from "./scene.js";
-
-export const sides = ["Top", "Right", "Bottom", "Left"] as const;
 
 function sideIndex(item: Placement): number {
   return item.points || item.edge === "Around" ? -1 : sides.indexOf(item.edge);
@@ -61,12 +60,12 @@ function assignRuns(
 
   if (style.dividers) {
     const video = size ?? { width: W, height: H };
-    const { total } = ruler(path, closedPath(item), video);
+    const measure = ruler(path, closedPath(item), video);
     const items = intervals(style.dividers).map((z) => ({
-      start: z.start * total,
-      length: z.length * total,
+      start: z.start * measure.total,
+      length: z.length * measure.total,
     }));
-    effect.zoneRuns = zoneRuns(path, closedPath(item), { items, size: video, reference: total });
+    effect.zoneRuns = zoneRuns(measure, items);
   }
 }
 
@@ -136,13 +135,29 @@ export function widget(
   };
 }
 
+export function visibleDecoration(item: Placement): boolean {
+  return !item.hidden && !isEmptyShape(item);
+}
+
+export function visibleByLevel(items: Placement[]): Map<number, Placement[]> {
+  const out = new Map<number, Placement[]>();
+
+  for (const item of items) {
+    if (!visibleDecoration(item)) continue;
+
+    const list = out.get(item.level) ?? [];
+    list.push(item);
+    out.set(item.level, list);
+  }
+
+  return out;
+}
+
 export function exportItems(items: Placement[], source?: Source): Placement[] {
   return items
     .filter(
       (item) =>
-        !item.hidden &&
-        !isEmptyShape(item) &&
-        (!source || sourceKey(item.target) === sourceKey(source)),
+        visibleDecoration(item) && (!source || sourceKey(item.target) === sourceKey(source)),
     )
     .sort((a, b) => a.level - b.level);
 }

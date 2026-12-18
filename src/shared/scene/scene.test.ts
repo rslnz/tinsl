@@ -4,8 +4,6 @@ import {
   changeInset,
   defaultTarget,
   type Edge,
-  exportItems,
-  layer,
   pathOf,
   place,
   placementBox,
@@ -15,6 +13,7 @@ import {
   styleFor,
 } from "./scene.js";
 import { isSceneProject } from "./validation.js";
+import { exportItems, layer } from "./widget.js";
 
 function overrides(edge: Edge, round = false) {
   const style = styleFor("lights");

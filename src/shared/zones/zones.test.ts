@@ -93,11 +93,7 @@ it("styles a subrange without adding anchors to the wire", () => {
     [0, 0],
     [100, 0],
   ];
-  const runs = zoneRuns(points, false, {
-    size,
-    items: [{ start: 25, length: 50 }],
-    reference: 100,
-  });
+  const runs = zoneRuns(ruler(points, false, size), [{ start: 25, length: 50 }]);
   const parts = styledRuns([points], runs, { 0: { size: 32 } });
   assert.deepEqual(
     parts.map((p) => p.override?.size),

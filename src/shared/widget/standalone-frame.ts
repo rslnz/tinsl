@@ -1,14 +1,8 @@
 import { contourSections } from "../geometry/geometry.js";
 import type { Video } from "../geometry/obs-geometry.js";
 import { fitWidget } from "../scene/output.js";
-import {
-  type Box,
-  exportItems,
-  type Placement,
-  type Project,
-  screen,
-  widget,
-} from "../scene/scene.js";
+import type { Box, Placement, Project } from "../scene/scene.js";
+import { exportItems, widget } from "../scene/widget.js";
 import { styledRuns } from "../zones/zones.js";
 import { autoFramePads } from "./frame-padding.js";
 import { type CanvasWidget, type FramePads, isDecorTrack } from "./schema.js";
@@ -16,28 +10,6 @@ import { type CanvasWidget, type FramePads, isDecorTrack } from "./schema.js";
 export interface StandaloneFrame extends Video {
   pads: FramePads;
   trim?: { box: Box; size: Video };
-}
-
-export function lineEdge(size?: Video): LineEdge {
-  if (size?.height === 1) return "Top";
-  if (size?.width === 1) return "Left";
-}
-
-export type LineEdge = "Top" | "Left" | undefined;
-
-export function onLine(item: Placement, size?: Video): Placement {
-  const edge = lineEdge(size);
-  if (!edge || item.target.id !== screen.id) return item;
-
-  return {
-    ...item,
-    target: screen,
-    points: undefined,
-    closed: undefined,
-    edge,
-    offset: 0,
-    insets: undefined,
-  };
 }
 
 function contentBounds(config: CanvasWidget, size: Video): Box | undefined {

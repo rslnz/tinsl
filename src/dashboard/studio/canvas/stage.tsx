@@ -17,11 +17,8 @@ import {
   W,
 } from "../../../shared/scene/scene.js";
 import type { WidgetLayout } from "../../../shared/widget/layout.js";
-import {
-  lineEdge,
-  type StandaloneFrame,
-  standaloneFrame,
-} from "../../../shared/widget/standalone-frame.js";
+import { lineEdge } from "../../../shared/widget/layout.js";
+import { type StandaloneFrame, standaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { isPointEditing, multiSelect } from "../../frame-selection.js";
 import { Button } from "../../ui/button.js";
 import { IconFocus } from "../../ui/icons.js";

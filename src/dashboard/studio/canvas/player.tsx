@@ -2,25 +2,12 @@ import { useEffect, useMemo } from "react";
 import { useWidgetImages } from "../../../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../../../renderer/widget-canvas.js";
 import type { WidgetConfig } from "../../../shared/index.js";
-import { H, isEmptyShape, type Placement, type Project, W } from "../../../shared/scene/scene.js";
+import { H, type Project, W } from "../../../shared/scene/scene.js";
+import { visibleByLevel } from "../../../shared/scene/widget.js";
 import { framedWidget, type StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { decodeBlobToImage } from "../../state/asset-store.js";
 import { projectImages } from "../../state/image-library.js";
 import s from "./stage.module.css";
-
-export function groups(items: Placement[]): Map<number, Placement[]> {
-  const out = new Map<number, Placement[]>();
-
-  for (const item of items) {
-    if (item.hidden || isEmptyShape(item)) continue;
-
-    const list = out.get(item.level) ?? [];
-    list.push(item);
-    out.set(item.level, list);
-  }
-
-  return out;
-}
 
 async function loadFile(id: string) {
   const blob = await projectImages.read(id);
@@ -42,7 +29,7 @@ function Layer({ config }: { config: WidgetConfig }) {
 export function Layers({ items, styles, frame }: Project & { frame?: StandaloneFrame }) {
   const layers = useMemo(
     () =>
-      Array.from(groups(items), ([level, batch]) => ({
+      Array.from(visibleByLevel(items), ([level, batch]) => ({
         level,
         config: {
           ...framedWidget(batch, styles, frame),

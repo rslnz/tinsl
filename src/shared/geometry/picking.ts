@@ -10,7 +10,6 @@ import {
   placementBox,
   type Source,
   type Style,
-  screen,
   sourceKey,
   sourceName,
 } from "../scene/scene.js";
@@ -87,12 +86,14 @@ function recordArea(areas: Map<string, Source>, item: Placement, pos: Point2D, m
   if (custom(src) && (matched || (!item.points && hit(src, pos)))) areas.set(sourceKey(src), src);
 }
 
-export function stackAt(
+export function candidatesAt(
   sources: Source[],
   items: Placement[],
   styles: Project["styles"],
-  pos: Point2D,
+  pos: Point2D | null,
 ): Candidate[] {
+  if (!pos) return [];
+
   const rows: Candidate[] = [];
   const interiors: Candidate[] = [];
   const areas = new Map<string, Source>();
@@ -118,28 +119,6 @@ export function stackAt(
   const targets = [...areas.values(), ...sources.filter((src) => hit(src, pos))];
 
   return [...rows, ...interiors, ...targets.map(candidate), ...wide];
-}
-
-export function candidatesAt(
-  sources: Source[],
-  items: Placement[],
-  styles: Project["styles"],
-  pos: Point2D | null,
-  pending?: Style["kind"],
-): Candidate[] {
-  if (!pos) return [];
-  if (!pending) return stackAt(sources, items, styles, pos);
-
-  const areas = new Map<string, Source>();
-
-  for (const p of items) {
-    if (!custom(p.target) || p.hidden) continue;
-    if (p.points && isWeather(pending)) continue;
-
-    if (hit(p.target, pos)) areas.set(sourceKey(p.target), p.target);
-  }
-
-  return [...areas.values(), ...sources.filter((src) => hit(src, pos)), screen].map(candidate);
 }
 
 export function nextPick(

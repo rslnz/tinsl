@@ -15,7 +15,7 @@ import {
   W,
 } from "../../shared/scene/scene.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { lineEdge, onLine } from "../../shared/widget/standalone-frame.js";
+import { lineEdge, onLine } from "../../shared/widget/layout.js";
 import { syncProjectDividers } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import { IconTrash, IconUndo } from "../ui/icons.js";

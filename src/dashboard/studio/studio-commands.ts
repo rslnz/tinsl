@@ -27,8 +27,9 @@ import {
 } from "../../shared/scene/scene.js";
 import { aspectOf, preset } from "../../shared/widget/contour.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { lineEdge } from "../../shared/widget/standalone-frame.js";
-import { cornerStops, splitCorners } from "../../shared/zones/anchors.js";
+import { lineEdge } from "../../shared/widget/layout.js";
+import { cornerStops } from "../../shared/zones/anchors.js";
+import { splitCorners } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import type { useEditing } from "./use-editing.js";
 import type { DocumentState, useHistory } from "./use-history.js";

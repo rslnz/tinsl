@@ -6,12 +6,6 @@ export interface Zone {
   start: number;
   length: number;
 }
-export interface Zones {
-  items: Zone[];
-  reference: number;
-  percent?: boolean;
-  size: Video;
-}
 
 export function ruler(path: Point2D[], closed: boolean, size: Video) {
   const aspect = (size.width * 720) / (size.height * 1280);
@@ -75,13 +69,10 @@ export function layoutZones(items: Zone[], total: number, closed: boolean) {
 export type ZoneRuns = Record<number, [number, number, number][]>;
 
 export function zoneRuns(
-  path: Point2D[],
-  closed: boolean,
-  zones: Zones,
-  size = zones.size,
+  { total, stops, closed }: ReturnType<typeof ruler>,
+  items: Zone[],
 ): ZoneRuns {
-  const { total, stops } = ruler(path, closed, size);
-  const { rows } = layoutZones(zones.items, total, closed);
+  const { rows } = layoutZones(items, total, closed);
   const runs: ZoneRuns = {};
   for (const [i, a] of stops.entries()) {
     const b = stops[i + 1];

@@ -2,7 +2,6 @@ import type { Video } from "../geometry/obs-geometry.js";
 import { initialPath } from "../geometry/path-edit.js";
 import { type Placement, screen } from "../scene/scene.js";
 import type { Point2D } from "./schema.js";
-import { lineEdge, onLine } from "./standalone-frame.js";
 
 export type Shape = "frame" | "circle" | "line" | "freeform";
 
@@ -14,6 +13,26 @@ export interface WidgetLayout {
   contain?: boolean;
   auto?: boolean;
   points?: Point2D[];
+}
+
+export function lineEdge(size?: Video): "Top" | "Left" | undefined {
+  if (size?.height === 1) return "Top";
+  if (size?.width === 1) return "Left";
+}
+
+export function onLine(item: Placement, size?: Video): Placement {
+  const edge = lineEdge(size);
+  if (!edge || item.target.id !== screen.id) return item;
+
+  return {
+    ...item,
+    target: screen,
+    points: undefined,
+    closed: undefined,
+    edge,
+    offset: 0,
+    insets: undefined,
+  };
 }
 
 export function initialLayout(size: Video): WidgetLayout {

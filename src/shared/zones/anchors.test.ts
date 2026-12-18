@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../scene/scene.js";
-import { anchored, splitCorners } from "./anchors.js";
-import { splitZone, syncProjectDividers } from "./dividers.js";
+import { anchored } from "./anchors.js";
+import { splitCorners, splitZone, syncProjectDividers } from "./dividers.js";
 
 it("follows a resized corner and interpolates free dividers", () => {
   const style = splitCorners(styleFor("lights"), true, [0, 0.3, 0.5, 0.8]);

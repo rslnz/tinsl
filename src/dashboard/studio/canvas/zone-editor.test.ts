@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../../../shared/scene/scene.js";
-import { cornerStops, splitCorners } from "../../../shared/zones/anchors.js";
+import { cornerStops } from "../../../shared/zones/anchors.js";
+import { splitCorners } from "../../../shared/zones/dividers.js";
 import { overflowZonesOf } from "./zone-editor.js";
 
 const size = { width: 1280, height: 720 };

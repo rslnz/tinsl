@@ -1,7 +1,6 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
-  exportItems,
   H,
   type Project,
   type Source,
@@ -9,6 +8,7 @@ import {
   sourceName,
   W,
 } from "../../../shared/scene/scene.js";
+import { exportItems, visibleByLevel } from "../../../shared/scene/widget.js";
 import { collectWidgetUrls } from "../../../shared/widget/codec.js";
 import type { WidgetConfig } from "../../../shared/widget/schema.js";
 import {
@@ -21,7 +21,7 @@ import { IconDownload, IconWarning } from "../../ui/icons.js";
 import { Actions, Modal } from "../../ui/modal.js";
 import { Select } from "../../ui/select.js";
 import { Switch } from "../../ui/switch.js";
-import { groups, Layers } from "../canvas/player.js";
+import { Layers } from "../canvas/player.js";
 import { useScenes } from "../scene-context.js";
 import { layerName } from "../sidebar/placement.js";
 import s from "./export.module.css";
@@ -94,7 +94,7 @@ export function Export({
 
   const selected = useMemo(() => exportItems(visible, source), [visible, source]);
 
-  const batches = groups(selected);
+  const batches = visibleByLevel(selected);
   const file = level === undefined ? selected : (batches.get(level) ?? []);
 
   const size =

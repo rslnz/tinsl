@@ -1,7 +1,7 @@
 import { measurePath } from "../geometry/contour.js";
 import type { Video } from "../geometry/obs-geometry.js";
-import { closedPath, H, type Placement, pathOf, type Style, W } from "../scene/scene.js";
-import { type Dividers, intervals, repartition } from "./dividers.js";
+import { closedPath, H, type Placement, pathOf, W } from "../scene/scene.js";
+import type { Dividers } from "./dividers.js";
 
 export function cornerStops(item: Placement, size: Video) {
   const path = pathOf(item),
@@ -13,18 +13,6 @@ export function cornerStops(item: Placement, size: Video) {
     if (!item.points && item.target.shape === "round") return -1;
     return measure.nearest(p);
   });
-}
-
-export function splitCorners(style: Style, closed: boolean, stops: number[]) {
-  const rows = style.dividers ? intervals(style.dividers) : [];
-  const cuts = [...(style.dividers?.cuts ?? [])];
-  for (const n of stops)
-    if (n >= 0 && n < 1 && !cuts.some((c) => Math.abs(c - n) < 1e-7)) cuts.push(n);
-  if (cuts.length < (closed ? 2 : 1)) return style;
-  cuts.sort((a, b) => a - b);
-  const next = repartition(style, closed, cuts, rows);
-  const pins = cuts.map((n) => stops.findIndex((p) => p >= 0 && Math.abs(n - p) < 1e-7));
-  return { ...next, dividers: { ...next.dividers, closed, cuts, pins } };
 }
 
 export function anchored(d: Dividers, stops: number[]) {

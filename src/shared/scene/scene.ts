@@ -8,8 +8,6 @@ import {
 } from "../widget/schema.js";
 import type { Dividers } from "../zones/dividers.js";
 
-export { exportItems, layer, sides, widget } from "./widget.js";
-
 export const W = 1280,
   H = 720;
 
@@ -23,9 +21,9 @@ export const kinds = {
 
 export type Kind = keyof typeof kinds;
 
-export type Mode = "source" | "area";
+export const sides = ["Top", "Right", "Bottom", "Left"] as const;
 
-export type Edge = "Top" | "Around" | "Bottom" | "Left" | "Right";
+export type Edge = "Around" | (typeof sides)[number];
 
 export type Box = [number, number, number, number];
 

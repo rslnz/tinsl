@@ -2,12 +2,13 @@ import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { insidePolygon } from "../../../shared/geometry/picking.js";
 import { closedPath, type Placement, pathOf, type Style } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
-import { cornerStops, splitCorners } from "../../../shared/zones/anchors.js";
+import { cornerStops } from "../../../shared/zones/anchors.js";
 import {
   intervals,
   moveDivider,
   removeDivider,
   sideOf,
+  splitCorners,
   splitZone,
 } from "../../../shared/zones/dividers.js";
 import { pieces, ruler } from "../../../shared/zones/zones.js";

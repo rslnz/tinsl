@@ -1,16 +1,8 @@
 import type { Video } from "../geometry/obs-geometry.js";
 import { autoFramePads } from "../widget/frame-padding.js";
 import { type CanvasWidget, isDecorTrack } from "../widget/schema.js";
-import {
-  type Box,
-  custom,
-  H,
-  type Placement,
-  type Project,
-  sourceKey,
-  W,
-  widget,
-} from "./scene.js";
+import { type Box, custom, H, type Placement, type Project, sourceKey, W } from "./scene.js";
+import { widget } from "./widget.js";
 
 export interface OutputBatch extends Project {
   key: string;

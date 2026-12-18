@@ -3,7 +3,6 @@ import { it } from "node:test";
 import {
   H,
   insetRange,
-  layer,
   type Placement,
   place,
   placementBox,
@@ -13,6 +12,7 @@ import {
   styleFor,
   W,
 } from "../scene/scene.js";
+import { layer } from "../scene/widget.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
 import { containProject, containProjectItems, contourLimits } from "./contain.js";
 

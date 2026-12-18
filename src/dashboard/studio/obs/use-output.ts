@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { batchesFor } from "../../../shared/scene/output.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
-import { groups } from "../canvas/player.js";
+import { visibleDecoration } from "../../../shared/scene/widget.js";
 import { empty, hasUnsavedChanges, snapshot, write } from "../persistence/storage.js";
 import type { Session } from "../session.js";
 import { useAutoApply } from "./auto-apply.js";
@@ -191,7 +191,7 @@ function useDraftOutput(scene: number, project: Project, session: Session) {
   );
 
   const draft = scene === blank ? project : (drafts[scene] ?? empty);
-  const visible = groups(draft.items).size;
+  const visible = draft.items.some(visibleDecoration);
 
   const apply = useCallback(
     (ids: number[]) => {

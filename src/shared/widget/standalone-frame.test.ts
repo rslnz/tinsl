@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, layer, place, screen, styleFor } from "../scene/scene.js";
+import { blank, place, screen, styleFor } from "../scene/scene.js";
+import { layer } from "../scene/widget.js";
+import { lineEdge, onLine } from "./layout.js";
 import { isDecorTrack } from "./schema.js";
-import { lineEdge, onLine, standaloneFrame } from "./standalone-frame.js";
+import { standaloneFrame } from "./standalone-frame.js";
 
 const item = place("lights", blank, screen, "lights");
 const styles = { lights: styleFor("lights") };

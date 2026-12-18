@@ -1,7 +1,7 @@
 import type { Video } from "../geometry/obs-geometry.js";
 import { blank, closedPath, type Placement, type Project, type Style } from "../scene/scene.js";
+import { onLine } from "../widget/layout.js";
 import type { EffectParams } from "../widget/schema.js";
-import { onLine } from "../widget/standalone-frame.js";
 import { anchored, cornerStops } from "./anchors.js";
 import type { Zone } from "./zones.js";
 
@@ -104,7 +104,19 @@ export function moveDivider(d: Dividers, index: number, value: number, minimum =
   };
 }
 
-export function repartition(style: Style, closed: boolean, cuts: number[], rows: Zone[]) {
+export function splitCorners(style: Style, closed: boolean, stops: number[]) {
+  const rows = style.dividers ? intervals(style.dividers) : [];
+  const cuts = [...(style.dividers?.cuts ?? [])];
+  for (const n of stops)
+    if (n >= 0 && n < 1 && !cuts.some((c) => Math.abs(c - n) < 1e-7)) cuts.push(n);
+  if (cuts.length < (closed ? 2 : 1)) return style;
+  cuts.sort((a, b) => a - b);
+  const next = repartition(style, closed, cuts, rows);
+  const pins = cuts.map((n) => stops.findIndex((p) => p >= 0 && Math.abs(n - p) < 1e-7));
+  return { ...next, dividers: { ...next.dividers, closed, cuts, pins } };
+}
+
+function repartition(style: Style, closed: boolean, cuts: number[], rows: Zone[]) {
   const dividers = { closed, cuts, percent: style.dividers?.percent };
   const owners = intervals(dividers).map((zone) =>
     sideOf(rows, wrap(zone.start + zone.length / 2)),

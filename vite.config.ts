@@ -21,13 +21,20 @@ function standaloneRendererPlugin(): Plugin {
     async load(id) {
       if (id !== RESOLVED_ID) return null;
       const result = await esbuild({
+        absWorkingDir: ROOT_DIR,
         entryPoints: [STANDALONE_ENTRY],
         bundle: true,
+        metafile: true,
         format: "iife",
         minify: true,
         target: "es2020",
         write: false,
       });
+      // The virtual module contains a string, so Vite cannot see esbuild's imports.
+      for (const input of Object.keys(result.metafile.inputs)) {
+        this.addWatchFile(path.resolve(ROOT_DIR, input));
+      }
+
       const code = result.outputFiles[0]?.text ?? "";
       return `export default ${JSON.stringify(code)};`;
     },

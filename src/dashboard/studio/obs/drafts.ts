@@ -1,7 +1,7 @@
 import { blank, isEmptyShape, type Project } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
-import { empty, read, snapshot } from "../persistence/storage.js";
+import { empty, read, sceneSnapshots } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
 import {
@@ -86,11 +86,12 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
   const removed = saved.removed && new Set(saved.removed);
   const published = new Map<string, Project>();
 
+  const scenes = sceneSnapshots(saved.project, keys.length);
   keys.forEach((key, index) => {
     const next = list.published?.get(key);
     if (!next) return;
 
-    const local = snapshot(saved.project, index);
+    const local = scenes[index] ?? empty;
     if (!wasPublished(saved, list, key, index, local)) {
       if (removed && index < saved.keys.length) {
         const added = unseenLayers(local, forScene(next, index), removed);
@@ -122,8 +123,9 @@ export function savedDraft(
   outputs: Readonly<Record<number, Output>>,
 ) {
   const keys = scenes.map((scene) => scene.key);
+  const drafts = sceneSnapshots(doc.project, scenes.length);
   const clean = keys.filter((_, i) =>
-    sameProject(snapshot(doc.project, i), outputs[i]?.project ?? empty),
+    sameProject(drafts[i] ?? empty, outputs[i]?.project ?? empty),
   );
   const ids = new Set(doc.project.items.map((item) => item.id));
   const removed = Object.values(outputs).flatMap(({ project }) =>

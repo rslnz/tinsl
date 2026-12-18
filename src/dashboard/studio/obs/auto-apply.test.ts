@@ -36,3 +36,13 @@ it("ignores unchanged content when rebuilding a project", () => {
   const before = { items: [a, b], styles };
   assert.deepEqual(editedScenes(before, structuredClone(before), scenes), []);
 });
+
+it("distinguishes a reorder from changes to a missing scene", () => {
+  const second = { ...a, id: "second" };
+  const missing = { ...a, id: "missing", scene: -1, missingScene: "away" };
+  const before = { items: [a, missing, b, second], styles };
+  const after = { items: [second, b, a], styles };
+
+  assert.deepEqual(editedScenes(before, after, scenes), ["a"]);
+  assert.deepEqual(editedScenes(after, before, []), []);
+});

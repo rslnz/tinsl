@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Project, Scene } from "../../../shared/scene/scene.js";
-import { snapshot } from "../persistence/storage.js";
+import { empty, sceneSnapshots } from "../persistence/storage.js";
 import { sameProject } from "./merge-published.js";
 
 const RETRY_DELAYS = [80, 500, 1500] as const;
 
 export function editedScenes(before: Project, after: Project, scenes: Scene[]): string[] {
+  if (before === after) return [];
+  const prior = sceneSnapshots(before, scenes.length);
+  const next = sceneSnapshots(after, scenes.length);
   return scenes.flatMap(({ key }, i) =>
-    sameProject(snapshot(before, i), snapshot(after, i)) ? [] : [key],
+    sameProject(prior[i] ?? empty, next[i] ?? empty) ? [] : [key],
   );
 }
 

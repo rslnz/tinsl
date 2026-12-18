@@ -1,12 +1,17 @@
 import { batchesFor, batchKey } from "../../../shared/scene/output.js";
 import { isEmptyShape, type Project, type Scene, type Style } from "../../../shared/scene/scene.js";
-import { empty, snapshot } from "../persistence/storage.js";
+import { empty, sceneSnapshots } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
 
 // OBS enumerates sources in stack order. Only order within the same source affects rendering.
 export function sameProject(a: Project, b: Project): boolean {
   if (a === b) return true;
+  if (
+    a.items.length === b.items.length &&
+    a.items.every((item, i) => item === b.items[i] && a.styles[item.style] === b.styles[item.style])
+  )
+    return true;
 
   const first = batchesFor(a);
   const other = batchesFor(b);
@@ -108,12 +113,13 @@ export function mergePublished(
   const incoming: Project[] = [];
   const retained = new Set(doc.project.items);
 
+  const locals = sceneSnapshots(doc.project, previous.length);
   previous.forEach((scene, index) => {
     const next = list.published?.get(scene.key);
     if (!next) return;
 
     const old = published?.get(scene.key) ?? empty;
-    const local = snapshot(doc.project, index);
+    const local = locals[index] ?? empty;
     const updated = forScene(next, index);
     if (sameProject(local, updated)) return;
     if (!sameProject(local, forScene(old, index))) {

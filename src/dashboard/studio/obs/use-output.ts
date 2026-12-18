@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { batchesFor } from "../../../shared/scene/output.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
 import { visibleDecoration } from "../../../shared/scene/widget.js";
-import { empty, hasUnsavedChanges, snapshot, write } from "../persistence/storage.js";
+import { empty, hasUnsavedChanges, sceneSnapshots, write } from "../persistence/storage.js";
 import type { Session } from "../session.js";
 import { useAutoApply } from "./auto-apply.js";
 import { loadOutputs, outputKey, savedDraft } from "./drafts.js";
@@ -181,12 +181,9 @@ function useDraftOutput(scene: number, project: Project, session: Session) {
   const { outputs, commit } = controls;
   const applied = outputs[scene];
 
-  const drafts = useMemo(() => scenes.map((_, i) => snapshot(project, i)), [project, scenes]);
+  const drafts = useMemo(() => sceneSnapshots(project, scenes.length), [project, scenes.length]);
   const changes = useMemo(
-    () =>
-      drafts.flatMap((d, i) =>
-        i !== blank && !sameProject(d, outputs[i]?.project ?? empty) ? [i] : [],
-      ),
+    () => drafts.flatMap((d, i) => (!sameProject(d, outputs[i]?.project ?? empty) ? [i] : [])),
     [drafts, outputs],
   );
 

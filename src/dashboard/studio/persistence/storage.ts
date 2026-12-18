@@ -1,4 +1,4 @@
-import type { Project } from "../../../shared/scene/scene.js";
+import type { Placement, Project } from "../../../shared/scene/scene.js";
 import { type Edit, editProject, openProjects, persist } from "./project-db.js";
 
 export const empty: Project = { items: [], styles: {} };
@@ -74,17 +74,29 @@ export async function write(key: string, value: unknown): Promise<boolean> {
   }
 }
 
+function addItem(target: Project, item: Placement, styles: Project["styles"]) {
+  target.items.push(item);
+  const style = styles[item.style];
+  if (style) target.styles[item.style] = style;
+}
+
 export function snapshot(project: Project, scene: number): Project {
-  const items = project.items.filter((p) => p.scene === scene);
-  const styles: Project["styles"] = {};
-
-  for (const item of items) {
-    const style = project.styles[item.style];
-
-    if (style) styles[item.style] = style;
+  const result: Project = { items: [], styles: {} };
+  for (const item of project.items) {
+    if (item.scene === scene) addItem(result, item, project.styles);
   }
 
-  return { items, styles };
+  return result;
+}
+
+export function sceneSnapshots(project: Project, count: number): Project[] {
+  const result = Array.from({ length: count }, (): Project => ({ items: [], styles: {} }));
+  for (const item of project.items) {
+    const scene = result[item.scene];
+    if (scene) addItem(scene, item, project.styles);
+  }
+
+  return result;
 }
 
 export async function commitImport(changes: ReadonlyMap<string, unknown>): Promise<void> {

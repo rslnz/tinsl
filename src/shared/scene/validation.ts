@@ -35,6 +35,7 @@ function validCurves(value: unknown) {
         ([key, h]) =>
           /^\d+$/.test(key) &&
           isRecord(h) &&
+          (h.tension === undefined || Number.isFinite(h.tension)) &&
           (h.smooth === undefined || typeof h.smooth === "boolean") &&
           (h.linked === undefined || typeof h.linked === "boolean") &&
           [h.incoming, h.outgoing, h.inactive].every((v) => v === undefined || coordinates(v, 2)),
@@ -113,6 +114,7 @@ function validFields(value: Record<string, unknown>): boolean {
     (value.layerAnchor === undefined || typeof value.layerAnchor === "string") &&
     (value.contain === undefined || typeof value.contain === "boolean") &&
     (value.missingScene === undefined || typeof value.missingScene === "string") &&
+    (value.hidden === undefined || typeof value.hidden === "boolean") &&
     (value.suspended === undefined || typeof value.suspended === "boolean") &&
     Number.isSafeInteger(value.scene) &&
     Number.isFinite(value.level) &&
@@ -151,7 +153,7 @@ function validPlacement(value: unknown, styles: Record<string, unknown>): boolea
 function validEffect(value: unknown): boolean {
   if (!isRecord(value)) return false;
 
-  for (const key of ["colors", "assets", "bulbShapes", "poolOrder"]) {
+  for (const key of ["colors", "assets", "bulbShapes", "flakeShapes", "poolOrder", "mixed"]) {
     const list = value[key];
 
     if (
@@ -161,18 +163,84 @@ function validEffect(value: unknown): boolean {
       return false;
   }
 
-  return true;
+  for (const key of [
+    "asset",
+    "bulbShape",
+    "color",
+    "wireColor",
+    "hazeColor",
+    "kind",
+    "mounting",
+    "blinkMode",
+    "wireStyle",
+    "wireShape",
+    "shapeMode",
+    "colorMode",
+  ]) {
+    if (value[key] !== undefined && typeof value[key] !== "string") return false;
+  }
+
+  for (const key of [
+    "seed",
+    "size",
+    "spacing",
+    "mountLength",
+    "strandWidth",
+    "overhang",
+    "fringeBulbs",
+    "glow",
+    "spansCount",
+    "sag",
+    "interval",
+    "wireOpacity",
+    "itemCount",
+    "jitter",
+    "cycles",
+    "depth",
+    "fullness",
+    "sparkle",
+    "blinkSmooth",
+    "blinkDuty",
+    "blinkAngle",
+    "gusts",
+    "swirl",
+    "sway",
+    "spin",
+    "haze",
+    "windStreaks",
+    "opacity",
+  ]) {
+    if (value[key] !== undefined && !Number.isFinite(value[key])) return false;
+  }
+
+  return value.visible === undefined || typeof value.visible === "boolean";
+}
+
+function validParticles(weather: Record<string, unknown>) {
+  return (
+    weather.type === "snow" &&
+    Array.isArray(weather.colors) &&
+    [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
+      Number.isFinite,
+    )
+  );
 }
 
 function validStyle(value: unknown): boolean {
   if (!isRecord(value) || typeof value.kind !== "string" || !Object.hasOwn(kinds, value.kind))
     return false;
 
-  if (!isRecord(value.effect) || !validEffect(value.effect) || !validEffect(value.weather))
+  const { effect, weather } = value;
+  if (!isRecord(effect) || !isRecord(weather) || !validEffect(effect) || !validEffect(weather))
+    return false;
+  // The renderer uses the placement ID. Older styles have no effect or weather ID.
+  if (value.kind === "snow") {
+    if (!validParticles(weather)) return false;
+  } else if (!["garland", "cap", "icicles", "tinsel"].some((type) => type === effect.type))
     return false;
 
   if (!validDividers(value.dividers)) return false;
-  const overrides = value.effect.segmentOverrides;
+  const overrides = effect.segmentOverrides;
 
   return (
     overrides === undefined || (isRecord(overrides) && Object.values(overrides).every(validEffect))
@@ -185,5 +253,19 @@ export function isSceneProject(value: unknown): value is Project {
   const { styles } = value;
   if (!isRecord(styles) || !Object.values(styles).every(validStyle)) return false;
 
-  return value.items.every((item) => validPlacement(item, styles));
+  if (Object.keys(styles).some((key) => !key || Object.hasOwn(Object.prototype, key))) return false;
+  const ids = new Set<string>();
+  for (const item of value.items) {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "string" ||
+      !item.id ||
+      ids.has(item.id) ||
+      !validPlacement(item, styles)
+    )
+      return false;
+    ids.add(item.id);
+  }
+
+  return true;
 }

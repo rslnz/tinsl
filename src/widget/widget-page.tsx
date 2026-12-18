@@ -7,67 +7,107 @@ import {
   loadExternalImage,
   WidgetCanvas,
 } from "../renderer/index.js";
-import { collectWidgetUrls, isWidgetConfig, type WidgetConfig } from "../shared/index.js";
+import {
+  collectWidgetUrls,
+  isUrlRef,
+  isWidgetConfig,
+  localAssetIds,
+  type WidgetConfig,
+} from "../shared/index.js";
 import { useLiveWidget } from "./use-live-widget.js";
+
+interface Asset {
+  url: string;
+  image?: LoadedImage;
+}
+
+function imageUrls(
+  widget: WidgetConfig | undefined,
+  embedded: Record<string, string>,
+  active: Map<string, Asset>,
+) {
+  const urls = new Map<string, string>();
+  if (!widget) return urls;
+
+  for (const url of collectWidgetUrls(widget)) urls.set(url, url);
+  for (const id of localAssetIds(widget)) {
+    const url = embedded[id] ?? active.get(id)?.url;
+    if (typeof url === "string") urls.set(id, url);
+  }
+
+  return urls;
+}
+
+function loadImage(active: Map<string, Asset>, id: string, url: string, refresh: () => void) {
+  const asset: Asset = { url };
+  active.set(id, asset);
+  const loaded = (image: LoadedImage) => {
+    if (active.get(id) !== asset) return disposeImage(image);
+    asset.image = image;
+    refresh();
+  };
+
+  const pending = isUrlRef(id) ? loadExternalImage(url, loaded) : loadDataUrlImage(url, id);
+  pending.then(loaded).catch(() => {
+    if (active.get(id) === asset) active.delete(id);
+  });
+}
+
+function useWidgetImages() {
+  const [images, setImages] = useState<ImageMap>({});
+  const assets = useRef(new Map<string, Asset>());
+
+  // A new revision can arrive while a previous one is still loading the same image.
+  const sync = useCallback((widget?: WidgetConfig, embedded: Record<string, string> = {}) => {
+    const active = assets.current;
+    const urls = imageUrls(widget, embedded, active);
+    const refresh = () => {
+      const next: ImageMap = {};
+      for (const [id, asset] of active) next[id] = asset.image;
+      setImages(next);
+    };
+
+    let changed = false;
+    for (const [id, asset] of active) {
+      if (urls.get(id) === asset.url) continue;
+      active.delete(id);
+      disposeImage(asset.image);
+      changed = true;
+    }
+
+    if (changed) refresh();
+
+    for (const [id, url] of urls) {
+      if (!active.has(id)) loadImage(active, id, url, refresh);
+    }
+  }, []);
+
+  return { images, sync };
+}
 
 export function WidgetPage() {
   const [widget, setWidget] = useState<WidgetConfig | null>(null);
   const [hash, setHash] = useState(() => location.hash);
-  const [images, setImages] = useState<ImageMap>({});
-  const imagesRef = useRef<ImageMap>({});
-  const liveAssetUrls = useRef(new Map<string, string>());
-  const loadedUrls = useRef(new Set<string>());
+  const { images, sync } = useWidgetImages();
 
-  const putImage = useCallback((key: string, img: LoadedImage) => {
-    setImages((previous) => {
-      const old = previous[key];
-      if (old && old !== img) disposeImage(old);
-      const next = { ...previous, [key]: img };
-      imagesRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const clearImages = useCallback(() => {
-    for (const img of Object.values(imagesRef.current)) disposeImage(img);
-    imagesRef.current = {};
-    loadedUrls.current.clear();
-    setImages({});
-  }, []);
-
-  const setLiveAssets = useCallback(
-    (assets: Record<string, string>) => {
-      for (const [id, url] of Object.entries(assets)) {
-        if (liveAssetUrls.current.get(id) === url) continue;
-
-        liveAssetUrls.current.set(id, url);
-        loadDataUrlImage(url, id)
-          .then((img) => {
-            if (liveAssetUrls.current.get(id) === url) putImage(id, img);
-            else disposeImage(img);
-          })
-          .catch(() => {
-            if (liveAssetUrls.current.get(id) === url) liveAssetUrls.current.delete(id);
-          });
-      }
+  const apply = useCallback(
+    (next: WidgetConfig, embedded?: Record<string, string>) => {
+      sync(next, embedded);
+      setWidget(next);
     },
-    [putImage],
+    [sync],
   );
 
-  useLiveWidget(hash, setWidget, setLiveAssets);
+  useLiveWidget(hash, apply);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
     document.body.style.overflow = "hidden";
 
-    let loadSeq = 0;
-
     const onHashChange = () => {
-      loadSeq++;
       setHash(location.hash);
-      liveAssetUrls.current.clear();
-      clearImages();
+      sync();
       setWidget(null);
     };
 
@@ -80,19 +120,7 @@ export function WidgetPage() {
       } | null;
       if (msg?.type !== "tinsl:load" || !isWidgetConfig(msg.payload?.widget)) return;
 
-      const seq = ++loadSeq;
-      setWidget(msg.payload.widget);
-      const embedded = msg.payload.images ?? {};
-      for (const [id, dataUrl] of Object.entries(embedded)) {
-        loadDataUrlImage(dataUrl, id)
-          .then((img) => {
-            if (seq === loadSeq) putImage(id, img);
-            else disposeImage(img);
-          })
-          .catch(() => {
-            // Ignore malformed embedded image
-          });
-      }
+      apply(msg.payload.widget, msg.payload.images);
     };
 
     window.addEventListener("hashchange", onHashChange);
@@ -102,39 +130,11 @@ export function WidgetPage() {
     }
 
     return () => {
-      loadSeq++;
       window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("message", onMessage);
-      clearImages();
+      sync();
     };
-  }, [clearImages, putImage]);
-
-  useEffect(() => {
-    if (!widget) return;
-    const urls = collectWidgetUrls(widget);
-    if (!urls.length) return;
-
-    let cancelled = false;
-    for (const url of urls) {
-      if (loadedUrls.current.has(url)) continue;
-      loadedUrls.current.add(url);
-
-      loadExternalImage(url, () => {
-        if (!cancelled) setImages((prev) => ({ ...prev }));
-      })
-        .then((img) => {
-          if (!cancelled) putImage(url, img);
-          else disposeImage(img);
-        })
-        .catch(() => {
-          loadedUrls.current.delete(url);
-        });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [widget, putImage]);
+  }, [apply, sync]);
 
   if (!widget) return null;
 

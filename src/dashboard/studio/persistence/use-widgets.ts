@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { Project } from "../../../shared/scene/scene.js";
 import { onLine, standaloneFrame } from "../../../shared/widget/standalone-frame.js";
-import { write } from "./storage.js";
 import {
   createWidget,
+  deleteWidget,
+  duplicateWidget,
   type LocalWidget,
   loadWidgets,
   rememberSelection,
@@ -21,9 +22,31 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
   return standaloneFrame(layout.size, items, project.styles, layout.crop, layout.auto);
 }
 
-function initialWidgets() {
-  const loaded = loadWidgets();
-  return loaded.length ? loaded : [createWidget("Widget 1", defaultSize)];
+function useWidgetList(enabled: boolean, notify: (message: string) => void) {
+  const [{ widgets: list, skipped }, set] = useState(() => {
+    if (!enabled) return { widgets: [], skipped: 0 };
+    const saved = loadWidgets();
+    if (!saved.widgets.length) saved.widgets.push(createWidget("Widget 1", defaultSize));
+    return saved;
+  });
+
+  useEffect(() => {
+    if (skipped) notify("Some saved widgets couldn’t be opened. Their files were kept.");
+  }, [skipped, notify]);
+
+  const onConflict = useCallback(
+    (copy: LocalWidget, original?: LocalWidget) => {
+      set(({ widgets }) => {
+        const next = widgets.map((entry) => (entry.id === copy.id ? copy : entry));
+        if (original) next.push(original);
+        return { widgets: next, skipped: 0 };
+      });
+      notify("Widget changed in another tab. Saved your changes as a copy.");
+    },
+    [notify],
+  );
+
+  return { list, onConflict, setList: (widgets: LocalWidget[]) => set({ widgets, skipped: 0 }) };
 }
 
 function nextWidgetName(list: LocalWidget[], next: { current: number }, base?: string) {
@@ -35,12 +58,16 @@ function nextWidgetName(list: LocalWidget[], next: { current: number }, base?: s
   return name;
 }
 
-export function useWidgets(onEmpty: () => boolean, onEdit: () => void, enabled = true) {
-  const [list, setList] = useState(() => (enabled ? initialWidgets() : []));
+export function useWidgets(
+  onEmpty: () => boolean,
+  onEdit: () => void,
+  notify: (message: string) => void,
+  enabled = true,
+) {
+  const { list, setList, onConflict } = useWidgetList(enabled, notify);
   const [index, setIndex] = useState(() => selectedIndex(list));
   const [operation, open] = useState<"rename" | "delete">();
   const next = useRef(1);
-  const removing = useRef(false);
   const active = list[index];
 
   function select(index: number, entries = list) {
@@ -48,30 +75,29 @@ export function useWidgets(onEmpty: () => boolean, onEdit: () => void, enabled =
     rememberSelection(entries[index]);
   }
 
-  function add(copy?: { name: string; size: Video; project: Project }) {
-    const name = nextWidgetName(list, next, copy?.name);
-    const size = copy?.size ?? active?.history.last?.layout?.size ?? defaultSize;
-    const entries = [...list, createWidget(name, size, copy?.project)];
-
+  function append(entry?: LocalWidget) {
+    if (!entry) return;
+    const entries = [...list, entry];
     setList(entries);
     select(list.length, entries);
   }
 
-  async function remove() {
-    if (!active || removing.current) return false;
-    const targetId = active.id;
-    removing.current = true;
+  function duplicate(entry: LocalWidget) {
+    append(duplicateWidget(entry, nextWidgetName(list, next, entry.name)));
+  }
 
-    try {
-      if (!(await write(targetId, null))) return false;
-    } finally {
-      removing.current = false;
-    }
+  function add(copy?: { name: string; size: Video; project: Project }) {
+    const name = nextWidgetName(list, next, copy?.name);
+    const size = copy?.size ?? active?.history.last?.layout?.size ?? defaultSize;
+    append(createWidget(name, size, copy?.project));
+  }
 
+  async function remove(): Promise<boolean | "changed"> {
+    if (!active) return false;
+    if (!(await deleteWidget(active))) return "changed";
     onEdit();
     open(undefined);
-    const i = list.findIndex((entry) => entry.id === targetId);
-    const remaining = list.filter((entry) => entry.id !== targetId);
+    const remaining = list.filter((entry) => entry.id !== active.id);
 
     if (!remaining.length && !onEmpty()) {
       const fresh = [createWidget("Widget 1", defaultSize)];
@@ -81,17 +107,16 @@ export function useWidgets(onEmpty: () => boolean, onEdit: () => void, enabled =
       return true;
     }
 
-    const nextIndex = Math.max(0, Math.min(i, remaining.length - 1));
+    const nextIndex = Math.max(0, Math.min(index, remaining.length - 1));
     setList(remaining);
-    setIndex(nextIndex);
-    rememberSelection(remaining[nextIndex]);
+    select(nextIndex, remaining);
 
     return true;
   }
 
   function rename(name: string) {
     onEdit();
-    setList((entries) => entries.map((entry) => (entry === active ? { ...entry, name } : entry)));
+    setList(list.map((entry) => (entry === active ? { ...entry, name } : entry)));
   }
 
   function install(entries: LocalWidget[], selected: number) {
@@ -103,10 +128,12 @@ export function useWidgets(onEmpty: () => boolean, onEdit: () => void, enabled =
 
   return {
     list,
+    onConflict,
     current: active,
     name: active?.name ?? "",
     select,
     add,
+    duplicate,
     remove,
     rename,
     install,

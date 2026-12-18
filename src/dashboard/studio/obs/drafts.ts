@@ -1,15 +1,21 @@
-import { blank, type Project } from "../../../shared/scene/scene.js";
+import { blank, isEmptyShape, type Project } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
-import { empty, read, snapshot, write } from "../persistence/storage.js";
+import { empty, read, snapshot } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
-import { mergePublished, sameProject } from "./merge-published.js";
+import {
+  combineProjects,
+  forScene,
+  mergePublished,
+  sameProject,
+  unseenLayers,
+} from "./merge-published.js";
 import type { StudioOutput } from "./output.js";
 import { reconcileDocument } from "./reconcile.js";
 import type { Output } from "./use-output.js";
 
-type Draft = DocumentState & { keys: string[]; clean?: string[] };
+type Draft = DocumentState & { keys: string[]; clean?: string[]; removed?: string[] };
 
 function isDraft(value: unknown): value is Draft {
   return (
@@ -20,24 +26,37 @@ function isDraft(value: unknown): value is Draft {
     value.keys.every((key) => typeof key === "string") &&
     (value.clean === undefined ||
       (Array.isArray(value.clean) && value.clean.every((key) => typeof key === "string"))) &&
+    (value.removed === undefined ||
+      (Array.isArray(value.removed) && value.removed.every((id) => typeof id === "string"))) &&
     isSceneProject(value.project)
   );
+}
+
+// Autosave and import must never reuse a key whose document we couldn't read.
+export function writableDraftKey(key: string, lookup: (key: string) => unknown = read): string {
+  let candidate = key;
+  let saved = lookup(candidate);
+  for (let i = 1; saved !== undefined && !isDraft(saved); i++) {
+    candidate = `${key}:${i}`;
+    saved = lookup(candidate);
+  }
+
+  return candidate;
 }
 
 export function loadDocument(key: string, initial: DocumentState, list: SceneList): DocumentState {
   const saved = read(key);
   if (!isDraft(saved)) {
-    const project: Project = { items: [], styles: {} };
+    const parts: Project[] = [];
 
     list.scenes.forEach((entry, index) => {
       const output = list.published?.get(entry.key);
       if (!output) return;
 
-      project.items.push(...remap(output, index).items);
-      project.styles = { ...project.styles, ...output.styles };
+      parts.push(forScene(output, index));
     });
 
-    return reconcileDocument({ ...initial, project }, list.scenes, list);
+    return reconcileDocument({ ...initial, project: combineProjects(parts) }, list.scenes, list);
   }
 
   return resumeDraft(saved, list);
@@ -54,7 +73,7 @@ function wasPublished(saved: Draft, list: SceneList, key: string, index: number,
   return (
     isRecord(prior) &&
     isSceneProject(prior.project) &&
-    sameProject(local, remap(prior.project, index))
+    sameProject(local, forScene(prior.project, index))
   );
 }
 
@@ -63,6 +82,8 @@ function wasPublished(saved: Draft, list: SceneList, key: string, index: number,
 export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
   const keys = [...new Set([...saved.keys, ...list.scenes.map((scene) => scene.key)])];
   const previous = new Map<string, Project>();
+  const additions: Project[] = [];
+  const removed = saved.removed && new Set(saved.removed);
   const published = new Map<string, Project>();
 
   keys.forEach((key, index) => {
@@ -70,7 +91,14 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
     if (!next) return;
 
     const local = snapshot(saved.project, index);
-    if (!wasPublished(saved, list, key, index, local)) return;
+    if (!wasPublished(saved, list, key, index, local)) {
+      if (removed && index < saved.keys.length) {
+        const added = unseenLayers(local, forScene(next, index), removed);
+        if (added.items.length) additions.push(added);
+      }
+
+      return;
+    }
 
     previous.set(key, local);
     published.set(key, next);
@@ -82,11 +110,13 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
     previous,
     { ...list, published },
   );
-  return reconcileDocument(merged, keys, list);
+  const project = additions.length
+    ? combineProjects([...additions, merged.project])
+    : merged.project;
+  return reconcileDocument({ ...merged, project }, keys, list);
 }
 
-export function saveDocument(
-  key: string,
+export function savedDraft(
   doc: DocumentState,
   scenes: SceneList["scenes"],
   outputs: Readonly<Record<number, Output>>,
@@ -95,15 +125,15 @@ export function saveDocument(
   const clean = keys.filter((_, i) =>
     sameProject(snapshot(doc.project, i), outputs[i]?.project ?? empty),
   );
-  return write(key, { ...doc, keys, clean } satisfies Draft);
+  const ids = new Set(doc.project.items.map((item) => item.id));
+  const removed = Object.values(outputs).flatMap(({ project }) =>
+    project.items.filter((item) => !ids.has(item.id)).map((item) => item.id),
+  );
+  return { ...doc, keys, clean, removed } satisfies Draft;
 }
 
 export function outputKey(scene: number, { scope, scenes }: Pick<SceneList, "scope" | "scenes">) {
   return `output-${JSON.stringify([scope, scenes[scene]?.key])}`;
-}
-
-function remap(project: Project, scene: number): Project {
-  return { ...project, items: project.items.map((p) => ({ ...p, scene })) };
 }
 
 export function loadOutputs(list: SceneList, publisher?: StudioOutput) {
@@ -127,7 +157,7 @@ export function loadOutputs(list: SceneList, publisher?: StudioOutput) {
 
     const restored = publisher.restored(entry, { project: saved.project, hidden: saved.hidden });
 
-    if (restored) outputs[scene] = { ...restored, project: remap(restored.project, scene) };
+    if (restored) outputs[scene] = { ...restored, project: forScene(restored.project, scene) };
   });
 
   return outputs;
@@ -139,24 +169,10 @@ export function discardChanges(
   changes: number[],
 ): Project {
   const changed = new Set(changes);
-  const items = draft.items.filter((item) => !changed.has(item.scene));
-  const styles: Project["styles"] = {};
-
-  for (const item of items) {
-    const style = draft.styles[item.style];
-    if (style) styles[item.style] = style;
-  }
-
-  for (const index of changes) {
-    const published = outputs[index]?.project;
-    if (!published) continue;
-
-    items.push(...published.items);
-    for (const item of published.items) {
-      const style = published.styles[item.style];
-      if (style) styles[item.style] = style;
-    }
-  }
-
-  return { items, styles };
+  const restored = changes.flatMap((index) => outputs[index]?.project ?? []);
+  const ids = new Set(restored.flatMap((part) => part.items.map((item) => item.id)));
+  const items = draft.items.filter(
+    (item) => !changed.has(item.scene) || (isEmptyShape(item) && !ids.has(item.id)),
+  );
+  return combineProjects([{ items, styles: draft.styles }, ...restored]);
 }

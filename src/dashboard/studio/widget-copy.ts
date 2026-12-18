@@ -106,7 +106,7 @@ export function appendCanvas(
       curves,
       contour,
       id,
-      style: id,
+      style: style ? id : "",
       scene,
       level,
     };

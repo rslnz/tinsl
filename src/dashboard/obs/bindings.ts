@@ -7,6 +7,7 @@ export interface Binding {
   key: string;
   revision: number;
   inputName?: string;
+  pending?: boolean;
 }
 
 type Bindings = Record<string, Binding>;
@@ -33,7 +34,18 @@ function parseBindings(raw: unknown): Bindings {
     if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) return [];
 
     const inputName = typeof value.inputName === "string" ? value.inputName : undefined;
-    return [[widgetId, { id: value.id, key: value.key, revision, inputName }]];
+    return [
+      [
+        widgetId,
+        {
+          id: value.id,
+          key: value.key,
+          revision,
+          inputName,
+          pending: value.pending === true || undefined,
+        },
+      ],
+    ];
   });
 
   return Object.fromEntries(entries);
@@ -43,16 +55,28 @@ export function loadBindings(address: string): Bindings {
   return parseBindings(readStorage(STORAGE_KEY)[address]);
 }
 
-export function saveBinding(address: string, widgetId: string, binding: Binding | null): void {
+export function saveBinding(
+  address: string,
+  widgetId: string,
+  binding: Binding | null,
+  prefix?: string,
+): void {
   const saved = readStorage(STORAGE_KEY);
   const bindings = parseBindings(saved[address]);
 
+  // Moving a layer within this scene keeps the Browser Source under a new key.
+  if (prefix && binding) {
+    for (const [key, entry] of Object.entries(bindings)) {
+      if (key !== widgetId && key.startsWith(prefix) && entry.id === binding.id)
+        delete bindings[key];
+    }
+  }
+
   if (binding) {
     const previous = bindings[widgetId];
-    bindings[widgetId] =
-      previous?.id === binding.id
-        ? { ...binding, revision: Math.max(binding.revision, previous.revision) }
-        : binding;
+    if (previous?.id === binding.id && previous.revision > binding.revision)
+      throw Error("OBS source changed. Refresh scenes first.");
+    bindings[widgetId] = binding;
   } else {
     delete bindings[widgetId];
   }

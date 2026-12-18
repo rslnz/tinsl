@@ -6,13 +6,15 @@ import { initialLayout, shapeItem, type WidgetLayout } from "../../../shared/wid
 import { isRecord } from "../../../shared/widget/schema.js";
 import { initialView, type WidgetView } from "../canvas/zoom.js";
 import type { DocumentState, WorkspaceHistory } from "../use-history.js";
-import { empty, hasUnsavedChanges, read, storedKeys, write } from "./storage.js";
+import { empty, hasUnsavedChanges, read, storedKeys, updateStored, write } from "./storage.js";
 
 const prefix = "widget:";
 export const selectionKey = "selected-widget";
 
 export interface LocalWidget {
+  // Keep the mounted editor and focus when a write moves to a conflict copy.
   id: string;
+  file: { key: string };
   name: string;
   created: number;
   history: WorkspaceHistory;
@@ -97,7 +99,8 @@ function restore(id: string, { name, created, document }: SavedWidget): LocalWid
   }
 
   return {
-    id,
+    id: crypto.randomUUID(),
+    file: { key: id },
     name,
     created,
     history: { last: document, back: [], forward: [] },
@@ -126,7 +129,15 @@ export function restoreWidget(saved: SavedWidget): LocalWidget {
   return restore(prefix + crypto.randomUUID(), saved);
 }
 
+export function duplicateWidget(widget: LocalWidget, name: string): LocalWidget | undefined {
+  const document = widget.history.last;
+  if (!document) return;
+
+  return restoreWidget({ name, created: Date.now(), document: structuredClone(document) });
+}
+
 export function createWidget(name: string, size: Video, project: Project = empty): LocalWidget {
+  if (!validSize(size)) throw Error("Invalid widget dimensions.");
   return restore(prefix + crypto.randomUUID(), {
     name,
     created: Date.now(),
@@ -139,15 +150,40 @@ export function createWidget(name: string, size: Video, project: Project = empty
   });
 }
 
-export function loadWidgets(): LocalWidget[] {
+// A previous Duplicate action saved the padded output as the canvas. Only
+// repair otherwise unreadable copies, never resize a valid user document.
+export function recoverWidget(value: unknown): SavedWidget | undefined {
+  if (isSavedWidget(value)) return value;
+  if (!isRecord(value) || !isRecord(value.document) || !isRecord(value.document.layout)) return;
+  const { size } = value.document.layout;
+  if (!isRecord(size) || validSize(size) || !Array.isArray(size.pads) || size.pads.length !== 4)
+    return;
+  if (!size.pads.every((n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0))
+    return;
+  if (typeof size.width !== "number" || typeof size.height !== "number") return;
+
+  const [t, r, b, l] = size.pads as [number, number, number, number];
+  const original = { width: size.width - l - r, height: size.height - t - b };
+  if (!validSize(original)) return;
+
+  const layout = { ...value.document.layout, size: original, frameSize: original };
+  const recovered = { ...value, document: { ...value.document, layout } };
+  return isSavedWidget(recovered) ? recovered : undefined;
+}
+
+export function loadWidgets() {
   const widgets: LocalWidget[] = [];
 
-  for (const key of storedKeys(prefix)) {
-    const value = read(key);
-    if (isSavedWidget(value)) widgets.push(restore(key, value));
+  const keys = storedKeys(prefix);
+  for (const key of keys) {
+    const value = recoverWidget(read(key));
+    if (value) widgets.push(restore(key, value));
   }
 
-  return widgets.sort((a, b) => a.created - b.created);
+  return {
+    widgets: widgets.sort((a, b) => a.created - b.created),
+    skipped: keys.length - widgets.length,
+  };
 }
 
 export function selectedIndex(list: LocalWidget[]) {
@@ -155,34 +191,83 @@ export function selectedIndex(list: LocalWidget[]) {
 
   return Math.max(
     0,
-    list.findIndex((widget) => widget.id === selected),
+    list.findIndex((widget) => widget.file.key === selected),
   );
 }
 
 export function rememberSelection(widget?: LocalWidget) {
-  void write(selectionKey, widget?.id ?? null);
+  void write(selectionKey, widget?.file.key ?? null);
 }
 
-export function useWidgetSave(widget?: LocalWidget) {
+function sameWidget(a: unknown, b: unknown) {
+  if (a === b) return true;
+  if (!isSavedWidget(a) || !isSavedWidget(b)) return JSON.stringify(a) === JSON.stringify(b);
+  return a.name === b.name && a.created === b.created && !widgetChanged(a.document, b.document);
+}
+
+export function widgetWrite(
+  key: string,
+  expected: unknown,
+  stored: unknown,
+  next: SavedWidget | null,
+) {
+  if (sameWidget(expected, stored)) return { key, value: next };
+  // A stale delete or a selection change must not recreate another tab's widget.
+  if (!next || sameWidget(expected, next)) return;
+  return {
+    key: prefix + crypto.randomUUID(),
+    value: { ...next, name: `${next.name} (copy)`, created: Date.now() },
+  };
+}
+
+export async function deleteWidget(widget: LocalWidget) {
+  const result = await updateStored(widget.file, (key, expected, stored) =>
+    widgetWrite(key, expected, stored, null),
+  );
+  return !!result;
+}
+
+type OnConflict = (copy: LocalWidget, original?: LocalWidget) => void;
+
+async function saveWidget(widget: LocalWidget, document: DocumentState, onConflict: OnConflict) {
+  const { file } = widget;
+  const start = file.key;
+  const result = await updateStored(file, (key, expected, stored) => {
+    const { name, created } = key !== start && isSavedWidget(expected) ? expected : widget;
+    return widgetWrite(key, expected, stored, { name, created, document });
+  });
+
+  if (!result || result.key === file.key || !isSavedWidget(result.value)) return;
+  const prior = file.key;
+  file.key = result.key;
+  const { name, created } = result.value;
+  const copy = { ...widget, name, created };
+  if ((read(selectionKey) ?? prior) === prior) rememberSelection(copy);
+  onConflict(copy, isSavedWidget(result.stored) ? restore(prior, result.stored) : undefined);
+}
+
+export function useWidgetSave(widget: LocalWidget | undefined, onConflict: OnConflict) {
   const document = widget?.history.last;
-  const [issue, report] = useState(() => !!widget && hasUnsavedChanges(widget.id));
+  const [issue, report] = useState(() => !!widget && hasUnsavedChanges(widget.file.key));
 
   useLayoutEffect(() => {
     if (!widget || !document) return;
-
-    const { id, name, created } = widget;
-    const saved = read(id);
-    if (isRecord(saved) && saved.document === document && saved.name === name) return;
+    const saved = read(widget.file.key);
+    if (isRecord(saved) && saved.document === document && saved.name === widget.name) return;
 
     let active = true;
-    void write(id, { name, created, document } satisfies SavedWidget).then((ok) => {
-      if (active) report(!ok);
-    });
-
+    void saveWidget(widget, document, onConflict).then(
+      () => {
+        if (active) report(false);
+      },
+      () => {
+        if (active) report(true);
+      },
+    );
     return () => {
       active = false;
     };
-  }, [widget, document]);
+  }, [widget, document, onConflict]);
 
   return issue;
 }

@@ -1,5 +1,5 @@
 import { batchesFor, batchKey } from "../../../shared/scene/output.js";
-import { isEmptyShape, type Project, type Scene } from "../../../shared/scene/scene.js";
+import { isEmptyShape, type Project, type Scene, type Style } from "../../../shared/scene/scene.js";
 import { empty, snapshot } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
@@ -20,15 +20,81 @@ export function sameProject(a: Project, b: Project): boolean {
   return true;
 }
 
-function removedBatches(old: Project, next: Project): Set<string> {
-  const present = batchesFor(next);
-  const removed = new Set<string>();
-
-  for (const key of batchesFor(old).keys()) {
-    if (!present.has(key)) removed.add(key);
+function preferredStyles(preferred: Project[]) {
+  const selected: Project["styles"] = {};
+  // Preserve the published style ID on the live scene so restoring a draft
+  // doesn't itself appear as a new edit.
+  for (const { items, styles } of preferred) {
+    for (const item of items) {
+      const style = styles[item.style];
+      if (style && !item.missingScene) selected[item.style] ??= style;
+    }
   }
 
-  return removed;
+  return selected;
+}
+
+// A style can have a local draft and a different published value under the
+// same ID. Keep identical versions linked, but never overwrite a retained one.
+export function combineProjects(parts: Project[], preferred = parts): Project {
+  const result: Project = { items: [], styles: preferredStyles(preferred) };
+  const copies = new Map<string, string>();
+
+  function styleKey(id: string, style: Style) {
+    const previous = result.styles[id];
+    if (!previous || previous === style) return id;
+    const value = JSON.stringify(style);
+    if (JSON.stringify(previous) === value) return id;
+
+    const version = JSON.stringify([id, value]);
+    const key = copies.get(version) ?? crypto.randomUUID();
+    copies.set(version, key);
+    return key;
+  }
+
+  for (const { items, styles } of parts) {
+    for (const item of items) {
+      const style = styles[item.style];
+      const key = style ? styleKey(item.style, style) : item.style;
+      if (style) result.styles[key] = style;
+      result.items.push(key === item.style ? item : { ...item, style: key });
+    }
+  }
+
+  return result;
+}
+
+export function forScene(project: Project, scene: number): Project {
+  return { ...project, items: project.items.map((p) => ({ ...p, scene })) };
+}
+
+// A previously unreadable source can appear while another layer has a draft.
+// Its absence from that draft was never a request to delete it.
+export function unseenLayers(local: Project, next: Project, known: ReadonlySet<string>): Project {
+  const ids = new Set(local.items.map((item) => item.id));
+  const layers = batchesFor(local);
+  const items = [...batchesFor(next).values()].flatMap((batch) => {
+    if (layers.has(batch.key)) return [];
+    if (batch.items.some((item) => known.has(item.id) || ids.has(item.id))) return [];
+    return batch.items;
+  });
+
+  return { items, styles: next.styles };
+}
+
+function retainedItems(local: Project, old: Project, next: Project, complete: boolean) {
+  const ids = new Set(next.items.map((item) => item.id));
+  const batches = batchesFor(next);
+  const before = batchesFor(old);
+  return local.items.flatMap((item) => {
+    if (ids.has(item.id)) return [];
+    // Empty contours belong only to the editor, even on a published layer.
+    if (isEmptyShape(item)) return [item];
+    const key = batchKey(item);
+    if (batches.has(key)) return [];
+
+    return complete && !item.hidden && before.has(key) ? [{ ...item, hidden: true }] : [item];
+  });
 }
 
 export function mergePublished(
@@ -39,40 +105,31 @@ export function mergePublished(
 ): DocumentState {
   if (!list.published || list.published === published) return doc;
 
-  let { items, styles } = doc.project;
+  const incoming: Project[] = [];
+  const retained = new Set(doc.project.items);
 
   previous.forEach((scene, index) => {
     const next = list.published?.get(scene.key);
     if (!next) return;
 
     const old = published?.get(scene.key) ?? empty;
-
     const local = snapshot(doc.project, index);
-    const base = { ...old, items: old.items.map((p) => ({ ...p, scene: index })) };
-
-    if (!sameProject(local, base)) return;
-
-    if (list.complete?.has(scene.key)) {
-      const gone = removedBatches(old, next);
-      if (gone.size) {
-        items = items.map((item) =>
-          item.scene === index && !item.hidden && !isEmptyShape(item) && gone.has(batchKey(item))
-            ? { ...item, hidden: true }
-            : item,
-        );
-      }
+    const updated = forScene(next, index);
+    if (sameProject(local, updated)) return;
+    if (!sameProject(local, forScene(old, index))) {
+      const added = unseenLayers(local, updated, new Set(old.items.map((item) => item.id)));
+      if (added.items.length) incoming.push(added);
+      return;
     }
 
-    const incoming = next.items.map((item) => ({ ...item, scene: index }));
-    const ids = new Set(incoming.map((item) => item.id));
-    // Each archive replaces one complete batch. Other archives may be unavailable.
-    const batches = new Set(incoming.map(batchKey));
-    const retained = items.filter(
-      (item) => item.scene !== index || (!ids.has(item.id) && !batches.has(batchKey(item))),
-    );
-    items = [...retained, ...incoming];
-    styles = { ...styles, ...next.styles };
+    const keep = retainedItems(local, old, next, !!list.complete?.has(scene.key));
+    for (const item of local.items) retained.delete(item);
+    for (const item of keep) retained.add(item);
+    incoming.push(updated);
   });
 
-  return { ...doc, project: { items, styles } };
+  if (!incoming.length) return doc;
+
+  const rest = { items: [...retained], styles: doc.project.styles };
+  return { ...doc, project: combineProjects([rest, ...incoming], incoming) };
 }

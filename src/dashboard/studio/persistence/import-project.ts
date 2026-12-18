@@ -2,7 +2,7 @@ import { batchesFor } from "../../../shared/scene/output.js";
 import type { Project } from "../../../shared/scene/scene.js";
 import { restoreAssetBlobs } from "../../state/asset-store.js";
 import { decodeImages } from "../../state/project-files.js";
-import { projectImageIds } from "../../state/project-images.js";
+import { savedDraft } from "../obs/drafts.js";
 import type { State } from "../obs/use-output.js";
 import type { Session } from "../session.js";
 import type { DocumentState } from "../use-history.js";
@@ -17,9 +17,7 @@ function projects(data: Contents): Project[] {
 }
 
 async function importImages(file: Backup, selected: Contents) {
-  const blobs = await decodeImages(projects(file), file.images);
-  const used = new Set(projects(selected).flatMap((project) => [...projectImageIds(project)]));
-  for (const id of blobs.keys()) if (!used.has(id)) blobs.delete(id);
+  const blobs = await decodeImages(projects(selected), file.images);
 
   // Assets are content-addressed in a separate database. Store them before referencing them.
   await restoreAssetBlobs(blobs);
@@ -91,13 +89,14 @@ async function applyScenes(
     selected.project,
     choices,
     policy,
+    session.video,
   );
   const draft = {
     scene: scenes.findIndex((scene) => scene.key === choices[0]?.key),
     id: "",
     project,
   };
-  changes.set(session.obsDraftKey, { ...draft, keys: scenes.map((s) => s.key), clean: [] });
+  changes.set(session.obsDraftKey, savedDraft(draft, scenes, outputs));
 
   let saved = false;
   function check() {

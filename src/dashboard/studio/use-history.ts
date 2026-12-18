@@ -4,10 +4,10 @@ import type { WidgetLayout } from "../../shared/widget/layout.js";
 import type { FrameSelection } from "../frame-selection.js";
 import { editedScenes } from "./obs/auto-apply.js";
 import { loadDocument } from "./obs/drafts.js";
-import { mergePublished } from "./obs/merge-published.js";
+import { mergePublished, sameProject } from "./obs/merge-published.js";
 import { reconcileDocument } from "./obs/reconcile.js";
 import { empty } from "./persistence/storage.js";
-import { useScenes } from "./scene-context.js";
+import { type SceneList, useScenes } from "./scene-context.js";
 import type { Session, Workspace } from "./session.js";
 
 export type DocumentState = { layout?: WidgetLayout; project: Project; scene: number; id: string };
@@ -46,6 +46,21 @@ function stepSelection(history: WorkspaceHistory, redo: boolean) {
   return restored;
 }
 
+// Only compare archives once per catalog refresh, not for every undo snapshot.
+function alignScenes(previous: Scene[], published: WorkspaceHistory["published"], list: SceneList) {
+  const changed = new Map<string, Project>();
+  for (const [key, next] of list.published ?? []) {
+    const old = published?.get(key);
+    if (!old || !sameProject(old, next)) changed.set(key, next);
+  }
+
+  const updates = { ...list, published: changed };
+  return (doc: DocumentState) => {
+    const next = changed.size ? mergePublished(doc, previous, published, updates) : doc;
+    return reconcileDocument(next, previous, list);
+  };
+}
+
 export function useHistory(
   { screen: workspace, draftKey: key, editWidget }: Session,
   history: WorkspaceHistory,
@@ -72,11 +87,12 @@ export function useHistory(
     history.last ??= last.current;
     if (!previous || previous === scenes) return;
 
-    const align = (value: DocumentState) => reconcileDocument(value, previous, list);
+    // Undo and redo must not interpret a layer recovered after the edit as a deletion.
+    const align = alignScenes(previous, published, list);
     history.back = history.back.map(align);
     history.forward = history.forward.map(align);
 
-    const next = align(mergePublished(doc, previous, published, list));
+    const next = align(doc);
     last.current = last.current === doc ? next : align(last.current);
     history.last = last.current;
     set(next);

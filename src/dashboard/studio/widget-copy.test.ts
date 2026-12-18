@@ -141,3 +141,11 @@ it("pastes only local appearance and keeps the destination seed and visibility",
   assert.equal(result.effect.segmentOverrides?.[1]?.seed, undefined);
   assert.equal(result.effect.segmentOverrides?.[1]?.wireStyle, "braid");
 });
+
+it("keeps empty contours valid when copying a widget to OBS", () => {
+  const shape = { ...place("lights", blank, screen, "x", ""), contour: "x" };
+  const { project } = appendCanvas({ items: [shape], styles: {} }, empty, 0, [webcam], webcam);
+  assert.equal(project.items[0]?.style, "");
+  assert.ok(project.items[0]?.contour);
+  assert.deepEqual(project.styles, {});
+});

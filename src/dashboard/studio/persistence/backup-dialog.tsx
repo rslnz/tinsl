@@ -301,12 +301,13 @@ function ImportDialog(props: Props & { backup: Backup }) {
   const plan = { file: backup, ...selectImport(data, available, dirty, policy, session.dock) };
   const { selected, choices } = plan;
   const { submit, busy, error } = useSubmit(props, plan);
-  const warning = error || problem(plan, session);
+  const invalid = problem(plan, session);
+  const warning = invalid || error;
   const widgets = selected.widgets?.length ?? 0;
   const count = choices.length;
   const none = !count && !widgets;
   const skipped = dirty.size > 0 && policy === "skip";
-  const disabled = busy || none || !!warning || (count > 0 && output.syncing);
+  const disabled = busy || none || !!invalid || (count > 0 && output.syncing);
 
   return (
     <Modal title="Import project" close={close} busy={busy}>

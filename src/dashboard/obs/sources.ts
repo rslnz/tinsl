@@ -33,22 +33,21 @@ export async function listBrowserInputs(
     return client.inputWasRemoved(input.inputName, uuid) ? [] : [input.inputName];
   });
 
-  const results = await Promise.allSettled(
+  return Promise.all(
     names.map(async (name) => {
-      const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
+      try {
+        const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
+        if (isRecord(inputSettings)) return { name, url: normalizeWidgetUrl(inputSettings.url) };
+      } catch {
+        // Keep the name of an unreadable input so its binding isn't considered removed.
+      }
 
-      return {
-        name,
-        url: isRecord(inputSettings) ? normalizeWidgetUrl(inputSettings.url) : "",
-      };
+      // A missing URL after a lost CreateInput response could duplicate the source.
+      if (requireComplete)
+        throw Error("Couldn’t verify OBS browser inputs. Refresh scenes and retry.");
+      return { name, url: "" };
     }),
   );
-
-  // Missing a single URL after a lost CreateInput response could duplicate it.
-  if (requireComplete && results.some((result) => result.status === "rejected"))
-    throw Error("Couldn’t verify OBS browser inputs. Refresh scenes and retry.");
-
-  return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
 }
 
 export function findInput(inputs: BrowserInput[], url: string, preferred?: string): string | null {
@@ -146,6 +145,7 @@ export async function attachSource(
   width: number,
   height: number,
   preferred?: string,
+  enabled = true,
 ): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
 
@@ -160,7 +160,7 @@ export async function attachSource(
       await client.request("CreateSceneItem", {
         sceneName,
         sourceName: existing,
-        sceneItemEnabled: true,
+        sceneItemEnabled: enabled,
       });
 
     return { inputName: existing, added };
@@ -173,7 +173,7 @@ export async function attachSource(
     inputName,
     inputKind: "browser_source",
     inputSettings: { url, width, height, shutdown: false, restart_when_active: false },
-    sceneItemEnabled: true,
+    sceneItemEnabled: enabled,
   });
 
   return { inputName, added: true };

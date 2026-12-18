@@ -4,13 +4,14 @@ import type { Box, Project, Scene, Source } from "../../../shared/scene/scene.js
 import { loadBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
 import type { ObsClient } from "../../obs/client.js";
 import { readVersion } from "../../obs/coordination.js";
+import { requests, supportsArchive } from "../../obs/features.js";
 import {
   applyOverlayPosition,
   discoverArchives,
   type Restored,
   restoreScene,
 } from "../../obs/scene-archive.js";
-import { listBrowserInputs, sceneNamesInDisplayOrder } from "../../obs/sources.js";
+import { isLiveInput, listBrowserInputs, sceneNamesInDisplayOrder } from "../../obs/sources.js";
 import type { ObsSession } from "../../obs/use-obs-connection.js";
 import { empty } from "../persistence/storage.js";
 
@@ -23,6 +24,7 @@ export interface Catalog extends Video {
   published: Map<string, Project>;
   complete: Set<string>;
   archives: Map<string, Restored>;
+  canArchive: boolean;
   outputItems: Map<string, Map<string, boolean>>;
   previews: Map<string, Frame>;
 }
@@ -171,7 +173,10 @@ async function studioInputs(session: ObsSession, cached?: Catalog) {
   const inputs = await listBrowserInputs(session.client);
   const archives = await discoverArchives(session.client, inputs, cached?.archives);
 
-  for (const name of archives.keys()) owned.add(name);
+  const known = new Set(bindings.map(([, binding]) => binding.inputName));
+  for (const input of inputs) {
+    if (isLiveInput(input) || (!input.url && known.has(input.name))) owned.add(input.name);
+  }
 
   for (const [key, binding] of bindings) {
     const url = widgetUrl(binding);
@@ -256,7 +261,9 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
     const entry = { name, key, sources, disabled };
     const positions = overlayPositions(rows, owned);
     const project = restoreScene(address, scope, entry, outputs, archives, video, positions);
-    const allKnown = [...outputs.keys()].every((input) => archives.has(input));
+    const allKnown = [...outputs.keys()].every(
+      (input) => archives.get(input)?.archive.scene === key,
+    );
     if (allKnown) complete.add(key);
     if (project || allKnown) published.set(key, project ?? empty);
 
@@ -268,6 +275,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
 
   return {
     ...video,
+    canArchive: supportsArchive(await requests(client)),
     scope,
     version,
     group,

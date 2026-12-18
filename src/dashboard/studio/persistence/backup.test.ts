@@ -153,19 +153,33 @@ it("adds widgets with unique names without replacing the originals", () => {
   const saved = serializeWidget(a);
   assert.ok(saved);
   const changes = new Map<string, unknown>();
-  const { entries } = planWidgets([a, b], [saved, saved], changes);
+  const { entries, selected } = planWidgets([a, b], [saved, saved], changes);
   assert.deepEqual(
     entries.map((w) => w.name),
     ["Widget", "Other", "Widget (2)", "Widget (3)"],
   );
   assert.equal(entries[0], a);
   assert.equal(entries[1], b);
-  assert.equal(changes.has(b.id), false);
-  assert.equal(changes.has(a.id), false);
+  assert.equal(changes.has(b.file.key), false);
+  assert.equal(changes.has(a.file.key), false);
+  assert.equal(changes.get("selected-widget"), entries[selected]?.file.key);
 });
 
 it("rejects duplicate decoration identifiers", () => {
   assert.throws(() =>
     parseBackup({ ...backup, project: { ...backup.project, items: [item, item] } }),
   );
+});
+
+it("rejects a particle widget without its required colors before saving it", () => {
+  const style = styleFor("snow");
+  const widget = createWidget(
+    "Rain",
+    { width: 640, height: 360 },
+    { items: [place("snow", blank, screen, "a")], styles: { a: style } },
+  );
+  const saved = serializeWidget(widget);
+  assert.ok(saved);
+  Reflect.deleteProperty(style.weather, "colors");
+  assert.throws(() => parseBackup({ ...backup, widgets: [saved] }), /Invalid widgets/);
 });

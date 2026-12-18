@@ -1,3 +1,4 @@
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   custom,
   type Placement,
@@ -6,6 +7,7 @@ import {
   type Source,
   sourceKey,
 } from "../../../shared/scene/scene.js";
+import { syncProjectDividers } from "../../../shared/zones/dividers.js";
 import { loadDocument } from "../obs/drafts.js";
 import { mergePublished } from "../obs/merge-published.js";
 import { reattach, reconcileDocument } from "../obs/reconcile.js";
@@ -115,8 +117,10 @@ export function mergeScenes(
   scenes: Scene[],
   incoming: Project,
   choices: SceneChoice[],
+  video?: Video,
 ): Project {
-  const mapped = mapScenes(scenes, incoming, choices);
+  const imported = mapScenes(scenes, incoming, choices);
+  const mapped = video ? syncProjectDividers(imported, video) : imported;
   return usedProject([...base.items, ...mapped.items], { ...base.styles, ...mapped.styles });
 }
 
@@ -176,10 +180,10 @@ export function planWidgets(
     while (entries.some((entry) => entry.name === name)) name = `${widget.name} (${suffix++})`;
     const restored = restoreWidget({ ...widget, name, created: Date.now() + i });
     entries.push(restored);
-    changes.set(restored.id, serializeWidget(restored));
+    changes.set(restored.file.key, serializeWidget(restored));
     if (selected < 0) selected = index;
   });
 
-  if (selected >= 0) changes.set(selectionKey, entries[selected]?.id);
+  if (selected >= 0) changes.set(selectionKey, entries[selected]?.file.key);
   return { entries, selected };
 }

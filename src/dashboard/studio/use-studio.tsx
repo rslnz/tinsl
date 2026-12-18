@@ -180,6 +180,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
   const controls = { ...raw, update, doc: { ...raw.doc, project: projectWithZones } };
   const widgetIssue = useWidgetSave(
     session.screen === "manual" ? session.widgets.current : undefined,
+    session.widgets.onConflict,
   );
 
   const { doc, step, canUndo, canRedo, undoTitle } = controls;

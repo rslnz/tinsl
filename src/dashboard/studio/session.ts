@@ -3,6 +3,7 @@ import type { Project, Style } from "../../shared/scene/scene.js";
 import { coordinate } from "../obs/coordination.js";
 import { resumeCredentials } from "../obs/preferences.js";
 import { useObsConnection } from "../obs/use-obs-connection.js";
+import { writableDraftKey } from "./obs/drafts.js";
 import type { Catalog } from "./obs/scenes.js";
 import { useCatalog } from "./obs/use-catalog.js";
 import { useWidgets } from "./persistence/use-widgets.js";
@@ -303,8 +304,20 @@ function useTransfer(nav: Navigation) {
   };
 }
 
-function draftKey(scope: string, dock: boolean) {
-  return dock ? `dock-project-${scope}` : `project-${scope}`;
+function useDraftKeys(
+  scope: string,
+  dock: boolean,
+  offline: boolean,
+  notify: (message: string) => void,
+) {
+  const primary = dock ? `dock-project-${scope}` : `project-${scope}`;
+  const key = useMemo(() => writableDraftKey(primary), [primary]);
+
+  useEffect(() => {
+    if (primary !== key) notify("Couldn’t open the OBS draft. The original was kept.");
+  }, [primary, key, notify]);
+
+  return { obsDraftKey: key, draftKey: offline ? "" : key };
 }
 
 function obsBusy(obs: Connection) {
@@ -332,6 +345,7 @@ export function useSession(dock = false) {
   const widgets = useWidgets(
     () => (connected && list.scenes.length ? nav.go("obs") : false),
     nav.editWidget,
+    notify,
     !dock,
   );
   const offline = nav.screen === "manual";
@@ -351,13 +365,13 @@ export function useSession(dock = false) {
   );
 
   const busy = loading || obsBusy(obs);
+  const keys = useDraftKeys(list.scope, dock, offline, notify);
 
   return {
     ...nav,
     dock,
     obsHistory: current?.history,
-    obsDraftKey: draftKey(list.scope, dock),
-    draftKey: offline ? "" : draftKey(list.scope, dock),
+    ...keys,
     ...notices,
     ...auth,
     writable,

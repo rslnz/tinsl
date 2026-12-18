@@ -33,7 +33,9 @@ export function LevelMenu({
 
         if (value === level) return;
 
-        patch(item, { level: value, layerAnchor: undefined });
+        const layerAnchor =
+          !relative && value === below ? sources.find((src) => src.z === value - 1)?.id : undefined;
+        patch(item, { level: value, layerAnchor });
       }}
     >
       {label}

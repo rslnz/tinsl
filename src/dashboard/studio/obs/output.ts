@@ -18,15 +18,16 @@ import { WidgetPublisher } from "../../obs/widget-publisher.js";
 import {
   type Channel,
   channelList,
+  confirmedChannel,
   createChannel,
   requireExisting,
   restoredOutput,
 } from "./channels.js";
-import { canAlign, type FrameItem, positionFrame } from "./frame-position.js";
+import { canAlign, positionFrame, positionLayer } from "./frame-position.js";
+import { type BatchChange, planPublication } from "./publication.js";
 import {
   type Catalog,
   collection,
-  itemKey,
   itemsIn,
   readVideo,
   sameSources,
@@ -84,7 +85,7 @@ export class StudioOutput {
     if (this.closed) throw Error("The OBS connection changed.");
   }
 
-  private async verify(scene: Scene, checkSources: boolean) {
+  private async verify(scene: Scene) {
     const { client, address } = this.session;
 
     const [group, video, { scenes }, version] = await Promise.all([
@@ -104,8 +105,6 @@ export class StudioOutput {
       video.height !== this.catalog.height
     )
       throw Error("OBS settings changed. Refresh scenes first.");
-
-    if (!checkSources) return;
 
     const rows = await itemsIn(client, scene.name);
     this.check();
@@ -145,7 +144,13 @@ export class StudioOutput {
     return { row, rows, sceneName: scene.name, sceneItemId: row.sceneItemId };
   }
 
-  private async attach(scene: Scene, channel: Channel, batch: OutputBatch, box: Box) {
+  private async attach(
+    scene: Scene,
+    channel: Channel,
+    batch: OutputBatch,
+    box: Box,
+    enabled: boolean,
+  ) {
     const { address, client } = this.session;
     const { binding, key } = channel;
     const target = batch.items[0]?.target;
@@ -158,9 +163,11 @@ export class StudioOutput {
       scene.name,
       box[2],
       box[3],
+      binding.inputName,
+      enabled,
     );
 
-    if (added) this.catalog.outputItems.get(scene.name)?.set(inputName, true);
+    if (added) this.catalog.outputItems.get(scene.name)?.set(inputName, enabled);
     binding.inputName = inputName;
     saveBinding(address, key, binding);
     this.check();
@@ -217,7 +224,7 @@ export class StudioOutput {
       const match = await this.target(scene, channel);
       if (!canAlign(scene, target, match)) continue;
 
-      await this.verify(scene, true);
+      await this.verify(scene);
       await positionFrame(this.session.client, scene, match, record.archive.box, undefined, false);
     }
   }
@@ -225,15 +232,14 @@ export class StudioOutput {
   private async prepareChannel(
     scene: Scene,
     channel: Channel,
-    batch: OutputBatch,
-    before?: OutputBatch,
+    { batch, before, enabled, move }: BatchChange,
   ) {
     const { binding } = channel;
     const crop = (await requests(this.session.client)).has("SetSceneItemTransform");
     const frame = outputFrame(batch, this.catalog, crop);
 
     this.check();
-    if (!binding.inputName) await this.attach(scene, channel, batch, frame.box);
+    if (!binding.inputName) await this.attach(scene, channel, batch, frame.box, enabled);
 
     const match = await this.target(scene, channel);
     const name = binding.inputName;
@@ -247,21 +253,25 @@ export class StudioOutput {
 
     // A new live widget is transparent until the first snapshot. Prepare it
     // even if OBS created the input but its response never reached us.
-    if (binding.revision === 0) await this.initialize(scene, match, batch, crop ? box : undefined);
+    if (!binding.revision || move || (before && before.level !== batch.level)) {
+      await positionLayer(this.session.client, scene, match, batch.level);
+      this.check();
+    }
+
+    if (!binding.revision && target && target.id !== "screen")
+      await positionFrame(this.session.client, scene, match, box, undefined, true);
 
     return { match, name, previous, old, translated, box, target, config: frame.config };
   }
 
-  private async publish(
-    scene: Scene,
-    channel: Channel,
-    batch: OutputBatch,
-    resume: boolean,
-    before?: OutputBatch,
-  ) {
-    const { binding, key } = channel;
+  private async publish(scene: Scene, change: BatchChange, resume: boolean) {
+    const { batch } = change;
+    const prefix = prefixFor(this.catalog.scope, scene);
+    const key = prefix + batch.key;
+    const channel = change.channel ?? (await createChannel(this.session.address, key));
+    const { binding } = channel;
     const { match, name, previous, old, translated, box, target, config } =
-      await this.prepareChannel(scene, channel, batch, before);
+      await this.prepareChannel(scene, channel, change);
     const fresh = binding.revision === 0;
     const editor: EditorWidget = {
       id: key,
@@ -274,7 +284,12 @@ export class StudioOutput {
     const current =
       translated && !fresh
         ? binding
-        : await this.sender(binding.id).publish(editor, binding, fresh);
+        : await this.sender(binding.id).publish(
+            editor,
+            binding,
+            fresh || !!binding.pending,
+            change.move ? { from: channel.key, prefix } : undefined,
+          );
 
     this.check();
     if (!fresh && target && target.id !== "screen") {
@@ -293,33 +308,7 @@ export class StudioOutput {
     });
 
     if (record) this.catalog.archives.set(name, record);
-  }
-
-  private async initialize(scene: Scene, match: FrameItem, batch: OutputBatch, box?: Box) {
-    const { level } = batch;
-    const { row, rows, sceneItemId } = match;
-    const sceneName = scene.name;
-    const { client } = this.session;
-    const lower = scene.sources.find((src) => src.z < level);
-    const rest = rows.filter((r) => r.sceneItemId !== sceneItemId);
-
-    const anchor = lower
-      ? rest.findIndex((r) => r.sourceName === lower.input && lower.id === itemKey(r))
-      : -1;
-
-    if (lower && anchor < 0) throw Error("OBS sources changed. Refresh scenes first.");
-
-    const index = anchor + 1;
-
-    if (index !== row.sceneItemIndex)
-      await client.request("SetSceneItemIndex", {
-        sceneName,
-        sceneItemId,
-        sceneItemIndex: index,
-      });
-    this.check();
-    if (box && batch.items[0]?.target.id !== "screen")
-      await positionFrame(client, scene, match, box, undefined, true);
+    saveBinding(this.session.address, key, current);
   }
 
   private async remove(scene: Scene, channel: Channel) {
@@ -340,68 +329,47 @@ export class StudioOutput {
     saveBinding(this.session.address, channel.key, null);
   }
 
-  private async apply(
-    scene: Scene,
-    output: Output,
-    previous: Output | undefined,
-    channels: Channel[],
-    mode: SyncMode,
-  ) {
-    const prefix = prefixFor(this.catalog.scope, scene);
-    const before = previous && batchesFor(previous.project);
-    const batches = batchesFor(output.project);
+  private checkPlan(scene: Scene, channels: Channel[], plan: ReturnType<typeof planPublication>) {
+    const confirmed = (c: Channel) => confirmedChannel(this.catalog, scene, c);
+    const known = new Set(channels.map(({ binding }) => binding.inputName));
+    const present = this.catalog.outputItems.get(scene.name);
+    const unidentified = [...(present?.keys() ?? [])].some((name) => !known.has(name));
+    if (unidentified && plan.changes.some(({ channel }) => !channel))
+      throw Error("Cannot identify all decorations. Refresh scenes first.");
 
-    if (mode !== "edit") requireExisting(channels, prefix, batches);
-
-    const unchanged = new Set<string>();
-
-    for (const batch of batches.values()) {
-      if (JSON.stringify(batch) === JSON.stringify(before?.get(batch.key))) {
-        unchanged.add(batch.key);
-        continue;
-      }
-
-      const key = prefix + batch.key;
-      const existing = channels.find((entry) => entry.key === key);
-      if (!existing && batch.items.every((item) => item.hidden)) continue;
-      const channel = existing ?? (await createChannel(this.session.address, key));
-      await this.publish(scene, channel, batch, mode === "resume", before?.get(batch.key));
-    }
-
-    if (mode === "resume" && unchanged.size) await this.align(scene, unchanged);
-    if (mode !== "edit") return;
-
-    await this.prune(scene, channels, prefix, batches);
-  }
-
-  private async prune(
-    scene: Scene,
-    channels: Channel[],
-    prefix: string,
-    batches: Map<string, OutputBatch>,
-  ) {
-    for (const channel of channels) {
-      if (!batches.has(channel.key.slice(prefix.length))) await this.remove(scene, channel);
-    }
+    const unsafe = plan.changes.some(
+      ({ channel }) =>
+        channel?.binding.inputName &&
+        channel.binding.revision &&
+        !channel.binding.pending &&
+        !confirmed(channel),
+    );
+    if (unsafe || !plan.removed.every(confirmed))
+      throw Error("Cannot verify OBS decorations. Refresh scenes first.");
   }
 
   async sync(scene: Scene, output?: Output, previous?: Output, mode: SyncMode = "edit") {
-    await this.verify(scene, !!output);
+    if (!output && mode !== "edit") return;
+    await this.verify(scene);
     const present = this.catalog.outputItems.get(scene.name);
     const channels = channelList(this.session.address, this.catalog.scope, scene).filter(
       ({ binding }) => !binding.inputName || present?.has(binding.inputName),
     );
 
-    if (!output) {
-      if (mode !== "edit") return;
+    const prefix = prefixFor(this.catalog.scope, scene);
+    const plan = planPublication(prefix, channels, output, previous);
+    if (mode !== "edit") requireExisting(channels, prefix, plan.batches);
+    this.checkPlan(scene, channels, plan);
 
-      for (const channel of channels) await this.remove(scene, channel);
-      this.catalog.published.delete(scene.key);
-    } else {
-      await this.apply(scene, output, previous, channels, mode);
-      this.catalog.published.set(scene.key, output.project);
+    for (const change of plan.changes) await this.publish(scene, change, mode === "resume");
+
+    if (mode === "resume" && plan.unchanged.size) await this.align(scene, plan.unchanged);
+    if (mode === "edit") {
+      for (const channel of plan.removed) await this.remove(scene, channel);
     }
 
+    if (output) this.catalog.published.set(scene.key, output.project);
+    else this.catalog.published.delete(scene.key);
     this.catalog.version = await commitVersion(this.session.client, this.catalog.group);
   }
 }

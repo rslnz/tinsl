@@ -13,7 +13,10 @@ export function requests(client: ObsClient): Promise<Set<string>> {
 
       return new Set(names.filter((name): name is string => typeof name === "string"));
     })
-    .catch(() => new Set<string>());
+    .catch((error: unknown) => {
+      versions.delete(client);
+      throw error;
+    });
 
   versions.set(client, result);
   return result;

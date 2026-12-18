@@ -1,5 +1,5 @@
 import type { Project } from "../../../shared/scene/scene.js";
-import { openProjects, persist } from "./project-db.js";
+import { type Edit, editProject, openProjects, persist } from "./project-db.js";
 
 export const empty: Project = { items: [], styles: {} };
 
@@ -50,24 +50,22 @@ export function hasUnsavedChanges(key: string): boolean {
   return unsaved.has(key);
 }
 
-export async function write(key: string, value: unknown): Promise<boolean> {
-  if (!storage) {
-    try {
-      await prepareStorage();
-    } catch {
-      unsaved.add(key);
-      return false;
-    }
-  }
-
-  if (!storage) return false;
-
-  const { db, projects } = storage;
+function cache({ projects }: Storage, key: string, value: unknown) {
   if (value === null) projects.delete(key);
   else projects.set(key, value);
+}
 
+async function openStorage() {
+  await prepareStorage();
+  if (!storage) throw Error("Project storage is unavailable.");
+  return storage;
+}
+
+export async function write(key: string, value: unknown): Promise<boolean> {
   try {
-    await persist(db, new Map([[key, value]]));
+    const store = storage ?? (await openStorage());
+    cache(store, key, value);
+    await persist(store.db, new Map([[key, value]]));
     unsaved.delete(key);
     return true;
   } catch {
@@ -90,15 +88,27 @@ export function snapshot(project: Project, scene: number): Project {
 }
 
 export async function commitImport(changes: ReadonlyMap<string, unknown>): Promise<void> {
-  if (!storage) await prepareStorage();
-  if (!storage) throw Error("Project storage is unavailable.");
-
-  const { db, projects } = storage;
-  await persist(db, changes);
-
+  const store = storage ?? (await openStorage());
+  await persist(store.db, changes);
   for (const [key, value] of changes) {
-    if (value === null) projects.delete(key);
-    else projects.set(key, value);
+    cache(store, key, value);
     unsaved.delete(key);
+  }
+}
+
+export async function updateStored(file: { key: string }, edit: Edit) {
+  try {
+    const store = storage ?? (await openStorage());
+    const change = await editProject(store, file, edit);
+    if (change) {
+      if (change.key !== file.key) cache(store, file.key, change.stored ?? null);
+      cache(store, change.key, change.value);
+      unsaved.delete(change.key);
+    }
+
+    return change;
+  } catch (error) {
+    unsaved.add(file.key);
+    throw error;
   }
 }

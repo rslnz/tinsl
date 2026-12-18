@@ -8,8 +8,16 @@ import {
   parseArchive,
   recoverPosition,
 } from "./archive-record.js";
-import { applyOverlayPosition } from "./scene-archive.js";
+import { applyOverlayPosition, hasNewerBinding } from "./scene-archive.js";
 import { missingAssets } from "./widget-publisher.js";
+
+it("ignores a stale archive after an interrupted layer move within the same scene", () => {
+  const original = { id: "source", key: "test", revision: 1 };
+  const bindings = { "scene:background": { ...original, revision: 2, pending: true } };
+  assert.ok(hasNewerBinding(bindings, "scene:", original));
+  assert.ok(!hasNewerBinding(bindings, "other:", original));
+  assert.ok(!hasNewerBinding(bindings, "scene:", { ...original, revision: 2 }));
+});
 
 const style = styleFor("lights");
 style.effect.assets = ["a", "b"];

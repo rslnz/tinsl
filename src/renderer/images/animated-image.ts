@@ -178,7 +178,7 @@ function loadImgElement(url: string, cors: boolean): Promise<LoadedImage> {
 
 export async function loadExternalImage(
   url: string,
-  onAnimReady?: () => void,
+  onAnimReady?: (image: LoadedImage) => void,
 ): Promise<LoadedImage> {
   let img: LoadedImage;
   try {
@@ -195,7 +195,7 @@ export async function loadExternalImage(
       const animMime = detectAnimMime(buf);
       if (!animMime) return;
       img._gif = await decodeAnimatedImage(buf, animMime);
-      if (img._gif && onAnimReady) onAnimReady();
+      if (img._gif && onAnimReady) onAnimReady(img);
     } catch {
       // Static image fallback when CORS fetch is blocked
     }

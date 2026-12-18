@@ -140,7 +140,11 @@ async function storeArchive(
 
   if (images) await confirmImages(client, inputName, images);
 
-  if (!previous && (await requests(client)).has("SetSceneItemPrivateSettings"))
+  const first = previous?.archive.project.items[0];
+  if (
+    (!first || batchKey(first) !== target) &&
+    (await requests(client)).has("SetSceneItemPrivateSettings")
+  )
     await client.request("SetSceneItemPrivateSettings", {
       sceneName,
       sceneItemId,
@@ -312,6 +316,18 @@ function resolveArchive(
   if (!stored.rolledBack) stored.archive = applyOverlayPosition(stored.archive, pos, video);
 }
 
+// The last confirmed archive may still refer to the old layer of a moved input.
+export function hasNewerBinding(
+  bindings: Record<string, Binding>,
+  prefix: string,
+  source: Binding,
+) {
+  return Object.entries(bindings).some(
+    ([key, local]) =>
+      key.startsWith(prefix) && local.id === source.id && local.revision > source.revision,
+  );
+}
+
 export function restoreScene(
   address: string,
   scope: string,
@@ -322,6 +338,8 @@ export function restoreScene(
   positions?: Map<string, [number, number]>,
 ): Project | undefined {
   const project: Project = { items: [], styles: {} };
+  const prefix = prefixFor(scope, scene);
+  const bindings = loadBindings(address);
 
   for (const input of outputs.keys()) {
     const stored = archives.get(input);
@@ -333,16 +351,21 @@ export function restoreScene(
     const first = archive.project.items[0];
     if (!first) continue;
 
-    const key = prefixFor(scope, scene) + batchKey(first);
-    const current = loadBindings(address)[key];
-    if (current?.id === binding.id && current.revision > binding.revision) continue;
+    const key = prefix + batchKey(first);
+    const current = bindings[key];
+    if (hasNewerBinding(bindings, prefix, binding)) {
+      // An older archive is not a confirmed baseline for replay or deletion.
+      archives.delete(input);
+      continue;
+    }
 
     if (
       current?.id !== binding.id ||
       current.revision !== binding.revision ||
-      current.inputName !== input
+      current.inputName !== input ||
+      current.pending
     )
-      saveBinding(address, key, binding);
+      saveBinding(address, key, binding, prefix);
 
     project.items.push(...archive.project.items);
     project.styles = { ...project.styles, ...archive.project.styles };

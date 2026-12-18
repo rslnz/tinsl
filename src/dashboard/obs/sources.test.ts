@@ -101,3 +101,29 @@ it("rejects an incomplete input list before creating a potentially duplicate sou
   });
   await assert.rejects(listBrowserInputs(client, true), /verify OBS browser inputs/);
 });
+
+it("keeps listing the other browser inputs when one source cannot be read", async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", {
+    value: { origin: "http://localhost" },
+    configurable: true,
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "location", previous);
+    else Reflect.deleteProperty(globalThis, "location");
+  });
+
+  const client = fakeClient({
+    inputWasRemoved: () => false,
+    async request(type, data) {
+      if (type === "GetInputList")
+        return { inputs: [{ inputName: "Chat" }, { inputName: "Overlay" }] };
+      if (data?.inputName === "Chat") throw Error("No longer available");
+      return { inputSettings: { url: "https://example.org/overlay" } };
+    },
+  });
+  assert.deepEqual(await listBrowserInputs(client), [
+    { name: "Chat", url: "" },
+    { name: "Overlay", url: "https://example.org/overlay" },
+  ]);
+});

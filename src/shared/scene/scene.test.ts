@@ -149,3 +149,15 @@ it("rejects a broken path instead of passing it to the canvas", () => {
     false,
   );
 });
+
+it("rejects non-string flake shapes in particle settings", () => {
+  const style = styleFor("snow");
+  const weather = { ...style.weather, flakeShapes: [null] };
+  assert.equal(
+    isSceneProject({
+      items: [place("snow", 1, screen, "a")],
+      styles: { a: { ...style, weather } },
+    }),
+    false,
+  );
+});

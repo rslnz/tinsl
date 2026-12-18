@@ -1,4 +1,4 @@
-import { batchesFor, type OutputBatch } from "../../../shared/scene/output.js";
+import { batchesFor, batchKey, type OutputBatch } from "../../../shared/scene/output.js";
 import type { Scene } from "../../../shared/scene/scene.js";
 import { type Binding, createBinding, loadBindings, saveBinding } from "../../obs/bindings.js";
 import { prefixFor } from "../../obs/scene-archive.js";
@@ -33,6 +33,21 @@ export function channelFor(
   return channels.find((channel) => channel.key === prefix + batch.key);
 }
 
+export function confirmedChannel(catalog: Catalog, scene: Scene, { key, binding }: Channel) {
+  if (!binding.inputName || !binding.revision || binding.pending) return false;
+  if (!catalog.canArchive) return true;
+
+  const record = catalog.archives.get(binding.inputName);
+  const item = record?.archive.project.items[0];
+  return (
+    !!item &&
+    record.archive.scene === scene.key &&
+    record.binding.id === binding.id &&
+    record.binding.revision === binding.revision &&
+    key === prefixFor(catalog.scope, scene) + batchKey(item)
+  );
+}
+
 export function restoredOutput(
   address: string,
   catalog: Catalog,
@@ -48,8 +63,10 @@ export function restoredOutput(
   const muted: string[] = [];
 
   for (const batch of batches.values()) {
-    const name = channelFor(channels, prefix, batch)?.binding.inputName;
-    if (!name || !present.has(name)) return;
+    const channel = channelFor(channels, prefix, batch);
+    const name = channel?.binding.inputName;
+    if (!channel || !name || !present.has(name) || !confirmedChannel(catalog, scene, channel))
+      return;
 
     if (!present.get(name)) muted.push(batch.key);
   }

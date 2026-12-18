@@ -5,7 +5,7 @@ import { groups } from "../canvas/player.js";
 import { empty, hasUnsavedChanges, snapshot, write } from "../persistence/storage.js";
 import type { Session } from "../session.js";
 import { useAutoApply } from "./auto-apply.js";
-import { loadOutputs, outputKey, saveDocument } from "./drafts.js";
+import { loadOutputs, outputKey, savedDraft } from "./drafts.js";
 import { sameProject } from "./merge-published.js";
 import { followOutput } from "./reconcile.js";
 import { useSyncWarning } from "./sync-status.js";
@@ -29,7 +29,12 @@ function readOutputs(session: Session) {
   );
 }
 
-function followScenes(old: Session["scenes"], scenes: Session["scenes"], outputs: Outputs) {
+function followScenes(
+  old: Session["scenes"],
+  scenes: Session["scenes"],
+  outputs: Outputs,
+  video: Session["video"],
+) {
   const next = { ...outputs };
   let changed = false;
 
@@ -38,7 +43,7 @@ function followScenes(old: Session["scenes"], scenes: Session["scenes"], outputs
     if (!output) continue;
 
     const before = old.find((entry) => entry.key === scene.key);
-    next[i] = followOutput(output, scene, before);
+    next[i] = followOutput(output, scene, before, video);
 
     if (next[i] !== output) changed = true;
   }
@@ -48,7 +53,7 @@ function followScenes(old: Session["scenes"], scenes: Session["scenes"], outputs
 
 function useFollow(
   connected: boolean,
-  { scenes, publisher }: Session,
+  { scenes, publisher, video }: Session,
   outputs: Outputs,
   saving: boolean,
   commit: (next: Outputs, mode: SyncMode) => Promise<void>,
@@ -66,11 +71,11 @@ function useFollow(
     const old = previous.current;
     previous.current = scenes;
 
-    const { next, changed } = followScenes(old, scenes, outputs);
+    const { next, changed } = followScenes(old, scenes, outputs, video);
 
     if (resume && Object.keys(outputs).length) void commit(next, "resume");
     else if (changed) void commit(next, "automatic");
-  }, [connected, publisher, outputs, saving, scenes, commit]);
+  }, [connected, publisher, outputs, saving, scenes, commit, video]);
 }
 
 function updateOutput(outputs: Outputs, index: number, value?: Output): Outputs {
@@ -120,9 +125,10 @@ function useCommit(session: Session, connected: boolean) {
         await target.sync(entry, value, outputs[i], mode);
 
         batch?.pending.delete(i);
-        store((current) => updateOutput(current, i, value));
+        const saved = value && (target.restored(entry, value) ?? value);
+        store((current) => updateOutput(current, i, saved));
 
-        if (!(await write(key, value ?? null))) notify("OBS updated. Local changes not saved.");
+        if (!(await write(key, saved ?? null))) notify("OBS updated. Local changes not saved.");
       }
     },
     [outputs, notify, scenes, scope],
@@ -217,7 +223,7 @@ function useDraftSave({ draftKey: key, scenes, writable, history }: Session, out
 
     let active = true;
 
-    void saveDocument(key, doc, scenes, outputs).then((saved) => {
+    void write(key, savedDraft(doc, scenes, outputs)).then((saved) => {
       if (active) error(!saved);
     });
 

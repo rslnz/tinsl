@@ -28,8 +28,7 @@ function selectAssets(
 
 export function useLiveWidget(
   hash: string,
-  setWidget: (widget: WidgetConfig) => void,
-  setAssets: (assets: Record<string, string>) => void,
+  receive: (widget: WidgetConfig, images: Record<string, string>) => void,
 ): void {
   useEffect(() => {
     const params = new URLSearchParams(hash.slice(1));
@@ -62,8 +61,7 @@ export function useLiveWidget(
       const complete = { ...pending, images };
       pending = null;
 
-      setAssets(images);
-      setWidget(complete.widget);
+      receive(complete.widget, images);
       void saveLiveWidget(complete).catch(() => {});
     };
 
@@ -94,5 +92,5 @@ export function useLiveWidget(
       active = false;
       window.removeEventListener(LIVE_WIDGET_EVENT, onUpdate);
     };
-  }, [hash, setWidget, setAssets]);
+  }, [hash, receive]);
 }

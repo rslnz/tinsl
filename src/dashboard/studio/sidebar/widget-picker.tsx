@@ -78,9 +78,14 @@ export function DeleteWidget({ widgets }: Props) {
   async function remove() {
     fail(undefined);
     setBusy(true);
-    if (await widgets.remove()) return;
+    const result = await widgets.remove().catch(() => false);
+    if (result === true) return;
 
-    fail("Couldn’t delete widget. Try again.");
+    fail(
+      result === "changed"
+        ? "Widget changed in another tab. Reload before deleting."
+        : "Couldn’t delete widget. Try again.",
+    );
     setBusy(false);
   }
 
@@ -126,12 +131,7 @@ function WidgetOptions({
   function duplicate() {
     if (!entry) return;
     if (!session.go("manual")) return;
-    const size = widgetSize(doc);
-    widgets.add({
-      name: entry.name,
-      size,
-      project: doc ? structuredClone(doc.project) : { items: [], styles: {} },
-    });
+    widgets.duplicate(entry);
   }
 
   function copyToScene() {

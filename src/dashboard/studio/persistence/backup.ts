@@ -2,7 +2,7 @@ import type { Project, Scene } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
 import { packImages } from "../../state/project-files.js";
-import { isSavedWidget, type SavedWidget } from "./widget-storage.js";
+import { recoverWidget, type SavedWidget } from "./widget-storage.js";
 
 type Destination = Pick<Scene, "name" | "key">;
 
@@ -44,14 +44,6 @@ export async function downloadBackup({
   window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-function validateIds(project: Project) {
-  const ids = new Set<string>();
-  for (const item of project.items) {
-    if (!item.id || ids.has(item.id)) throw Error("Invalid decoration ID.");
-    ids.add(item.id);
-  }
-}
-
 export function parseBackup(value: unknown): Backup {
   if (
     !isRecord(value) ||
@@ -62,7 +54,6 @@ export function parseBackup(value: unknown): Backup {
   )
     throw Error("Invalid project backup.");
 
-  validateIds(value.project);
   const scenes = value.scenes.map((entry: unknown) => {
     if (!isRecord(entry) || typeof entry.name !== "string" || typeof entry.key !== "string")
       throw Error("Invalid scene.");
@@ -75,11 +66,13 @@ export function parseBackup(value: unknown): Backup {
 
   if (new Set(scenes.map((scene) => scene.key)).size !== scenes.length)
     throw Error("Duplicate scene.");
-  const widgets = value.widgets;
-  if (widgets !== undefined && (!Array.isArray(widgets) || !widgets.every(isSavedWidget)))
+  if (value.widgets !== undefined && !Array.isArray(value.widgets))
     throw Error("Invalid widgets in backup.");
-
-  for (const widget of widgets ?? []) validateIds(widget.document.project);
+  const widgets = value.widgets?.map((entry: unknown) => {
+    const widget = recoverWidget(entry);
+    if (!widget) throw Error("Invalid widgets in backup.");
+    return widget;
+  });
 
   return {
     version: 1,

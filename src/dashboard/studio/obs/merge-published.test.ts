@@ -76,3 +76,28 @@ it("keeps a locally edited decoration visible when another editor removes its ou
 
   assert.deepEqual(mergePublished(draft, [scene], previous, removed).project.items, [incoming]);
 });
+
+it("prevents a newly published style from overwriting the same key in a local draft", () => {
+  const other = { ...original, id: "other", scene: 1, offset: 95 };
+  const local = { ...doc, project: { ...project, items: [original, other] } };
+  const nextStyle = styleFor("lights");
+  nextStyle.effect.size = 55;
+  const incoming = new Map([[scene.key, { ...project, styles: { lights: nextStyle } }]]);
+  const result = mergePublished(local, [scene, { key: "draft" }], previous, {
+    ...list,
+    published: incoming,
+  }).project;
+  const first = result.items.find((p) => p.scene === 0);
+  const draft = result.items.find((p) => p.scene === 1);
+  assert.ok(first && draft);
+  assert.equal(result.styles[first.style]?.effect.size, 55);
+  assert.equal(result.styles[draft.style]?.effect.size, 24);
+});
+
+it("adopts a recovered OBS layer during a local edit of a different layer", () => {
+  const local = { ...doc, project: { ...project, items: [incoming] } };
+  const restored = { ...original, id: "restored", target: { ...screen, id: "area", uid: "b" } };
+  const published = new Map([[scene.key, { ...project, items: [original, restored] }]]);
+  const result = mergePublished(local, [scene], previous, { ...list, published });
+  assert.deepEqual(result.project.items, [incoming, restored]);
+});

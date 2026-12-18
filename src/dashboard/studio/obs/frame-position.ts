@@ -72,3 +72,30 @@ export async function positionFrame(
     sceneItemTransform: position,
   });
 }
+
+export async function positionLayer(
+  client: ObsClient,
+  scene: Scene,
+  match: FrameItem,
+  level: number,
+): Promise<void> {
+  const { row, rows, sceneItemId } = match;
+  const sceneName = scene.name;
+  const lower = scene.sources.find((src) => src.z < level);
+  const rest = rows.filter((r) => r.sceneItemId !== sceneItemId);
+
+  const anchor = lower
+    ? rest.findIndex((r) => r.sourceName === lower.input && lower.id === itemKey(r))
+    : -1;
+
+  if (lower && anchor < 0) throw Error("OBS sources changed. Refresh scenes first.");
+
+  const index = anchor + 1;
+
+  if (index !== row.sceneItemIndex)
+    await client.request("SetSceneItemIndex", {
+      sceneName,
+      sceneItemId,
+      sceneItemIndex: index,
+    });
+}

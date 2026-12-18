@@ -1,3 +1,4 @@
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   type Box,
   custom,
@@ -7,6 +8,7 @@ import {
   sourceKey,
 } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
+import { syncProjectDividers } from "../../../shared/zones/dividers.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
 import type { Output } from "./use-output.js";
@@ -135,11 +137,14 @@ export function reconcileDocument(
   return { scene, id, project: { items, styles: doc.project.styles } };
 }
 
-export function followOutput(output: Output, scene: Scene, old?: Scene): Output {
+export function followOutput(output: Output, scene: Scene, old?: Scene, video?: Video): Output {
   const { project } = output;
   const items = project.items.map((item) => reattach(item, scene, old));
 
-  if (JSON.stringify(items) === JSON.stringify(project.items)) return output;
+  const aligned = { ...project, items };
+  const next = video ? syncProjectDividers(aligned, video) : aligned;
+  if (next.styles === project.styles && JSON.stringify(items) === JSON.stringify(project.items))
+    return output;
 
-  return { ...output, project: { ...project, items } };
+  return { ...output, project: next };
 }

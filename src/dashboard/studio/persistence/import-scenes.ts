@@ -1,5 +1,7 @@
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { batchesFor } from "../../../shared/scene/output.js";
-import { isEmptyShape, type Project, type Scene } from "../../../shared/scene/scene.js";
+import type { Project, Scene } from "../../../shared/scene/scene.js";
+import { discardChanges } from "../obs/drafts.js";
 import { sameProject } from "../obs/merge-published.js";
 import type { Outputs } from "../obs/use-output.js";
 import type { Contents } from "./backup.js";
@@ -8,7 +10,7 @@ import { empty, snapshot } from "./storage.js";
 
 export function hasDraft(project: Project, index: number, outputs: Outputs): boolean {
   const local = snapshot(project, index);
-  return local.items.some(isEmptyShape) || !sameProject(local, outputs[index]?.project ?? empty);
+  return !sameProject(local, outputs[index]?.project ?? empty);
 }
 
 export type DraftPolicy = "skip" | "apply" | "discard";
@@ -52,47 +54,6 @@ function destinations(
   return { targets, discard };
 }
 
-function restorePublished(local: Project, outputs: Outputs, discard: Set<number>): Project {
-  if (!discard.size) return local;
-
-  const items = local.items.filter((item) => !discard.has(item.scene));
-  const styles = { ...local.styles };
-  const used = new Set(items.map((item) => item.style));
-  const copies = new Map<string, string>();
-
-  function styleKey(id: string, style: Project["styles"][string]) {
-    // A linked style can have different published and draft values. Split only
-    // the divergent versions so restoring one scene cannot edit another.
-    const value = JSON.stringify(style);
-    let key = id;
-    if (used.has(id) && JSON.stringify(styles[id]) !== value) {
-      const version = JSON.stringify([id, value]);
-      key = copies.get(version) ?? crypto.randomUUID();
-      copies.set(version, key);
-    }
-
-    used.add(key);
-    styles[key] = style;
-    return key;
-  }
-
-  for (const index of discard) {
-    const saved = outputs[index]?.project;
-    if (!saved) continue;
-
-    for (const item of saved.items) {
-      const id = item.style;
-      const style = saved.styles[id];
-      if (!style) continue;
-
-      const key = styleKey(id, style);
-      items.push(key === id ? item : { ...item, style: key });
-    }
-  }
-
-  return { items, styles };
-}
-
 export function planScenes(
   local: Project,
   scenes: Scene[],
@@ -100,10 +61,11 @@ export function planScenes(
   incoming: Project,
   choices: SceneChoice[],
   policy: DraftPolicy,
+  video?: Video,
 ) {
   const { targets, discard } = destinations(local, scenes, outputs, choices, policy);
-  const base = restorePublished(local, outputs, discard);
-  const project = mergeScenes(base, scenes, incoming, choices);
+  const base = discard.size ? discardChanges(local, outputs, [...discard]) : local;
+  const project = mergeScenes(base, scenes, incoming, choices, video);
   const next = { ...outputs };
   const pending = new Set<number>();
   for (const i of targets) {

@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { blank, type Project, type Scene, type Source } from "../../shared/scene/scene.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
 import type { FrameSelection } from "../frame-selection.js";
 import { editedScenes } from "./obs/auto-apply.js";
-import { loadDocument, saveDocument } from "./obs/drafts.js";
+import { loadDocument } from "./obs/drafts.js";
 import { mergePublished } from "./obs/merge-published.js";
 import { reconcileDocument } from "./obs/reconcile.js";
-import { empty, hasUnsavedChanges } from "./persistence/storage.js";
+import { empty } from "./persistence/storage.js";
 import { useScenes } from "./scene-context.js";
-import type { Workspace } from "./session.js";
+import type { Session, Workspace } from "./session.js";
 
 export type DocumentState = { layout?: WidgetLayout; project: Project; scene: number; id: string };
 
@@ -46,32 +46,12 @@ function stepSelection(history: WorkspaceHistory, redo: boolean) {
   return restored;
 }
 
-function useDraftSave(key: string, doc: DocumentState, history: WorkspaceHistory) {
-  const { scenes, writable } = useScenes();
-  const [issue, error] = useState(() => hasUnsavedChanges(key));
-
-  useEffect(() => {
-    if (!key || writable === false || doc !== history.last) return;
-
-    let active = true;
-
-    void saveDocument(key, doc, scenes).then((saved) => {
-      if (active) error(!saved);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [key, doc, scenes, history, writable]);
-
-  return issue;
-}
-
-export function useHistory(workspace: Workspace, history: WorkspaceHistory) {
+export function useHistory(
+  { screen: workspace, draftKey: key, editWidget }: Session,
+  history: WorkspaceHistory,
+) {
   const list = useScenes();
-  const { scenes, program, scope } = list;
-
-  const key = workspace === "obs" ? `project-${scope}` : "";
+  const { scenes, program } = list;
 
   const [doc, set] = useState<DocumentState>(() => {
     const initial = initialDocument(workspace, program);
@@ -86,7 +66,11 @@ export function useHistory(workspace: Workspace, history: WorkspaceHistory) {
     const published = history.published;
     history.published = list.published;
     history.scenes = scenes;
-    if (!previous || previous === scenes || workspace !== "obs") return;
+    if (workspace !== "obs") return;
+
+    // Applying a restored draft may be the first action, before any edit or selection.
+    history.last ??= last.current;
+    if (!previous || previous === scenes) return;
 
     const align = (value: DocumentState) => reconcileDocument(value, previous, list);
     history.back = history.back.map(align);
@@ -98,23 +82,23 @@ export function useHistory(workspace: Workspace, history: WorkspaceHistory) {
     set(next);
   }, [doc, history, list, scenes, workspace]);
 
-  const issue = useDraftSave(key, doc, history);
-
   function save(next: DocumentState) {
     last.current = next;
     history.last = next;
     set(next);
   }
 
-  function update(next: DocumentState, record = true) {
+  function update(next: DocumentState, record = true, publish = true) {
     if (doc.layout && !next.layout) next = { ...next, layout: doc.layout };
 
-    if (key) mark(editedScenes(doc.project, next.project, scenes));
+    if (key) mark(publish ? editedScenes(doc.project, next.project, scenes) : []);
 
     if (!record) {
       set(next);
       return;
     }
+
+    if (!key) editWidget({ before: last.current, after: next });
 
     history.back = [...history.back.slice(-39), last.current];
     history.forward = [];
@@ -129,6 +113,7 @@ export function useHistory(workspace: Workspace, history: WorkspaceHistory) {
     const restored = stepSelection(history, redo);
 
     if (key) mark(editedScenes(doc.project, value.project, scenes));
+    else editWidget({ before: last.current, after: value });
 
     (redo ? history.back : history.forward).push(last.current);
     save(value);
@@ -141,7 +126,6 @@ export function useHistory(workspace: Workspace, history: WorkspaceHistory) {
     save,
     update,
     step,
-    issue,
     discardPreview() {
       if (doc !== last.current) update(last.current, false);
     },

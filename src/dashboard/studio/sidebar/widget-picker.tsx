@@ -1,9 +1,17 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../ui/button.js";
-import { IconDuplicate, IconEdit, IconMore, IconPlus, IconTrash } from "../../ui/icons.js";
+import {
+  IconDownload,
+  IconDuplicate,
+  IconEdit,
+  IconMore,
+  IconPlus,
+  IconTrash,
+} from "../../ui/icons.js";
 import { Actions, Modal } from "../../ui/modal.js";
 import { Popover } from "../../ui/popover.js";
 import { Action } from "../action.js";
+import { exportWidget } from "../persistence/quick-export.js";
 import { type Widgets, widgetSize } from "../persistence/use-widgets.js";
 import type { Session } from "../session.js";
 import css from "./widget-picker.module.css";
@@ -159,6 +167,17 @@ function WidgetOptions({
           >
             Duplicate
           </Action>
+          {entry && (
+            <Action
+              icon={<IconDownload />}
+              onClick={() => {
+                close();
+                exportWidget(session, entry);
+              }}
+            >
+              Export JSON
+            </Action>
+          )}
           {session.connected && session.video && hasItems && (
             <Action
               icon={<IconDuplicate size={15} />}
@@ -218,7 +237,7 @@ function WidgetRow({ session, index }: { session: Session; index: number }) {
             if (active) widgets.open("rename");
           }}
           onClick={() => {
-            if (!active && session.go("manual")) widgets.select(index);
+            if (session.go("manual") && !active) widgets.select(index);
           }}
         >
           <strong>{entry.name}</strong>

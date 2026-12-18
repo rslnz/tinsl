@@ -8,4 +8,4 @@ String lights, tinsel, snow caps and icicles can follow custom paths around a we
 
 The editor connects to OBS over WebSocket to update overlays directly in a scene. Overlays can also be exported as standalone HTML files for offline use with an OBS Browser Source.
 
-Standalone widgets are saved locally in the browser. Projects can be backed up and restored as JSON files.
+Standalone widgets are saved locally in the browser. You can export and import widgets and scene decorations as JSON files.

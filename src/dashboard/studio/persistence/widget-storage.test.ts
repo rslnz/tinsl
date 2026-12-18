@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
-import { isSavedWidget } from "./widget-storage.js";
+import { isSavedWidget, widgetChanged } from "./widget-storage.js";
 
 const layout = initialLayout({ width: 640, height: 1 });
 const project = {
@@ -28,4 +28,21 @@ it("rejects an incomplete freeform path", () => {
   record.document.layout.shape = "freeform";
   record.document.layout.points = [[12, 34]];
   assert.equal(isSavedWidget(record), false);
+});
+
+it("ignores selection changes and equivalent widget snapshots", () => {
+  const next = structuredClone(saved.document);
+  next.id = "";
+  assert.equal(widgetChanged(saved.document, next), false);
+});
+
+it("recognizes changes to widget layout without a decoration edit", () => {
+  const next = { ...saved.document, layout: { ...layout, crop: !layout.crop } };
+  assert.equal(widgetChanged(saved.document, next), true);
+});
+
+it("recognizes decoration edits with the same selection", () => {
+  const next = structuredClone(saved.document);
+  next.project.styles.a.effect.size = 37;
+  assert.equal(widgetChanged(saved.document, next), true);
 });

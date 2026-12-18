@@ -30,7 +30,7 @@ function readProjects(db: IDBDatabase): Promise<Map<string, unknown>> {
   });
 }
 
-export function persist(db: IDBDatabase, key: string, value: unknown): Promise<void> {
+export function persist(db: IDBDatabase, changes: ReadonlyMap<string, unknown>): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, "readwrite");
     const projects = tx.objectStore(store);
@@ -38,8 +38,17 @@ export function persist(db: IDBDatabase, key: string, value: unknown): Promise<v
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
 
-    if (value === null) projects.delete(key);
-    else projects.put({ key, value });
+    try {
+      for (const [key, value] of changes) {
+        if (value === null) projects.delete(key);
+        else projects.put({ key, value });
+      }
+    } catch (error) {
+      // Synchronous failures do not automatically roll back earlier requests.
+      tx.abort();
+      reject(error);
+      return;
+    }
 
     // A reload can close the page before IndexedDB schedules its automatic commit.
     tx.commit?.();

@@ -86,7 +86,9 @@ export function useEditing(
   item?: Placement,
   style?: Style,
 ) {
-  const [modal, open] = useState<"transfer" | "export" | "reset" | { backup: Backup } | null>(null);
+  const [modal, open] = useState<
+    "transfer" | "export" | "reset" | { backup: Backup | null } | null
+  >(null);
 
   const [requested, setSelection] = useState<FrameSelection | null>(
     () => history.focus?.selection ?? loadFrameSelection(),

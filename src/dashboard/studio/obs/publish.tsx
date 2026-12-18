@@ -5,17 +5,18 @@ import { Switch } from "../../ui/switch.js";
 import { Action } from "../action.js";
 import layout from "../studio.module.css";
 import styles from "./publish.module.css";
+import { RetryStatus } from "./retry-status.js";
 import { SyncSpinner } from "./sync-status.js";
 import type { State } from "./use-output.js";
 
-function ConnectionActions({ state, close }: { state: State; close: () => void }) {
+export function ConnectionActions({ state, close }: { state: State; close: () => void }) {
   const { session, auto, changes, enable } = state;
 
   function disconnect() {
     close();
     if (!session.stop()) return;
 
-    session.notify("Disconnected · Output unchanged");
+    if (!session.dock) session.notify("Disconnected · Output unchanged");
   }
 
   return (
@@ -57,18 +58,7 @@ function ConnectionActions({ state, close }: { state: State; close: () => void }
 }
 
 function ConnectButton({ session }: Pick<State, "session">) {
-  if (session.status === "retry")
-    return (
-      <>
-        <span className={styles.reconnecting}>
-          <SyncSpinner />
-          Reconnecting…
-        </span>
-        <Button quiet className={styles.cancel} onClick={session.stop}>
-          Cancel
-        </Button>
-      </>
-    );
+  if (session.status === "retry") return <RetryStatus session={session} />;
 
   if (session.status === "failed")
     return (
@@ -89,7 +79,7 @@ export function ObsActions({ state }: { state: State }) {
 
   return (
     <>
-      {connected && !auto && (
+      {connected && (!auto || (!syncing && changes.length > 0)) && (
         <Button
           variant="primary"
           className={styles.apply}

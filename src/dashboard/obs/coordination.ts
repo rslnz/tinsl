@@ -64,6 +64,11 @@ export function coordinate(
     if (inactive) refresh();
   }
 
+  // An OBS dock can regain input without receiving another window focus event.
+  function claimOnInput() {
+    if (owner !== client.id) claim();
+  }
+
   function receive(data: unknown) {
     if (
       !isRecord(data) ||
@@ -90,11 +95,15 @@ export function coordinate(
   if (channel) channel.onmessage = (event) => receive(event.data);
 
   window.addEventListener("focus", claim);
+  window.addEventListener("pointerdown", claimOnInput, true);
+  window.addEventListener("keydown", claimOnInput, true);
   window.addEventListener("pagehide", release);
   claim();
 
   return () => {
     window.removeEventListener("focus", claim);
+    window.removeEventListener("pointerdown", claimOnInput, true);
+    window.removeEventListener("keydown", claimOnInput, true);
     window.removeEventListener("pagehide", release);
     client.onCustom = undefined;
     release();

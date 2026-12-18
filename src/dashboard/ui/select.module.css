@@ -32,3 +32,14 @@
     --button-height: 40px;
   }
 }
+
+button.option {
+  flex: none;
+  max-width: calc(100vw - 26px);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+[data-sheet] button.option {
+  max-width: none;
+}

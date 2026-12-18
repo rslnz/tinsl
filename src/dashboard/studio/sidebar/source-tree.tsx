@@ -36,6 +36,15 @@ const sourceIcons: Record<string, typeof IconFrame> = {
   path: IconSmoothCurve,
 };
 
+export function availableSources(sources: Source[], items: Placement[]) {
+  const free = [
+    ...new Map(
+      items.filter((p) => custom(p.target)).map((p) => [sourceKey(p.target), p.target] as const),
+    ).values(),
+  ];
+  return [screen, ...sources, ...free];
+}
+
 export function SourceList({
   scene,
   items,
@@ -56,12 +65,7 @@ export function SourceList({
   const sceneEntry = useScenes().scenes[scene];
   const sources = sceneEntry?.sources ?? [];
   const disabled = sceneEntry?.disabled;
-  const free = [
-    ...new Map(
-      items.filter((p) => custom(p.target)).map((p) => [sourceKey(p.target), p.target] as const),
-    ).values(),
-  ];
-  const all = [screen, ...sources, ...free];
+  const all = availableSources(sources, items);
   const activeKey = sourceKey(active);
 
   function saveAsWidget(src: Source) {

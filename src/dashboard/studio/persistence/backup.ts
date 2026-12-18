@@ -1,14 +1,8 @@
-import { type Project, type Scene, sourceKey } from "../../../shared/scene/scene.js";
+import type { Project, Scene } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
-import { packImages, unpackImages } from "../../state/project-files.js";
-import { reattach } from "../obs/reconcile.js";
-import {
-  isSavedWidget,
-  type LocalWidget,
-  type SavedWidget,
-  serializeWidget,
-} from "./widget-storage.js";
+import { packImages } from "../../state/project-files.js";
+import { isSavedWidget, type SavedWidget } from "./widget-storage.js";
 
 type Destination = Pick<Scene, "name" | "key">;
 
@@ -20,14 +14,13 @@ export interface Backup {
   images: Record<string, unknown>;
 }
 
-export async function downloadBackup(
-  project: Project,
-  scenes: Scene[],
-  widgets: LocalWidget[] = [],
-): Promise<void> {
-  const savedWidgets = widgets
-    .map(serializeWidget)
-    .filter((entry): entry is SavedWidget => entry !== null);
+export type Contents = Omit<Backup, "images" | "version">;
+
+export async function downloadBackup({
+  project,
+  scenes,
+  widgets: savedWidgets = [],
+}: Contents): Promise<void> {
   const images = await packImages(project);
 
   for (const entry of savedWidgets) {
@@ -51,6 +44,14 @@ export async function downloadBackup(
   window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+function validateIds(project: Project) {
+  const ids = new Set<string>();
+  for (const item of project.items) {
+    if (!item.id || ids.has(item.id)) throw Error("Invalid decoration ID.");
+    ids.add(item.id);
+  }
+}
+
 export function parseBackup(value: unknown): Backup {
   if (
     !isRecord(value) ||
@@ -61,6 +62,7 @@ export function parseBackup(value: unknown): Backup {
   )
     throw Error("Invalid project backup.");
 
+  validateIds(value.project);
   const scenes = value.scenes.map((entry: unknown) => {
     if (!isRecord(entry) || typeof entry.name !== "string" || typeof entry.key !== "string")
       throw Error("Invalid scene.");
@@ -71,9 +73,13 @@ export function parseBackup(value: unknown): Backup {
   if (value.project.items.some((item) => !item.missingScene && !scenes[item.scene]))
     throw Error("Missing scene.");
 
+  if (new Set(scenes.map((scene) => scene.key)).size !== scenes.length)
+    throw Error("Duplicate scene.");
   const widgets = value.widgets;
   if (widgets !== undefined && (!Array.isArray(widgets) || !widgets.every(isSavedWidget)))
     throw Error("Invalid widgets in backup.");
+
+  for (const widget of widgets ?? []) validateIds(widget.document.project);
 
   return {
     version: 1,
@@ -84,49 +90,11 @@ export function parseBackup(value: unknown): Backup {
   };
 }
 
-export function destinations(backup: Backup, scenes: Scene[]) {
+export function destinations(backup: Contents, scenes: Scene[]) {
   return backup.scenes.map(
     (old) =>
       scenes.find((entry) => entry.key === old.key)?.key ??
       scenes.find((entry) => entry.name === old.name)?.key ??
       "",
   );
-}
-
-export async function restoreBackup(
-  backup: Backup,
-  scenes: Scene[],
-  keys: string[],
-): Promise<Project> {
-  const { project } = backup;
-  const items = project.items.map((item) => {
-    const key = item.missingScene ?? keys[item.scene];
-    const index = scenes.findIndex((entry) => entry.key === key);
-    const scene = scenes[index];
-    if (!scene) return { ...item, scene: -1, missingScene: key || backup.scenes[item.scene]?.key };
-
-    const next = { ...item, scene: index };
-    delete next.missingScene;
-
-    if (item.target.input && !scene.sources.some((src) => src.id === sourceKey(item.target))) {
-      const matches = scene.sources.filter((src) => src.input === item.target.input);
-      if (matches.length === 1 && matches[0])
-        next.target = { ...item.target, id: matches[0].id, uid: undefined };
-    }
-
-    return reattach(next, scene);
-  });
-
-  await unpackImages(project, backup.images);
-  return { items, styles: project.styles };
-}
-
-export async function restoreBackupWidgets(backup: Backup): Promise<SavedWidget[]> {
-  const widgets = backup.widgets ?? [];
-
-  for (const entry of widgets) {
-    await unpackImages(entry.document.project, backup.images);
-  }
-
-  return widgets;
 }

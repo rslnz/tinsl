@@ -1,6 +1,6 @@
 import { createLiveWidgetKey, exportLiveWidgetKey } from "../../live/crypto.js";
 import { isRecord } from "../../shared/index.js";
-import { widgetPath } from "../../shared/routes.js";
+import { widgetOrigin, widgetPath } from "../../shared/routes.js";
 
 export interface Binding {
   id: string;
@@ -60,7 +60,8 @@ export function saveBinding(address: string, widgetId: string, binding: Binding 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, [address]: bindings }));
   } catch {
-    // Ignore storage quota or privacy restrictions.
+    // Retrying a publish without its binding can create duplicate Browser Sources.
+    throw Error("Couldn’t save OBS source settings. Check local browser storage.");
   }
 }
 
@@ -70,5 +71,5 @@ export async function createBinding(): Promise<Binding> {
 }
 
 export function widgetUrl(binding: Binding): string {
-  return `${location.origin}${widgetPath()}#live=${binding.id}&key=${binding.key}`;
+  return `${widgetOrigin()}${widgetPath()}#live=${binding.id}&key=${binding.key}`;
 }

@@ -26,7 +26,7 @@ interface ToolbarProps {
   onTogglePreview: () => void;
 }
 
-function useUndo({ canUndo, canRedo, step }: Studio, output: ToolbarProps["output"]) {
+export function useUndo({ canUndo, canRedo, step }: Studio, output: ToolbarProps["output"]) {
   const { session } = output;
 
   function history(redo = false) {
@@ -115,7 +115,7 @@ export function Toolbar({ studio, workspace, output, preview, onTogglePreview }:
           <span>Preview</span>
         </Button>
         <HistoryButtons studio={studio} output={output} />
-        {issue && <span role="alert">Changes not saved</span>}
+        {(issue || output.issue) && <span role="alert">Changes not saved</span>}
 
         <Button
           aria-label="Export HTML"

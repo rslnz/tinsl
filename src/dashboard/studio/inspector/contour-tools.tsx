@@ -222,6 +222,9 @@ export function ContourTransform({ item, size, studio }: Props) {
       title="Shape"
       defaultOpen={false}
       forceOpen={Boolean(confirmKind)}
+      onOpenChange={(open) => {
+        if (!open) setConfirmKind(null);
+      }}
       summary={shapeSummary(item, size)}
       actions={presetMenu}
     >

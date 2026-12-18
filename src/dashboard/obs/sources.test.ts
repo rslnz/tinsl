@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ObsClient } from "./client.js";
-import { attachSource, sceneNamesInDisplayOrder } from "./sources.js";
+import { attachSource, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
 
 function fakeClient(impl: Pick<ObsClient, "inputWasRemoved" | "request">): ObsClient {
   return impl as ObsClient;
@@ -30,6 +30,7 @@ it("creates a fresh OBS input when its previous name still appears in the invent
       calls.map(([type]) => type),
       ["GetInputList", "CreateInput"],
     );
+    assert.equal(calls[1]?.[1]?.sceneItemEnabled, true);
     const settings = calls[1]?.[1]?.inputSettings as Record<string, unknown> | undefined;
     assert.equal(settings?.url, `${origin}/w/#live=widget-id&key=key`);
   } finally {
@@ -38,7 +39,7 @@ it("creates a fresh OBS input when its previous name still appears in the invent
   }
 });
 
-it("reports an existing scene item without adding a duplicate", async () => {
+it("reuses a disabled scene item without changing its visibility", async () => {
   const origin = "http://localhost";
   const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", { value: { origin }, configurable: true });
@@ -55,7 +56,7 @@ it("reports an existing scene item without adding a duplicate", async () => {
           return { inputSettings: { url: `${origin}/w#live=widget-id&key=key` } };
         }
 
-        return { sceneItems: [{ sourceName }] };
+        return { sceneItems: [{ sourceName, sceneItemEnabled: false }] };
       },
     });
 
@@ -88,4 +89,15 @@ it("preserves response order when scene indices are unavailable", () => {
     ]),
     ["Game", "Break", "Camera"],
   );
+});
+
+it("rejects an incomplete input list before creating a potentially duplicate source", async () => {
+  const client = fakeClient({
+    inputWasRemoved: () => false,
+    async request(type) {
+      if (type === "GetInputList") return { inputs: [{ inputName: "Existing" }] };
+      throw Error("Connection lost");
+    },
+  });
+  await assert.rejects(listBrowserInputs(client, true), /verify OBS browser inputs/);
 });

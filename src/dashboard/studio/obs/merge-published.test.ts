@@ -65,3 +65,14 @@ it("detects when a decoration is replaced by an empty shape placeholder", () => 
   assert.equal(sameProject(project, emptyShapeProject), false);
   assert.equal(sameProject(emptyShapeProject, { items: [], styles: {} }), true);
 });
+
+it("keeps a locally edited decoration visible when another editor removes its output", () => {
+  const draft = { ...doc, project: { ...project, items: [incoming] } };
+  const removed = {
+    ...list,
+    published: new Map([[scene.key, { items: [], styles: {} }]]),
+    complete: new Set([scene.key]),
+  };
+
+  assert.deepEqual(mergePublished(draft, [scene], previous, removed).project.items, [incoming]);
+});

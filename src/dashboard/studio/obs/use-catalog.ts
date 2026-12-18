@@ -123,12 +123,14 @@ export function useCatalog(
   const [error, fail] = useState("");
   const [loading, setLoading] = useState(false);
   const manual = useRef<() => void>(() => {});
-  const owner = obs.collectionChanging ? null : obs.session;
+  const { collectionChanging } = obs;
+  const owner = collectionChanging ? null : obs.session;
   const { sceneChange } = obs;
 
   useEffect(() => {
     if (!owner) {
-      setLoading(false);
+      // The same socket is reused after a collection change, but its old publisher is closed.
+      setLoading(collectionChanging);
       return;
     }
 
@@ -176,7 +178,7 @@ export function useCatalog(
       manual.current = () => {};
       watcher.stop();
     };
-  }, [owner, sceneChange, notify]);
+  }, [owner, collectionChanging, sceneChange, notify]);
 
   return {
     current,

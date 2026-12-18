@@ -1,11 +1,4 @@
-import {
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { batchKey } from "../../shared/scene/output.js";
 import type { Placement, Source } from "../../shared/scene/scene.js";
 import { Button } from "../ui/button.js";
@@ -14,10 +7,10 @@ import { Actions, Modal } from "../ui/modal.js";
 import { Hints, useHints } from "./canvas/first-run.js";
 import { Stage } from "./canvas/stage.js";
 import type { WidgetView } from "./canvas/zoom.js";
+import { Notices, useDeleteKey } from "./editor-controls.js";
 import { useCorners } from "./inspector/corner-tools.js";
 import { Inspector } from "./inspector/inspector.js";
 import { Transfer } from "./inspector/panels.js";
-import j from "./journey.module.css";
 import { useOutput } from "./obs/use-output.js";
 import { BackupDialog } from "./persistence/backup-dialog.js";
 import { Export } from "./persistence/export.js";
@@ -92,42 +85,6 @@ function usePanels(studio: Studio) {
   };
 }
 
-function isDeleteShortcut(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return false;
-  if (e.key !== "Backspace" && e.key !== "Delete") return false;
-  if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]')) return false;
-  if (e.target instanceof Element && e.target.closest("input,select,textarea,[contenteditable]"))
-    return false;
-
-  return true;
-}
-
-function useDeleteKey(studio: Studio, corners: Panels["corners"]) {
-  const latest = useRef<(e: KeyboardEvent) => void>(undefined);
-  latest.current = (e: KeyboardEvent) => {
-    if (!studio.item || !isDeleteShortcut(e)) return;
-
-    if (studio.selection?.edit === "contour") {
-      const index = corners.chosen[0];
-      if (index !== undefined && corners.canRemove) {
-        e.preventDefault();
-        corners.remove(index);
-      }
-
-      return;
-    }
-
-    e.preventDefault();
-    studio.remove(studio.item);
-  };
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => latest.current?.(e);
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
-}
-
 export function Editor({
   workspace,
   session,
@@ -143,10 +100,18 @@ export function Editor({
   useCommitTransfer(workspace, session, studio, output);
   const size = studio.layout?.size;
 
+  function interactWithWidget(event: { target: EventTarget }) {
+    if (workspace !== "manual" || !(event.target instanceof Element)) return;
+    if (event.target.closest(`.${s.sourceList}, .${s.right}, .${s.middle}`)) session.cancelResume();
+  }
+
   return (
     <main
       style={{ "--scene-ratio": size ? size.width / size.height : session.ratio } as CSSProperties}
       className={s.shell}
+      onPointerDownCapture={interactWithWidget}
+      onClickCapture={interactWithWidget}
+      onInputCapture={interactWithWidget}
       data-layers={panels.layers}
       data-preview={panels.showPreview}
     >
@@ -272,7 +237,7 @@ function Canvas({
   );
 }
 
-function EditorDialog({ studio, session, workspace }: WorkspaceProps) {
+function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
   const { modal, open, scene, items, styles, item, style } = studio;
   const close = () => open(null);
   if (!modal) return null;
@@ -280,6 +245,7 @@ function EditorDialog({ studio, session, workspace }: WorkspaceProps) {
   if (typeof modal === "object")
     return (
       <BackupDialog
+        output={output}
         backup={modal.backup}
         studio={studio}
         session={session}
@@ -325,18 +291,5 @@ function EditorDialog({ studio, session, workspace }: WorkspaceProps) {
         </>
       )}
     </Modal>
-  );
-}
-
-export function Notices({ notice, children }: { notice: string; children: ReactNode }) {
-  return (
-    <div className={j.notices}>
-      {notice && (
-        <div className={j.toast} role="status">
-          {notice}
-        </div>
-      )}
-      {children}
-    </div>
   );
 }

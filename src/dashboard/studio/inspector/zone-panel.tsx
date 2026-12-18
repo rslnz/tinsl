@@ -259,12 +259,12 @@ function ZoneMap({
   );
 }
 
-export function ZoneRangeCard({ studio }: { studio: Studio }) {
+export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: boolean }) {
   const { item, style } = studio;
   if (!item || style?.kind !== "lights") return null;
 
   const m = zoneEditor(studio, item, style);
-  if (!m.rows.length) return null;
+  if (!m.rows.length || (compact && !m.selected.length)) return null;
 
   const single = m.selected.length === 1 ? m.selected[0] : undefined;
   const singleBounds = single !== undefined ? m.boundaries(single) : undefined;

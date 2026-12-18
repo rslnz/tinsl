@@ -11,6 +11,7 @@ import { isPointEditing } from "../../frame-selection.js";
 import { AdvancedCard } from "../../inspectors/garland-inspector.js";
 import { type InspectorTab, loadInspectorTab, saveInspectorTab } from "../../state/ui-prefs.js";
 import { IconChevronLeft, IconSettings } from "../../ui/icons.js";
+import { useSheet } from "../../ui/use-sheet.js";
 import s from "../studio.module.css";
 import type { Studio } from "../use-studio.js";
 import { PointsPanel } from "./contour-panel.js";
@@ -101,16 +102,56 @@ function ShapeTab({ studio, item, corners }: DecorationProps & { corners: Corner
   );
 }
 
-function DecorationInspector({
-  studio,
-  item,
-  style,
-  corners,
-  onBack,
-}: DecorationProps & { corners: CornersControl; onBack: () => void }) {
+function InspectorTabs({
+  activeTab,
+  selectTab,
+}: {
+  activeTab: InspectorTab;
+  selectTab: (next: InspectorTab) => void;
+}) {
+  return (
+    <div
+      className={css.tabs}
+      role="tablist"
+      aria-label="Decoration sections"
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const next: InspectorTab = activeTab === "style" ? "shape" : "style";
+        selectTab(next);
+        const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+        tabs[next === "style" ? 0 : 1]?.focus();
+      }}
+    >
+      <button
+        type="button"
+        role="tab"
+        tabIndex={activeTab === "style" ? 0 : -1}
+        className={css.tab}
+        aria-selected={activeTab === "style"}
+        onClick={() => selectTab("style")}
+      >
+        Style
+      </button>
+      <button
+        type="button"
+        role="tab"
+        tabIndex={activeTab === "shape" ? 0 : -1}
+        className={css.tab}
+        aria-selected={activeTab === "shape"}
+        onClick={() => selectTab("shape")}
+      >
+        Shape
+      </button>
+    </div>
+  );
+}
+
+function DecorationInspector({ studio, item, style, corners, onBack }: DecorationProps & Props) {
+  const compact = useSheet();
   const editingZone = studio.selection?.edit === "zones" && studio.selection.zones.length > 0;
   const hasShapeTab = Boolean(
-    !studio.line && !isWeather(style.kind) && (studio.layout ? item.points?.length : true),
+    !studio.line && !isWeather(style.kind) && (!studio.layout || item.points?.length),
   );
   const pointMode = isPointEditing(studio.selection);
   const [tab, setTab] = useState<InspectorTab>(() => {
@@ -147,50 +188,31 @@ function DecorationInspector({
 
   return (
     <aside className={s.right} aria-label="Inspector" ref={container}>
-      <button type="button" className={`${s.back} ${s.compactBack}`} onClick={onBack}>
-        <IconChevronLeft size={14} />
-        {studio.layout ? "Decorations" : "Sources"}
-      </button>
+      {!compact && (
+        <button type="button" className={`${s.back} ${s.compactBack}`} onClick={onBack}>
+          <IconChevronLeft size={14} />
+          {studio.layout ? "Decorations" : "Sources"}
+        </button>
+      )}
 
-      <div className={css.heading}>
-        <InspectorTitle studio={studio} item={item} />
-
-        {hasShapeTab && (
-          <div
-            className={css.tabs}
-            role="tablist"
-            aria-label="Decoration sections"
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-              e.preventDefault();
-              const next: InspectorTab = activeTab === "style" ? "shape" : "style";
-              selectTab(next);
-              const tabs = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-              tabs[next === "style" ? 0 : 1]?.focus();
-            }}
-          >
+      <div className={css.heading} data-compact={compact}>
+        {compact ? (
+          <h2>
             <button
               type="button"
-              role="tab"
-              tabIndex={activeTab === "style" ? 0 : -1}
-              className={css.tab}
-              aria-selected={activeTab === "style"}
-              onClick={() => selectTab("style")}
+              className={css.returnLink}
+              title="Back to decorations"
+              onClick={onBack}
             >
-              Style
+              <IconChevronLeft size={16} />
+              <span>{decorationName(item, studio.project)}</span>
             </button>
-            <button
-              type="button"
-              role="tab"
-              tabIndex={activeTab === "shape" ? 0 : -1}
-              className={css.tab}
-              aria-selected={activeTab === "shape"}
-              onClick={() => selectTab("shape")}
-            >
-              Shape
-            </button>
-          </div>
+          </h2>
+        ) : (
+          <InspectorTitle studio={studio} item={item} />
         )}
+
+        {hasShapeTab && <InspectorTabs activeTab={activeTab} selectTab={selectTab} />}
 
         {activeTab === "style" && <ZoneScopeBar studio={studio} />}
       </div>
@@ -209,7 +231,7 @@ function DecorationInspector({
               />
             )}
 
-            <ZoneRangeCard studio={studio} />
+            <ZoneRangeCard studio={studio} compact={compact} />
 
             <Settings
               scope={styleScope(item, style, studio)}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { isWidgetPathname, normalizeWidgetUrl, widgetPath } from "./routes.js";
+import { isWidgetPathname, normalizeWidgetUrl, widgetOrigin, widgetPath } from "./routes.js";
 
 it("builds widget paths for root and subpath deployments", () => {
   assert.equal(widgetPath("/"), "/w/");
@@ -33,4 +33,9 @@ it("normalizes only legacy live URLs from the current site and base", () => {
   ]) {
     assert.equal(normalize(url), url);
   }
+});
+
+it("uses hosted live widgets for local docks and respects the origin of web docks", () => {
+  assert.equal(widgetOrigin({ protocol: "file:", origin: "null" }), "https://rslnz.github.io");
+  assert.equal(widgetOrigin({ protocol: "http:", origin: "http://localhost" }), "http://localhost");
 });

@@ -1,20 +1,25 @@
 import { blank, type Project } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
-import { read, write } from "../persistence/storage.js";
+import { empty, read, snapshot, write } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
+import { mergePublished, sameProject } from "./merge-published.js";
 import type { StudioOutput } from "./output.js";
 import { reconcileDocument } from "./reconcile.js";
 import type { Output } from "./use-output.js";
 
-function isDraft(value: unknown): value is DocumentState & { keys: string[] } {
+type Draft = DocumentState & { keys: string[]; clean?: string[] };
+
+function isDraft(value: unknown): value is Draft {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     Number.isSafeInteger(value.scene) &&
     Array.isArray(value.keys) &&
     value.keys.every((key) => typeof key === "string") &&
+    (value.clean === undefined ||
+      (Array.isArray(value.clean) && value.clean.every((key) => typeof key === "string"))) &&
     isSceneProject(value.project)
   );
 }
@@ -35,11 +40,62 @@ export function loadDocument(key: string, initial: DocumentState, list: SceneLis
     return reconcileDocument({ ...initial, project }, list.scenes, list);
   }
 
-  return reconcileDocument(saved, saved.keys, list);
+  return resumeDraft(saved, list);
 }
 
-export function saveDocument(key: string, doc: DocumentState, scenes: SceneList["scenes"]) {
-  return write(key, { ...doc, keys: scenes.map((s) => s.key) });
+function wasPublished(saved: Draft, list: SceneList, key: string, index: number, local: Project) {
+  if (index >= saved.keys.length)
+    return !saved.project.items.some((item) => item.missingScene === key);
+  if (saved.clean) return saved.clean.includes(key);
+
+  // Older drafts can only be compared with the last local publication.
+  const scene = list.scenes.findIndex((entry) => entry.key === key);
+  const prior = read(outputKey(scene, list));
+  return (
+    isRecord(prior) &&
+    isSceneProject(prior.project) &&
+    sameProject(local, remap(prior.project, index))
+  );
+}
+
+// A closed editor misses publication events. Only refresh scenes known to have
+// matched OBS when saved, including the case of an unapplied local deletion.
+export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
+  const keys = [...new Set([...saved.keys, ...list.scenes.map((scene) => scene.key)])];
+  const previous = new Map<string, Project>();
+  const published = new Map<string, Project>();
+
+  keys.forEach((key, index) => {
+    const next = list.published?.get(key);
+    if (!next) return;
+
+    const local = snapshot(saved.project, index);
+    if (!wasPublished(saved, list, key, index, local)) return;
+
+    previous.set(key, local);
+    published.set(key, next);
+  });
+
+  const merged = mergePublished(
+    saved,
+    keys.map((key) => ({ key })),
+    previous,
+    { ...list, published },
+  );
+  return reconcileDocument(merged, keys, list);
+}
+
+export function saveDocument(
+  key: string,
+  doc: DocumentState,
+  scenes: SceneList["scenes"],
+  outputs: Readonly<Record<number, Output>>,
+) {
+  const keys = scenes.map((scene) => scene.key);
+  const clean = keys.filter((_, i) =>
+    sameProject(snapshot(doc.project, i), outputs[i]?.project ?? empty),
+  );
+  return write(key, { ...doc, keys, clean } satisfies Draft);
 }
 
 export function outputKey(scene: number, { scope, scenes }: Pick<SceneList, "scope" | "scenes">) {

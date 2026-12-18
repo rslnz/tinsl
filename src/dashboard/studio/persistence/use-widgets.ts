@@ -8,8 +8,6 @@ import {
   type LocalWidget,
   loadWidgets,
   rememberSelection,
-  restoreWidget,
-  type SavedWidget,
   selectedIndex,
 } from "./widget-storage.js";
 
@@ -21,18 +19,6 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
 
   const items = project.items.map((item) => onLine(item, layout.size));
   return standaloneFrame(layout.size, items, project.styles, layout.crop, layout.auto);
-}
-
-async function replaceStoredWidgets(oldIds: string[], saved: SavedWidget[]) {
-  const restored = saved.map(restoreWidget);
-  await Promise.all(oldIds.map((id) => write(id, null)));
-  await Promise.all(
-    restored.map((entry) =>
-      write(entry.id, { name: entry.name, created: entry.created, document: entry.history.last }),
-    ),
-  );
-
-  return restored;
 }
 
 function initialWidgets() {
@@ -49,8 +35,8 @@ function nextWidgetName(list: LocalWidget[], next: { current: number }, base?: s
   return name;
 }
 
-export function useWidgets(onEmpty: () => boolean) {
-  const [list, setList] = useState(initialWidgets);
+export function useWidgets(onEmpty: () => boolean, onEdit: () => void, enabled = true) {
+  const [list, setList] = useState(() => (enabled ? initialWidgets() : []));
   const [index, setIndex] = useState(() => selectedIndex(list));
   const [operation, open] = useState<"rename" | "delete">();
   const next = useRef(1);
@@ -82,6 +68,7 @@ export function useWidgets(onEmpty: () => boolean) {
       removing.current = false;
     }
 
+    onEdit();
     open(undefined);
     const i = list.findIndex((entry) => entry.id === targetId);
     const remaining = list.filter((entry) => entry.id !== targetId);
@@ -103,17 +90,15 @@ export function useWidgets(onEmpty: () => boolean) {
   }
 
   function rename(name: string) {
+    onEdit();
     setList((entries) => entries.map((entry) => (entry === active ? { ...entry, name } : entry)));
   }
 
-  async function replaceAll(saved: SavedWidget[]) {
-    const restored = await replaceStoredWidgets(
-      list.map((entry) => entry.id),
-      saved,
-    );
-    const nextList = restored.length ? restored : [createWidget("Widget 1", defaultSize)];
-    setList(nextList);
-    select(0, nextList);
+  function install(entries: LocalWidget[], selected: number) {
+    onEdit();
+    open(undefined);
+    setList(entries);
+    setIndex(selected);
   }
 
   return {
@@ -124,7 +109,7 @@ export function useWidgets(onEmpty: () => boolean) {
     add,
     remove,
     rename,
-    replaceAll,
+    install,
     operation,
     open,
   };

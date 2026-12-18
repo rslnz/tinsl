@@ -335,3 +335,61 @@
     padding-top: 6px;
   }
 }
+
+.heading[data-compact="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0 4px;
+  margin-bottom: 5px;
+}
+
+.heading[data-compact="true"] h2 {
+  min-width: 0;
+  font-size: var(--font-lg);
+}
+
+.heading[data-compact="true"] .tabs {
+  margin: 0;
+  border: 0;
+  gap: 10px;
+}
+
+.returnLink {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  border-radius: var(--radius-ctrl);
+}
+
+.returnLink svg {
+  flex: none;
+}
+
+.returnLink:hover {
+  color: var(--accent-text);
+}
+
+.heading[data-compact="true"] .scopeBar {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  min-height: 28px;
+}
+
+.heading[data-compact="true"] .scopeTrigger {
+  --button-height: 28px;
+}
+
+.heading[data-compact="true"] + div .mapRow {
+  --map-height: 88px;
+  --map-padding: 26px 20px 16px;
+}
+
+[data-sheet] .scopeList {
+  max-height: none;
+  overflow: visible;
+}

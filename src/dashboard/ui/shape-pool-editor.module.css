@@ -125,3 +125,26 @@
   height: 21px;
   object-fit: contain;
 }
+
+[data-sheet] .pickerGrid,
+[data-sheet] .emojiCatalog {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+
+@media (min-height: 240px) {
+  [data-sheet] .pickerTabs {
+    position: sticky;
+    top: -4px;
+    z-index: 1;
+  }
+
+  [data-sheet] .pickerActions {
+    position: sticky;
+    bottom: -6px;
+    padding-bottom: 6px;
+    margin-bottom: -6px;
+    background: var(--dialog-bg);
+  }
+}

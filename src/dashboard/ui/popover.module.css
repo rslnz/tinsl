@@ -66,3 +66,15 @@
   background: var(--line);
   margin: 3px 4px;
 }
+
+.sheetMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sheetMenu > :only-child {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}

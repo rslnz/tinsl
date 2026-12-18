@@ -1,11 +1,14 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { blank } from "../../../shared/scene/scene.js";
-import { IconLayers } from "../../ui/icons.js";
+import { IconDownload, IconLayers, IconMore } from "../../ui/icons.js";
+import { Popover } from "../../ui/popover.js";
+import { Action } from "../action.js";
 import { SceneView } from "../canvas/sources.js";
 import j from "../journey.module.css";
 import { ConnectionMenu } from "../obs/publish.js";
 import pub from "../obs/publish.module.css";
 import type { State } from "../obs/use-output.js";
+import { exportScene } from "../persistence/quick-export.js";
 import { SceneContext } from "../scene-context.js";
 import type { Session } from "../session.js";
 import s from "../studio.module.css";
@@ -66,7 +69,7 @@ function WidgetsEntry({ session }: { session: Session }) {
 }
 
 function SceneList({ output, scene, go }: Props) {
-  const { session, changes, auto } = output;
+  const { session, changes } = output;
   const { obsScenes, program, sidebar, onAir } = session;
   const list = useRef<HTMLDivElement>(null);
 
@@ -103,22 +106,42 @@ function SceneList({ output, scene, go }: Props) {
     <SceneContext.Provider value={obsSceneContext}>
       <div ref={list} className={s.sceneOptions}>
         {obsScenes.map((entry, i) => (
-          <button
-            type="button"
-            key={entry.key}
-            aria-label={`Scene: ${entry.name}`}
-            aria-pressed={!inWidgets && i === scene}
-            onClick={() => choose(i)}
-          >
-            <Thumbnail scene={i} />
-            <span className={s.sceneName}>{entry.name}</span>
-            {!auto && changes.includes(i) && (
-              <span className={s.changed} title="Unapplied changes">
-                ●
-              </span>
-            )}
-            {onAir && i === program && <small className={j.live}>On air</small>}
-          </button>
+          <div className={s.sceneRow} key={entry.key}>
+            <button
+              type="button"
+              aria-label={`Scene: ${entry.name}`}
+              aria-pressed={!inWidgets && i === scene}
+              onClick={() => choose(i)}
+            >
+              <Thumbnail scene={i} />
+              <span className={s.sceneName}>{entry.name}</span>
+              {changes.includes(i) && (
+                <span className={s.changed} title="Unapplied changes">
+                  ●
+                </span>
+              )}
+              {onAir && i === program && <small className={j.live}>On air</small>}
+            </button>
+            <Popover
+              triggerIcon
+              triggerQuiet
+              trigger={<IconMore size={15} />}
+              triggerLabel={`Options for ${entry.name}`}
+              focusOptions
+            >
+              {(close) => (
+                <Action
+                  icon={<IconDownload />}
+                  onClick={() => {
+                    close();
+                    exportScene(session, i);
+                  }}
+                >
+                  Export JSON
+                </Action>
+              )}
+            </Popover>
+          </div>
         ))}
       </div>
     </SceneContext.Provider>

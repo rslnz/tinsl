@@ -4,12 +4,18 @@ import { DEFAULT_OBS_ADDRESS, savedPassword } from "../../obs/preferences.js";
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconArrowRight, IconClose, IconEye, IconEyeOff, IconWarning } from "../../ui/icons.js";
+import { useSheet } from "../../ui/use-sheet.js";
 import type { Session } from "../session.js";
 import s from "./connect.module.css";
 import { Help } from "./help.js";
 
 function formatAddress(href: string) {
   return href.replace(/^ws:\/\//, "").replace(/\/$/, "");
+}
+
+function passwordFor(input: string) {
+  const value = input.trim();
+  return savedPassword(value.includes("://") ? value : `ws://${value}`);
 }
 
 function serverIssue(message: string) {
@@ -74,6 +80,14 @@ function useServer(session: Session) {
   const issue = invalid ? "Invalid address" : serverIssue(wrong ? "" : error);
 
   function changeAddress(value: string) {
+    // Never send a prefilled OBS password to a different server.
+    const stored = passwordFor(value);
+
+    if (stored !== undefined || password === passwordFor(address)) {
+      type(stored ?? "");
+      save(stored !== undefined);
+    }
+
     setInvalid(false);
     dismiss(true);
     setAddress(value);
@@ -161,7 +175,7 @@ function Credentials({ server, busy }: { server: ReturnType<typeof useServer>; b
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    input.current?.focus();
+    if (window.innerHeight >= 360) input.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -219,12 +233,20 @@ export function Connect({ session }: { session: Session }) {
   const server = useServer(session);
 
   return (
-    <div className={s.connection}>
+    <div className={s.connection} data-compact={useSheet()}>
       <div className={s.heading}>
         <h1>Connect OBS</h1>
-        <IconButton quiet title="Close" onClick={session.stop}>
-          <IconClose size={16} />
-        </IconButton>
+        {session.dock ? (
+          session.busy && (
+            <Button quiet onClick={session.stop}>
+              Cancel
+            </Button>
+          )
+        ) : (
+          <IconButton quiet title="Close" onClick={session.stop}>
+            <IconClose size={16} />
+          </IconButton>
+        )}
       </div>
 
       <form

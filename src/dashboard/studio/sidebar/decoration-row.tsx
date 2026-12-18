@@ -85,6 +85,8 @@ function DecorationOptions({
       trigger={<IconMore size={15} />}
       triggerLabel={`Options for ${name}`}
       triggerTitle="Decoration options"
+      onBack={submenu ? () => showSubmenu(null) : undefined}
+      onDismiss={() => showSubmenu(null)}
       focusOptions
     >
       {(close) => {

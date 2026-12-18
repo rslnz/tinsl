@@ -41,7 +41,13 @@ const SOURCE_EVENTS = new Set([
   "SceneItemRemoved",
 ]);
 
+interface Retry {
+  at: number;
+  now: () => void;
+}
+
 interface ConnectionEvents {
+  setRetry: (next?: Retry) => void;
   onEvent: (type: string, data: Record<string, unknown>) => void;
   setSession: (session: ObsSession | null) => void;
   setStatus: (status: ConnectionStatus) => void;
@@ -55,6 +61,7 @@ function connectWithRetry(
   automatic: boolean,
   {
     onEvent,
+    setRetry,
     setSession,
     setStatus,
     setError,
@@ -74,7 +81,16 @@ function connectWithRetry(
     setCollectionChanging(false);
     setStatus("reconnecting");
 
-    timer = window.setTimeout(() => void open(), delay);
+    const now = () => {
+      if (stopped || timer === undefined) return;
+      window.clearTimeout(timer);
+      timer = undefined;
+      setRetry();
+      void open();
+    };
+
+    timer = window.setTimeout(now, delay);
+    setRetry({ at: Date.now() + delay, now });
     delay = Math.min(delay * 2, 30_000);
   };
 
@@ -130,7 +146,7 @@ function connectWithRetry(
   return { stop, result: open() };
 }
 
-function useConnectionLifecycle() {
+function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
   const [session, setSession] = useState<ObsSession | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("idle");
   const [error, setError] = useState("");
@@ -151,10 +167,8 @@ function useConnectionLifecycle() {
 
       if (!SOURCE_EVENTS.has(type)) return;
 
-      const local = type === "SceneItemTransformChanged";
-      sceneChange.current?.(
-        local && typeof data.sceneName === "string" ? data.sceneName : undefined,
-      );
+      const scene = type === "SceneItemTransformChanged" ? data.sceneName : undefined;
+      sceneChange.current?.(typeof scene === "string" ? scene : undefined);
     },
     [setOnAir],
   );
@@ -162,6 +176,7 @@ function useConnectionLifecycle() {
   const start = useCallback(
     (attempt: Attempt, automatic: boolean) => {
       running.current();
+      setRetry();
 
       setSession(null);
       setError("");
@@ -171,6 +186,7 @@ function useConnectionLifecycle() {
 
       const { stop, result } = connectWithRetry(attempt, automatic, {
         onEvent,
+        setRetry,
         setSession,
         setStatus,
         setError,
@@ -181,7 +197,7 @@ function useConnectionLifecycle() {
 
       return result;
     },
-    [onEvent],
+    [onEvent, setRetry],
   );
 
   const stop = useCallback(() => {
@@ -236,6 +252,7 @@ function useStreamStatus(session: ObsSession | null) {
 
 export function useObsConnection(resume = true) {
   const [address, setAddress] = useState(savedAddress);
+  const [retry, setRetry] = useState<Retry>();
   const {
     start,
     stop,
@@ -251,7 +268,7 @@ export function useObsConnection(resume = true) {
     setStatus,
     setSession,
     setPasswordRejected,
-  } = useConnectionLifecycle();
+  } = useConnectionLifecycle(setRetry);
 
   async function connect(input: string, password: string, remember: boolean): Promise<boolean> {
     try {
@@ -268,6 +285,7 @@ export function useObsConnection(resume = true) {
 
   function disconnect(): void {
     stop();
+    setRetry(undefined);
 
     saveConnection(address, false);
     clearTabSession();
@@ -287,6 +305,7 @@ export function useObsConnection(resume = true) {
 
   return {
     address,
+    retry,
     status,
     error,
     session,

@@ -1,5 +1,5 @@
 import { isRecord } from "../../shared/index.js";
-import { isWidgetPathname, normalizeWidgetUrl } from "../../shared/routes.js";
+import { isWidgetPathname, normalizeWidgetUrl, widgetOrigin } from "../../shared/routes.js";
 import type { Binding } from "./bindings.js";
 import { widgetUrl } from "./bindings.js";
 import type { ObsClient } from "./client.js";
@@ -18,9 +18,12 @@ export interface BrowserInput {
   url: string;
 }
 
-export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput[]> {
+export async function listBrowserInputs(
+  client: ObsClient,
+  requireComplete = false,
+): Promise<BrowserInput[]> {
   const { inputs } = await client.request("GetInputList", { inputKind: "browser_source" });
-  if (!Array.isArray(inputs)) return [];
+  if (!Array.isArray(inputs)) throw Error("Unable to read OBS browser inputs.");
 
   const names = inputs.flatMap((input: unknown) => {
     if (!isRecord(input) || typeof input.inputName !== "string") return [];
@@ -41,6 +44,10 @@ export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput
     }),
   );
 
+  // Missing a single URL after a lost CreateInput response could duplicate it.
+  if (requireComplete && results.some((result) => result.status === "rejected"))
+    throw Error("Couldn’t verify OBS browser inputs. Refresh scenes and retry.");
+
   return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
 }
 
@@ -60,7 +67,7 @@ export function isLiveInput(input: BrowserInput): boolean {
   const params = new URLSearchParams(url.hash.slice(1));
 
   return (
-    url.origin === location.origin &&
+    url.origin === widgetOrigin() &&
     isWidgetPathname(url.pathname) &&
     Boolean(params.get("live")) &&
     /^[A-Za-z0-9_-]{43}$/.test(params.get("key") ?? "")
@@ -139,11 +146,10 @@ export async function attachSource(
   width: number,
   height: number,
   preferred?: string,
-  sceneItemEnabled = true,
 ): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
 
-  const inputs = await listBrowserInputs(client);
+  const inputs = await listBrowserInputs(client, true);
 
   const existing = findInput(inputs, url, preferred);
 
@@ -154,7 +160,7 @@ export async function attachSource(
       await client.request("CreateSceneItem", {
         sceneName,
         sourceName: existing,
-        sceneItemEnabled,
+        sceneItemEnabled: true,
       });
 
     return { inputName: existing, added };
@@ -167,7 +173,7 @@ export async function attachSource(
     inputName,
     inputKind: "browser_source",
     inputSettings: { url, width, height, shutdown: false, restart_when_active: false },
-    sceneItemEnabled,
+    sceneItemEnabled: true,
   });
 
   return { inputName, added: true };

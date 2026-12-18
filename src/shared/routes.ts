@@ -9,6 +9,11 @@ export function basePath(): string {
   return normalizeBase(env?.BASE_URL ?? "/");
 }
 
+// A downloaded dock still controls the hosted Browser Sources created by Studio.
+export function widgetOrigin(site: Pick<Location, "origin" | "protocol"> = location): string {
+  return site.protocol === "file:" ? "https://rslnz.github.io" : site.origin;
+}
+
 export function widgetPath(base = basePath()): string {
   return `${normalizeBase(base)}w/`;
 }
@@ -21,7 +26,7 @@ export function isWidgetPathname(pathname: string, base = basePath()): boolean {
 // OBS keeps the original URL in its input settings even after a directory redirect.
 export function normalizeWidgetUrl(
   value: unknown,
-  origin = location.origin,
+  origin = widgetOrigin(),
   base = basePath(),
 ): string {
   if (typeof value !== "string") return "";

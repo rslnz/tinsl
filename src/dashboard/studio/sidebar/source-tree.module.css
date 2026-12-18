@@ -304,3 +304,11 @@
 .effect[data-drop="after"]::after {
   bottom: -1px;
 }
+
+@media (max-width: 520px) {
+  .tree[data-dock="true"] .starterCard {
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: 36px;
+  }
+}

@@ -67,7 +67,7 @@ export async function write(key: string, value: unknown): Promise<boolean> {
   else projects.set(key, value);
 
   try {
-    await persist(db, key, value);
+    await persist(db, new Map([[key, value]]));
     unsaved.delete(key);
     return true;
   } catch {
@@ -87,4 +87,18 @@ export function snapshot(project: Project, scene: number): Project {
   }
 
   return { items, styles };
+}
+
+export async function commitImport(changes: ReadonlyMap<string, unknown>): Promise<void> {
+  if (!storage) await prepareStorage();
+  if (!storage) throw Error("Project storage is unavailable.");
+
+  const { db, projects } = storage;
+  await persist(db, changes);
+
+  for (const [key, value] of changes) {
+    if (value === null) projects.delete(key);
+    else projects.set(key, value);
+    unsaved.delete(key);
+  }
 }

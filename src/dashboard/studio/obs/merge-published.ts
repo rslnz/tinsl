@@ -33,7 +33,7 @@ function removedBatches(old: Project, next: Project): Set<string> {
 
 export function mergePublished(
   doc: DocumentState,
-  previous: Scene[],
+  previous: Pick<Scene, "key">[],
   published: Map<string, Project> | undefined,
   list: SceneList,
 ): DocumentState {
@@ -47,6 +47,11 @@ export function mergePublished(
 
     const old = published?.get(scene.key) ?? empty;
 
+    const local = snapshot(doc.project, index);
+    const base = { ...old, items: old.items.map((p) => ({ ...p, scene: index })) };
+
+    if (!sameProject(local, base)) return;
+
     if (list.complete?.has(scene.key)) {
       const gone = removedBatches(old, next);
       if (gone.size) {
@@ -57,11 +62,6 @@ export function mergePublished(
         );
       }
     }
-
-    const local = snapshot(doc.project, index);
-    const base = { ...old, items: old.items.map((p) => ({ ...p, scene: index })) };
-
-    if (!sameProject(local, base)) return;
 
     const incoming = next.items.map((item) => ({ ...item, scene: index }));
     const ids = new Set(incoming.map((item) => item.id));

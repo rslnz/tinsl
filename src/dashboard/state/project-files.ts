@@ -16,18 +16,23 @@ export async function packImages(project: Project): Promise<Record<string, strin
   return images;
 }
 
-export async function unpackImages(project: Project, images: unknown): Promise<void> {
+export async function decodeImages(
+  projects: Project[],
+  images: unknown,
+  cached = false,
+): Promise<Map<string, Blob>> {
   if (!isRecord(images)) throw Error("Invalid project images.");
 
   const blobs = new Map<string, Blob>();
 
-  for (const id of projectImageIds(project)) {
+  const ids = new Set(projects.flatMap((project) => [...projectImageIds(project)]));
+  for (const id of ids) {
     const url = images[id];
     if (typeof url !== "string" || !url.startsWith("data:image/"))
       throw Error("Missing project image.");
 
     if (!/^img-[a-f0-9]{64}$/.test(id)) throw Error("Invalid image ID.");
-    if (await getAssetBlob(id)) continue;
+    if (cached && (await getAssetBlob(id))) continue;
 
     const blob = await (await fetch(url)).blob();
     if ((await imageId(blob)) !== id) throw Error("Corrupt project image.");
@@ -35,5 +40,9 @@ export async function unpackImages(project: Project, images: unknown): Promise<v
     blobs.set(id, blob);
   }
 
-  await restoreAssetBlobs(blobs);
+  return blobs;
+}
+
+export async function unpackImages(project: Project, images: unknown): Promise<void> {
+  await restoreAssetBlobs(await decodeImages([project], images, true));
 }

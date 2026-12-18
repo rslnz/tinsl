@@ -437,7 +437,7 @@ export function WidgetTree({ studio, session, inspect, target = screen, items }:
   }
 
   return (
-    <div className={s.tree}>
+    <div className={s.tree} data-dock={session.dock}>
       <h2>
         Decorations
         {!empty && (

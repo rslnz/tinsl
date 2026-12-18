@@ -44,7 +44,7 @@ export function AnimationCard(props: GarlandSubCardProps) {
       defaultOpen={false}
       enabled={enabled}
       summary={enabled ? (effect.mixed?.includes("blinkMode") ? "Mixed" : modeLabel) : "Off"}
-      actions={
+      toggle={
         <>
           {blinkMode.overridden && (
             <SharedButton label="motion" onClick={() => onResetSideKey("blinkMode")} />

@@ -10,7 +10,9 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "./button.js";
 import { ICON_SIZE, IconChevronDown } from "./icons.js";
+import { Modal } from "./modal.js";
 import styles from "./popover.module.css";
+import { useSheet } from "./use-sheet.js";
 
 export interface PopoverProps {
   trigger: ReactNode;
@@ -57,7 +59,10 @@ function computeMenuStyle(
   const spaceBelow = vh - rect.bottom - MENU_GAP - VIEWPORT_MARGIN;
   const spaceAbove = rect.top - MENU_GAP - VIEWPORT_MARGIN;
   const openAbove = spaceBelow < menuH && spaceAbove > spaceBelow;
-  const maxHeight = Math.max(120, openAbove ? spaceAbove : spaceBelow);
+  const maxHeight = Math.min(
+    vh - 2 * VIEWPORT_MARGIN,
+    Math.max(120, openAbove ? spaceAbove : spaceBelow),
+  );
   const clampedH = Math.min(menuH, maxHeight);
   const top = openAbove
     ? Math.max(VIEWPORT_MARGIN, rect.top - clampedH - MENU_GAP)
@@ -167,6 +172,11 @@ function useMenuDismissal(
   }, [open, focusMenu, onBack, closeMenu, triggerRef, menuRef]);
 }
 
+function panelTitle(label: string | undefined, trigger: ReactNode) {
+  if (label) return label.split(": ")[0] ?? label;
+  return typeof trigger === "string" ? trigger : "Options";
+}
+
 export function Popover({
   trigger,
   wrapClassName,
@@ -194,14 +204,16 @@ export function Popover({
     wasOpen.current = open;
   }, [open, onDismiss]);
 
+  const sheet = useSheet();
+  const floating = open && !sheet;
   const focusMenu = focusOptions && open;
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const menuStyle = useMenuPosition(open, align, matchWidth, triggerRef, menuRef);
+  const menuStyle = useMenuPosition(floating, align, matchWidth, triggerRef, menuRef);
 
-  const menuVisible = menuStyle.visibility === "visible";
+  const menuVisible = sheet || menuStyle.visibility === "visible";
 
   useEffect(() => {
     if (!focusMenu || !menuVisible) return;
@@ -222,7 +234,18 @@ export function Popover({
     });
   }, []);
 
-  useMenuDismissal(open, focusMenu, triggerRef, menuRef, closeMenu, onBack);
+  useMenuDismissal(floating, focusMenu, triggerRef, menuRef, closeMenu, onBack);
+
+  const panel = open && (
+    <div
+      ref={menuRef}
+      data-popover-menu=""
+      className={sheet ? styles.sheetMenu : styles.menu}
+      style={sheet ? undefined : menuStyle}
+    >
+      {children(closeMenu)}
+    </div>
+  );
 
   return (
     <div className={`${styles.wrap} ${wrapClassName ?? ""}`}>
@@ -235,6 +258,7 @@ export function Popover({
         className={triggerClassName}
         title={triggerTitle ?? undefined}
         aria-label={triggerLabel}
+        aria-haspopup={sheet ? "dialog" : undefined}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
@@ -245,14 +269,15 @@ export function Popover({
         {triggerChevron && <IconChevronDown className={styles.chevron} size={ICON_SIZE.xs} />}
       </Button>
 
-      {open
-        ? createPortal(
-            <div ref={menuRef} data-popover-menu="" className={styles.menu} style={menuStyle}>
-              {children(closeMenu)}
-            </div>,
-            triggerRef.current?.closest("dialog") ?? document.body,
-          )
-        : null}
+      {open &&
+        (sheet
+          ? createPortal(
+              <Modal title={panelTitle(triggerLabel, trigger)} close={closeMenu}>
+                {panel}
+              </Modal>,
+              document.body,
+            )
+          : createPortal(panel, triggerRef.current?.closest("dialog") ?? document.body))}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 .dialog {
+  white-space: normal;
   background: var(--dialog-bg);
   color: var(--text);
   width: min(448px, calc(100vw - 24px));
@@ -132,4 +133,86 @@
   color: var(--danger);
   font-size: var(--font-sm);
   font-weight: 400;
+}
+
+.dialog[data-sheet] {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: calc(100dvh - min(8dvh, 32px));
+  padding: 0;
+  border-radius: var(--dialog-radius) var(--dialog-radius) 0 0;
+  --button-height: 30px;
+  --icon-button-size: 26px;
+  --row-height: 30px;
+  --panel-inset: 10px;
+  --card-body-gap: 8px;
+}
+
+.dialog[data-sheet][open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog[data-sheet] .title {
+  margin: 0;
+  padding: 5px 6px 5px 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.dialog[data-sheet] .title h2 {
+  flex: 1;
+  font-size: var(--font-lg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dialog[data-sheet] .content {
+  display: block;
+  min-height: 0;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog[data-sheet] .content:has(> [data-popover-menu]) {
+  padding: 4px 6px max(6px, env(safe-area-inset-bottom));
+}
+
+.dialog[data-sheet] .actions {
+  margin-top: 10px;
+}
+
+.dialog[data-sheet] > :only-child {
+  padding: 8px 12px 12px;
+}
+
+@media (pointer: coarse) {
+  .dialog[data-sheet] {
+    --row-height: 42px;
+    --icon-button-size: 36px;
+    --button-height: 40px;
+  }
+}
+
+@media (min-height: 240px) {
+  .dialog[data-sheet] .content:has(> .actions) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 54px;
+  }
+
+  .dialog[data-sheet] .content > .actions {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    margin: 6px -12px 0;
+    padding: 7px 8px max(7px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--dialog-bg);
+    --button-padding: 4px 7px;
+  }
 }

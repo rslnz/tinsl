@@ -13,21 +13,44 @@
   white-space: nowrap;
 }
 
-.reconnecting {
-  display: inline-flex;
+.reconnecting,
+.retryActions {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 4px;
+  gap: 4px;
+}
+
+.reconnecting {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  min-height: var(--row-height);
+  font-size: var(--font-sm);
   color: var(--text-2);
-  font-size: var(--font-md);
+  --button-padding: 0 6px;
+  --button-font-size: var(--font-sm);
+  --button-height: 28px;
+}
+
+.reconnecting strong {
   font-weight: 500;
 }
 
-.cancel {
-  --button-height: 28px;
-  --button-padding: 0 8px;
-  --button-font-size: var(--font-sm);
+.offline {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.offline strong {
+  font-size: var(--font-xl);
+  color: var(--text);
+}
+
+.offline .retryActions {
+  margin-top: 7px;
 }
 
 .heading {

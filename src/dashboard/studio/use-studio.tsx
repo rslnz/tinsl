@@ -158,7 +158,7 @@ function useDeletion(
 const DEFAULT_CANVAS_SIZE = { width: W, height: H };
 
 export function useStudio(session: Session, history: WorkspaceHistory) {
-  const raw = useHistory(session.screen, history);
+  const raw = useHistory(session, history);
   const size = raw.doc.layout?.size ?? session.video;
   const canvasSize = size ?? DEFAULT_CANVAS_SIZE;
   const projectWithZones = useMemo(
@@ -182,7 +182,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     session.screen === "manual" ? session.widgets.current : undefined,
   );
 
-  const { doc, step, canUndo, canRedo, undoTitle, issue } = controls;
+  const { doc, step, canUndo, canRedo, undoTitle } = controls;
   const { scene, project, id, layout } = doc;
 
   const { scenes } = useScenes();
@@ -257,6 +257,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
       if (!sameFrame) cancel();
       update({ ...doc, layout: next, project: resizeCircles(doc, next) });
     },
+    stage: (doc: DocumentState) => raw.update(doc, true, false),
     edited: controls.edited,
     ...deletion,
     ...drawingCommands(controls, editing, items, scenes[scene]?.sources, canvasSize, containFor),
@@ -265,7 +266,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     canUndo,
     canRedo,
     undoTitle,
-    issue: issue || widgetIssue,
+    issue: widgetIssue,
     items,
     item,
     style,

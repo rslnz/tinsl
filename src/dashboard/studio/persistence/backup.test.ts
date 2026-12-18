@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, type Source, screen, styleFor } from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
-import { destinations, parseBackup, restoreBackup } from "./backup.js";
+import { destinations, parseBackup } from "./backup.js";
+import { inventory, matchSource, mergeScenes, planWidgets, subset } from "./project-transfer.js";
+
+import { createWidget, serializeWidget } from "./widget-storage.js";
 
 const target: Source = { id: "old", name: "Cam", input: "Cam", z: 0, box: [0, 0, 180, 120] };
 const item = place("lights", 0, target, "lights");
@@ -19,16 +22,14 @@ it("rejects incompatible backups and dangling scene references", () => {
   assert.throws(() => parseBackup({ ...backup, scenes: [] }));
 });
 
-it("relinks a unique source by name across collections", async () => {
+it("relinks a unique source by name across collections", () => {
   const keys = destinations(backup, [scene]);
-  const project = await restoreBackup(backup, [scene], keys);
-  assert.equal(project.items[0]?.target.id, "new");
+  assert.equal(matchSource(target, scene, { key: keys[0] ?? "", sources: new Map() })?.id, "new");
 });
 
-it("leaves ambiguous targets suspended", async () => {
+it("requires a choice for ambiguous targets", () => {
   const other = { ...scene, sources: [...scene.sources, { ...target, id: "another" }] };
-  const project = await restoreBackup(backup, [other], ["new"]);
-  assert.equal(project.items[0]?.suspended, true);
+  assert.equal(matchSource(target, other, { key: "new", sources: new Map() }), undefined);
 });
 
 it("accepts backups containing widgets and rejects malformed widget entries", () => {
@@ -61,5 +62,110 @@ it("accepts backups containing widgets and rejects malformed widget entries", ()
       widgets: [{ name: "" }],
       images: {},
     }),
+  );
+});
+
+const choice = { key: scene.key, sources: new Map<string, string>() };
+const second = { ...item, id: "second", scene: 1, style: "other" };
+const pair = {
+  items: [item, second],
+  styles: { ...backup.project.styles, other: styleFor("tinsel") },
+};
+
+it("exports only the selected scene, renumbered with just its own styles", () => {
+  const result = subset(
+    { project: pair, scenes: [scene, { ...scene, key: "two" }] },
+    new Set([1]),
+    new Set(),
+  );
+  assert.deepEqual(
+    result.scenes.map((s) => s.key),
+    ["two"],
+  );
+  assert.deepEqual(result.project.items, [{ ...second, scene: 0 }]);
+  assert.deepEqual(Object.keys(result.project.styles), ["other"]);
+});
+
+it("makes missing scenes available for manual reassignment", () => {
+  const data = inventory({
+    project: { ...pair, items: [{ ...item, scene: -1, missingScene: "lost" }] },
+    scenes: [],
+  });
+  assert.equal(data.scenes[0]?.key, "lost");
+  assert.equal(data.project.items[0]?.scene, 0);
+  assert.equal(data.project.items[0]?.missingScene, undefined);
+});
+
+it("adds independent copies while preserving the imported style links", () => {
+  const linked = { ...item, id: "linked", contour: item.id };
+  const project = mergeScenes(
+    backup.project,
+    [scene],
+    { ...backup.project, items: [item, linked] },
+    [choice],
+  );
+  const [before, copy, other] = project.items;
+  assert.equal(before, item);
+  assert.notEqual(copy?.id, item.id);
+  assert.notEqual(copy?.style, item.style);
+  assert.equal(copy?.style, other?.style);
+  assert.equal(other?.contour, copy?.id);
+  assert.equal(copy?.target.id, "new");
+});
+
+it("keeps existing items and scales points for a manually assigned input", () => {
+  const camera = {
+    ...target,
+    id: "cam",
+    input: "New name",
+    box: [10, 5, 90, 60] as typeof target.box,
+  };
+  const incoming = {
+    ...backup.project,
+    items: [
+      {
+        ...item,
+        points: [
+          [0, 0],
+          [180, 120],
+        ] as [number, number][],
+      },
+    ],
+  };
+  const project = mergeScenes(pair, [{ ...scene, sources: [camera] }], incoming, [
+    { ...choice, sources: new Map([["old", "cam"]]) },
+  ]);
+  assert.deepEqual(project.items.slice(0, 2), pair.items);
+  assert.equal(project.items.length, 3);
+  assert.deepEqual(project.items[2]?.points, [
+    [10, 5],
+    [100, 65],
+  ]);
+});
+
+it("rejects unmatched sources instead of silently importing hidden decorations", () => {
+  assert.throws(() => mergeScenes(pair, [{ ...scene, sources: [] }], backup.project, [choice]));
+});
+
+it("adds widgets with unique names without replacing the originals", () => {
+  const a = createWidget("Widget", { width: 100, height: 100 });
+  const b = createWidget("Other", { width: 200, height: 200 });
+  const saved = serializeWidget(a);
+  assert.ok(saved);
+  const changes = new Map<string, unknown>();
+  const { entries } = planWidgets([a, b], [saved, saved], changes);
+  assert.deepEqual(
+    entries.map((w) => w.name),
+    ["Widget", "Other", "Widget (2)", "Widget (3)"],
+  );
+  assert.equal(entries[0], a);
+  assert.equal(entries[1], b);
+  assert.equal(changes.has(b.id), false);
+  assert.equal(changes.has(a.id), false);
+});
+
+it("rejects duplicate decoration identifiers", () => {
+  assert.throws(() =>
+    parseBackup({ ...backup, project: { ...backup.project, items: [item, item] } }),
   );
 });

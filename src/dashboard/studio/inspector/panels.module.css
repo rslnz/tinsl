@@ -165,3 +165,16 @@
 .lineLength {
   grid-column: 1 / -1;
 }
+
+[data-sheet] .destination {
+  gap: 6px;
+}
+
+[data-sheet] .destination .select {
+  width: 54%;
+}
+
+[data-sheet] .destination .select > button {
+  --button-padding: 0 5px;
+  --button-gap: 3px;
+}

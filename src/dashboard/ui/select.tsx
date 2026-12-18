@@ -5,6 +5,7 @@ import styles from "./select.module.css";
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  shortLabel?: string;
 }
 
 export interface SelectProps<T extends string = string> {
@@ -61,7 +62,7 @@ export function Select<T extends string = string>({
       triggerLabel={`${label}: ${current}`}
       trigger={
         <span className={`${styles.value} ${isPlaceholder ? styles.placeholder : ""}`}>
-          {current}
+          {selected?.shortLabel ?? current}
         </span>
       }
     >
@@ -70,7 +71,7 @@ export function Select<T extends string = string>({
           <button
             key={option.value}
             type="button"
-            className={popoverStyles.item}
+            className={`${popoverStyles.item} ${styles.option}`}
             aria-pressed={option.value === value}
             onKeyDown={moveOptionFocus}
             onClick={() => {
@@ -79,7 +80,7 @@ export function Select<T extends string = string>({
               close();
             }}
           >
-            <span className={styles.value}>{option.label}</span>
+            <span>{option.label}</span>
           </button>
         ))
       }

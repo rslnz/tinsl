@@ -27,7 +27,7 @@ export function SagCard(props: GarlandSubCardProps) {
       defaultOpen={false}
       enabled={sagVal > 0}
       summary={sagVal > 0 ? `${sagVal}%` : "Off"}
-      actions={
+      toggle={
         <>
           {sag.overridden && !sagVal && (
             <SharedButton label="sag" onClick={() => onResetSideKey("sag")} />

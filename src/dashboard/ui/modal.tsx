@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Help } from "../studio/obs/help.js";
 import { Button } from "./button.js";
 import { IconClose } from "./icons.js";
 import s from "./modal.module.css";
+import { useSheet } from "./use-sheet.js";
 
 export function outsideDialog(
   dialog: HTMLDialogElement,
@@ -21,17 +22,20 @@ export function Modal({
   close,
   busy = false,
   failure,
+  actions,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   busy?: boolean;
   failure?: string;
+  actions?: ReactNode;
 }) {
+  const sheet = useSheet();
   const ref = useRef<HTMLDialogElement>(null);
   const backdropDown = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
 
@@ -41,6 +45,7 @@ export function Modal({
   return (
     <dialog
       className={s.dialog}
+      data-sheet={sheet || undefined}
       aria-label={title}
       ref={ref}
       aria-busy={busy}
@@ -48,7 +53,7 @@ export function Modal({
         backdropDown.current =
           e.button === 0 &&
           e.target === e.currentTarget &&
-          !e.currentTarget.querySelector("[data-popover-menu]") &&
+          (sheet || !e.currentTarget.querySelector("[data-popover-menu]")) &&
           outsideDialog(e.currentTarget, e);
       }}
       onPointerUp={(e) => {
@@ -62,6 +67,7 @@ export function Modal({
       }}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
 
         if (!busy) close();
       }}
@@ -74,6 +80,7 @@ export function Modal({
           </span>
         )}
 
+        {actions}
         <Button quiet iconOnly disabled={busy} aria-label="Close" onClick={close}>
           <IconClose size={16} />
         </Button>

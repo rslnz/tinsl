@@ -1,0 +1,138 @@
+.login,
+main.dock {
+  min-width: 220px;
+}
+
+.login {
+  display: grid;
+  align-content: safe center;
+  min-height: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+  padding: clamp(10px, 5vw, 20px);
+}
+
+main.dock {
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  margin-inline: auto;
+  overflow: hidden;
+  background: var(--rail);
+  --row-height: 28px;
+  --card-padding: 5px 8px;
+  --card-gap: 4px;
+  --card-body-gap: 6px;
+  --inspector-gap: 5px;
+  --map-height: 80px;
+  --map-padding: 14px 18px;
+  --panel-inset: 10px;
+  --group-gap: 8px;
+  --heading-gap: 4px;
+  --icon-size: 26px;
+  --icon-button-size: 26px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--stage);
+  flex: none;
+}
+
+.connected {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.connected[data-active="false"] {
+  background: var(--warning);
+}
+
+.bar .scene {
+  flex: 1;
+}
+
+.bar .scene > button {
+  --button-background: transparent;
+  --button-height: 28px;
+  --button-padding: 0 4px;
+  border: none;
+}
+
+.layers {
+  overflow-y: auto;
+}
+
+.source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 5px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.layers .source > div > button {
+  --button-padding: 0 6px;
+  --button-height: 28px;
+}
+
+.source label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--font-sm);
+}
+
+.dock > aside {
+  flex: 1;
+  min-height: 0;
+  border: none;
+  padding: 5px 7px;
+  --inspector-top: 5px;
+}
+
+.pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  order: 3;
+  flex: none;
+  padding: 5px 7px;
+  border-top: 1px solid var(--line);
+  --button-height: 28px;
+}
+
+.pending span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.warning {
+  padding: 4px 8px;
+  color: var(--warning);
+  font-size: var(--font-sm);
+}
+
+@media (max-width: 300px) {
+  main.dock {
+    --icon-button-size: 23px;
+    --panel-inset: 6px;
+  }
+
+  .bar {
+    padding-inline: 4px;
+    gap: 1px;
+  }
+}

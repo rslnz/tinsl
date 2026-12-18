@@ -1,17 +1,16 @@
-import { SceneContext } from "./studio/scene-context.js";
-import "./tokens.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Editor } from "./studio/app.js";
-import start from "./studio/canvas/first-run.module.css";
 import { PreviewContext } from "./studio/canvas/sources.js";
 import s from "./studio/journey.module.css";
 import { Connect } from "./studio/obs/connect.js";
-import { prepareStorage } from "./studio/persistence/storage.js";
 import { type Session, useSession } from "./studio/session.js";
-import { Button } from "./ui/button.js";
 import { outsideDialog } from "./ui/modal.js";
+import modal from "./ui/modal.module.css";
+import { SheetContext, useNarrowLayout, useSheet } from "./ui/use-sheet.js";
+import { ProjectStorage, Scenes } from "./workspace.js";
 
 function ConnectionDialog({ session }: { session: Session }) {
+  const sheet = useSheet();
   const ref = useRef<HTMLDialogElement>(null);
   const backdropDown = useRef(false);
 
@@ -23,7 +22,8 @@ function ConnectionDialog({ session }: { session: Session }) {
 
   return (
     <dialog
-      className={s.connectionDialog}
+      className={sheet ? modal.dialog : s.connectionDialog}
+      data-sheet={sheet || undefined}
       aria-label="Connect OBS"
       ref={ref}
       onPointerDown={(e) => {
@@ -49,36 +49,6 @@ function ConnectionDialog({ session }: { session: Session }) {
   );
 }
 
-function ProjectStorage({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-
-  useEffect(() => {
-    if (status !== "loading") return;
-
-    void prepareStorage().then(
-      () => setStatus("ready"),
-      () => setStatus("failed"),
-    );
-  }, [status]);
-
-  if (status === "ready") return children;
-
-  return (
-    <main className={start.start}>
-      <div className={start.center}>
-        {status === "loading" ? (
-          "Opening projects…"
-        ) : (
-          <>
-            <p role="alert">Couldn’t open saved projects.</p>
-            <Button onClick={() => setStatus("loading")}>Try again</Button>
-          </>
-        )}
-      </div>
-    </main>
-  );
-}
-
 function Workspace({ session }: { session: Session }) {
   const { widgets, history, screen, version } = session;
   if (!history) return null;
@@ -93,28 +63,43 @@ function Workspace({ session }: { session: Session }) {
   );
 }
 
+function useWidgetFallback(session: Session) {
+  const { screen, reconnecting, retry, requested, widgets, transfer, dismissTransfer, activate } =
+    session;
+
+  useLayoutEffect(() => {
+    if (reconnecting) {
+      // Only a failed resume or a lost connection cancels navigation to OBS.
+      // Loading a scene collection can also make the catalog temporarily unavailable.
+      if (screen === "obs" || (retry && requested.current)) activate("manual");
+      if (transfer) dismissTransfer();
+    }
+
+    if (screen === "manual" && !widgets.current) widgets.add();
+  }, [screen, reconnecting, retry, requested, widgets, transfer, dismissTransfer, activate]);
+}
+
 function Dashboard() {
   const session = useSession();
-  const { scenes, program, scope, writable, published, complete } = session;
-  const sceneContext = useMemo(
-    () => ({ scenes, program, scope, writable, published, complete }),
-    [scenes, program, scope, writable, published, complete],
-  );
+  useWidgetFallback(session);
 
   return (
-    <SceneContext.Provider value={sceneContext}>
+    <Scenes session={session}>
       <PreviewContext.Provider value={session.feed}>
         <Workspace session={session} />
         {session.dialog && <ConnectionDialog session={session} />}
       </PreviewContext.Provider>
-    </SceneContext.Provider>
+    </Scenes>
   );
 }
 
 export function DashboardPage() {
+  const narrow = useNarrowLayout();
   return (
     <ProjectStorage>
-      <Dashboard />
+      <SheetContext.Provider value={narrow}>
+        <Dashboard />
+      </SheetContext.Provider>
     </ProjectStorage>
   );
 }

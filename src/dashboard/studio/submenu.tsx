@@ -1,5 +1,8 @@
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconChevronLeft, IconChevronRight } from "../ui/icons.js";
+import { Modal } from "../ui/modal.js";
+import { useSheet } from "../ui/use-sheet.js";
 import { Action } from "./action.js";
 import s from "./submenu.module.css";
 
@@ -74,8 +77,9 @@ function useSubmenuPosition(active: boolean) {
 
 export function Submenu({ label, icon, children, active, setActive }: Props) {
   const id = useId();
+  const sheet = useSheet();
 
-  const { trigger, list, timer, focus, back } = useSubmenuPosition(active);
+  const { trigger, list, timer, focus, back } = useSubmenuPosition(active && !sheet);
 
   function open(keyboard: boolean) {
     window.clearTimeout(timer.current);
@@ -98,7 +102,7 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
       onPointerLeave={(e) => {
         window.clearTimeout(timer.current);
 
-        if (active && e.pointerType === "mouse" && !back)
+        if (!sheet && active && e.pointerType === "mouse" && !back)
           timer.current = window.setTimeout(() => setActive(false), 240);
       }}
     >
@@ -108,7 +112,7 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
         aria-expanded={active}
         aria-controls={active ? id : undefined}
         onPointerEnter={(e) => {
-          if (e.pointerType === "mouse" && window.innerWidth > 520 && !active)
+          if (!sheet && e.pointerType === "mouse" && window.innerWidth > 520 && !active)
             timer.current = window.setTimeout(() => open(false), 135);
         }}
         onKeyDown={(e) => {
@@ -126,7 +130,15 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
         {label}
       </Action>
 
-      {active && (
+      {active &&
+        sheet &&
+        createPortal(
+          <Modal title={label} close={close}>
+            <div id={id}>{children}</div>
+          </Modal>,
+          document.body,
+        )}
+      {active && !sheet && (
         <fieldset
           aria-label={label}
           id={id}

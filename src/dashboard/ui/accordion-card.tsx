@@ -1,7 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
 import { Card } from "./card.js";
 import styles from "./card.module.css";
+import { IconChevronRight } from "./icons.js";
+import { Modal } from "./modal.js";
+import { useSheet } from "./use-sheet.js";
 
 export interface AccordionCardProps {
   title: string;
@@ -11,12 +15,67 @@ export interface AccordionCardProps {
   enabled?: boolean;
   summary?: ReactNode;
   actions?: ReactNode;
+  toggle?: ReactNode;
   collapsedNote?: ReactNode;
   onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
 }
 
-export function AccordionCard({
+export function AccordionCard(props: AccordionCardProps) {
+  return useSheet() ? <SettingRow {...props} /> : <InlineCard {...props} />;
+}
+
+function SettingRow({
+  title,
+  enabled = true,
+  forceOpen,
+  summary,
+  actions,
+  toggle: quickToggle,
+  collapsedNote,
+  children,
+  onOpenChange,
+}: AccordionCardProps) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+    if (!enabled) setOpen(false);
+  }, [forceOpen, enabled]);
+
+  function change(next: boolean) {
+    setOpen(next);
+    onOpenChange?.(next);
+  }
+
+  return (
+    <section className={styles.row}>
+      <button
+        type="button"
+        className={styles.group}
+        aria-label={title}
+        aria-haspopup="dialog"
+        disabled={!enabled}
+        onClick={() => change(true)}
+      >
+        <strong>{title}</strong>
+        <span className={styles.summary}>{summary}</span>
+        {enabled && <IconChevronRight size={14} />}
+      </button>
+      {collapsedNote}
+      {quickToggle}
+      {open &&
+        enabled &&
+        createPortal(
+          <Modal title={title} close={() => change(false)} actions={actions}>
+            <div className={styles.body}>{children}</div>
+          </Modal>,
+          document.body,
+        )}
+    </section>
+  );
+}
+
+function InlineCard({
   title,
   preferenceKey = title,
   defaultOpen = true,
@@ -24,6 +83,7 @@ export function AccordionCard({
   enabled = true,
   summary,
   actions,
+  toggle: quickToggle,
   collapsedNote,
   onOpenChange,
   children,
@@ -55,10 +115,10 @@ export function AccordionCard({
     (!open || !enabled) && summary ? (
       <span className={styles.summaryRow}>
         <span className={styles.summary}>{summary}</span>
-        {actions}
+        {actions ?? quickToggle}
       </span>
     ) : (
-      actions
+      (actions ?? quickToggle)
     );
 
   return (

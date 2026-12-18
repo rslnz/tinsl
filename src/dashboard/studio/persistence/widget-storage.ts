@@ -9,7 +9,7 @@ import type { DocumentState, WorkspaceHistory } from "../use-history.js";
 import { empty, hasUnsavedChanges, read, storedKeys, write } from "./storage.js";
 
 const prefix = "widget:";
-const selectionKey = "selected-widget";
+export const selectionKey = "selected-widget";
 
 export interface LocalWidget {
   id: string;
@@ -103,6 +103,16 @@ function restore(id: string, { name, created, document }: SavedWidget): LocalWid
     history: { last: document, back: [], forward: [] },
     view: initialView(),
   };
+}
+
+// Selection is saved with the widget, but changing it isn't a content edit.
+export function widgetChanged(before: DocumentState, after: DocumentState): boolean {
+  return (
+    (before.layout !== after.layout &&
+      JSON.stringify(before.layout) !== JSON.stringify(after.layout)) ||
+    (before.project !== after.project &&
+      JSON.stringify(before.project) !== JSON.stringify(after.project))
+  );
 }
 
 export function serializeWidget(widget: LocalWidget): SavedWidget | null {

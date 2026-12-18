@@ -3,12 +3,12 @@ import { parseAddress } from "../../obs/client.js";
 import { addressSpace } from "../../obs/network.js";
 import { DEFAULT_OBS_ADDRESS, savedPassword } from "../../obs/preferences.js";
 import { Button } from "../../ui/button.js";
+import { Help } from "../../ui/help.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconArrowRight, IconClose, IconEye, IconEyeOff } from "../../ui/icons.js";
 import { useSheet } from "../../ui/use-sheet.js";
 import type { Session } from "../session.js";
 import s from "./connect.module.css";
-import { Help } from "./help.js";
 
 function formatAddress(href: string) {
   return href.replace(/^ws:\/\//, "").replace(/\/$/, "");

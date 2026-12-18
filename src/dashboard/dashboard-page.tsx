@@ -1,53 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect } from "react";
 import { Editor } from "./studio/app.js";
 import { PreviewContext } from "./studio/canvas/sources.js";
 import s from "./studio/journey.module.css";
 import { Connect } from "./studio/obs/connect.js";
 import { type Session, useSession } from "./studio/session.js";
-import { outsideDialog } from "./ui/modal.js";
-import modal from "./ui/modal.module.css";
-import { SheetContext, useNarrowLayout, useSheet } from "./ui/use-sheet.js";
+import { Dialog } from "./ui/modal.js";
+import { SheetContext, useNarrowLayout } from "./ui/use-sheet.js";
 import { ProjectStorage, Scenes } from "./workspace.js";
-
-function ConnectionDialog({ session }: { session: Session }) {
-  const sheet = useSheet();
-  const ref = useRef<HTMLDialogElement>(null);
-  const backdropDown = useRef(false);
-
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
-  return (
-    <dialog
-      className={sheet ? modal.dialog : s.connectionDialog}
-      data-sheet={sheet || undefined}
-      aria-label="Connect OBS"
-      ref={ref}
-      onPointerDown={(e) => {
-        backdropDown.current =
-          e.button === 0 && e.target === e.currentTarget && outsideDialog(e.currentTarget, e);
-      }}
-      onPointerUp={(e) => {
-        const outside =
-          backdropDown.current &&
-          e.button === 0 &&
-          e.target === e.currentTarget &&
-          outsideDialog(e.currentTarget, e);
-        backdropDown.current = false;
-        if (outside) session.stop();
-      }}
-      onCancel={(e) => {
-        e.preventDefault();
-        session.stop();
-      }}
-    >
-      <Connect session={session} />
-    </dialog>
-  );
-}
 
 function Workspace({ session }: { session: Session }) {
   const { widgets, history, screen, version } = session;
@@ -87,7 +46,11 @@ function Dashboard() {
     <Scenes session={session}>
       <PreviewContext.Provider value={session.feed}>
         <Workspace session={session} />
-        {session.dialog && <ConnectionDialog session={session} />}
+        {session.dialog && (
+          <Dialog title="Connect OBS" close={session.stop} className={s.connectionDialog}>
+            <Connect session={session} />
+          </Dialog>
+        )}
       </PreviewContext.Provider>
     </Scenes>
   );

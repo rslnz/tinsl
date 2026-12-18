@@ -45,40 +45,6 @@ button small.live {
   }
 }
 
-.help {
-  display: inline-flex;
-}
-
-button.question {
-  padding: 0;
-  min-height: 24px;
-  width: 24px;
-  color: var(--text-2);
-  border-radius: 50%;
-}
-
-button.question:is(:hover, :focus-visible) {
-  background: transparent;
-  color: var(--accent-text);
-}
-
-.tip {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: var(--z-tooltip);
-  width: max-content;
-  max-width: min(100%, 292px);
-  background: var(--control-hover);
-  color: var(--text);
-  padding: 8px 10px;
-  font-weight: 400;
-  letter-spacing: normal;
-  line-height: 1.5;
-  border-radius: var(--radius-ctrl);
-  box-shadow: var(--tip-shadow);
-}
-
 @media (max-height: 690px) {
   .connectionDialog {
     max-height: calc(100dvh - 24px);

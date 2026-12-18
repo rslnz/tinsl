@@ -1,14 +1,11 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { Help } from "../studio/obs/help.js";
 import { Button } from "./button.js";
+import { Help } from "./help.js";
 import { IconClose } from "./icons.js";
 import s from "./modal.module.css";
 import { useSheet } from "./use-sheet.js";
 
-export function outsideDialog(
-  dialog: HTMLDialogElement,
-  event: { clientX: number; clientY: number },
-) {
+function outsideDialog(dialog: HTMLDialogElement, event: { clientX: number; clientY: number }) {
   const { left, right, top, bottom } = dialog.getBoundingClientRect();
 
   return (
@@ -16,21 +13,20 @@ export function outsideDialog(
   );
 }
 
-export function Modal({
-  title,
-  children,
-  close,
-  busy = false,
-  failure,
-  actions,
-}: {
+interface DialogProps {
   title: string;
   children: ReactNode;
   close: () => void;
   busy?: boolean;
-  failure?: string;
-  actions?: ReactNode;
-}) {
+}
+
+export function Dialog({
+  title,
+  children,
+  close,
+  busy = false,
+  className = s.dialog,
+}: DialogProps & { className?: string }) {
   const sheet = useSheet();
   const ref = useRef<HTMLDialogElement>(null);
   const backdropDown = useRef(false);
@@ -44,7 +40,7 @@ export function Modal({
 
   return (
     <dialog
-      className={s.dialog}
+      className={sheet ? s.dialog : className}
       data-sheet={sheet || undefined}
       aria-label={title}
       ref={ref}
@@ -72,6 +68,21 @@ export function Modal({
         if (!busy) close();
       }}
     >
+      {children}
+    </dialog>
+  );
+}
+
+export function Modal({
+  title,
+  children,
+  close,
+  busy = false,
+  failure,
+  actions,
+}: DialogProps & { failure?: string; actions?: ReactNode }) {
+  return (
+    <Dialog title={title} close={close} busy={busy}>
       <header className={s.title}>
         <h2>{title}</h2>
         {failure && (
@@ -89,7 +100,7 @@ export function Modal({
       <div className={s.content} inert={busy}>
         {children}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 

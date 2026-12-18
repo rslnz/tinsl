@@ -1,9 +1,10 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import styles from "./choice-select.module.css";
 import { FieldRow } from "./field-row.js";
 import { ICON_SIZE, IconCheck } from "./icons.js";
-import { Popover, popoverStyles } from "./popover.js";
+import { Popover } from "./popover.js";
 import headerStyles from "./section-header.module.css";
+import { SelectItem } from "./select.js";
 
 interface ChoiceSelectProps<T extends string> {
   label: string;
@@ -12,21 +13,6 @@ interface ChoiceSelectProps<T extends string> {
   mixed?: boolean;
   value: T;
   onChange: (value: T) => void;
-}
-
-function moveOptionFocus(event: KeyboardEvent<HTMLButtonElement>) {
-  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-
-  const button = event.currentTarget;
-  const next =
-    event.key === "ArrowDown"
-      ? (button.nextElementSibling ?? button.parentElement?.firstElementChild)
-      : (button.previousElementSibling ?? button.parentElement?.lastElementChild);
-
-  if (next instanceof HTMLButtonElement) {
-    event.preventDefault();
-    next.focus();
-  }
 }
 
 export function ChoiceSelect<T extends string>({
@@ -52,26 +38,23 @@ export function ChoiceSelect<T extends string>({
         trigger={current}
       >
         {(close) =>
-          options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={popoverStyles.item}
-              aria-pressed={!mixed && option.value === value}
-              onKeyDown={moveOptionFocus}
-              onClick={() => {
-                if (mixed || option.value !== value) onChange(option.value);
-
-                close();
-              }}
-            >
-              <span className={headerStyles.labelWithNote}>
-                {option.icon}
-                {option.label}
-              </span>
-              {!mixed && option.value === value && <IconCheck size={ICON_SIZE.sm} />}
-            </button>
-          ))
+          options.map((option) => {
+            const active = !mixed && option.value === value;
+            return (
+              <SelectItem
+                key={option.value}
+                selected={active}
+                choose={() => onChange(option.value)}
+                close={close}
+              >
+                <span className={headerStyles.labelWithNote}>
+                  {option.icon}
+                  {option.label}
+                </span>
+                {active && <IconCheck size={ICON_SIZE.sm} />}
+              </SelectItem>
+            );
+          })
         }
       </Popover>
     </FieldRow>

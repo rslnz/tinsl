@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Popover, popoverStyles } from "./popover.js";
 import styles from "./select.module.css";
 
@@ -32,6 +32,35 @@ function moveOptionFocus(event: KeyboardEvent<HTMLButtonElement>) {
     event.preventDefault();
     next.focus();
   }
+}
+
+export function SelectItem({
+  selected,
+  choose,
+  close,
+  className = "",
+  children,
+}: {
+  selected: boolean;
+  choose: () => void;
+  close: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${popoverStyles.item} ${className}`}
+      aria-pressed={selected}
+      onKeyDown={moveOptionFocus}
+      onClick={() => {
+        if (!selected) choose();
+        close();
+      }}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function Select<T extends string = string>({
@@ -68,20 +97,15 @@ export function Select<T extends string = string>({
     >
       {(close) =>
         options.map((option) => (
-          <button
+          <SelectItem
             key={option.value}
-            type="button"
-            className={`${popoverStyles.item} ${styles.option}`}
-            aria-pressed={option.value === value}
-            onKeyDown={moveOptionFocus}
-            onClick={() => {
-              if (option.value !== value) onChange(option.value);
-
-              close();
-            }}
+            className={styles.option}
+            selected={option.value === value}
+            choose={() => onChange(option.value)}
+            close={close}
           >
             <span>{option.label}</span>
-          </button>
+          </SelectItem>
         ))
       }
     </Popover>

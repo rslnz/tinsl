@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { IconHelp } from "../../ui/icons.js";
-import s from "../journey.module.css";
+import s from "./help.module.css";
+import { IconHelp } from "./icons.js";
 
 export function Help({ label, children }: { label: string; children: string }) {
   const id = useId();

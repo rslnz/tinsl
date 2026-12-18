@@ -414,17 +414,19 @@ export function WidgetViewport({
         <div className={s.tools}>{tools}</div>
       </div>
       <PreviewTools manual={manual} replay={replay} compare={compare}>
-        <span
-          className={s.dimensions}
-          title={
-            expanded
-              ? `Includes margin beyond ${canvasSize.width} × ${canvasSize.height} for decorations past edges`
-              : undefined
-          }
-        >
-          {frame.width} × {frame.height}
-        </span>
-        {extraControls}
+        <div className={s.details}>
+          <span
+            className={s.dimensions}
+            title={
+              expanded
+                ? `Includes margin beyond ${canvasSize.width} × ${canvasSize.height} for decorations past edges`
+                : undefined
+            }
+          >
+            {frame.width} × {frame.height}
+          </span>
+          {extraControls}
+        </div>
         <div className={s.controls}>
           <IconButton
             quiet

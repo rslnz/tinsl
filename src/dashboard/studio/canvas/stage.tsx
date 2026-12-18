@@ -343,11 +343,12 @@ function IsolateControl({
       quiet
       variant={isolatedSource ? "selected" : "neutral"}
       aria-pressed={Boolean(isolatedSource)}
+      aria-label={isolatedSource ? "Exit isolate" : "Isolate"}
       title={isolatedSource ? "Show full scene" : "Isolate selected source"}
       onClick={onToggleIsolate}
     >
       <IconFocus size={14} />
-      {isolatedSource ? "Exit isolate" : "Isolate"}
+      <span>{isolatedSource ? "Exit isolate" : "Isolate"}</span>
     </Button>
   );
 }

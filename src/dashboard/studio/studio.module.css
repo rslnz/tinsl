@@ -55,10 +55,12 @@
 }
 
 .middle footer {
+  container-type: inline-size;
   gap: 8px;
   align-items: center;
-  display: flex;
-  height: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 40px;
   padding: 0 var(--panel-inset);
   font-size: var(--font-sm);
   color: var(--text-3);

@@ -144,12 +144,11 @@
   }
 }
 
-.shortcutsTrigger {
-  margin-left: auto;
-}
-
-:where(footer) > div + .shortcutsTrigger {
-  margin-left: 0;
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .compare {
@@ -170,5 +169,27 @@
 @media (max-width: 309px) {
   .header .logo {
     display: none;
+  }
+}
+
+.compare svg {
+  display: none;
+}
+
+@container (width < 390px) {
+  .actions {
+    gap: 2px;
+  }
+
+  .actions .compare {
+    --button-padding: 0 6px;
+  }
+
+  .compare span {
+    display: none;
+  }
+
+  .compare svg {
+    display: block;
   }
 }

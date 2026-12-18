@@ -59,17 +59,23 @@
   transform: translateX(-50%);
 }
 
+.details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .dimensions {
   font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .controls {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-inline: auto;
+  grid-area: 1 / 2;
   --icon-button-size: 30px;
 }
 
@@ -79,4 +85,30 @@
   --button-padding: 0 8px;
   --button-font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
+}
+
+@container (width < 580px) {
+  .details {
+    gap: 2px;
+  }
+
+  .details > button {
+    --button-padding: 0 6px;
+  }
+
+  .details > button span {
+    display: none;
+  }
+}
+
+@container (width < 330px) {
+  .controls {
+    gap: 0;
+    --icon-button-size: 24px;
+  }
+
+  .controls .percent {
+    min-width: 48px;
+    --button-padding: 0 2px;
+  }
 }

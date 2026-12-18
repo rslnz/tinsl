@@ -136,6 +136,7 @@ function Compare({ compare }: { compare: (active: boolean) => void }) {
   return (
     <Button
       quiet
+      aria-label="Compare"
       title="Hold to view applied decorations"
       className={s.compare}
       onPointerDown={(event) => {
@@ -152,7 +153,8 @@ function Compare({ compare }: { compare: (active: boolean) => void }) {
       }}
       onKeyUp={() => compare(false)}
     >
-      Compare
+      <IconEye size={16} />
+      <span>Compare</span>
     </Button>
   );
 }
@@ -171,101 +173,102 @@ export function PreviewTools({
   return (
     <footer className={bar.footer}>
       {children}
-      {compare && <Compare compare={compare} />}
+      <div className={s.actions}>
+        {compare && <Compare compare={compare} />}
 
-      <Popover
-        wrapClassName={s.shortcutsTrigger}
-        triggerIcon
-        triggerQuiet
-        trigger={<IconKeyboard />}
-        triggerLabel="Shortcuts"
-        focusOptions
-      >
-        {(close) => (
-          <>
-            <div className={s.shortcutList}>
-              <section className={s.shortcutGroup}>
-                <h3>General</h3>
-                <dl className={s.shortcuts}>
-                  <dt>Undo / Redo</dt>
-                  <dd>Ctrl/⌘ + Z / ⇧ Z</dd>
-                  <dt>Delete selected</dt>
-                  <dd>Backspace / Del</dd>
-                  <dt>Exit / cancel</dt>
-                  <dd>Esc</dd>
-                  <dt>Cycle preview</dt>
-                  <dd>Tab / Shift + Tab</dd>
-                </dl>
-              </section>
-              <section className={s.shortcutGroup}>
-                <h3>Canvas</h3>
-                <dl className={s.shortcuts}>
-                  <dt>Keep proportions</dt>
-                  <dd>Shift + resize</dd>
-                  <dt>Resize from center</dt>
-                  <dd>Alt + resize</dd>
-                  <dt>{manual ? "Next decoration" : "Next layer"}</dt>
-                  <dd>Click again</dd>
-                  <dt>{manual ? "Decorations here" : "Layers here"}</dt>
-                  <dd>Right-click</dd>
-                  {manual ? (
-                    <>
-                      <dt>Zoom</dt>
-                      <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
-                      <dt>Pan</dt>
-                      <dd>Space + drag</dd>
-                    </>
-                  ) : (
-                    <>
-                      <dt>Zoom</dt>
-                      <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
-                    </>
-                  )}
-                </dl>
-              </section>
-              <section className={s.shortcutGroup}>
-                <h3>Contour &amp; segments</h3>
-                <dl className={s.shortcuts}>
-                  <dt>Edit contour</dt>
-                  <dd>C / double-click shape</dd>
-                  <dt>Edit point</dt>
-                  <dd>Click point</dd>
-                  <dt>Select points</dt>
-                  <dd>Shift + click</dd>
-                  <dt>Sharp / rounded</dt>
-                  <dd>Double-click point</dd>
-                  <dt>Add point</dt>
-                  <dd>Drag midpoint</dd>
-                  <dt>Remove point</dt>
-                  <dd>Right-click / Backspace</dd>
-                  <dt>Ignore snapping</dt>
-                  <dd>Alt + drag point</dd>
-                  {manual && (
-                    <>
-                      <dt>Extend path</dt>
-                      <dd>Shift + click empty space</dd>
-                    </>
-                  )}
-                  <dt>Select a segment</dt>
-                  <dd>Click segment</dd>
-                  <dt>Select segments</dt>
-                  <dd>Shift + click segment</dd>
-                </dl>
-              </section>
-            </div>
-            <button
-              className={s.replay}
-              type="button"
-              onClick={() => {
-                close();
-                replay();
-              }}
-            >
-              Show tips
-            </button>
-          </>
-        )}
-      </Popover>
+        <Popover
+          triggerIcon
+          triggerQuiet
+          trigger={<IconKeyboard />}
+          triggerLabel="Shortcuts"
+          focusOptions
+        >
+          {(close) => (
+            <>
+              <div className={s.shortcutList}>
+                <section className={s.shortcutGroup}>
+                  <h3>General</h3>
+                  <dl className={s.shortcuts}>
+                    <dt>Undo / Redo</dt>
+                    <dd>Ctrl/⌘ + Z / ⇧ Z</dd>
+                    <dt>Delete selected</dt>
+                    <dd>Backspace / Del</dd>
+                    <dt>Exit / cancel</dt>
+                    <dd>Esc</dd>
+                    <dt>Cycle preview</dt>
+                    <dd>Tab / Shift + Tab</dd>
+                  </dl>
+                </section>
+                <section className={s.shortcutGroup}>
+                  <h3>Canvas</h3>
+                  <dl className={s.shortcuts}>
+                    <dt>Keep proportions</dt>
+                    <dd>Shift + resize</dd>
+                    <dt>Resize from center</dt>
+                    <dd>Alt + resize</dd>
+                    <dt>{manual ? "Next decoration" : "Next layer"}</dt>
+                    <dd>Click again</dd>
+                    <dt>{manual ? "Decorations here" : "Layers here"}</dt>
+                    <dd>Right-click</dd>
+                    {manual ? (
+                      <>
+                        <dt>Zoom</dt>
+                        <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
+                        <dt>Pan</dt>
+                        <dd>Space + drag</dd>
+                      </>
+                    ) : (
+                      <>
+                        <dt>Zoom</dt>
+                        <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
+                      </>
+                    )}
+                  </dl>
+                </section>
+                <section className={s.shortcutGroup}>
+                  <h3>Contour &amp; segments</h3>
+                  <dl className={s.shortcuts}>
+                    <dt>Edit contour</dt>
+                    <dd>C / double-click shape</dd>
+                    <dt>Edit point</dt>
+                    <dd>Click point</dd>
+                    <dt>Select points</dt>
+                    <dd>Shift + click</dd>
+                    <dt>Sharp / rounded</dt>
+                    <dd>Double-click point</dd>
+                    <dt>Add point</dt>
+                    <dd>Drag midpoint</dd>
+                    <dt>Remove point</dt>
+                    <dd>Right-click / Backspace</dd>
+                    <dt>Ignore snapping</dt>
+                    <dd>Alt + drag point</dd>
+                    {manual && (
+                      <>
+                        <dt>Extend path</dt>
+                        <dd>Shift + click empty space</dd>
+                      </>
+                    )}
+                    <dt>Select a segment</dt>
+                    <dd>Click segment</dd>
+                    <dt>Select segments</dt>
+                    <dd>Shift + click segment</dd>
+                  </dl>
+                </section>
+              </div>
+              <button
+                className={s.replay}
+                type="button"
+                onClick={() => {
+                  close();
+                  replay();
+                }}
+              >
+                Show tips
+              </button>
+            </>
+          )}
+        </Popover>
+      </div>
     </footer>
   );
 }

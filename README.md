@@ -2,7 +2,9 @@
 
 [Open tinsl Studio](https://rslnz.github.io/tinsl/studio/) to make animated overlays for OBS Studio in your browser. It's free and requires no account.
 
-[![tinsl logo under strings of glowing stars and falling confetti](public/tinsl-preview.png)](https://rslnz.github.io/tinsl/)
+<a href="https://rslnz.github.io/tinsl/">
+  <img src="public/preview.png" width="600" alt="tinsl logo under strings of glowing stars and falling confetti">
+</a>
 
 ## What you can make
 

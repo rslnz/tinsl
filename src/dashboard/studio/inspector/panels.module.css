@@ -146,7 +146,6 @@
 }
 
 .library[data-compact="true"] button {
-  font-size: var(--font-sm);
   padding-bottom: 6px;
 }
 

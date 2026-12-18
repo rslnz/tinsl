@@ -34,7 +34,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
-  font-size: var(--font-sm);
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
@@ -67,12 +66,10 @@ p.error[role="alert"] {
 
 .overview span {
   color: var(--text-3);
-  font-size: var(--font-sm);
 }
 
 .drafts summary {
   color: var(--accent-text);
-  font-size: var(--font-sm);
   cursor: pointer;
   padding-block: 5px;
 }

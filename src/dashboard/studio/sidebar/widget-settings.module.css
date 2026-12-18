@@ -29,7 +29,6 @@
   background: var(--card);
   --button-height: 24px;
   --button-padding: 0 8px;
-  --button-font-size: var(--font-sm);
 }
 
 .options button[aria-pressed="true"] {

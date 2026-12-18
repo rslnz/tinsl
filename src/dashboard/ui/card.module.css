@@ -125,3 +125,11 @@
     min-height: 44px;
   }
 }
+
+@media (max-width: 249px) {
+  .group .summary {
+    white-space: normal;
+    text-wrap: balance;
+    text-align: right;
+  }
+}

@@ -24,7 +24,6 @@
 
 .heading h2 small {
   flex: none;
-  font-size: var(--font-sm);
   font-weight: 500;
 }
 
@@ -71,7 +70,6 @@
   border-radius: var(--radius-ctrl);
   background: var(--rail);
   border: 1px solid var(--surface-border);
-  font-size: var(--font-sm);
   color: var(--text);
 }
 
@@ -81,7 +79,6 @@
   gap: 6px;
   --button-height: 26px;
   --button-padding: 0 8px;
-  --button-font-size: var(--font-sm);
 }
 
 .tabs {
@@ -257,7 +254,6 @@
   --button-height: 22px;
   --button-padding: 0 6px;
   --button-gap: 3px;
-  --button-font-size: var(--font-sm);
   --button-text: var(--text-3);
   --button-hover: var(--control);
   --button-font-weight: 400;
@@ -301,7 +297,6 @@
   border-radius: var(--radius-ctrl);
   background: var(--control);
   color: var(--text-2);
-  font-size: var(--font-sm);
   font-weight: 500;
   line-height: 1;
   transition:

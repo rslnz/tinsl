@@ -88,6 +88,5 @@
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-ctrl);
   box-shadow: var(--tip-shadow);
-  font-size: var(--font-sm);
   pointer-events: none;
 }

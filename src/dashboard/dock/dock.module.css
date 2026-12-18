@@ -73,8 +73,8 @@ main.dock {
 
 .source {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  grid-template-columns: minmax(108px, 1fr) auto;
+  gap: 6px;
   align-items: center;
   padding-bottom: 5px;
   margin-bottom: 3px;
@@ -82,17 +82,18 @@ main.dock {
 }
 
 .layers .source > div > button {
-  --button-padding: 0 6px;
+  --button-padding: 0 4px;
+  --button-gap: 2px;
   --button-height: 28px;
 }
 
 .source label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  line-height: 1.15;
   cursor: pointer;
   color: var(--text-2);
-  font-size: var(--font-sm);
 }
 
 .dock > aside {
@@ -122,7 +123,6 @@ main.dock {
 .warning {
   padding: 4px 8px;
   color: var(--warning);
-  font-size: var(--font-sm);
 }
 
 @media (max-width: 300px) {

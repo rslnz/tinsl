@@ -367,7 +367,6 @@
   color: var(--text-2);
   margin: 12px 0;
   text-align: center;
-  font-size: var(--font-sm);
 }
 
 .prompt p {

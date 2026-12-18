@@ -110,7 +110,6 @@
   align-items: center;
   gap: 2px;
   margin-left: auto;
-  font-size: var(--font-sm);
   color: var(--danger);
 }
 
@@ -131,7 +130,6 @@
 
 .fieldLabel [role="alert"] {
   color: var(--danger);
-  font-size: var(--font-sm);
   font-weight: 400;
 }
 
@@ -165,7 +163,7 @@
 
 .dialog[data-sheet] .title h2 {
   flex: 1;
-  font-size: var(--font-lg);
+  font-size: var(--font-xl);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

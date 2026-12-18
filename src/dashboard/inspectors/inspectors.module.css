@@ -15,7 +15,6 @@
   place-items: center;
   min-width: 20px;
   height: 18px;
-  font-size: var(--font-sm);
   font-weight: 600;
   border-radius: var(--radius-ctrl);
   color: var(--accent-text);
@@ -34,7 +33,6 @@
 }
 
 .overrideRow {
-  font-size: var(--font-sm);
   display: grid;
   grid-template-columns: max-content auto minmax(0, 1fr);
   align-items: center;
@@ -47,7 +45,6 @@
   min-height: 28px;
   text-align: left;
   color: var(--text);
-  font-size: var(--font-sm);
   white-space: nowrap;
 }
 .overrideRow:where(:has([data-path-reset])) .overrideSectionLink {
@@ -60,7 +57,6 @@
 .overrideValue {
   overflow: hidden;
   color: var(--text);
-  font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
   text-align: end;
   text-overflow: ellipsis;
@@ -84,14 +80,18 @@
   width: 100%;
   margin-top: 4px;
   --button-height: 28px;
-  --button-font-size: var(--font-sm);
   --button-text: var(--text);
 }
 
 .pairGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 12px;
+}
+
+.pairGrid > * {
+  flex: 1 1 0;
+  min-width: max-content;
 }
 
 .lampSizeGrid {
@@ -104,10 +104,6 @@
   gap: 10px;
 }
 
-.lampSizeGrid > :only-child {
-  grid-column: 1 / -1;
-}
-
 .overflowHint {
   display: flex;
   align-items: center;
@@ -116,7 +112,6 @@
   border-radius: var(--radius-ctrl);
   background: var(--rail);
   color: var(--text-2);
-  font-size: var(--font-sm);
   line-height: 1.35;
 }
 
@@ -134,7 +129,6 @@
   flex: none;
   --button-height: 26px;
   --button-padding: 0 8px;
-  --button-font-size: var(--font-sm);
   --button-text: var(--text);
 }
 
@@ -154,7 +148,6 @@
   flex: none;
   --button-height: 24px;
   --button-padding: 0 8px;
-  --button-font-size: var(--font-sm);
   --button-text: var(--text);
 }
 
@@ -165,6 +158,5 @@
   --button-height: 28px;
   --button-padding: 0 8px;
   --button-justify: flex-start;
-  --button-font-size: var(--font-sm);
   --button-text: var(--text);
 }

@@ -25,10 +25,8 @@
   flex-wrap: wrap;
   width: 100%;
   min-height: var(--row-height);
-  font-size: var(--font-sm);
   color: var(--text-2);
   --button-padding: 0 6px;
-  --button-font-size: var(--font-sm);
   --button-height: 28px;
 }
 
@@ -141,7 +139,6 @@
 .apply {
   --button-height: 26px;
   --button-padding: 0 10px;
-  --button-font-size: var(--font-sm);
 }
 
 .apply:disabled {

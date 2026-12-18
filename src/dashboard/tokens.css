@@ -56,9 +56,9 @@
   --control-transition: 100ms;
 
   /* Typography */
-  --font-sm: 12px;
-  --font-md: 13px;
-  --font-lg: 14px;
+  --font-sm: 13px;
+  --font-md: 14px;
+  --font-lg: 15px;
   --font-xl: 16px;
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
@@ -94,6 +94,10 @@ body,
   background: var(--stage);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+}
+
+small {
+  font-size: var(--font-sm);
 }
 
 button,

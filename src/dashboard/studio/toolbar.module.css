@@ -21,7 +21,6 @@
   .header .previewToggle {
     display: inline-flex;
     --button-padding: 4px 8px;
-    --button-font-size: var(--font-sm);
   }
 }
 
@@ -42,7 +41,6 @@
 
   .export {
     --button-padding: 5px 8px;
-    --button-font-size: var(--font-sm);
   }
 }
 
@@ -59,8 +57,8 @@
 }
 
 .shortcutGroup h3 {
+  font-size: var(--font-sm);
   margin: 0 0 6px;
-  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -72,7 +70,6 @@
   grid-template-columns: 1fr auto;
   gap: 6px 20px;
   margin: 0;
-  font-size: var(--font-sm);
   color: var(--text-2);
 }
 
@@ -157,4 +154,16 @@
 
 .compare:active {
   color: var(--accent-text);
+}
+
+@media (max-width: 359px) {
+  .export > span {
+    display: none;
+  }
+}
+
+@media (max-width: 309px) {
+  .header .logo {
+    display: none;
+  }
 }

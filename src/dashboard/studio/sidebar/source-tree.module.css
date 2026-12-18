@@ -123,7 +123,6 @@
   padding: 0 4px;
   border-radius: var(--radius-ctrl);
   color: var(--text-2);
-  font-size: var(--font-sm);
   font-weight: 500;
 }
 
@@ -149,7 +148,6 @@
   border-radius: var(--radius-card);
   background: var(--card);
   color: var(--text-2);
-  font-size: var(--font-sm);
   font-weight: 500;
   transition:
     background var(--control-transition) ease,
@@ -222,7 +220,6 @@
 
 .shapeName {
   composes: label from "./list-row.module.css";
-  font-size: var(--font-sm);
   font-weight: 500;
   color: inherit;
   cursor: grab;
@@ -258,7 +255,6 @@
   padding: 0 8px 0 16px;
   border-left: 1px dashed var(--line);
   color: var(--text-3);
-  font-size: var(--font-sm);
 }
 
 .shapeChildren > * {
@@ -310,5 +306,12 @@
     flex-direction: row;
     justify-content: flex-start;
     min-height: 36px;
+  }
+}
+
+@media (max-width: 239px) {
+  .tree[data-dock="true"] .starterCard {
+    gap: 4px;
+    padding-inline: 5px;
   }
 }

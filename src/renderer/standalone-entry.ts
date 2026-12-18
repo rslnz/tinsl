@@ -1,6 +1,12 @@
 import { collectWidgetUrls, type WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
-import { type ImageMap, loadDataUrlImage, loadExternalImage } from "./images/animated-image.js";
+import {
+  disposeImage,
+  type ImageMap,
+  type LoadedImage,
+  loadDataUrlImage,
+  loadExternalImage,
+} from "./images/animated-image.js";
 import { canvasPixelRatio, createRenderCache } from "./math.js";
 
 interface StandalonePayload {
@@ -9,40 +15,23 @@ interface StandalonePayload {
   referenceSize?: { width: number; height: number };
 }
 
-async function loadAllAssets(payload: StandalonePayload): Promise<ImageMap> {
-  const images: ImageMap = {};
-  const tasks: Promise<void>[] = [];
-
-  for (const [id, dataUrl] of Object.entries(payload.images ?? {})) {
-    tasks.push(
-      loadDataUrlImage(dataUrl)
-        .then((img) => {
-          images[id] = img;
-        })
-        .catch(() => {}),
-    );
+function loadAssets(payload: StandalonePayload, ready: (id: string, image: LoadedImage) => void) {
+  for (const [id, data] of Object.entries(payload.images ?? {})) {
+    void loadDataUrlImage(data)
+      .then((image) => ready(id, image))
+      .catch(() => {});
   }
 
   for (const url of collectWidgetUrls(payload.widget)) {
-    if (images[url]) continue;
-
-    tasks.push(
-      loadExternalImage(url)
-        .then((img) => {
-          images[url] = img;
-        })
-        .catch(() => {}),
-    );
+    if (payload.images?.[url]) continue;
+    const loaded = (image: LoadedImage) => ready(url, image);
+    void loadExternalImage(url, loaded)
+      .then(loaded)
+      .catch(() => {});
   }
-
-  await Promise.all(tasks);
-  return images;
 }
 
-function mountStandalonePlayer(
-  { widget, referenceSize }: StandalonePayload,
-  images: ImageMap,
-): void {
+function createSurface({ widget, referenceSize }: StandalonePayload, images: ImageMap) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "display:block;width:100%;height:100%;background:transparent";
   document.body.appendChild(canvas);
@@ -82,38 +71,67 @@ function mountStandalonePlayer(
     drawWidget(ctx, widget, width / scale, height / scale, seconds, images, cache);
   };
 
-  const animated = isWidgetAnimated(widget, images);
+  return { resize, render };
+}
+
+function mountStandalonePlayer(payload: StandalonePayload): void {
+  const images: ImageMap = {};
+  const surface = createSurface(payload, images);
+  if (!surface) return;
+
+  const { widget } = payload;
+  const { render, resize } = surface;
   const start = performance.now();
+  let animated = isWidgetAnimated(widget, images);
   let frame = 0;
+  let state: "active" | "suspended" | "closed" = "suspended";
 
-  const tick = (now: number) => {
+  function schedule() {
+    if (state === "active" && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  function tick(now: number) {
+    frame = 0;
     render((now - start) / 1000);
-
-    if (animated) frame = requestAnimationFrame(tick);
-  };
+    if (animated) schedule();
+  }
 
   const onResize = () => {
     resize();
-    if (!animated) render(0);
+    schedule();
   };
 
   const resume = () => {
-    resize();
+    state = "active";
     window.addEventListener("resize", onResize);
     window.addEventListener("pagehide", suspend, { once: true });
-    frame = requestAnimationFrame(tick);
+    onResize();
   };
 
   const suspend = (event: PageTransitionEvent) => {
+    state = event.persisted ? "suspended" : "closed";
     cancelAnimationFrame(frame);
+    frame = 0;
     window.removeEventListener("resize", onResize);
-    if (event.persisted) window.addEventListener("pageshow", resume, { once: true });
+    if (event.persisted) {
+      window.addEventListener("pageshow", resume, { once: true });
+      return;
+    }
+
+    for (const image of Object.values(images)) disposeImage(image);
   };
 
   resume();
+  loadAssets(payload, (id, image) => {
+    if (state === "closed") return disposeImage(image);
+    images[id] = image;
+    // A late animated image can turn a static overlay into a continuous render.
+    animated = isWidgetAnimated(widget, images);
+    schedule();
+  });
 }
 
-async function boot(): Promise<void> {
+function boot(): void {
   const dataEl = document.getElementById("tinsl-data");
   if (!dataEl?.textContent) return;
 
@@ -126,8 +144,7 @@ async function boot(): Promise<void> {
 
   if (!payload?.widget) return;
 
-  const images = await loadAllAssets(payload);
-  mountStandalonePlayer(payload, images);
+  mountStandalonePlayer(payload);
 }
 
-void boot();
+boot();

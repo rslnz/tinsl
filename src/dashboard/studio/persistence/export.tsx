@@ -3,13 +3,14 @@ import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   exportItems,
   H,
-  type Placement,
   type Project,
   type Source,
   sourceKey,
   sourceName,
   W,
 } from "../../../shared/scene/scene.js";
+import { collectWidgetUrls } from "../../../shared/widget/codec.js";
+import type { WidgetConfig } from "../../../shared/widget/schema.js";
 import {
   framedWidget,
   type StandaloneFrame,
@@ -37,17 +38,15 @@ async function downloadDecorations(
   scenes: import("../../../shared/scene/scene.js").Scene[],
   scene: number,
   standalone: Standalone | undefined,
-  list: Placement[],
-  styles: Project["styles"],
+  config: WidgetConfig,
+  size?: StandaloneFrame,
   source?: Source,
   level?: number,
 ) {
-  if (!list.length) return;
+  if (!config.layers.length) return;
 
   const { downloadWidgetHtml } = await import("../../export-html.js");
 
-  const size =
-    standalone && standaloneFrame(standalone.size, list, styles, standalone.crop, standalone.auto);
   const parts = [
     standalone?.name,
     scenes[scene]?.name ?? (size && `${size.width}x${size.height}`),
@@ -55,15 +54,10 @@ async function downloadDecorations(
     level !== undefined && layerName(scenes[scene]?.sources ?? [], level),
   ];
 
-  await downloadWidgetHtml(
-    framedWidget(list, styles, size),
-    size?.pads ?? [0, 0, 0, 0],
-    parts.filter(Boolean).join("-"),
-    {
-      width: size?.width ?? W,
-      height: size?.height ?? H,
-    },
-  );
+  await downloadWidgetHtml(config, size?.pads ?? [0, 0, 0, 0], parts.filter(Boolean).join("-"), {
+    width: size?.width ?? W,
+    height: size?.height ?? H,
+  });
 }
 
 function downloadLabel(busy: boolean, error: boolean) {
@@ -106,11 +100,13 @@ export function Export({
   const size =
     standalone && standaloneFrame(standalone.size, file, styles, standalone.crop, standalone.auto);
 
+  const config = framedWidget(file, styles, size);
+
   async function save() {
     setBusy(true);
 
     try {
-      await downloadDecorations(scenes, scene, standalone, file, styles, source, level);
+      await downloadDecorations(scenes, scene, standalone, config, size, source, level);
       close();
     } catch {
       fail(true);
@@ -185,6 +181,11 @@ export function Export({
         standalone={standalone}
         onCrop={onCrop}
       />
+      {collectWidgetUrls(config).length > 0 && (
+        <p className={s.obsHint}>
+          Linked images need a network connection. Add files for offline use.
+        </p>
+      )}
 
       <Actions cancel={close}>
         <Button variant="primary" disabled={busy || !file.length} onClick={save}>

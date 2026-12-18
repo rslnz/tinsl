@@ -3,6 +3,7 @@ import {
   changeInset,
   type Insets,
   insetLimit,
+  insetRange,
   type Placement,
   placementInsets,
   sides,
@@ -23,7 +24,7 @@ export function InsetFields({ item, patch }: Props) {
 
   const values = placementInsets(item);
   const [, , width, height] = item.target.box;
-  const max = insetLimit(Math.min(width, height));
+  const { min, max, value: offset } = insetRange(item);
   const count = Object.keys(item.insets ?? {}).length;
 
   function setSide(side: keyof Insets, value?: number, record = true) {
@@ -36,9 +37,9 @@ export function InsetFields({ item, patch }: Props) {
         label="Inset"
         disabled={count === sides.length}
         unit="px"
-        value={Math.min(max, item.offset)}
+        value={offset}
         defaultValue={0}
-        min={-40}
+        min={min}
         max={max}
         labelControl={
           <button
@@ -65,8 +66,8 @@ export function InsetFields({ item, patch }: Props) {
                 label={side}
                 unit="px"
                 value={values[side]}
-                defaultValue={item.offset}
-                min={-40}
+                defaultValue={offset}
+                min={min}
                 max={insetLimit(side === "Left" || side === "Right" ? width : height)}
                 overridden={item.insets?.[side] !== undefined}
                 onResetOverride={() => setSide(side)}

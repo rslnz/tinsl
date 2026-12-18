@@ -20,6 +20,7 @@ import {
   type Source,
   type Style,
   sourceKey,
+  usesParticleInsets,
   W,
 } from "./scene.js";
 
@@ -76,9 +77,10 @@ export function layer(item: Placement, style: Style, size?: Video): CanvasLayer 
     return {
       ...style.weather,
       id,
-      clipPath: (item.points && item.points.length >= 3 ? pathOf(item) : outline(item)).map(
-        ([x, y]) => [x / W, y / H],
-      ),
+      clipPath: (usesParticleInsets(item) ? outline(item) : pathOf(item)).map(([x, y]) => [
+        x / W,
+        y / H,
+      ]),
     };
 
   const effect = renderEffect(item, style);

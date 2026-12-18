@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { ellipse } from "../../../shared/geometry/bezier.js";
-import { rotateContained } from "../../../shared/geometry/contain.js";
+import { contourLimits } from "../../../shared/geometry/contain.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { rotateTo, shapeExtent } from "../../../shared/geometry/transform-path.js";
 import { bounds, H, isWeather, type Placement, W } from "../../../shared/scene/scene.js";
@@ -206,13 +206,12 @@ export function ContourTransform({ item, size, studio }: Props) {
   );
   function rotate(degrees: number, commit: boolean) {
     const patch = contain
-      ? rotateContained(
+      ? contourLimits(
           item,
-          studio.styles,
+          studio.project,
           size,
-          degrees,
           studio.layout ? undefined : item.target.box,
-        )
+        ).rotate(degrees)
       : rotateTo(item, size, degrees);
     studio.patch(item, patch, commit);
   }

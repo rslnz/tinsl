@@ -79,3 +79,15 @@ it("requires a render for size, visibility and effect changes", () => {
   for (const next of [resize, hidden, recolored])
     assert.equal(translatedBox(before, next, box, video), undefined);
 });
+
+it("expands only the overflowing sides of a cropped particle source", () => {
+  const item = { ...snow, target: camera, offset: -14, insets: { Right: 10, Top: 0 } };
+  const batch = batchesFor({ items: [item], styles }).get(batchKey(item));
+  assert.ok(batch);
+  const { box, config } = outputFrame(batch, video, true);
+  assert.deepEqual(box, [159, 105, 561, 381]);
+  const particles = config.layers[0];
+  assert.ok(particles && !isDecorTrack(particles));
+  assert.equal(particles.clipPath?.[0]?.[0], 0);
+  assert.equal(particles.clipPath?.[2]?.[1], 1);
+});

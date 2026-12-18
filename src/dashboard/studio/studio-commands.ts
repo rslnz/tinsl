@@ -4,7 +4,6 @@ import {
   duplicateShape,
   widgetPlacement,
 } from "../../shared/geometry/decoration-shape.js";
-import type { Point2D } from "../../shared/index.js";
 import {
   blank,
   changePlacement,
@@ -246,12 +245,10 @@ export function drawingCommands(
   const { focus, cancel } = editing;
   const { scene, project } = doc;
 
-  function add(k: Kind, src: Source, points?: Point2D[], shared?: Placement) {
+  function add(k: Kind, src: Source, shared?: Placement) {
     const id = crypto.randomUUID();
     const dest = prepareSource(src, items);
-    const path = points ?? items.find((i) => sourceKey(i.target) === sourceKey(dest))?.points;
-
-    const base = { ...place(k, scene, dest, id, id, sources), points: path };
+    const base = place(k, scene, dest, id, id, sources);
     const next = scene === blank ? widgetPlacement(base, k, items) : base;
     const autoName = nextDecorationName(k, project.items, project.styles, scene, next.target);
     if (autoName) next.name = autoName;
@@ -304,7 +301,7 @@ export function drawingCommands(
     add,
     addShape,
     pick: (src: Source) => focus("", src),
-    attach: (item: Placement, kind: Kind) => add(kind, item.target, undefined, item),
+    attach: (item: Placement, kind: Kind) => add(kind, item.target, item),
   };
 }
 

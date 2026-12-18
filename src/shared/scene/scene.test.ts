@@ -45,7 +45,7 @@ it("applies a round side override to its entire arc", () => {
 
 it("uses the same asymmetric bounds for a frame and a single edge", () => {
   const item = {
-    ...place("lights", 1, screen, "a"),
+    ...place("lights", 1, { ...screen, id: "camera" }, "a"),
     insets: { Top: 7, Right: 15, Bottom: -3, Left: 20 },
   };
 
@@ -55,6 +55,12 @@ it("uses the same asymmetric bounds for a frame and a single edge", () => {
     [20, 723],
     [1265, 723],
   ]);
+});
+
+it("limits whole-scene insets to zero even without containment", () => {
+  const item = { ...place("snow", 1, screen, "a"), offset: -7, insets: { Top: -12, Left: 4 } };
+  assert.deepEqual(placementInsets(item), { Top: 0, Right: 0, Bottom: 0, Left: 4 });
+  assert.deepEqual(placementBox(item), [4, 0, 1276, 720]);
 });
 
 it("keeps a small target open when an inset style moves to it", () => {

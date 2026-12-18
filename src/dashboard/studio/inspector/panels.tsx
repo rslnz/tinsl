@@ -9,6 +9,7 @@ import {
   type Style,
   screen,
   sourceName,
+  usesParticleInsets,
 } from "../../../shared/scene/scene.js";
 import { AccordionCard } from "../../ui/accordion-card.js";
 import { Button } from "../../ui/button.js";
@@ -87,6 +88,7 @@ interface Props {
 
 export function PlacementPanel({ children, line, item, style, patch }: Props) {
   const custom = ["area", "path"].includes(item.target.id);
+  const inset = isWeather(style.kind) ? usesParticleInsets(item) : !item.points;
 
   const edges: Edge[] =
     style.kind === "lights" || style.kind === "tinsel"
@@ -94,7 +96,7 @@ export function PlacementPanel({ children, line, item, style, patch }: Props) {
       : ["Top", "Bottom"];
 
   if (line) return null;
-  if (custom && item.points)
+  if (custom && !inset)
     return (
       <AccordionCard title="Transform" defaultOpen={false}>
         <AreaFields item={item} patch={patch} />
@@ -102,7 +104,7 @@ export function PlacementPanel({ children, line, item, style, patch }: Props) {
     );
 
   return (
-    <AccordionCard title="Placement" defaultOpen summary={!item.points ? item.edge : undefined}>
+    <AccordionCard title="Placement" defaultOpen summary={inset ? item.edge : undefined}>
       {custom && <AreaFields item={item} patch={patch} />}
       {!item.points && !isWeather(style.kind) && (
         <>
@@ -127,7 +129,7 @@ export function PlacementPanel({ children, line, item, style, patch }: Props) {
           />
         </>
       )}
-      {!item.points && <InsetFields item={item} patch={patch} />}
+      {inset && <InsetFields item={item} patch={patch} />}
       {children}
     </AccordionCard>
   );

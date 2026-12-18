@@ -60,6 +60,26 @@ export function fitWidget(widget: CanvasWidget, box: Box, video: Video): void {
   }
 }
 
+function sourcePads(config: CanvasWidget, width: number, height: number, scale: number) {
+  const tracks = config.layers.filter(isDecorTrack);
+  const pads = autoFramePads({ tracks }, width / scale, height / scale).map((pad) =>
+    Math.ceil(pad * scale),
+  ) as Box;
+
+  // A negative particle inset extends the clip beyond the OBS source, even without a track.
+  for (const layer of config.layers) {
+    if (isDecorTrack(layer) || !layer.clipPath) continue;
+    for (const [x, y] of layer.clipPath) {
+      pads[0] = Math.max(pads[0], Math.round(-y * height));
+      pads[1] = Math.max(pads[1], Math.round((x - 1) * width));
+      pads[2] = Math.max(pads[2], Math.round((y - 1) * height));
+      pads[3] = Math.max(pads[3], Math.round(-x * width));
+    }
+  }
+
+  return pads;
+}
+
 export function outputFrame(batch: OutputBatch, video: Video, crop: boolean) {
   const target = batch.items[0]?.target;
   const config = widget(
@@ -78,10 +98,7 @@ export function outputFrame(batch: OutputBatch, video: Video, crop: boolean) {
     const top = Math.round((y * video.height) / H);
 
     fitWidget(config, [left, top, width, height], video);
-    const tracks = config.layers.filter(isDecorTrack);
-    const [t, r, b, l] = autoFramePads({ tracks }, width / scale, height / scale).map((pad) =>
-      Math.ceil(pad * scale),
-    ) as Box;
+    const [t, r, b, l] = sourcePads(config, width, height, scale);
 
     box[0] = left - l;
     box[1] = top - t;

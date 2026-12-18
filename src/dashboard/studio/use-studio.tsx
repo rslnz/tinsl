@@ -172,7 +172,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
       activeLayout && !activeLayout.auto && activeLayout.contain
         ? containProject(next.project, activeLayout.size)
         : !activeLayout
-          ? containProjectItems(next.project, activeSize)
+          ? containProjectItems(next.project, activeSize, projectWithZones)
           : next.project;
     raw.update(project === next.project ? next : { ...next, project }, record);
   };

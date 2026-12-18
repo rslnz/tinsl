@@ -204,18 +204,31 @@ export function changeInset(
   return Object.keys(next).length ? next : undefined;
 }
 
+export function usesParticleInsets(item: Placement): boolean {
+  // Older versions could save a two-point edge while fitting particles. It cannot clip an area.
+  return (item.points?.length ?? 0) < 3;
+}
+
+export function insetRange(item: Placement) {
+  const [, , w, h] = item.target.box;
+  const entireScene = item.scene !== blank && item.target.id === screen.id;
+  const min = item.contain || entireScene ? 0 : -40;
+  const max = insetLimit(Math.min(w, h));
+  // Limit the displayed and rendered value without losing the stored offset on a toggle.
+  return { min, max, value: Math.max(min, Math.min(max, item.offset)) };
+}
+
 export function placementInsets(item: Placement): Insets {
   const [, , w, h] = item.target.box;
-
+  const { min, value: uniform } = insetRange(item);
   const horizontal = insetLimit(w),
     vertical = insetLimit(h);
-  const uniform = Math.min(horizontal, vertical, item.offset);
 
   return {
-    Top: Math.min(vertical, item.insets?.Top ?? uniform),
-    Right: Math.min(horizontal, item.insets?.Right ?? uniform),
-    Bottom: Math.min(vertical, item.insets?.Bottom ?? uniform),
-    Left: Math.min(horizontal, item.insets?.Left ?? uniform),
+    Top: Math.max(min, Math.min(vertical, item.insets?.Top ?? uniform)),
+    Right: Math.max(min, Math.min(horizontal, item.insets?.Right ?? uniform)),
+    Bottom: Math.max(min, Math.min(vertical, item.insets?.Bottom ?? uniform)),
+    Left: Math.max(min, Math.min(horizontal, item.insets?.Left ?? uniform)),
   };
 }
 

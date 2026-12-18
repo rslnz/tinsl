@@ -1,10 +1,5 @@
 import { type PointerEvent, useRef } from "react";
-import {
-  clampDelta,
-  fitsInBox,
-  fitsInCanvas,
-  rotateContained,
-} from "../../../shared/geometry/contain.js";
+import { clampDelta, contourLimits } from "../../../shared/geometry/contain.js";
 import { orientedFrame, resizeOriented } from "../../../shared/geometry/oriented-frame.js";
 import { movePath, pathVertices } from "../../../shared/geometry/path-edit.js";
 import { resizeShape, rotateTo, shapeExtent } from "../../../shared/geometry/transform-path.js";
@@ -98,10 +93,14 @@ function transform(
     (studio.layout && !studio.layout.auto && studio.layout.contain) ||
       (!studio.layout && item.contain),
   );
-  const valid = (next: Partial<Placement>) =>
-    studio.layout
-      ? fitsInCanvas({ ...item, ...next }, studio.styles, studio.canvasSize)
-      : fitsInBox({ ...item, ...next }, studio.styles, studio.canvasSize, item.target.box);
+  const limits = contain
+    ? contourLimits(
+        item,
+        studio.project,
+        studio.canvasSize,
+        studio.layout ? undefined : item.target.box,
+      )
+    : undefined;
 
   if (grip === "rotate") {
     const [cx0, cy0] = orientedFrame(item, studio.canvasSize).at([0.5, 0.5]);
@@ -111,22 +110,15 @@ function transform(
     const startAngle = item.rotation ?? 0;
     const step = event.shiftKey ? 15 : 1;
     const target = Math.round((startAngle + (radians * 180) / Math.PI) / step) * step;
-    if (!contain) return rotateTo(item, studio.canvasSize, target);
-    return rotateContained(
-      item,
-      studio.styles,
-      studio.canvasSize,
-      target,
-      studio.layout ? undefined : item.target.box,
-    );
+    return limits ? limits.rotate(target) : rotateTo(item, studio.canvasSize, target);
   }
 
   const run = (mx: number, my: number) =>
     applyTransform(props, grip, mx, my, event.altKey, event.shiftKey, contain);
-  if (!contain || !valid({})) return run(dx, dy);
+  if (!limits?.fits({})) return run(dx, dy);
 
   const coupled = Array.isArray(grip) && Boolean(event.shiftKey || item.lockRatio || item.rotation);
-  return clampDelta(dx, dy, coupled, run, valid);
+  return clampDelta(dx, dy, coupled, run, limits.fits);
 }
 
 function useTransform(props: Props) {

@@ -6,9 +6,12 @@ import {
   type Placement,
   type Project,
   pathOf,
+  screen,
+  sourceKey,
+  usesParticleInsets,
   W,
 } from "../scene/scene.js";
-import type { Point2D } from "../widget/schema.js";
+import type { FramePads, Point2D } from "../widget/schema.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
 import { mapHandles } from "./bezier.js";
 import type { Video } from "./obs-geometry.js";
@@ -60,53 +63,54 @@ function axisShift(start: number, end: number, scale: number) {
   return 0;
 }
 
-function boxOverflow(
-  item: Placement,
+type Measure = (item: Placement) => FramePads;
+
+function measureContour(
+  group: Placement[],
   styles: Project["styles"],
   size: Video,
-  box: Box,
-): [number, number, number, number] {
-  const { pads, trim } = standaloneFrame(size, [item], styles, false, true);
-  if (!trim) return [0, 0, 0, 0];
+  box?: Box,
+): Measure {
+  return (item) => {
+    // Measure every visible effect on the same candidate path, including during a drag.
+    const items =
+      group.length === 1
+        ? [item]
+        : group.map((layer) => ({
+            ...layer,
+            points: item.points,
+            curves: item.curves,
+            closed: item.closed,
+          }));
+    const { pads, trim } = standaloneFrame(size, items, styles, false, !!box);
+    if (!box) return pads;
+    if (!trim) return [0, 0, 0, 0];
 
-  const [tx, ty, tw, th] = trim.box;
-  const visLeft = tx - pads[3];
-  const visTop = ty - pads[0];
-  const visRight = tx + tw + pads[1];
-  const visBottom = ty + th + pads[2];
-
-  const bLeft = (box[0] / W) * size.width;
-  const bTop = (box[1] / H) * size.height;
-  const bRight = ((box[0] + box[2]) / W) * size.width;
-  const bBottom = ((box[1] + box[3]) / H) * size.height;
-
-  return [
-    Math.max(0, bTop - visTop),
-    Math.max(0, visRight - bRight),
-    Math.max(0, visBottom - bBottom),
-    Math.max(0, bLeft - visLeft),
-  ];
+    const [x, y, w, h] = trim.box;
+    const [left, top, width, height] = box;
+    const sx = size.width / W;
+    const sy = size.height / H;
+    return [
+      Math.max(0, top * sy - y + pads[0]),
+      Math.max(0, x + w + pads[1] - (left + width) * sx),
+      Math.max(0, y + h + pads[2] - (top + height) * sy),
+      Math.max(0, left * sx - x + pads[3]),
+    ];
+  };
 }
 
-export function containItemInBox(
-  item: Placement,
-  styles: Project["styles"],
-  size: Video,
-  box: Box,
-): Partial<Placement> | undefined {
+function fit(item: Placement, size: Video, box: Box, measure: Measure) {
   const { points } = item;
-  if (!points?.length || item.hidden) return;
-
-  const pads = boxOverflow(item, styles, size, box);
-  if (!pads.some(Boolean)) return;
+  if (!points?.length) return;
+  const pads = measure(item);
+  if (!pads.some((pad) => pad > 0.5)) return;
 
   const [top, right, bottom, left] = pads;
   const toX = W / size.width;
   const toY = H / size.height;
-  const tryDx = axisShift(left, right, toX);
-  const tryDy = axisShift(top, bottom, toY);
-  const shiftedPads =
-    tryDx || tryDy ? boxOverflow(shiftItem(item, tryDx, tryDy), styles, size, box) : pads;
+  const dx = axisShift(left, right, toX);
+  const dy = axisShift(top, bottom, toY);
+  const shifted = dx || dy ? measure(shiftItem(item, dx, dy)) : pads;
 
   const [bx, by, bw, bh] = bounds(shapeExtent(points, item.curves, item.closed));
   const x = resolveAxis(
@@ -115,8 +119,8 @@ export function containItemInBox(
     box[2],
     left * toX,
     right * toX,
-    shiftedPads[3] * toX,
-    shiftedPads[1] * toX,
+    shifted[3] * toX,
+    shifted[1] * toX,
   );
   const y = resolveAxis(
     by - box[1],
@@ -124,139 +128,100 @@ export function containItemInBox(
     box[3],
     top * toY,
     bottom * toY,
-    shiftedPads[0] * toY,
-    shiftedPads[2] * toY,
+    shifted[0] * toY,
+    shifted[2] * toY,
   );
-
-  let sx = x.scale;
-  let sy = y.scale;
-  let tx = box[0] + x.origin;
-  let ty = box[1] + y.origin;
-
-  if (sx < 1 || sy < 1) {
-    const uniform = Math.min(sx, sy);
-    sx = uniform;
-    sy = uniform;
-    tx = box[0] + x.origin + (x.span - bw * uniform) / 2;
-    ty = box[1] + y.origin + (y.span - bh * uniform) / 2;
-  }
+  const scale = Math.min(x.scale, y.scale);
+  const tx = box[0] + x.origin + (x.span - bw * scale) / 2;
+  const ty = box[1] + y.origin + (y.span - bh * scale) / 2;
 
   return {
-    points: points.map(([px, py]): Point2D => [tx + (px - bx) * sx, ty + (py - by) * sy]),
-    curves: mapHandles(item.curves, ([hx, hy]) => [hx * sx, hy * sy]),
+    points: points.map(([px, py]): Point2D => [tx + (px - bx) * scale, ty + (py - by) * scale]),
+    curves: mapHandles(item.curves, ([hx, hy]) => [hx * scale, hy * scale]),
     rotationBase: undefined,
   };
 }
 
-export function containProjectItems(project: Project, size: Video): Project {
-  let changed = false;
-  const items = project.items.map((item) => {
-    if (!item.contain) return item;
-    const base = item.points?.length
-      ? item
-      : { ...item, points: pathOf(item), closed: closedPath(item) };
-    const patch = containItemInBox(base, project.styles, size, item.target.box);
-    if (!patch) return item;
-    changed = true;
-    return { ...base, ...patch };
-  });
-
-  return changed ? { ...project, items } : project;
+function contourKey(item: Placement) {
+  return item.contour
+    ? JSON.stringify([item.scene, item.missingScene, sourceKey(item.target), item.contour])
+    : item;
 }
 
-export function containItem(
-  item: Placement,
-  styles: Project["styles"],
-  size: Video,
-): Partial<Placement> | undefined {
-  const { points } = item;
-  if (!points?.length || item.hidden) return;
-
-  const { pads } = standaloneFrame(size, [item], styles, false, false);
-  if (!pads.some(Boolean)) return;
-
-  const [top, right, bottom, left] = pads;
-  const toX = W / size.width;
-  const toY = H / size.height;
-
-  const tryDx = axisShift(left, right, toX);
-  const tryDy = axisShift(top, bottom, toY);
-  const shiftedPads =
-    tryDx || tryDy
-      ? standaloneFrame(size, [shiftItem(item, tryDx, tryDy)], styles, false, false).pads
-      : pads;
-
-  const [bx, by, bw, bh] = bounds(shapeExtent(points, item.curves, item.closed));
-  const x = resolveAxis(
-    bx,
-    bw,
-    W,
-    left * toX,
-    right * toX,
-    shiftedPads[3] * toX,
-    shiftedPads[1] * toX,
-  );
-  const y = resolveAxis(
-    by,
-    bh,
-    H,
-    top * toY,
-    bottom * toY,
-    shiftedPads[0] * toY,
-    shiftedPads[2] * toY,
-  );
-
-  let sx = x.scale;
-  let sy = y.scale;
-  let tx = x.origin;
-  let ty = y.origin;
-
-  if (sx < 1 || sy < 1) {
-    const uniform = Math.min(sx, sy);
-    sx = uniform;
-    sy = uniform;
-    tx = x.origin + (x.span - bw * uniform) / 2;
-    ty = y.origin + (y.span - bh * uniform) / 2;
+function contours(project: Project, perSource: boolean) {
+  const groups = new Map<string | Placement, Placement[]>();
+  for (const item of project.items) {
+    if (perSource && !item.contain && !item.contour) continue;
+    const key = contourKey(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
   }
 
-  const nextPoints: Point2D[] = points.map(([px, py]) => [
-    tx + (px - bx) * sx,
-    ty + (py - by) * sy,
-  ]);
-  const nextCurves = mapHandles(item.curves, ([hx, hy]) => [hx * sx, hy * sy]);
-
-  return {
-    points: nextPoints,
-    curves: nextCurves,
-    rotationBase: undefined,
-  };
+  return groups.values();
 }
 
-export function fitsInBox(
-  item: Placement,
-  styles: Project["styles"],
-  size: Video,
-  box: Box,
-): boolean {
-  if (!item.points?.length || item.hidden) return true;
-  return !boxOverflow(item, styles, size, box).some((over) => over > 0.5);
+function fitGroup(group: Placement[], styles: Project["styles"], size: Video, perSource: boolean) {
+  if (perSource && !group.some((item) => item.contain)) return;
+  const first = group.find((item) => !item.hidden && item.style);
+  if (!first || (!perSource && !first.points?.length)) return;
+  if (styles[first.style]?.kind === "snow" && usesParticleInsets(first)) return;
+
+  const base = first.points?.length
+    ? first
+    : { ...first, points: pathOf(first), closed: closedPath(first) };
+  const box = perSource ? base.target.box : undefined;
+  const measure = measureContour(group, styles, size, box);
+  const patch = fit(base, size, box ?? screen.box, measure);
+  if (patch) return { ...patch, closed: base.closed };
+
+  // Older saves may have fitted the same contour differently for each effect.
+  if (group.length > 1 && first.points && group.some((item) => !samePath(item, first))) {
+    return {
+      points: first.points,
+      curves: first.curves,
+      closed: first.closed,
+      rotationBase: undefined,
+    };
+  }
 }
 
-export function fitsInCanvas(item: Placement, styles: Project["styles"], size: Video): boolean {
-  if (!item.points?.length || item.hidden) return true;
-  return !standaloneFrame(size, [item], styles, false, false).pads.some(Boolean);
+function samePath(a: Placement, b: Placement) {
+  if (a.closed !== b.closed) return false;
+  if (a.points === b.points && a.curves === b.curves) return true;
+  return JSON.stringify([a.points, a.curves]) === JSON.stringify([b.points, b.curves]);
 }
 
-function shiftToFit(
-  item: Placement,
-  styles: Project["styles"],
-  size: Video,
-  box?: Box,
-): Point2D[] | null {
-  const pads = box
-    ? boxOverflow(item, styles, size, box)
-    : standaloneFrame(size, [item], styles, false, false).pads;
-  if (!pads.some((over) => over > (box ? 0.5 : 0))) return item.points ?? null;
+function contain(project: Project, size: Video, perSource: boolean, previous?: Project): Project {
+  // Refitting an unrelated scene would mark it edited and queue its draft for auto-apply.
+  const unchanged = new Set(
+    previous?.items.filter((item) => previous.styles[item.style] === project.styles[item.style]),
+  );
+  const updated = new Map<Placement, Placement>();
+  for (const group of contours(project, perSource)) {
+    if (group.every((item) => unchanged.has(item))) continue;
+    const patch = fitGroup(group, project.styles, size, perSource);
+    if (!patch) continue;
+    for (const item of group) updated.set(item, { ...item, ...patch });
+  }
+
+  return updated.size
+    ? { ...project, items: project.items.map((item) => updated.get(item) ?? item) }
+    : project;
+}
+
+export function containProject(project: Project, size: Video): Project {
+  return contain(project, size, false);
+}
+
+export function containProjectItems(project: Project, size: Video, previous?: Project): Project {
+  if (!project.items.some((item) => item.contain)) return project;
+  return contain(project, size, true, previous);
+}
+
+function shiftToFit(item: Placement, size: Video, measure: Measure): Point2D[] | null {
+  const pads = measure(item);
+  if (!pads.some((over) => over > 0.5)) return item.points ?? null;
 
   const [top, right, bottom, left] = pads;
   const dx = axisShift(left, right, W / size.width);
@@ -264,36 +229,34 @@ function shiftToFit(
   if (!dx && !dy) return null;
 
   const shifted = shiftItem(item, dx, dy);
-  const fits = box ? fitsInBox(shifted, styles, size, box) : fitsInCanvas(shifted, styles, size);
-  if (!fits) return null;
-
-  return shifted.points ?? null;
+  return measure(shifted).some((pad) => pad > 0.5) ? null : (shifted.points ?? null);
 }
 
-export function rotateContained(
-  item: Placement,
-  styles: Project["styles"],
-  size: Video,
-  target: number,
-  box?: Box,
-) {
-  const evaluate = (angle: number) => {
-    const next = rotateTo(item, size, angle);
-    const shifted = shiftToFit({ ...item, ...next }, styles, size, box);
-    return { patch: shifted ? { ...next, points: shifted } : next, fits: shifted !== null };
-  };
+export function contourLimits(item: Placement, project: Project, size: Video, box?: Box) {
+  const key = contourKey(item);
+  const group = item.contour ? project.items.filter((other) => contourKey(other) === key) : [item];
+  const measure = measureContour(group, project.styles, size, box);
+  const fits = (next: Partial<Placement>) =>
+    !measure({ ...item, ...next }).some((pad) => pad > 0.5);
 
-  const start = item.rotation ?? 0;
-  const alreadyFits = box ? fitsInBox(item, styles, size, box) : fitsInCanvas(item, styles, size);
-  if (!alreadyFits) return rotateTo(item, size, target);
+  function rotate(target: number) {
+    const start = item.rotation ?? 0;
+    if (!fits({})) return rotateTo(item, size, target);
 
-  return clampDelta(
-    target - start,
-    0,
-    true,
-    (da) => evaluate(Math.round(start + da)),
-    (result) => result.fits,
-  ).patch;
+    return clampDelta(
+      target - start,
+      0,
+      true,
+      (delta) => {
+        const next = rotateTo(item, size, Math.round(start + delta));
+        const shifted = shiftToFit({ ...item, ...next }, size, measure);
+        return { patch: shifted ? { ...next, points: shifted } : next, fits: shifted !== null };
+      },
+      (result) => result.fits,
+    ).patch;
+  }
+
+  return { fits, rotate };
 }
 
 function searchFactor(ok: (t: number) => boolean): number {
@@ -335,16 +298,4 @@ export function clampDelta<T>(
   }
 
   return evaluate(cx, cy);
-}
-
-export function containProject(project: Project, size: Video): Project {
-  let changed = false;
-  const items = project.items.map((item) => {
-    const patch = containItem(item, project.styles, size);
-    if (!patch) return item;
-    changed = true;
-    return { ...item, ...patch };
-  });
-
-  return changed ? { ...project, items } : project;
 }

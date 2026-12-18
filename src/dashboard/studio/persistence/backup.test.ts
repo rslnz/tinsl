@@ -171,6 +171,17 @@ it("rejects duplicate decoration identifiers", () => {
   );
 });
 
+it("keeps a UUID match reserved when another imported scene has the same name", () => {
+  const data = {
+    ...backup,
+    scenes: [
+      { key: "gone", name: "Talk" },
+      { key: "new", name: "Old" },
+    ],
+  };
+  assert.deepEqual(destinations(data, [scene]), ["", "new"]);
+});
+
 it("rejects a particle widget without its required colors before saving it", () => {
   const style = styleFor("snow");
   const widget = createWidget(

@@ -84,10 +84,14 @@ export function parseBackup(value: unknown): Backup {
 }
 
 export function destinations(backup: Contents, scenes: Scene[]) {
-  return backup.scenes.map(
-    (old) =>
-      scenes.find((entry) => entry.key === old.key)?.key ??
-      scenes.find((entry) => entry.name === old.name)?.key ??
-      "",
-  );
+  // Reserve all exact matches before falling back to names, regardless of file order.
+  const available = new Set(scenes.map((entry) => entry.key));
+  const matches = backup.scenes.map(({ key }) => (available.delete(key) ? key : ""));
+  return backup.scenes.map(({ name }, i) => {
+    if (matches[i]) return matches[i];
+    const match = scenes.find((entry) => entry.name === name && available.has(entry.key));
+    if (!match) return "";
+    available.delete(match.key);
+    return match.key;
+  });
 }

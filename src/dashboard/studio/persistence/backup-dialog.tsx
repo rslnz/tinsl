@@ -327,7 +327,11 @@ function ImportDialog(props: Props & { backup: Backup }) {
           scenes={session.obsScenes}
           index={i}
           choice={choice}
-          automatic={automatic[i]}
+          automatic={
+            available.some((other, j) => i !== j && other.key === choice.key)
+              ? undefined
+              : automatic[i]
+          }
           skipped={skipped && dirty.has(choice.key)}
           change={(value) => change(i, value)}
         />

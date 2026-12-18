@@ -94,6 +94,11 @@
   font-weight: 650;
   letter-spacing: -0.04em;
   color: var(--text);
+  text-decoration: none;
+}
+
+.header .logo:hover {
+  color: var(--accent-text);
 }
 
 .header button[aria-label="Undo"] {

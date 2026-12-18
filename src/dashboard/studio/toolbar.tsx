@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { basePath } from "../../shared/routes.js";
 import { Button } from "../ui/button.js";
 import { IconButton } from "../ui/icon-button.js";
 import {
@@ -91,9 +92,9 @@ export function Toolbar({ studio, workspace, output, preview, onTogglePreview }:
 
   return (
     <header className={s.header}>
-      <div className={s.logo} translate="no">
+      <a className={s.logo} href={basePath()} translate="no" aria-label="tinsl home">
         <span aria-hidden="true">✦</span>tinsl
-      </div>
+      </a>
 
       <ProjectMenu studio={studio} output={output} workspace={workspace} />
 

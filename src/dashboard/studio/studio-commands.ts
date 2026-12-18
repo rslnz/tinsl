@@ -34,9 +34,9 @@ import { selectContour } from "../frame-selection.js";
 import type { useEditing } from "./use-editing.js";
 import type { DocumentState, useHistory } from "./use-history.js";
 
-export type HistoryControls = ReturnType<typeof useHistory>;
+type HistoryControls = ReturnType<typeof useHistory>;
 
-export type Editing = ReturnType<typeof useEditing>;
+type Editing = ReturnType<typeof useEditing>;
 
 function shapeInBox(
   shape: "line" | "rectangle" | "circle" | "custom",

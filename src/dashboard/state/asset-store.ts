@@ -5,7 +5,7 @@ const STORE_NAME = "images";
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
-export async function openAssetDb(): Promise<IDBDatabase | null> {
+async function openAssetDb(): Promise<IDBDatabase | null> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
     try {

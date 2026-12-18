@@ -3,7 +3,7 @@ import { initialPath } from "../geometry/path-edit.js";
 import { type Placement, screen } from "../scene/scene.js";
 import type { Point2D } from "./schema.js";
 
-export type Shape = "frame" | "circle" | "line" | "freeform";
+type Shape = "frame" | "circle" | "line" | "freeform";
 
 export interface WidgetLayout {
   shape: Shape;

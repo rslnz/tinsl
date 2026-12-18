@@ -1,4 +1,4 @@
-export interface EmojiCategory {
+interface EmojiCategory {
   id: string;
   label: string;
   emojis: readonly string[];

@@ -5,7 +5,7 @@ import styles from "./section-header.module.css";
 
 export const ResetScope = createContext<"path" | "frame" | "inset">("path");
 
-export const PATH_RESET_LABEL = "Use path settings";
+const PATH_RESET_LABEL = "Use path settings";
 
 export function SharedButton({ label, onClick }: { label: string; onClick: () => void }) {
   const scope = useContext(ResetScope);

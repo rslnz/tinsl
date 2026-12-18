@@ -3,7 +3,7 @@ import styles from "./scrub-bar.module.css";
 import { SharedButton } from "./shared-button.js";
 import { useScrubClick } from "./use-scrub-click.js";
 
-export interface ScrubBarProps {
+interface ScrubBarProps {
   label: string;
   labelNote?: ReactNode;
   labelControl?: ReactNode;
@@ -69,7 +69,7 @@ function valueFromClientX(
   return clampAndStep(min + ratio * (max - min), min, max, step);
 }
 
-export function ScrubValue({
+function ScrubValue({
   label,
   value,
   display,

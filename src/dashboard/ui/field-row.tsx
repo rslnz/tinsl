@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import styles from "./field-row.module.css";
 
-export interface FieldRowProps {
+interface FieldRowProps {
   label: string;
   labelNote?: ReactNode;
   children?: ReactNode;

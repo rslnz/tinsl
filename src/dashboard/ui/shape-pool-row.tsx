@@ -46,7 +46,7 @@ export function ShapeIcon({
   );
 }
 
-export interface ShapePoolRowProps {
+interface ShapePoolRowProps {
   kind: "bulb" | "flake";
   token: string;
   name: string;

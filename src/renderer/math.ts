@@ -4,7 +4,7 @@ import { type ImageMap, type LoadedImage, resolveImageFrame } from "./images/ani
 
 export type Rgb = readonly [number, number, number];
 
-export interface PickState {
+interface PickState {
   prev: number;
   prev2?: number;
   bag?: number[];
@@ -301,7 +301,7 @@ export function smoothstep(e0: number, e1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function getImage(images: ImageMap, id: string | undefined): LoadedImage | null {
+function getImage(images: ImageMap, id: string | undefined): LoadedImage | null {
   if (!id) return null;
   const image = images[id];
   return image?.naturalWidth && image.naturalHeight ? image : null;
@@ -368,7 +368,7 @@ export function strokeCurve(
   ctx.stroke();
 }
 
-export type SampledPoint = readonly [number, number, number, number, number];
+type SampledPoint = readonly [number, number, number, number, number];
 
 export function sampleCurve(curve: readonly Point2D[], step = 3): SampledPoint[] {
   const out: SampledPoint[] = [];

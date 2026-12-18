@@ -81,7 +81,7 @@ export function clearTabSession(): void {
   }
 }
 
-export function tabSession(): { address: string; password: string } | null {
+function tabSession(): { address: string; password: string } | null {
   try {
     const raw = sessionStorage.getItem(TAB_SESSION_KEY);
     if (!raw) return null;
@@ -95,7 +95,7 @@ export function tabSession(): { address: string; password: string } | null {
   }
 }
 
-export function resumeAddress(): string | null {
+function resumeAddress(): string | null {
   try {
     return localStorage.getItem(RESUME_KEY) || null;
   } catch {

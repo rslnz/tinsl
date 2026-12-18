@@ -10,7 +10,7 @@ import {
 } from "../../shared/scene/scene.js";
 import { ruler } from "../../shared/zones/zones.js";
 
-export interface RangeLimit {
+interface RangeLimit {
   min: number;
   max: number;
 }

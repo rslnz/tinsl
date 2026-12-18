@@ -4,7 +4,7 @@ import type { WorkspaceHistory } from "../use-history.js";
 import { StudioOutput } from "./output.js";
 import { type Catalog, loadCatalog, updateTransforms } from "./scenes.js";
 
-export function newHistory(): WorkspaceHistory {
+function newHistory(): WorkspaceHistory {
   return { back: [], forward: [] };
 }
 

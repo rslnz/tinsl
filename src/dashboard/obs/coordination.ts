@@ -17,7 +17,7 @@ export async function readVersion(client: ObsClient, group: string): Promise<str
   return typeof slotValue === "string" ? slotValue : "";
 }
 
-export async function broadcast(client: ObsClient, action: "claim" | "release" | "published") {
+async function broadcast(client: ObsClient, action: "claim" | "release" | "published") {
   if (!(await requests(client)).has("BroadcastCustomEvent")) return;
 
   await client.request("BroadcastCustomEvent", {

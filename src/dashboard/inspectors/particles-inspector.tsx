@@ -25,7 +25,7 @@ const HAZE_COLOR_PRESETS = [
   ["Golden glow", "#f5d796"],
 ] as const;
 
-export interface ParticlesControlsProps {
+interface ParticlesControlsProps {
   weather: AtmosphereLayer;
   limits?: ShapeLimits;
   onUpdate: (patch: Partial<AtmosphereLayer>, record?: boolean) => void;

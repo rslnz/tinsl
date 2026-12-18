@@ -29,7 +29,7 @@ export interface Catalog extends Video {
   previews: Map<string, Frame>;
 }
 
-export interface Frame {
+interface Frame {
   url: string;
   crop: Box;
   flipX: boolean;

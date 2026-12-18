@@ -15,7 +15,7 @@ import { Submenu } from "../submenu.js";
 import type { Studio } from "../use-studio.js";
 import { pasteZones } from "../widget-copy.js";
 
-export interface DecorationActionsProps {
+interface DecorationActionsProps {
   studio: Studio;
   session: Session;
 }

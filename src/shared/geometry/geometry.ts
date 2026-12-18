@@ -64,7 +64,7 @@ function solveCatenaryU(target: number, iterations: number): number {
   return (lo + hi) * 0.5;
 }
 
-export function catenarySpan(
+function catenarySpan(
   ax: number,
   ay: number,
   bx: number,
@@ -175,7 +175,7 @@ function sampleCubicBezier(
   ];
 }
 
-export function smoothPolylineSections(pts: readonly PathPoint[], closed: boolean): Point2D[][] {
+function smoothPolylineSections(pts: readonly PathPoint[], closed: boolean): Point2D[][] {
   const n = pts.length;
 
   if (n < 3) {

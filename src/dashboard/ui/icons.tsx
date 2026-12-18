@@ -6,7 +6,7 @@ export const ICON_SIZE = {
   md: 16,
 } as const;
 
-export interface IconProps {
+interface IconProps {
   size?: number;
   className?: string;
 }

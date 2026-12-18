@@ -1,6 +1,6 @@
 import { Button, type ButtonProps } from "./button.js";
 
-export interface IconButtonProps extends Omit<ButtonProps, "iconOnly" | "variant"> {
+interface IconButtonProps extends Omit<ButtonProps, "iconOnly" | "variant"> {
   title: string;
   active?: boolean;
   danger?: boolean;

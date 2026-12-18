@@ -8,11 +8,11 @@ export type PathPoint = [number, number] | [number, number, number];
 
 export type FramePads = [number, number, number, number];
 
-export type TrackKind = "path";
+type TrackKind = "path";
 
-export type EffectType = "garland" | "cap" | "icicles" | "tinsel";
+type EffectType = "garland" | "cap" | "icicles" | "tinsel";
 
-export type GarlandKind = "bulbs" | "tinsel" | "fringe";
+type GarlandKind = "bulbs" | "tinsel" | "fringe";
 
 export type ColorOrderMode = "seq" | "random";
 
@@ -201,7 +201,7 @@ export function isDecorTrack(layer: CanvasLayer): layer is DecorTrack {
 
 export type WidgetConfig = CanvasWidget;
 
-export interface StageSize {
+interface StageSize {
   w: number;
   h: number;
 }
@@ -217,7 +217,7 @@ export const COLOR_PRESETS: readonly ColorPreset[] = [
   ["Gold", ["#ffd88a", "#e6b84c", "#c8963e", "#fff3cc"]],
 ];
 
-export function shortId(prefix: string): string {
+function shortId(prefix: string): string {
   const g = globalThis as { crypto?: { randomUUID?: () => string } };
   const raw = g.crypto?.randomUUID
     ? g.crypto.randomUUID()
@@ -330,7 +330,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isCanvasWidget(value: unknown): value is CanvasWidget {
+function isCanvasWidget(value: unknown): value is CanvasWidget {
   return (
     isRecord(value) &&
     value.type === "canvas" &&

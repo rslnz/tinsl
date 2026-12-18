@@ -66,7 +66,7 @@ export function remapSections<T>(
   return result;
 }
 
-export type JoinAnchor = "start" | "end";
+type JoinAnchor = "start" | "end";
 
 export function pathVertices(points: Point2D[], closed?: boolean): Point2D[] {
   const first = points[0];

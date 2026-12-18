@@ -1,6 +1,6 @@
 import styles from "./switch.module.css";
 
-export interface SwitchProps {
+interface SwitchProps {
   id?: string;
   checked: boolean;
   mixed?: boolean;

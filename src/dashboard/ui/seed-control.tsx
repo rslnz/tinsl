@@ -4,7 +4,7 @@ import { ICON_SIZE, IconChevronLeft, IconChevronRight, IconDice } from "./icons.
 import styles from "./seed-control.module.css";
 import { SharedButton } from "./shared-button.js";
 
-export interface SeedControlProps {
+interface SeedControlProps {
   value: number;
   overridden?: boolean;
   onCommit: (value: number) => void;

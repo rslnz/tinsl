@@ -74,7 +74,7 @@ function ConnectButton({ session }: Pick<State, "session">) {
   );
 }
 
-export function ObsActions({ state }: { state: State }) {
+function ObsActions({ state }: { state: State }) {
   const { connected, auto, syncing, changes, session } = state;
 
   return (

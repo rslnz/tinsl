@@ -5,7 +5,7 @@ import { IconButton } from "./icon-button.js";
 import { IconShuffle } from "./icons.js";
 import styles from "./section-header.module.css";
 
-export interface OrderToggleProps {
+interface OrderToggleProps {
   value: ColorOrderMode;
   label: string;
   note?: ReactNode;

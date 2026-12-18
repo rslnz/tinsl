@@ -25,11 +25,7 @@ export async function createChannel(address: string, key: string): Promise<Chann
   return { key, binding };
 }
 
-export function channelFor(
-  channels: Channel[],
-  prefix: string,
-  batch: OutputBatch,
-): Channel | undefined {
+function channelFor(channels: Channel[], prefix: string, batch: OutputBatch): Channel | undefined {
   return channels.find((channel) => channel.key === prefix + batch.key);
 }
 

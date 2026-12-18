@@ -2,7 +2,7 @@ import { isWeather, type Placement, type Project } from "../../../shared/scene/s
 
 type ShapeEntry = { kind: "shape"; id: string; contour: string; items: Placement[] };
 
-export type LayerEntry = { kind: "weather"; id: string; items: [Placement] } | ShapeEntry;
+type LayerEntry = { kind: "weather"; id: string; items: [Placement] } | ShapeEntry;
 
 // Returns entries in front-to-back display order (top of list = drawn on top).
 export function layerEntries(list: Placement[], styles: Project["styles"]): LayerEntry[] {

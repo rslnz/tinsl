@@ -9,7 +9,7 @@ import type { ShapeLimits } from "./param-limits.js";
 import { SagCard } from "./sag-card.js";
 import { WireCard } from "./wire-card.js";
 
-export interface GarlandControlsProps {
+interface GarlandControlsProps {
   closed?: boolean;
   contourSectionCount?: number;
   effect: DecorEffect;

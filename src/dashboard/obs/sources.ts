@@ -84,7 +84,7 @@ async function sceneItems(client: ObsClient, sceneName: string): Promise<SceneIt
   );
 }
 
-export async function sceneHasSource(
+async function sceneHasSource(
   client: ObsClient,
   scene: string,
   sources: readonly string[],

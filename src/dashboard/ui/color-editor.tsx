@@ -8,7 +8,7 @@ import { Popover, popoverStyles } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
 import { usePoolReorder } from "./use-pool-reorder.js";
 
-export interface ColorEditorProps {
+interface ColorEditorProps {
   colors: readonly string[];
   colorMode?: ColorOrderMode;
   presets?: readonly ColorPreset[];
@@ -78,7 +78,7 @@ function ColorPalettes({
   );
 }
 
-export function PaletteItems({
+function PaletteItems({
   presets,
   onPick,
 }: {

@@ -51,7 +51,7 @@ const WINTER_SPEC = {
   },
 } as const;
 
-export interface WinterControlsProps {
+interface WinterControlsProps {
   effect: DecorEffect;
   side: number | null;
   limits?: ShapeLimits;

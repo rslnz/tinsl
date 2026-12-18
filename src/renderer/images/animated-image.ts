@@ -42,7 +42,7 @@ interface ImageDecoderLike {
 
 type ImageDecoderCtor = new (init: { data: ArrayBuffer; type: string }) => ImageDecoderLike;
 
-export function detectAnimMime(buf: ArrayBuffer): string {
+function detectAnimMime(buf: ArrayBuffer): string {
   const b = new Uint8Array(buf);
   if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
     return "image/gif";

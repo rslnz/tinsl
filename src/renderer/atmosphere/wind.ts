@@ -1,6 +1,6 @@
 import { hexToRgb, lruGet, lruSet, noise, type RenderCache, type Sprite } from "../math.js";
 
-export interface Eddy {
+interface Eddy {
   x: number;
   y: number;
   rad: number;
@@ -30,7 +30,7 @@ export interface AtmoConfig {
   spanY: number;
 }
 
-export interface WindSample {
+interface WindSample {
   gx: number;
   gy: number;
   gustEnergy: number;

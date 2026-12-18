@@ -10,7 +10,7 @@ import {
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 
-export interface BlinkDetailControlsProps extends GarlandSubCardProps {
+interface BlinkDetailControlsProps extends GarlandSubCardProps {
   modeVal: BlinkMode;
   hasFringe: boolean;
 }

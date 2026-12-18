@@ -12,7 +12,7 @@ import {
 } from "../math.js";
 import { BULB_DRAWERS, drawClassicBulb } from "./bulb-shapes.js";
 
-export function bulbSprite(
+function bulbSprite(
   cache: RenderCache,
   size: number,
   color: string,
@@ -156,7 +156,7 @@ function imageKey(image: LoadedImage): number {
   return next;
 }
 
-export function imageBulbSprite(
+function imageBulbSprite(
   cache: RenderCache,
   image: LoadedImage,
   size: number,

@@ -1,6 +1,6 @@
 import type { Point2D as Point } from "../widget/schema.js";
 
-export interface Handles {
+interface Handles {
   incoming?: Point;
   outgoing?: Point;
   // Older projects stored the last disabled handle here.

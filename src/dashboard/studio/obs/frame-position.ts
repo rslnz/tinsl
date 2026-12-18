@@ -3,7 +3,7 @@ import type { Box, Scene, Source } from "../../../shared/scene/scene.js";
 import type { ObsClient } from "../../obs/client.js";
 import { itemKey } from "./scenes.js";
 
-export interface FrameItem {
+interface FrameItem {
   row: Record<string, unknown>;
   rows: Record<string, unknown>[];
   sceneItemId: number;

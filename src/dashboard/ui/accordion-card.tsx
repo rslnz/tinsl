@@ -7,7 +7,7 @@ import { IconChevronRight } from "./icons.js";
 import { Modal } from "./modal.js";
 import { useSheet } from "./use-sheet.js";
 
-export interface AccordionCardProps {
+interface AccordionCardProps {
   title: string;
   preferenceKey?: string;
   defaultOpen?: boolean;

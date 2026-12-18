@@ -32,7 +32,7 @@ function clearZoneStyle(style: Style, indices: number[]): Style | null {
   return { ...style, effect: { ...style.effect, segmentOverrides: next } };
 }
 
-export interface OverflowZones {
+interface OverflowZones {
   down: number[];
   up: number[];
   sag: number[];

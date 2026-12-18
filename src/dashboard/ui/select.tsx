@@ -2,13 +2,13 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { Popover, popoverStyles } from "./popover.js";
 import styles from "./select.module.css";
 
-export interface SelectOption<T extends string = string> {
+interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   shortLabel?: string;
 }
 
-export interface SelectProps<T extends string = string> {
+interface SelectProps<T extends string = string> {
   label: string;
   options: readonly SelectOption<T>[];
   value: T;

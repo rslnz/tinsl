@@ -1,13 +1,7 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
 import styles from "./scrub-bar.module.css";
 import { SharedButton } from "./shared-button.js";
+import { useScrubClick } from "./use-scrub-click.js";
 
 export interface ScrubBarProps {
   label: string;
@@ -151,7 +145,6 @@ export function ScrubValue({
 }
 
 const DRAG_THRESHOLD_PX = 3;
-const CLICK_COMMIT_DELAY_MS = 180;
 
 function useScrubDrag({
   value,
@@ -177,21 +170,14 @@ function useScrubDrag({
     moved: boolean;
     changed: boolean;
   } | null>(null);
-  const clickTimer = useRef<number | undefined>(undefined);
   const hasReset = defaultValue !== undefined || Boolean(overridden && onResetOverride);
-
-  const cancelPendingClick = () => {
-    if (clickTimer.current === undefined) return;
-    window.clearTimeout(clickTimer.current);
-    clickTimer.current = undefined;
+  const commit = (next: number) => {
+    if (disabled || next === value) return;
+    onChange(next);
+    onCommit?.(next);
   };
 
-  useEffect(
-    () => () => {
-      if (clickTimer.current !== undefined) window.clearTimeout(clickTimer.current);
-    },
-    [],
-  );
+  const { deferClick, cancelPendingClick } = useScrubClick(commit);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (disabled || e.button !== 0) return;
@@ -259,21 +245,9 @@ function useScrubDrag({
       return;
     }
 
-    if (drag.clickedVal === value) return;
-
-    const applyClick = () => {
-      clickTimer.current = undefined;
-      onChange(drag.clickedVal);
-      onCommit?.(drag.clickedVal);
-    };
-
-    if (!hasReset) {
-      applyClick();
-      return;
-    }
-
-    cancelPendingClick();
-    clickTimer.current = window.setTimeout(applyClick, CLICK_COMMIT_DELAY_MS);
+    if (e.type === "pointercancel" || drag.clickedVal === value) return;
+    if (hasReset) deferClick(e.currentTarget, drag.clickedVal);
+    else commit(drag.clickedVal);
   };
 
   return { handlePointerDown, handlePointerMove, handlePointerUp, cancelPendingClick };

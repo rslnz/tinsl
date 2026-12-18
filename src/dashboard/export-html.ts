@@ -1,7 +1,6 @@
 import standaloneRendererScript from "virtual:tinsl-standalone-js";
 import { type FramePads, localAssetIds, type WidgetConfig } from "../shared/index.js";
-import { blobToDataUrl } from "./state/asset-store.js";
-import { type ImageLibrary, projectImages } from "./state/image-library.js";
+import { snapshotImages } from "./state/project-files.js";
 import { sanitizeForExport } from "./widget-snapshot.js";
 
 export async function downloadWidgetHtml(
@@ -9,25 +8,9 @@ export async function downloadWidgetHtml(
   pads: FramePads,
   name?: string,
   referenceSize?: { width: number; height: number },
-  library: ImageLibrary = projectImages,
 ): Promise<void> {
   const clean = sanitizeForExport(widget, pads);
-  const files: Record<string, string> = {};
-
-  await Promise.all(
-    localAssetIds(clean).map(async (id) => {
-      if (id.startsWith("data:image/")) {
-        files[id] = id;
-        return;
-      }
-
-      const blob = await library.read(id);
-
-      if (!blob) throw Error("A local image could not be loaded");
-
-      files[id] = await blobToDataUrl(blob);
-    }),
-  );
+  const files = await snapshotImages(localAssetIds(clean));
 
   // Escape </script> boundaries inside inline JSON and script tags
   const payload = JSON.stringify({ widget: clean, images: files, referenceSize }).replace(

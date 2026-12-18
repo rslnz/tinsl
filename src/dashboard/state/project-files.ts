@@ -3,16 +3,27 @@ import type { Project } from "../../shared/scene/scene.js";
 import { blobToDataUrl, getAssetBlob, restoreAssetBlobs } from "./asset-store.js";
 import { imageId, projectImageIds } from "./project-images.js";
 
+async function readImage(id: string): Promise<string> {
+  const blob = await getAssetBlob(id);
+  if (!blob) throw Error("A project image is missing.");
+  return blobToDataUrl(blob);
+}
+
+export async function snapshotImages(ids: string[]): Promise<Record<string, string> | undefined> {
+  if (!ids.length) return;
+
+  const images: Record<string, string> = {};
+  await Promise.all(
+    ids.map(async (id) => {
+      images[id] = id.startsWith("data:image/") ? id : await readImage(id);
+    }),
+  );
+  return images;
+}
+
 export async function packImages(project: Project): Promise<Record<string, string>> {
   const images: Record<string, string> = {};
-
-  for (const id of projectImageIds(project)) {
-    const blob = await getAssetBlob(id);
-    if (!blob) throw Error("A project image is missing.");
-
-    images[id] = await blobToDataUrl(blob);
-  }
-
+  for (const id of projectImageIds(project)) images[id] = await readImage(id);
   return images;
 }
 

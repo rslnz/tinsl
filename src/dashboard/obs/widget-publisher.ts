@@ -5,9 +5,9 @@ import {
   type WidgetConfig,
 } from "../../shared/index.js";
 import { normalizeWidgetUrl } from "../../shared/routes.js";
+import { snapshotImages } from "../state/project-files.js";
 import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
 import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
-import { LiveAssets } from "./live-assets.js";
 import { emitEnvelope, makeEnvelope } from "./publish.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
@@ -16,7 +16,6 @@ export function missingAssets(ids: string[], previous: ReadonlySet<string>): str
 }
 
 export class WidgetPublisher {
-  private readonly assets = new LiveAssets();
   private sent = new Set<string>();
   private readonly retries = new Set<number>();
   private replay?: () => Promise<void>;
@@ -70,7 +69,7 @@ export class WidgetPublisher {
   private async deliver(binding: Binding, snapshot: WidgetConfig, full: boolean) {
     const ids = localAssetIds(snapshot);
     const missing = full ? ids : missingAssets(ids, this.sent);
-    const images = await this.assets.forSnapshot(missing);
+    const images = await snapshotImages(missing);
     const envelope = await makeEnvelope(binding, snapshot, images);
 
     await emitEnvelope(this.session.client, envelope, () => !this.closed);
@@ -84,7 +83,7 @@ export class WidgetPublisher {
     // original deadlines while replacing the replay with the latest full state.
     let complete = missing.length === ids.length ? envelope : undefined;
     const replay = async () => {
-      complete ??= await makeEnvelope(binding, snapshot, await this.assets.forSnapshot(ids));
+      complete ??= await makeEnvelope(binding, snapshot, await snapshotImages(ids));
       await emitEnvelope(
         this.session.client,
         complete,

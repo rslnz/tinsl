@@ -1,12 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { type ImageMap, loadExternalImage } from "../../../renderer/index.js";
+import { useEffect, useMemo } from "react";
+import { useWidgetImages } from "../../../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../../../renderer/widget-canvas.js";
-import {
-  collectWidgetUrls,
-  isUrlRef,
-  localAssetIds,
-  type WidgetConfig,
-} from "../../../shared/index.js";
+import type { WidgetConfig } from "../../../shared/index.js";
 import { H, isEmptyShape, type Placement, type Project, W } from "../../../shared/scene/scene.js";
 import { framedWidget, type StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { decodeBlobToImage } from "../../state/asset-store.js";
@@ -27,9 +22,7 @@ export function groups(items: Placement[]): Map<number, Placement[]> {
   return out;
 }
 
-async function loadImage(id: string, refresh: () => void) {
-  if (id.startsWith("data:image/") || isUrlRef(id)) return loadExternalImage(id, refresh);
-
+async function loadFile(id: string) {
   const blob = await projectImages.read(id);
   if (!blob) throw Error("Missing image");
 
@@ -39,33 +32,8 @@ async function loadImage(id: string, refresh: () => void) {
 }
 
 function Layer({ config }: { config: WidgetConfig }) {
-  const [images, set] = useState<ImageMap>({});
-
-  const ids = JSON.stringify([...collectWidgetUrls(config), ...localAssetIds(config)]);
-
-  useEffect(() => {
-    let active = true;
-    const next: ImageMap = {};
-
-    const refresh = () => {
-      if (active) set({ ...next });
-    };
-
-    set((current) => (Object.keys(current).length ? {} : current));
-
-    for (const id of JSON.parse(ids) as string[]) {
-      loadImage(id, refresh)
-        .then((img) => {
-          next[id] = img;
-          refresh();
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      active = false;
-    };
-  }, [ids]);
+  const { images, sync } = useWidgetImages(loadFile);
+  useEffect(() => sync(config), [config, sync]);
 
   // Zooming a large widget must not allocate a full-resolution bitmap at every scale.
   return <WidgetCanvas widget={config} images={images} maxResolution={4096} />;

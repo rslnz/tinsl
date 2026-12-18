@@ -13,4 +13,4 @@ export {
   resolveImageFrame,
 } from "./images/animated-image.js";
 export { createRenderCache, type RenderCache } from "./math.js";
-export { WidgetCanvas, type WidgetCanvasProps } from "./widget-canvas.js";
+export { WidgetCanvas } from "./widget-canvas.js";

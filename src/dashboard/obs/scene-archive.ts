@@ -14,7 +14,7 @@ import {
   W,
 } from "../../shared/scene/scene.js";
 import type { Point2D } from "../../shared/widget/schema.js";
-import { unpackImages } from "../state/project-files.js";
+import { snapshotImages, unpackImages } from "../state/project-files.js";
 import { projectImageIds } from "../state/project-images.js";
 import {
   type Archive,
@@ -27,7 +27,6 @@ import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.j
 import { canCheckpoint, checkpoint, readCheckpoint } from "./checkpoint.js";
 import type { ObsClient } from "./client.js";
 import { requests, supportsArchive } from "./features.js";
-import { LiveAssets } from "./live-assets.js";
 import { type BrowserInput, isLiveInput } from "./sources.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
@@ -127,7 +126,7 @@ async function storeArchive(
 
   const known = previous?.files ?? new Set<string>();
   const added = [...files].filter((id) => !known.has(id));
-  const images = await new LiveAssets().forSnapshot(added);
+  const images = await snapshotImages(added);
 
   const { inputSettings } = await client.request("GetInputSettings", { inputName });
   if (!isRecord(inputSettings) || normalizeWidgetUrl(inputSettings.url) !== widgetUrl(binding))
@@ -217,7 +216,7 @@ async function recoverFiles(archive: Archive, settings: Record<string, unknown>)
 
   if (missing.length) {
     // A crash can leave the new metadata in OBS before the collection has flushed its files.
-    const local = await new LiveAssets().forSnapshot(missing).catch(() => undefined);
+    const local = await snapshotImages(missing).catch(() => undefined);
     if (!local) return;
 
     Object.assign(images, local);

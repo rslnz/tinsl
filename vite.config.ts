@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { build as esbuild } from "esbuild";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 
 const VIRTUAL_ID = "virtual:tinsl-standalone-js";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
@@ -32,9 +32,34 @@ function standaloneRendererPlugin(): Plugin {
   };
 }
 
+// Match the directory redirects used by GitHub Pages, including older OBS URLs.
+function directoryRedirects(server: ViteDevServer | PreviewServer): void {
+  const { base } = server.config;
+  server.middlewares.use((req, res, next) => {
+    const url = req.url ?? "";
+    const path = url.split("?")[0];
+    if (path !== `${base}w` && path !== `${base}studio`) return next();
+
+    res.writeHead(301, { Location: url.replace(path, `${path}/`) });
+    res.end();
+  });
+}
+
 export default defineConfig({
+  appType: "mpa",
+  build: {
+    rollupOptions: { input: ["index.html", "studio/index.html", "w/index.html"] },
+  },
   base: process.env.BASE_PATH ?? "/",
-  plugins: [react(), standaloneRendererPlugin()],
+  plugins: [
+    react(),
+    standaloneRendererPlugin(),
+    {
+      name: "tinsl-directories",
+      configureServer: directoryRedirects,
+      configurePreviewServer: directoryRedirects,
+    },
+  ],
   server: {
     port: 5173,
     strictPort: true,

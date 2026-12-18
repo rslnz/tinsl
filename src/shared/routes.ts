@@ -10,10 +10,22 @@ export function basePath(): string {
 }
 
 export function widgetPath(base = basePath()): string {
-  return `${normalizeBase(base)}w`;
+  return `${normalizeBase(base)}w/`;
 }
 
 export function isWidgetPathname(pathname: string, base = basePath()): boolean {
   const target = widgetPath(base);
-  return pathname === target || pathname.startsWith(`${target}/`);
+  return pathname === target.slice(0, -1) || pathname.startsWith(target);
+}
+
+// OBS keeps the original URL in its input settings even after a directory redirect.
+export function normalizeWidgetUrl(
+  value: unknown,
+  origin = location.origin,
+  base = basePath(),
+): string {
+  if (typeof value !== "string") return "";
+  const path = origin + widgetPath(base);
+  const previous = path.slice(0, -1);
+  return value.startsWith(`${previous}#live=`) ? path + value.slice(previous.length) : value;
 }

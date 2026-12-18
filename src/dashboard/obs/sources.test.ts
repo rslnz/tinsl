@@ -31,7 +31,7 @@ it("creates a fresh OBS input when its previous name still appears in the invent
       ["GetInputList", "CreateInput"],
     );
     const settings = calls[1]?.[1]?.inputSettings as Record<string, unknown> | undefined;
-    assert.equal(settings?.url, `${origin}/w#live=widget-id&key=key`);
+    assert.equal(settings?.url, `${origin}/w/#live=widget-id&key=key`);
   } finally {
     if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
     else Reflect.deleteProperty(globalThis, "location");

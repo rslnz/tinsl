@@ -1,5 +1,6 @@
 import { type AtmosphereLayer, COLOR_PRESETS } from "../../shared/index.js";
-import { ATMO_PRESETS, SHARED_FLAKE_OPTIONS } from "../state/presets.js";
+import { ATMO_PRESETS } from "../../shared/widget/atmosphere-presets.js";
+import { SHARED_FLAKE_OPTIONS } from "../state/presets.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { Button } from "../ui/button.js";
 import { ColorEditor } from "../ui/color-editor.js";

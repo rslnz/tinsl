@@ -1,5 +1,6 @@
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
+import { normalizeWidgetUrl } from "../../shared/routes.js";
 import { batchKey, type OutputBatch } from "../../shared/scene/output.js";
 import {
   type Box,
@@ -129,7 +130,7 @@ async function storeArchive(
   const images = await new LiveAssets().forSnapshot(added);
 
   const { inputSettings } = await client.request("GetInputSettings", { inputName });
-  if (!isRecord(inputSettings) || inputSettings.url !== widgetUrl(binding))
+  if (!isRecord(inputSettings) || normalizeWidgetUrl(inputSettings.url) !== widgetUrl(binding))
     throw Error("OBS source changed.");
 
   await client.request("SetSourcePrivateSettings", {

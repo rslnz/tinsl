@@ -18,13 +18,6 @@ if (!rootElement) {
 
 const widgetRoute = isWidgetPathname(window.location.pathname);
 
-if (widgetRoute) {
-  const robots = document.createElement("meta");
-  robots.name = "robots";
-  robots.content = "noindex, nofollow";
-  document.head.appendChild(robots);
-}
-
 const Page = widgetRoute ? WidgetPage : DashboardPage;
 
 createRoot(rootElement).render(

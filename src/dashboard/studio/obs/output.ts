@@ -1,4 +1,5 @@
 import { type EditorWidget, isRecord } from "../../../shared/index.js";
+import { normalizeWidgetUrl } from "../../../shared/routes.js";
 import {
   batchesFor,
   type OutputBatch,
@@ -133,7 +134,10 @@ export class StudioOutput {
 
     const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
 
-    if (!isRecord(inputSettings) || inputSettings.url !== widgetUrl(channel.binding))
+    if (
+      !isRecord(inputSettings) ||
+      normalizeWidgetUrl(inputSettings.url) !== widgetUrl(channel.binding)
+    )
       throw Error("OBS source changed. Refresh scenes first.");
 
     await verifyItem(client, scene.name, row.sceneItemId, channel.binding.id);

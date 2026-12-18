@@ -4,6 +4,7 @@ import {
   localAssetIds,
   type WidgetConfig,
 } from "../../shared/index.js";
+import { normalizeWidgetUrl } from "../../shared/routes.js";
 import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
 import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
 import { LiveAssets } from "./live-assets.js";
@@ -44,7 +45,7 @@ export class WidgetPublisher {
     if (!inputName || this.closed) throw Error("OBS source unavailable.");
 
     const { inputSettings } = await client.request("GetInputSettings", { inputName });
-    if (!isRecord(inputSettings) || inputSettings.url !== widgetUrl(target))
+    if (!isRecord(inputSettings) || normalizeWidgetUrl(inputSettings.url) !== widgetUrl(target))
       throw Error("OBS source changed. Refresh scenes first.");
 
     if (inputSettings.width !== width || inputSettings.height !== height)

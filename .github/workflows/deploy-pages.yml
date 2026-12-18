@@ -41,11 +41,8 @@ jobs:
           BASE_PATH: /tinsl/
         run: npm run build
 
-      - name: Prepare GitHub Pages routes
-        run: |
-          cp dist/index.html dist/w.html
-          cp dist/index.html dist/404.html
-          touch dist/.nojekyll
+      - name: Disable Jekyll
+        run: touch dist/.nojekyll
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

@@ -1,5 +1,5 @@
 import { isRecord } from "../../shared/index.js";
-import { widgetPath } from "../../shared/routes.js";
+import { normalizeWidgetUrl, widgetPath } from "../../shared/routes.js";
 import type { Binding } from "./bindings.js";
 import { widgetUrl } from "./bindings.js";
 import type { ObsClient } from "./client.js";
@@ -36,8 +36,7 @@ export async function listBrowserInputs(client: ObsClient): Promise<BrowserInput
 
       return {
         name,
-        url:
-          isRecord(inputSettings) && typeof inputSettings.url === "string" ? inputSettings.url : "",
+        url: isRecord(inputSettings) ? normalizeWidgetUrl(inputSettings.url) : "",
       };
     }),
   );
@@ -64,7 +63,7 @@ export function isLiveInput(input: BrowserInput): boolean {
 
   return (
     url.origin === location.origin &&
-    (url.pathname === targetPath || url.pathname === `${targetPath}/`) &&
+    (url.pathname === targetPath || url.pathname === targetPath.slice(0, -1)) &&
     Boolean(params.get("live")) &&
     /^[A-Za-z0-9_-]{43}$/.test(params.get("key") ?? "")
   );

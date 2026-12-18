@@ -1,4 +1,4 @@
-import { type EditorWidget, isRecord } from "../../../shared/index.js";
+import { isRecord } from "../../../shared/index.js";
 import { normalizeWidgetUrl } from "../../../shared/routes.js";
 import {
   batchesFor,
@@ -163,7 +163,6 @@ export class StudioOutput {
       scene.name,
       box[2],
       box[3],
-      binding.inputName,
       enabled,
     );
 
@@ -273,19 +272,11 @@ export class StudioOutput {
     const { match, name, previous, old, translated, box, target, config } =
       await this.prepareChannel(scene, channel, change);
     const fresh = binding.revision === 0;
-    const editor: EditorWidget = {
-      id: key,
-      name: scene.name,
-      size: { w: box[2], h: box[3] },
-      allowOverflow: false,
-      config,
-    };
-
     const current =
       translated && !fresh
         ? binding
         : await this.sender(binding.id).publish(
-            editor,
+            { key, box, config },
             binding,
             fresh || !!binding.pending,
             change.move ? { from: channel.key, prefix } : undefined,

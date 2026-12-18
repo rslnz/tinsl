@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ObsClient } from "./client.js";
-import { attachSource, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
+import { attachSource, findInput, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
 
 function fakeClient(impl: Pick<ObsClient, "inputWasRemoved" | "request">): ObsClient {
   return impl as ObsClient;
@@ -126,4 +126,13 @@ it("keeps listing the other browser inputs when one source cannot be read", asyn
     { name: "Chat", url: "" },
     { name: "Overlay", url: "https://example.org/overlay" },
   ]);
+});
+
+it("refuses to choose between two browser inputs with the same widget URL", () => {
+  const url = "https://example.org/overlay";
+  const inputs = [
+    { name: "Left", url },
+    { name: "Right", url },
+  ];
+  assert.throws(() => findInput(inputs, url), /Multiple OBS sources/);
 });

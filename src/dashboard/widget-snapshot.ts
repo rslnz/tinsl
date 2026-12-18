@@ -1,10 +1,4 @@
-import {
-  autoFramePads,
-  type EditorWidget,
-  type FramePads,
-  isDecorTrack,
-  type WidgetConfig,
-} from "../shared/index.js";
+import { type FramePads, isDecorTrack, type WidgetConfig } from "../shared/index.js";
 
 export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): WidgetConfig {
   const clean = structuredClone(widget) as WidgetConfig & {
@@ -24,12 +18,4 @@ export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): Widget
     );
 
   return clean;
-}
-
-export function widgetSize({ config, size, allowOverflow }: EditorWidget) {
-  const { w, h } = size;
-  const pads: FramePads = allowOverflow
-    ? autoFramePads({ tracks: config.layers.filter(isDecorTrack) }, w, h)
-    : [0, 0, 0, 0];
-  return { pads, width: w + pads[1] + pads[3], height: h + pads[0] + pads[2] };
 }

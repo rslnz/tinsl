@@ -206,14 +206,6 @@ export interface StageSize {
   h: number;
 }
 
-export interface EditorWidget {
-  id: string;
-  name: string;
-  config: CanvasWidget;
-  size: StageSize;
-  allowOverflow: boolean;
-}
-
 export type ColorPreset = readonly [string, readonly string[]];
 
 export const COLOR_PRESETS: readonly ColorPreset[] = [

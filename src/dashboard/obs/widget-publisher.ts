@@ -1,12 +1,8 @@
-import {
-  type EditorWidget,
-  isRecord,
-  localAssetIds,
-  type WidgetConfig,
-} from "../../shared/index.js";
+import { isRecord, localAssetIds, type WidgetConfig } from "../../shared/index.js";
 import { normalizeWidgetUrl } from "../../shared/routes.js";
+import type { Box } from "../../shared/scene/scene.js";
 import { snapshotImages } from "../state/project-files.js";
-import { sanitizeForExport, widgetSize } from "../widget-snapshot.js";
+import { sanitizeForExport } from "../widget-snapshot.js";
 import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
 import { emitEnvelope, makeEnvelope } from "./publish.js";
 import type { ObsSession } from "./use-obs-connection.js";
@@ -35,13 +31,13 @@ export class WidgetPublisher {
   }
 
   async publish(
-    widget: EditorWidget,
+    { key, box, config }: { key: string; box: Box; config: WidgetConfig },
     target: Binding,
     fresh: boolean,
     move?: { from: string; prefix: string },
   ): Promise<Binding> {
     const { client, address } = this.session;
-    const { pads, width, height } = widgetSize(widget);
+    const [, , width, height] = box;
     const inputName = target.inputName;
     if (!inputName || this.closed) throw Error("OBS source unavailable.");
 
@@ -56,13 +52,13 @@ export class WidgetPublisher {
         overlay: true,
       });
 
-    const current = loadBindings(address)[move?.from ?? widget.id];
+    const current = loadBindings(address)[move?.from ?? key];
     if (current?.id !== target.id) throw Error("Widget binding changed. Refresh scenes first.");
 
     const binding = { ...current, revision: current.revision + 1, pending: undefined };
-    await this.deliver(binding, sanitizeForExport(widget.config, pads), fresh);
+    await this.deliver(binding, sanitizeForExport(config, [0, 0, 0, 0]), fresh);
     // Persist the destination before archiving, so a retry reuses this input.
-    saveBinding(address, widget.id, { ...binding, pending: true }, move?.prefix);
+    saveBinding(address, key, { ...binding, pending: true }, move?.prefix);
     return binding;
   }
 

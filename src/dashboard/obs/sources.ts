@@ -4,15 +4,6 @@ import type { Binding } from "./bindings.js";
 import { widgetUrl } from "./bindings.js";
 import type { ObsClient } from "./client.js";
 
-export class DuplicateInputsError extends Error {
-  readonly inputs: string[];
-
-  constructor(inputs: string[]) {
-    super("Choose an OBS source for this widget.");
-    this.inputs = inputs;
-  }
-}
-
 export interface BrowserInput {
   name: string;
   url: string;
@@ -50,13 +41,12 @@ export async function listBrowserInputs(
   );
 }
 
-export function findInput(inputs: BrowserInput[], url: string, preferred?: string): string | null {
-  const matches = inputs.filter((input) => input.url === url).map((input) => input.name);
+export function findInput(inputs: BrowserInput[], url: string): string | null {
+  const matches = inputs.filter((input) => input.url === url);
 
-  if (preferred && matches.includes(preferred)) return preferred;
-  if (matches.length > 1) throw new DuplicateInputsError(matches);
+  if (matches.length > 1) throw Error("Multiple OBS sources use the same widget URL.");
 
-  return matches[0] ?? null;
+  return matches[0]?.name ?? null;
 }
 
 export function isLiveInput(input: BrowserInput): boolean {
@@ -144,14 +134,13 @@ export async function attachSource(
   sceneName: string,
   width: number,
   height: number,
-  preferred?: string,
   enabled = true,
 ): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
 
   const inputs = await listBrowserInputs(client, true);
 
-  const existing = findInput(inputs, url, preferred);
+  const existing = findInput(inputs, url);
 
   if (existing) {
     const added = !(await sceneHasSource(client, sceneName, [existing]));

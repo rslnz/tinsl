@@ -180,11 +180,14 @@
 .sceneRow {
   display: flex;
   align-items: center;
+  padding-right: 4px;
+  border-radius: var(--radius-ctrl);
 }
+
 .sceneRow > button {
   min-width: 0;
   display: flex;
-  width: 100%;
+  flex: 1;
   justify-content: flex-start;
   align-items: center;
   gap: 8px;
@@ -214,13 +217,16 @@
   border-radius: 4px;
 }
 
-.sceneRow > button:hover {
+.sceneRow:hover {
   background: var(--control-hover);
+}
+
+.sceneRow:has(> button[aria-pressed="true"]) {
+  background: var(--accent-soft);
 }
 
 .sceneRow > button[aria-pressed="true"] {
   color: var(--accent-text);
-  background: var(--accent-soft);
 }
 
 .fold {

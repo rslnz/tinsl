@@ -20,7 +20,6 @@
 
 .effect {
   composes: row from "./list-row.module.css";
-  padding-left: 12px;
 }
 
 .name {
@@ -98,18 +97,6 @@
   }
 }
 
-.tree > .effect {
-  padding-left: 0;
-}
-
-.effect:has(> .fold) {
-  padding-left: 0;
-}
-
-.effect:has(> .fold) .name {
-  padding-left: 0;
-}
-
 .picker {
   display: grid;
   gap: 6px;
@@ -160,9 +147,9 @@
 }
 
 .treeActions {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: repeat(2, var(--icon-button-size));
   align-items: center;
-  gap: 2px;
 }
 
 .effect:has(.inlineName:focus) {
@@ -203,14 +190,12 @@
 
 .shapeGroup {
   position: relative;
-  margin-bottom: 4px;
 }
 
 .shapeHead {
   display: flex;
   align-items: center;
-  gap: 2px;
-  min-height: 28px;
+  min-height: var(--row-height);
   color: var(--text-3);
 }
 
@@ -257,10 +242,6 @@
   color: var(--text-3);
 }
 
-.shapeChildren > * {
-  padding-left: 0;
-}
-
 .shapeGroup[data-dragging="true"],
 .effect[data-dragging="true"] {
   opacity: 0.4;
@@ -285,18 +266,12 @@
   z-index: 2;
 }
 
-.shapeGroup[data-drop="before"]::before {
-  top: -3px;
-}
-
-.shapeGroup[data-drop="after"]::after {
-  bottom: -3px;
-}
-
+.shapeGroup[data-drop="before"]::before,
 .effect[data-drop="before"]::before {
   top: -1px;
 }
 
+.shapeGroup[data-drop="after"]::after,
 .effect[data-drop="after"]::after {
   bottom: -1px;
 }

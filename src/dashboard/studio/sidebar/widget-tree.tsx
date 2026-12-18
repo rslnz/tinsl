@@ -442,6 +442,14 @@ export function WidgetTree({ studio, session, inspect, target = screen, items }:
         Decorations
         {!empty && (
           <span className={s.treeActions}>
+            <IconButton
+              quiet
+              active={adding}
+              title={adding ? "Cancel adding" : "Add decoration"}
+              onClick={() => setAdding((v) => !v)}
+            >
+              {adding ? <IconClose size={14} /> : <IconPlus size={14} />}
+            </IconButton>
             {!adding && (
               <Popover
                 triggerQuiet
@@ -468,14 +476,6 @@ export function WidgetTree({ studio, session, inspect, target = screen, items }:
                 )}
               </Popover>
             )}
-            <IconButton
-              quiet
-              active={adding}
-              title={adding ? "Cancel adding" : "Add decoration"}
-              onClick={() => setAdding((v) => !v)}
-            >
-              {adding ? <IconClose size={14} /> : <IconPlus size={14} />}
-            </IconButton>
           </span>
         )}
       </h2>

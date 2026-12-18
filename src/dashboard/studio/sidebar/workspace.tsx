@@ -73,16 +73,6 @@ export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
 
       <footer className={s.sidebarFooter}>
         <a
-          href="https://forms.gle/9G3pxEXWYU4bFF5T8"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Send feedback"
-          title="Send feedback"
-          className={s.sidebarLink}
-        >
-          <IconFeedback />
-        </a>
-        <a
           href="https://github.com/rslnz/tinsl"
           target="_blank"
           rel="noopener noreferrer"
@@ -91,6 +81,16 @@ export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
           className={s.sidebarLink}
         >
           <IconGitHub />
+        </a>
+        <a
+          href="https://forms.gle/9G3pxEXWYU4bFF5T8"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Send feedback"
+          title="Send feedback"
+          className={s.sidebarLink}
+        >
+          <IconFeedback />
         </a>
       </footer>
     </aside>

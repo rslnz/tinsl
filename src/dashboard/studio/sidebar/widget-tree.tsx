@@ -320,7 +320,7 @@ function DecorationEntries({
   );
 
   return (
-    <ul className={s.treeList} onDragOver={endDrop.onDragOver} onDrop={endDrop.onDrop}>
+    <ul className={s.treeList} {...endDrop}>
       {entries.map((entry, entryIndex) => {
         const topOrder: OrderActions = {
           canMoveUp: entryIndex > 0,

@@ -3,20 +3,19 @@ import type { CornersControl } from "./inspector/corner-tools.js";
 import j from "./journey.module.css";
 import type { Studio } from "./use-studio.js";
 
-function isDeleteShortcut(e: KeyboardEvent): boolean {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return false;
-  if (e.key !== "Backspace" && e.key !== "Delete") return false;
-  if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]')) return false;
+export function canUseShortcut(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || e.isComposing) return false;
   if (e.target instanceof Element && e.target.closest("input,select,textarea,[contenteditable]"))
     return false;
 
-  return true;
+  return !document.querySelector('dialog[open],[role="dialog"],[role="menu"],[data-popover-menu]');
 }
 
 export function useDeleteKey(studio: Studio, corners: CornersControl) {
   const latest = useRef<(e: KeyboardEvent) => void>(undefined);
   latest.current = (e: KeyboardEvent) => {
-    if (!studio.item || !isDeleteShortcut(e)) return;
+    if (e.key !== "Backspace" && e.key !== "Delete") return;
+    if (!studio.item || e.metaKey || e.ctrlKey || e.altKey || !canUseShortcut(e)) return;
 
     if (studio.selection?.edit === "contour") {
       const index = corners.chosen[0];

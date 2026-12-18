@@ -12,6 +12,7 @@ import {
 } from "../ui/icons.js";
 import { Popover } from "../ui/popover.js";
 import bar from "./bar.module.css";
+import { canUseShortcut } from "./editor-controls.js";
 import type { useOutput } from "./obs/use-output.js";
 import { ProjectMenu } from "./project-menu.js";
 import type { Workspace } from "./session.js";
@@ -46,14 +47,8 @@ export function useUndo({ canUndo, canRedo, step }: Studio, output: ToolbarProps
       const key = e.key.toLowerCase();
       const isUndo = key === "z";
       const isRedoY = key === "y" && !e.shiftKey && e.ctrlKey && !e.metaKey;
-      if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.altKey || (!isUndo && !isRedoY))
-        return;
-
-      if (
-        document.querySelector('dialog[open],[role="dialog"]') ||
-        (e.target instanceof Element && e.target.closest("input,select,textarea,[contenteditable]"))
-      )
-        return;
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || (!isUndo && !isRedoY)) return;
+      if (!canUseShortcut(e)) return;
 
       e.preventDefault();
       latest.current(isRedoY || e.shiftKey);

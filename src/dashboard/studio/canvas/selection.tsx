@@ -275,6 +275,7 @@ export function PickerOverlay({ picker }: { picker: Picker }) {
   return (
     <div
       className={styles.menu}
+      data-popover-menu=""
       ref={ref}
       style={{ ...left, top: `clamp(0px,${y}%,100% - min(230px,100%))` }}
     >

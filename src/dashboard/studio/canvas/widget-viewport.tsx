@@ -12,6 +12,7 @@ import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconMinus, IconPlus } from "../../ui/icons.js";
+import { canUseShortcut } from "../editor-controls.js";
 import { PreviewTools } from "../toolbar.js";
 import s from "./widget-viewport.module.css";
 import { fitScale, gestureScale, type WidgetView, type Zoom, zoomStep } from "./zoom.js";
@@ -24,17 +25,12 @@ function usePan(scroll: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     function down(event: KeyboardEvent) {
-      if (
-        event.code !== "Space" ||
-        event.defaultPrevented ||
-        document.querySelector("dialog[open]")
-      )
-        return;
+      if (event.code !== "Space" || !canUseShortcut(event)) return;
 
       if (
         event.target instanceof Element &&
-        (event.target.closest("input,textarea,select,[contenteditable]") ||
-          (event.target.closest("button") && !scroll.current?.matches(":hover")))
+        event.target.closest("button") &&
+        !scroll.current?.matches(":hover")
       )
         return;
 
@@ -190,14 +186,7 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
 
   const onKey = useRef<(event: KeyboardEvent) => void>(undefined);
   onKey.current = (event: KeyboardEvent) => {
-    if (
-      event.defaultPrevented ||
-      event.altKey ||
-      document.querySelector('dialog[open],[role="dialog"],[role="menu"]') ||
-      (event.target instanceof Element &&
-        event.target.closest("input,select,textarea,[contenteditable]"))
-    )
-      return;
+    if (event.altKey || !canUseShortcut(event)) return;
 
     const key = event.key;
     if (key === "+" || key === "=") {

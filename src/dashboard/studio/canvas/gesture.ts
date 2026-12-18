@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { selectContour } from "../../frame-selection.js";
+import { canUseShortcut } from "../editor-controls.js";
 import type { PathPreview } from "./path-editor.js";
 import type { CanvasPointer, StageProps } from "./stage.js";
 
@@ -15,14 +16,6 @@ function useCanvasKeys(
 
   const canCycle = () => cursorRef.current && matches.length > 1;
 
-  function typing(e: KeyboardEvent) {
-    return (
-      document.querySelector("dialog[open]") ||
-      e.target instanceof HTMLInputElement ||
-      e.target instanceof HTMLSelectElement
-    );
-  }
-
   function dismiss() {
     picker.dismiss();
     if (menu || abort()) return;
@@ -34,11 +27,6 @@ function useCanvasKeys(
     const { selected, studio } = props;
     if (e.code !== "KeyC" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (!selected?.points || selected.hidden || menu || studio.selection?.edit === "contour")
-      return;
-    if (
-      e.target instanceof HTMLElement &&
-      (e.target.isContentEditable || e.target.closest("textarea, [role=menu]"))
-    )
       return;
     e.preventDefault();
     if (abort()) return;
@@ -61,7 +49,7 @@ function useCanvasKeys(
 
   const latest = useRef<(e: KeyboardEvent) => void>(undefined);
   latest.current = (e: KeyboardEvent) => {
-    if (typing(e) || e.defaultPrevented) return;
+    if (e.defaultPrevented || (!menu && !canUseShortcut(e))) return;
 
     if (e.key === "Escape") {
       dismiss();

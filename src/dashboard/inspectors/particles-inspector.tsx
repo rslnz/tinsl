@@ -54,6 +54,8 @@ function PresetsCard({ onUpdate }: Pick<ParticlesControlsProps, "onUpdate">) {
   );
 }
 
+const MAX_SPEED = 450;
+
 function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather" | "onUpdate">) {
   const hazeVal = weather.haze ?? 0;
   const streaksVal = weather.windStreaks ?? 0;
@@ -65,8 +67,8 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
         <ScrubBar
           label="Fall speed"
           value={weather.speed}
-          min={-400}
-          max={400}
+          min={-MAX_SPEED}
+          max={MAX_SPEED}
           step={1}
           unit="px/s"
           defaultValue={45}
@@ -76,8 +78,8 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
         <ScrubBar
           label="Wind"
           value={weather.wind}
-          min={-450}
-          max={450}
+          min={-MAX_SPEED}
+          max={MAX_SPEED}
           step={1}
           unit="px/s"
           defaultValue={0}

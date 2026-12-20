@@ -11,6 +11,7 @@ import {
   sourceKey,
   sourceName,
 } from "../../../shared/scene/scene.js";
+import { useNavigationField } from "../../state/navigation.js";
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
 import {
@@ -65,6 +66,10 @@ function DecorationPicker({
   onDone,
 }: Pick<WidgetTreeProps, "studio" | "inspect" | "target"> & { onDone?: () => void }) {
   const [chosenKind, setChosenKind] = useState<Kind | null>(null);
+  useNavigationField("shapeFor", chosenKind ?? undefined, (saved) => {
+    const kind = ALL_KINDS.find((entry) => entry === saved);
+    if (kind && !isWeather(kind)) setChosenKind(kind);
+  });
 
   if (chosenKind) {
     return (
@@ -187,6 +192,7 @@ function ShapeGroup({
           triggerQuiet
           triggerIcon
           trigger={<IconPlus size={14} />}
+          screenKey={`attach:${lead.id}`}
           triggerLabel={`Add decoration to ${label}`}
           triggerTitle="Add decoration to shape"
           focusOptions
@@ -217,6 +223,7 @@ function ShapeGroup({
           triggerQuiet
           triggerIcon
           trigger={<IconMore size={15} />}
+          screenKey={`shape:${lead.id}`}
           triggerLabel={`Options for ${label}`}
           triggerTitle="Shape options"
           focusOptions
@@ -421,6 +428,9 @@ export function WidgetTree({ studio, session, inspect, target = screen, items }:
   const [confirmClear, setConfirmClear] = useState(false);
   const list = items ?? studio.items;
   const empty = !list.length;
+  useNavigationField("adding", adding ? sourceKey(target) : undefined, (saved) => {
+    if (!empty && saved === sourceKey(target)) setAdding(true);
+  });
 
   function confirmRemoveAll() {
     setConfirmClear(false);

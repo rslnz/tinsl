@@ -143,6 +143,7 @@ function WidgetOptions({
     <Popover
       triggerIcon
       triggerQuiet
+      screenKey={`widget:${entry?.file.key}`}
       triggerLabel="Widget options"
       triggerTitle="Widget options"
       trigger={<IconMore size={15} />}

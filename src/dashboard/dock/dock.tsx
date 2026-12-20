@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { screen, sourceKey, sourceName } from "../../shared/scene/scene.js";
+import { NavigationContext, useNavigationField } from "../state/navigation.js";
 import { Notices, useDeleteKey } from "../studio/editor-controls.js";
 import { useCorners } from "../studio/inspector/corner-tools.js";
 import { Inspector } from "../studio/inspector/inspector.js";
@@ -29,7 +30,8 @@ function ScenePicker({ studio, output }: { studio: Studio; output: State }) {
   const { scenes, program, onAir } = output.session;
   const { scene, go } = studio;
   const programKey = scenes[program]?.key;
-  const previous = useRef<string>(undefined);
+  const previous = useRef(studio.navigation.initial?.get("program"));
+  useNavigationField("program", programKey);
 
   // Follow program until the user switches to another scene for editing.
   useLayoutEffect(() => {
@@ -75,7 +77,7 @@ function Layers({
   const owned = items.filter((entry) => sourceKey(entry.target) === key);
 
   return (
-    <aside className={s.layers}>
+    <aside className={s.layers} data-view-scroll="sources">
       <div className={s.source}>
         <Select
           label="Source"
@@ -128,6 +130,9 @@ function DockPanel({
   corners: ReturnType<typeof useCorners>;
 }) {
   const [editing, inspect] = useState(false);
+  useNavigationField("sidebar", editing ? "inspector" : "layers", (saved) => {
+    inspect(saved === "inspector" && !!studio.style);
+  });
 
   if (editing && studio.item && studio.style)
     return (
@@ -178,56 +183,58 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
   const undo = useUndo(studio, output);
 
   return (
-    <main className={`${layout.shell} ${s.dock}`}>
-      <header className={s.bar}>
-        {output.syncing ? (
-          <SyncSpinner />
-        ) : (
-          <i
-            className={s.connected}
-            data-active={session.writable}
-            title={
-              session.writable
-                ? "Connected to OBS"
-                : "Another editor is active. Click to take control."
-            }
-          />
+    <NavigationContext.Provider value={studio.navigation}>
+      <main className={`${layout.shell} ${s.dock}`}>
+        <header className={s.bar}>
+          {output.syncing ? (
+            <SyncSpinner />
+          ) : (
+            <i
+              className={s.connected}
+              data-active={session.writable}
+              title={
+                session.writable
+                  ? "Connected to OBS"
+                  : "Another editor is active. Click to take control."
+              }
+            />
+          )}
+          <ScenePicker studio={studio} output={output} />
+          <ProjectMenu studio={studio} output={output} workspace="obs" history={undo} />
+        </header>
+        {output.issue && (
+          <div role="alert" className={s.warning}>
+            Changes not saved locally
+          </div>
         )}
-        <ScenePicker studio={studio} output={output} />
-        <ProjectMenu studio={studio} output={output} workspace="obs" history={undo} />
-      </header>
-      {output.issue && (
-        <div role="alert" className={s.warning}>
-          Changes not saved locally
-        </div>
-      )}
 
-      <DockPanel
-        key={session.scenes[scene]?.key}
-        studio={studio}
-        session={session}
-        corners={corners}
-      />
-
-      <PendingChanges output={output} />
-
-      <Notices notice={session.notice}>{studio.message}</Notices>
-      {modal === "transfer" && item && style && (
-        <Modal title="Copy to scenes" close={close}>
-          <Transfer close={close} item={item} done={studio.copy} />
-        </Modal>
-      )}
-      {modal && typeof modal === "object" && (
-        <BackupDialog
-          output={output}
-          backup={modal.backup}
+        <DockPanel
+          key={session.scenes[scene]?.key}
           studio={studio}
           session={session}
-          workspace="obs"
-          close={close}
+          corners={corners}
         />
-      )}
-    </main>
+
+        <PendingChanges output={output} />
+
+        <Notices notice={session.notice}>{studio.message}</Notices>
+        {modal === "transfer" && item && style && (
+          <Modal title="Copy to scenes" close={close}>
+            <Transfer close={close} item={item} done={studio.copy} />
+          </Modal>
+        )}
+        {modal && typeof modal === "object" && (
+          <BackupDialog
+            output={output}
+            backup={modal.backup}
+            studio={studio}
+            session={session}
+            workspace="obs"
+            close={close}
+          />
+        )}
+      </main>
+    </NavigationContext.Provider>
   );
 }
 

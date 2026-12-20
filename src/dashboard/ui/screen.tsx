@@ -74,7 +74,9 @@ export function Screen({ trigger, title, close, actions, children }: ScreenProps
         </button>
         {actions}
       </header>
-      <div className={s.content}>{children}</div>
+      <div className={s.content} data-view-scroll="screen">
+        {children}
+      </div>
     </section>,
     host,
   );

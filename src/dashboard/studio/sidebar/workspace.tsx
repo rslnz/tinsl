@@ -26,7 +26,12 @@ export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
     <aside className={s.left}>
       <Navigation output={output} scene={scene} go={go} />
 
-      <div className={s.sourceList} data-widget={!!studio.layout} key={scene}>
+      <div
+        className={s.sourceList}
+        data-view-scroll="sources"
+        data-widget={!!studio.layout}
+        key={scene}
+      >
         {studio.layout ? (
           <>
             <div className={st.sourceSection}>

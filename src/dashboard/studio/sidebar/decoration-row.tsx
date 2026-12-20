@@ -84,6 +84,7 @@ function DecorationOptions({
       triggerQuiet
       triggerIcon
       trigger={<IconMore size={15} />}
+      screenKey={`decoration:${item.id}`}
       triggerLabel={`Options for ${name}`}
       triggerTitle="Decoration options"
       onBack={submenu ? () => showSubmenu(null) : undefined}

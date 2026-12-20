@@ -126,6 +126,7 @@ function SceneList({ output, scene, go }: Props) {
               triggerIcon
               triggerQuiet
               trigger={<IconMore size={15} />}
+              screenKey={`scene:${entry.key}`}
               triggerLabel={`Options for ${entry.name}`}
               focusOptions
             >

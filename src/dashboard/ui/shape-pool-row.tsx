@@ -101,6 +101,7 @@ export function ShapePoolRow({
       <Popover
         triggerIcon
         triggerClassName={`${palette.addSwatch} ${draggable ? palette.swatchDraggable : ""}`}
+        screenKey={`image:${kind}:${index}`}
         triggerLabel={name}
         trigger={
           isAsset && previewUrl ? (

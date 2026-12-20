@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EMOJI_PREFIX, firstGrapheme } from "../../shared/index.js";
 import { EMOJI_CATEGORIES } from "../state/emoji-catalog.js";
+import { useNavigationField } from "../state/navigation.js";
 import { Button } from "./button.js";
 import { ICON_SIZE, IconLink, IconTrash, IconUpload } from "./icons.js";
 import { popoverStyles } from "./popover.js";
@@ -118,6 +119,9 @@ type PickerProps = Parameters<typeof ShapeChoices>[0] & {
 
 export function PoolPicker({ canRemove, onRemove, onFile, onUrl, ...choices }: PickerProps) {
   const [tab, setTab] = useState<PickerTab>("icons");
+  useNavigationField("library", tab, (saved) => {
+    if (saved === "emoji") setTab(saved);
+  });
 
   return (
     <>

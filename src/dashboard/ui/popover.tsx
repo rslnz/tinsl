@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useScreenNavigation } from "../state/navigation.js";
 import { Button } from "./button.js";
 import { ICON_SIZE, IconChevronDown } from "./icons.js";
 import styles from "./popover.module.css";
@@ -22,6 +23,7 @@ export interface PopoverProps {
   triggerQuiet?: boolean;
   triggerChevron?: boolean;
   triggerLabel?: string;
+  screenKey?: string;
   triggerTitle?: string | null;
   focusOptions?: boolean;
   disabled?: boolean;
@@ -188,6 +190,7 @@ export function Popover({
   triggerQuiet,
   triggerChevron,
   triggerLabel,
+  screenKey,
   triggerTitle = triggerLabel,
   focusOptions = false,
   disabled = false,
@@ -208,6 +211,11 @@ export function Popover({
   }, [open, onDismiss]);
 
   const sheet = useSheet();
+  const title = panelTitle(triggerLabel, trigger);
+  const key = `menu:${screenKey ?? title}`;
+  useScreenNavigation(key, sheet && open, () => {
+    if (sheet && !disabled) setOpen(true);
+  });
   const floating = open && !sheet;
   const focusMenu = focusOptions && open;
 
@@ -273,7 +281,7 @@ export function Popover({
 
       {open &&
         (sheet ? (
-          <Screen trigger={triggerRef} title={panelTitle(triggerLabel, trigger)} close={closeMenu}>
+          <Screen trigger={triggerRef} title={title} close={closeMenu}>
             {panel}
           </Screen>
         ) : (

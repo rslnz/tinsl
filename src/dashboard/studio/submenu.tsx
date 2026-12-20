@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { useScreenNavigation } from "../state/navigation.js";
 import { IconChevronLeft, IconChevronRight } from "../ui/icons.js";
 import { Screen } from "../ui/screen.js";
 import { useSheet } from "../ui/use-sheet.js";
@@ -77,6 +78,9 @@ function useSubmenuPosition(active: boolean) {
 export function Submenu({ label, icon, children, active, setActive }: Props) {
   const id = useId();
   const sheet = useSheet();
+  useScreenNavigation(`submenu:${label}`, active && sheet, () => {
+    if (sheet) setActive(true);
+  });
 
   const { trigger, list, timer, focus, back } = useSubmenuPosition(active && !sheet);
 

@@ -1,6 +1,7 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { batchKey } from "../../shared/scene/output.js";
 import type { Placement, Source } from "../../shared/scene/scene.js";
+import { NavigationContext, useNavigationField } from "../state/navigation.js";
 import { Button } from "../ui/button.js";
 import { IconTrash } from "../ui/icons.js";
 import { Actions, Modal } from "../ui/modal.js";
@@ -38,7 +39,7 @@ interface WorkspaceProps extends EditorProps {
 const small = "(max-width: 420px), (max-width: 619px) and (max-height: 519px)";
 
 function usePanels(studio: Studio) {
-  const { item, anchor, selection } = studio;
+  const { item, anchor, selection, navigation } = studio;
   const corners = useCorners(studio);
   const [layers, setLayers] = useState(true);
   const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
@@ -65,8 +66,26 @@ function usePanels(studio: Studio) {
     if (selection) setLayers(false);
   }, [selection]);
 
+  const showLayers = layers || !studio.style;
+  useNavigationField(
+    "sidebar",
+    showLayers ? "layers" : "inspector",
+    (saved) => {
+      setLayers(saved !== "inspector" || !studio.style);
+    },
+    navigation,
+  );
+  useNavigationField(
+    "preview",
+    String(showPreview),
+    (saved) => {
+      setShowPreview(saved === "true");
+    },
+    navigation,
+  );
+
   return {
-    layers: layers || !studio.style,
+    layers: showLayers,
     setLayers,
     showPreview,
     setShowPreview,
@@ -98,51 +117,55 @@ export function Editor({
   }
 
   return (
-    <main
-      style={{ "--scene-ratio": size ? size.width / size.height : session.ratio } as CSSProperties}
-      className={s.shell}
-      onPointerDownCapture={interactWithWidget}
-      onClickCapture={interactWithWidget}
-      onInputCapture={interactWithWidget}
-      data-layers={panels.layers}
-      data-preview={panels.showPreview}
-    >
-      <Toolbar
-        studio={studio}
-        workspace={workspace}
-        output={output}
-        preview={panels.showPreview}
-        onTogglePreview={() => panels.setShowPreview((v) => !v)}
-      />
+    <NavigationContext.Provider value={studio.navigation}>
+      <main
+        style={
+          { "--scene-ratio": size ? size.width / size.height : session.ratio } as CSSProperties
+        }
+        className={s.shell}
+        onPointerDownCapture={interactWithWidget}
+        onClickCapture={interactWithWidget}
+        onInputCapture={interactWithWidget}
+        data-layers={panels.layers}
+        data-preview={panels.showPreview}
+      >
+        <Toolbar
+          studio={studio}
+          workspace={workspace}
+          output={output}
+          preview={panels.showPreview}
+          onTogglePreview={() => panels.setShowPreview((v) => !v)}
+        />
 
-      <ActiveWidgetSize.Provider value={panels.outputSize}>
-        <ScreenActive.Provider value={panels.layers}>
-          <SourcePanel output={output} studio={studio} inspect={() => panels.setLayers(false)} />
-        </ScreenActive.Provider>
-      </ActiveWidgetSize.Provider>
-      <Canvas
-        studio={studio}
-        session={session}
-        workspace={workspace}
-        output={output}
-        panels={panels}
-        isolation={isolation}
-      />
+        <ActiveWidgetSize.Provider value={panels.outputSize}>
+          <ScreenActive.Provider value={panels.layers}>
+            <SourcePanel output={output} studio={studio} inspect={() => panels.setLayers(false)} />
+          </ScreenActive.Provider>
+        </ActiveWidgetSize.Provider>
+        <Canvas
+          studio={studio}
+          session={session}
+          workspace={workspace}
+          output={output}
+          panels={panels}
+          isolation={isolation}
+        />
 
-      <Inspector
-        key={studio.item?.id}
-        studio={studio}
-        corners={panels.corners}
-        onBack={() => panels.setLayers(true)}
-      />
+        <Inspector
+          key={studio.item?.id}
+          studio={studio}
+          corners={panels.corners}
+          onBack={() => panels.setLayers(true)}
+        />
 
-      <Notices notice={session.notice}>{studio.message}</Notices>
-      {session.transfer && !session.transfer.commit && (
-        <CanvasTransfer name={session.transfer.name} session={session} />
-      )}
-      {session.widgets.operation === "delete" && <DeleteWidget widgets={session.widgets} />}
-      <EditorDialog studio={studio} session={session} workspace={workspace} output={output} />
-    </main>
+        <Notices notice={session.notice}>{studio.message}</Notices>
+        {session.transfer && !session.transfer.commit && (
+          <CanvasTransfer name={session.transfer.name} session={session} />
+        )}
+        {session.widgets.operation === "delete" && <DeleteWidget widgets={session.widgets} />}
+        <EditorDialog studio={studio} session={session} workspace={workspace} output={output} />
+      </main>
+    </NavigationContext.Provider>
   );
 }
 

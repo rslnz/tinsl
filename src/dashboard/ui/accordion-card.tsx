@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useScreenNavigation } from "../state/navigation.js";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
 import { Card } from "./card.js";
 import styles from "./card.module.css";
@@ -26,6 +27,7 @@ export function AccordionCard(props: AccordionCardProps) {
 
 function SettingRow({
   title,
+  preferenceKey = title,
   enabled = true,
   forceOpen,
   summary,
@@ -37,6 +39,9 @@ function SettingRow({
 }: AccordionCardProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  useScreenNavigation(`group:${preferenceKey}`, open && enabled, () => {
+    if (enabled) setOpen(true);
+  });
 
   useEffect(() => {
     if (forceOpen) setOpen(true);

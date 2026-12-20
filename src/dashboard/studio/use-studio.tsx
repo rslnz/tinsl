@@ -11,6 +11,7 @@ import {
   type Project,
   type Source,
   type Style,
+  screen,
   sourceKey,
   W,
 } from "../../shared/scene/scene.js";
@@ -18,6 +19,7 @@ import type { WidgetLayout } from "../../shared/widget/layout.js";
 import { lineEdge, onLine } from "../../shared/widget/layout.js";
 import { syncProjectDividers } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
+import { useNavigation, useNavigationField } from "../state/navigation.js";
 import { IconTrash, IconUndo } from "../ui/icons.js";
 import { editPath } from "./canvas/path-history.js";
 import { sameProject } from "./obs/merge-published.js";
@@ -196,8 +198,26 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
 
   const item = items.find((i) => i.id === id);
   const style = item && project.styles[item.style];
+  const documentKey = session.draftKey || session.widgets.current?.file.key;
+  const navigation = useNavigation(
+    JSON.stringify([documentKey, scenes[scene]?.key, id, style?.kind]),
+  );
   const editing = useEditing(controls, history, item, style);
-  const { cancel, target } = editing;
+  const { cancel, target, anchor } = editing;
+  useNavigationField(
+    "source",
+    !item && anchor ? sourceKey(anchor) : undefined,
+    (key) => {
+      if (item || layout) return;
+      const source = [
+        screen,
+        ...(scenes[scene]?.sources ?? []),
+        ...items.map((entry) => entry.target),
+      ].find((entry) => sourceKey(entry) === key);
+      if (source) target(source);
+    },
+    navigation,
+  );
 
   const styles = project.styles;
 
@@ -230,6 +250,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
   return {
     ...editing,
     ...doc,
+    navigation,
     containFor,
     setSourceContain,
     discardPreview: raw.discardPreview,

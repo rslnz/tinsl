@@ -164,7 +164,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
   }
 
   return (
-    <aside className={s.right} aria-label="Inspector" ref={container}>
+    <aside className={s.right} aria-label="Inspector" ref={container} data-view-scroll="inspector">
       {!compact && (
         <button type="button" className={`${s.back} ${s.compactBack}`} onClick={onBack}>
           <IconChevronLeft size={14} />

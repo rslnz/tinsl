@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { NavigationContext } from "../state/navigation.js";
 import { Button } from "./button.js";
 import { Help } from "./help.js";
 import { IconClose } from "./icons.js";
@@ -68,7 +69,7 @@ export function Dialog({
         if (!busy) close();
       }}
     >
-      {children}
+      <NavigationContext.Provider value={null}>{children}</NavigationContext.Provider>
     </dialog>
   );
 }

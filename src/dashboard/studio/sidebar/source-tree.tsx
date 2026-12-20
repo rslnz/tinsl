@@ -115,6 +115,7 @@ export function SourceList({
                 triggerIcon
                 triggerQuiet
                 trigger={<IconMore size={15} />}
+                screenKey={`source:${key}`}
                 triggerLabel={`Options for ${label}`}
                 triggerTitle="Source options"
                 focusOptions

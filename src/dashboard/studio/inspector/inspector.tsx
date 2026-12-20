@@ -211,6 +211,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
             <ZoneRangeCard studio={studio} compact={compact} />
 
             <Settings
+              hover={studio.setHoveredPart}
               scope={styleScope(item, style, studio)}
               canvasSize={studio.canvasSize}
               item={item}

@@ -5,6 +5,7 @@ import { closedPath, isWeather, type Placement, type Style } from "../../../shar
 import { type SectionScope, selectZones, zoneCount } from "../../frame-selection.js";
 import { ContourInspector } from "../../inspectors/contour-section.js";
 import { GarlandControls } from "../../inspectors/garland-inspector.js";
+import { NeonControls } from "../../inspectors/neon-controls.js";
 import { DEFAULT_LIMITS, shapeLimits } from "../../inspectors/param-limits.js";
 import { ParticlesControls } from "../../inspectors/particles-inspector.js";
 import { WinterControls } from "../../inspectors/winter-inspector.js";
@@ -12,6 +13,7 @@ import { overflowZonesOf } from "../canvas/zone-editor.js";
 import type { Studio } from "../use-studio.js";
 
 interface Props {
+  hover: Studio["setHoveredPart"];
   item: Placement;
   style: Style;
   change: (style: Style, record?: boolean) => void;
@@ -55,6 +57,17 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
   const effect = style.effect;
   const update = (patch: Partial<DecorEffect>, record = true) =>
     props.change({ ...style, effect: { ...effect, ...patch } }, record);
+
+  const neon = effect.neon;
+  if (kind === "neon" && neon)
+    return (
+      <NeonControls
+        hover={props.hover}
+        value={neon}
+        closed={closedPath(item)}
+        onUpdate={(patch, record) => update({ neon: { ...neon, ...patch } }, record)}
+      />
+    );
 
   const shared = { effect, side: null, limits, onUpdate: update, onResetSideKey: () => undefined };
   if (kind === "cap" || kind === "icicles") return <WinterControls {...shared} />;

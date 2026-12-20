@@ -165,8 +165,18 @@ function hasAnimatedOverride(
   });
 }
 
+function hasLightMotion(eff: DecorEffect) {
+  const value = eff.neon;
+  if (!value || value.motion === "off") return false;
+  const movingColors =
+    value.motion === "flow" && value.colorMode !== "single" && value.colors.length > 1;
+  if (value.motion !== "segment" && !movingColors && !value.depth) return false;
+  return value.brightness > 0;
+}
+
 function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
   if (eff.visible === false) return false;
+  if (eff.type === "neon") return hasLightMotion(eff);
 
   const isTinsel = eff.type === "tinsel" || eff.kind === "tinsel";
   if (isTinsel && (eff.sparkle ?? 40) > 0) return true;

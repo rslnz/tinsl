@@ -13,6 +13,7 @@ export const W = 1280,
 
 export const kinds = {
   lights: "Lights",
+  neon: "Neon",
   tinsel: "Tinsel",
   cap: "Snow cap",
   icicles: "Icicles",
@@ -170,7 +171,7 @@ export function place(
     scene,
     target,
     level: target.id === "screen" || custom(target) ? foreground(sources) : target.z + 1,
-    edge: kind === "lights" || kind === "tinsel" ? "Around" : "Top",
+    edge: kind === "lights" || kind === "neon" || kind === "tinsel" ? "Around" : "Top",
     offset: target.id === "screen" && !isWeather(kind) ? 24 : 0,
   };
 }

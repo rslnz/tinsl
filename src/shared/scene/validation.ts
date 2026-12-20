@@ -1,4 +1,4 @@
-import { isRecord } from "../widget/schema.js";
+import { isRecord, validDecoration } from "../widget/schema.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
 function coordinates(value: unknown, length: number): boolean {
@@ -226,6 +226,21 @@ function validParticles(weather: Record<string, unknown>) {
   );
 }
 
+function validKind(
+  kind: string,
+  effect: Record<string, unknown>,
+  weather: Record<string, unknown>,
+): boolean {
+  switch (kind) {
+    case "snow":
+      return validParticles(weather);
+    case "neon":
+      return effect.type === kind && validDecoration(effect);
+    default:
+      return ["garland", "cap", "icicles", "tinsel"].some((type) => type === effect.type);
+  }
+}
+
 function validStyle(value: unknown): boolean {
   if (!isRecord(value) || typeof value.kind !== "string" || !Object.hasOwn(kinds, value.kind))
     return false;
@@ -233,12 +248,7 @@ function validStyle(value: unknown): boolean {
   const { effect, weather } = value;
   if (!isRecord(effect) || !isRecord(weather) || !validEffect(effect) || !validEffect(weather))
     return false;
-  // The renderer uses the placement ID. Older styles have no effect or weather ID.
-  if (value.kind === "snow") {
-    if (!validParticles(weather)) return false;
-  } else if (!["garland", "cap", "icicles", "tinsel"].some((type) => type === effect.type))
-    return false;
-
+  if (!validKind(value.kind, effect, weather)) return false;
   if (!validDividers(value.dividers)) return false;
   const overrides = effect.segmentOverrides;
 

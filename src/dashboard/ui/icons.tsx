@@ -31,6 +31,13 @@ function Svg({ size = ICON_SIZE.md, className, children }: IconProps & { childre
   );
 }
 
+export const IconNeon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20a2.83 2.83 0 0 1-4-4Z" />
+    <path d="M3 10h2m0-5 2 2m3-4v2m4 14v2m3-4 2 2m0-5h2" />
+  </Svg>
+);
+
 export const IconPlus = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 5v14M5 12h14" />

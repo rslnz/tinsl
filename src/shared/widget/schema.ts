@@ -1,3 +1,5 @@
+import { defaultNeon, isNeon, type Neon } from "./neon.js";
+
 export const MAX_POOL_ITEMS = 7;
 
 export const CONTOUR_LIGHT_SPACING = { min: 8, max: 240, initial: 40 } as const;
@@ -10,7 +12,7 @@ export type FramePads = [number, number, number, number];
 
 type TrackKind = "path";
 
-type EffectType = "garland" | "cap" | "icicles" | "tinsel";
+type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon";
 
 type GarlandKind = "bulbs" | "tinsel" | "fringe";
 
@@ -82,6 +84,7 @@ export type BulbOrientation =
   | "mixed";
 
 export interface EffectParams {
+  neon?: Neon;
   waveOrigin?: "contour" | "zone";
   savedSag?: number;
   savedMotion?: BlinkMode;
@@ -276,10 +279,8 @@ const EFFECT_DEFAULTS: Record<
   },
 };
 
-export function createEffect(
-  type: "garland" | "tinsel" | "cap" | "icicles",
-  enabled = true,
-): DecorEffect {
+export function createEffect(type: EffectType, enabled = true): DecorEffect {
+  if (type === "neon") return { id: shortId("n"), type, visible: enabled, neon: defaultNeon() };
   const def = EFFECT_DEFAULTS[type];
   const isTinsel = type === "tinsel";
 
@@ -330,6 +331,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function validDecoration(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  switch (value.type) {
+    case "neon":
+      return isNeon(value.neon);
+    default:
+      return true;
+  }
+}
+
 function isCanvasWidget(value: unknown): value is CanvasWidget {
   return (
     isRecord(value) &&
@@ -343,7 +354,7 @@ function isCanvasWidget(value: unknown): value is CanvasWidget {
         (layer.type === "snow" ||
           (layer.type === undefined &&
             Array.isArray(layer.effects) &&
-            layer.effects.every(isRecord))),
+            layer.effects.every(validDecoration))),
     ) &&
     new Set(value.layers.map((layer) => layer.id)).size === value.layers.length
   );

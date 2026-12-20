@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { parallelLine, parallelPath } from "../../../shared/geometry/parallel-line.js";
 import { strokePoints } from "../../../shared/geometry/picking.js";
 import type { Point2D } from "../../../shared/index.js";
 import {
@@ -15,8 +16,10 @@ import {
   W,
 } from "../../../shared/scene/scene.js";
 import { lineEdge } from "../../../shared/widget/layout.js";
+import { lineOffset } from "../../../shared/widget/neon.js";
 import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { isPointEditing } from "../../frame-selection.js";
+import { hoveredIndex } from "../use-editing.js";
 import { PathEditor, type PathPreview } from "./path-editor.js";
 import { PickerOverlay, type useSelection } from "./selection.js";
 import type { CanvasPointer, StageProps } from "./stage.js";
@@ -227,6 +230,7 @@ export function CanvasGuides({
   return (
     <>
       <div data-inner="" className={s.inner} style={innerBox(frame)}>
+        {editableItem && style?.kind === "neon" && <NeonGuide studio={studio} />}
         {showTransform && editable && item && (
           <TransformBox
             studio={studio}
@@ -273,4 +277,62 @@ export function CanvasGuides({
       {line && menu && <PickerOverlay picker={picker} />}
     </>
   );
+}
+
+function NeonGuide({ studio }: { studio: StageProps["studio"] }) {
+  const index = hoveredIndex(studio.hoveredPart, "neon:");
+  const { item, style } = studio;
+  if (index === undefined || !item || !style?.effect.neon) return null;
+  const value = style.effect.neon;
+  if (index >= value.strips) return null;
+  const { width, height } = studio.layout?.size ?? { width: W, height: H };
+  const guide = neonGuidePath(item, lineOffset(value, index), width, height);
+  if (!guide) return null;
+  const { left, top, d } = guide;
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        className={s.guide}
+        style={{ overflow: "visible" }}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+      >
+        <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d={d}
+            stroke="#111"
+            strokeWidth={3}
+            strokeDasharray="4 6"
+            vectorEffect="non-scaling-stroke"
+          />
+          <path
+            d={d}
+            stroke="#fff"
+            strokeWidth={1.5}
+            strokeDasharray="4 6"
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
+      </svg>
+      <span aria-hidden="true" className={s.lineBadge} style={{ left, top }}>
+        {index + 1}
+      </span>
+    </>
+  );
+}
+
+function neonGuidePath(item: Placement, amount: number, width: number, height: number) {
+  const closed = closedPath(item);
+  const pts = pathOf(item).map(([x, y]): Point2D => [(x * width) / W, (y * height) / H]);
+  const { curve, loop } = parallelPath(pts, closed);
+  const points = parallelLine(curve, amount, loop);
+  const i = Math.floor((points.length - 1) * 0.84);
+  const a = points[i],
+    b = points[i + 1];
+  if (!a || !b) return null;
+  const left = `${(50 * (a[0] + b[0])) / width}%`,
+    top = `${(50 * (a[1] + b[1])) / height}%`;
+  const d = `M${points.join(" L")}${loop ? " Z" : ""}`;
+  return { left, top, d };
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type SyntheticEvent, useEffect } from "react";
 import type { ColorOrderMode, ColorPreset } from "../../shared/index.js";
 import styles from "./color-editor.module.css";
 import { ColorPicker } from "./color-picker.js";
@@ -13,6 +13,8 @@ interface ColorEditorProps {
   colorMode?: ColorOrderMode;
   presets?: readonly ColorPreset[];
   maxColors?: number;
+  fixedCount?: boolean;
+  onLineHover?: (index: number | null) => void;
   labelNote?: ReactNode;
   orderNote?: ReactNode;
   showOrderToggle?: boolean;
@@ -123,12 +125,15 @@ export function ColorEditor({
   colorMode = "seq",
   presets,
   maxColors = 7,
+  fixedCount = false,
+  onLineHover,
   labelNote,
   orderNote,
   showOrderToggle = true,
   onChangeColors,
   onChangeMode,
 }: ColorEditorProps) {
+  useEffect(() => () => onLineHover?.(null), [onLineHover]);
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
 
   const reorderColor = (fromIdx: number, toIdx: number) => {
@@ -158,7 +163,7 @@ export function ColorEditor({
   };
 
   // Keep the picker mounted when a slot changes color or the add slot becomes a swatch.
-  const slotCount = safeColors.length + Number(safeColors.length < maxColors);
+  const slotCount = safeColors.length + Number(!fixedCount && safeColors.length < maxColors);
   const slots = Array.from({ length: slotCount }, (_, index) => ({
     key: `slot-${index}`,
     index,
@@ -190,8 +195,13 @@ export function ColorEditor({
             const canReorder = !!hex && safeColors.length > 1 && colorMode === "seq";
 
             return (
-              <li key={key} data-move={canReorder ? idx : undefined} className={styles.swatchSlot}>
-                {colorMode === "seq" && idx % 7 !== 0 && <SequenceArrow />}
+              <li
+                key={key}
+                data-move={canReorder ? idx : undefined}
+                className={styles.swatchSlot}
+                {...lineEvents(hex ? onLineHover : undefined, idx)}
+              >
+                {!onLineHover && colorMode === "seq" && idx % 7 !== 0 && <SequenceArrow />}
 
                 <Popover
                   triggerIcon
@@ -202,20 +212,21 @@ export function ColorEditor({
                   }
                   trigger={
                     hex ? (
-                      <span className={styles.tileColor} style={{ background: hex }} />
+                      <span className={styles.tileColor} style={{ background: hex }}>
+                        {onLineHover && <span className={styles.lineNumber}>{idx + 1}</span>}
+                      </span>
                     ) : (
                       <IconPlus size={ICON_SIZE.sm} />
                     )
                   }
-                  triggerTitle={hex ?? "Add color"}
-                  triggerLabel={hex ? `Color ${idx + 1}: ${hex}` : "Add color"}
+                  {...colorLabels(onLineHover, hex, idx)}
                 >
                   {(close) => (
                     <ColorPicker
                       current={hex}
                       canRemove={safeColors.length > 1}
                       onRemove={
-                        hex
+                        hex && !fixedCount
                           ? () => {
                               removeColorAt(idx);
                               close();
@@ -234,4 +245,41 @@ export function ColorEditor({
       </div>
     </div>
   );
+}
+
+function lineEvents(hover: ColorEditorProps["onLineHover"], index: number) {
+  if (!hover) return;
+  const enter = () => hover(index);
+  const leave = (event: SyntheticEvent<HTMLLIElement>) => {
+    if (!event.currentTarget.querySelector('[aria-expanded="true"]')) hover(null);
+  };
+
+  function focus(event: SyntheticEvent<HTMLLIElement>) {
+    if (event.target instanceof Element && event.target.matches(":focus-visible")) enter();
+  }
+
+  return {
+    onPointerEnter: enter,
+    onPointerLeave: leave,
+    onFocus: focus,
+    onBlur: leave,
+    onPointerDown: enter,
+  };
+}
+
+function colorLabels(
+  hover: ColorEditorProps["onLineHover"],
+  hex: string | undefined,
+  index: number,
+) {
+  if (hover && hex)
+    return {
+      triggerLabel: `Line ${index + 1}: ${hex}`,
+      triggerTitle: `Line ${index + 1} · ${hex}`,
+      onDismiss: () => hover(null),
+    };
+  return {
+    triggerTitle: hex ?? "Add color",
+    triggerLabel: hex ? `Color ${index + 1}: ${hex}` : "Add color",
+  };
 }

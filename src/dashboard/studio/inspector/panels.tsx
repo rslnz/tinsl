@@ -18,6 +18,7 @@ import {
   IconBulb,
   IconDuplicate,
   IconIcicle,
+  IconNeon,
   IconSnowCap,
   IconSparkles,
   IconTinsel,
@@ -37,6 +38,7 @@ export const icons = {
   cap: IconSnowCap,
   icicles: IconIcicle,
   snow: IconSparkles,
+  neon: IconNeon,
 };
 
 function AreaFields({
@@ -91,7 +93,7 @@ export function PlacementPanel({ children, line, item, style, patch }: Props) {
   const inset = isWeather(style.kind) ? usesParticleInsets(item) : !item.points;
 
   const edges: Edge[] =
-    style.kind === "lights" || style.kind === "tinsel"
+    style.kind === "lights" || style.kind === "tinsel" || style.kind === "neon"
       ? ["Around", "Top", "Bottom", "Left", "Right"]
       : ["Top", "Bottom"];
 

@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -97,21 +98,23 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
     null,
   );
 
+  let fit = fitRef.current;
   // Recompute fit scale only when viewport or canvas configuration changes, not when moving decorations.
   if (
     zoom === "fit" &&
     available &&
-    (!fitRef.current ||
-      fitRef.current.key !== fitKey ||
-      fitRef.current.available !== available ||
-      fitRef.current.view !== view)
+    (!fit || fit.key !== fitKey || fit.available !== available || fit.view !== view)
   ) {
-    fitRef.current = { key: fitKey, available, view, scale: fitScale(frame, available) };
+    fit = { key: fitKey, available, view, scale: fitScale(frame, available) };
   } else if (zoom !== "fit") {
-    fitRef.current = null;
+    fit = null;
   }
 
-  const scale = zoom === "fit" ? (fitRef.current?.scale ?? 1) : zoom;
+  useLayoutEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
+
+  const scale = zoom === "fit" ? (fit?.scale ?? 1) : zoom;
   const focus = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -134,21 +137,24 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
     return () => observer.disconnect();
   }, [view]);
 
-  function change(next: Zoom, event?: WheelEvent) {
-    const node = scroll.current;
-    const rect = sheet.current?.getBoundingClientRect();
-    if (!node || !rect || next === view.zoom) return;
+  const change = useCallback(
+    (next: Zoom, event?: WheelEvent) => {
+      const node = scroll.current;
+      const rect = sheet.current?.getBoundingClientRect();
+      if (!node || !rect || next === view.zoom) return;
 
-    const bounds = node.getBoundingClientRect();
-    const left = event?.clientX ?? bounds.left + node.clientWidth / 2;
-    const top = event?.clientY ?? bounds.top + node.clientHeight / 2;
-    focus.current =
-      next === "fit" || next === scale
-        ? null
-        : { x: (left - rect.left) / scale, y: (top - rect.top) / scale, left, top };
-    view.zoom = next;
-    setZoom(next);
-  }
+      const bounds = node.getBoundingClientRect();
+      const left = event?.clientX ?? bounds.left + node.clientWidth / 2;
+      const top = event?.clientY ?? bounds.top + node.clientHeight / 2;
+      focus.current =
+        next === "fit" || next === scale
+          ? null
+          : { x: (left - rect.left) / scale, y: (top - rect.top) / scale, left, top };
+      view.zoom = next;
+      setZoom(next);
+    },
+    [view, scale],
+  );
 
   useLayoutEffect(() => {
     const anchor = focus.current;
@@ -162,50 +168,44 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
     );
   }, [scale]);
 
-  const onWheel = useRef<(event: WheelEvent) => void>(undefined);
-  onWheel.current = (event: WheelEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
-
-    event.preventDefault();
-
-    // Several trackpad events can arrive before React paints the next frame.
-    const current = view.zoom === "fit" ? scale : view.zoom;
-    const next = gestureScale(current, wheelPixels(event));
-    if (next !== current) change(next, event);
-  };
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = scroll.current;
     if (!node) return;
+    const wheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.deltaY) return;
 
-    const wheel = (event: WheelEvent) => onWheel.current?.(event);
+      event.preventDefault();
+
+      // Several trackpad events can arrive before React paints the next frame.
+      const current = view.zoom === "fit" ? scale : view.zoom;
+      const next = gestureScale(current, wheelPixels(event));
+      if (next !== current) change(next, event);
+    };
+
     node.addEventListener("wheel", wheel, { passive: false });
-
     return () => node.removeEventListener("wheel", wheel);
-  }, []);
+  }, [change, scale, view]);
 
-  const onKey = useRef<(event: KeyboardEvent) => void>(undefined);
-  onKey.current = (event: KeyboardEvent) => {
-    if (event.altKey || !canUseShortcut(event)) return;
+  useLayoutEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.altKey || !canUseShortcut(event)) return;
 
-    const key = event.key;
-    if (key === "+" || key === "=") {
-      event.preventDefault();
-      change(zoomStep(scale, 1));
-    } else if (key === "-") {
-      event.preventDefault();
-      change(zoomStep(scale, -1));
-    } else if (key === "0") {
-      event.preventDefault();
-      change("fit");
-    }
-  };
+      const key = event.key;
+      if (key === "+" || key === "=") {
+        event.preventDefault();
+        change(zoomStep(scale, 1));
+      } else if (key === "-") {
+        event.preventDefault();
+        change(zoomStep(scale, -1));
+      } else if (key === "0") {
+        event.preventDefault();
+        change("fit");
+      }
+    };
 
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => onKey.current?.(event);
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, []);
+  }, [change, scale]);
 
   return { scroll, sheet, zoom, scale, change, available };
 }
@@ -214,24 +214,31 @@ type ViewportFrame = Video & Partial<Pick<StandaloneFrame, "pads" | "trim">>;
 
 function balancePads(
   frame: ViewportFrame,
-  baseBox: Box | undefined,
+  reserve: { box?: Box; x: number; y: number },
   active: boolean,
   scale: number,
 ) {
   if (!active || !frame.pads) return;
   const [pt, pr, pb, pl] = frame.pads;
   const box = frame.trim?.box;
-  const ref = baseBox ?? box;
+  const ref = reserve.box ?? box;
   const left = pl + (box && ref ? ref[0] - box[0] : 0);
   const right = pr + (box && ref ? box[0] + box[2] - (ref[0] + ref[2]) : 0);
   const top = pt + (box && ref ? ref[1] - box[1] : 0);
   const bottom = pb + (box && ref ? box[1] + box[3] - (ref[1] + ref[3]) : 0);
 
+  // Retain space to scroll back to the same point even at the scroll limits.
+  const x = Math.max(reserve.x, left, right);
+  const y = Math.max(reserve.y, top, bottom);
   return {
-    paddingTop: Math.max(0, bottom - top) * scale,
-    paddingRight: Math.max(0, left - right) * scale,
-    paddingBottom: Math.max(0, top - bottom) * scale,
-    paddingLeft: Math.max(0, right - left) * scale,
+    x,
+    y,
+    style: {
+      paddingTop: (y - top) * scale,
+      paddingRight: (x - right) * scale,
+      paddingBottom: (y - bottom) * scale,
+      paddingLeft: (x - left) * scale,
+    },
   };
 }
 
@@ -323,14 +330,22 @@ export function WidgetViewport({
   const prevFocus = useRef<string | undefined>(undefined);
   const focusKey = focusBox?.join(",");
   const anchorKey = `${canvasSize.width}x${canvasSize.height}:${auto}:${scale}:${focusKey ?? ""}`;
-  const baseTrimRef = useRef<{ key: string; view: WidgetView; box?: Box } | null>(null);
-  if (
-    !baseTrimRef.current ||
-    baseTrimRef.current.key !== anchorKey ||
-    baseTrimRef.current.view !== view
-  ) {
-    baseTrimRef.current = { key: anchorKey, view, box: frame.trim?.box };
-  }
+  const baseTrimRef = useRef<{
+    key: string;
+    view: WidgetView;
+    x: number;
+    y: number;
+    box?: Box;
+  } | null>(null);
+  const previous = baseTrimRef.current;
+  const reserve =
+    previous?.key === anchorKey && previous.view === view
+      ? previous
+      : { key: anchorKey, view, box: frame.trim?.box, x: 0, y: 0 };
+  const pads = balancePads(frame, reserve, manual, scale);
+  useLayoutEffect(() => {
+    baseTrimRef.current = pads ? { ...reserve, x: pads.x, y: pads.y } : reserve;
+  });
 
   const captureAnchor = useAnchor(scroll, sheet, frame, scale, anchorKey);
 
@@ -394,10 +409,7 @@ export function WidgetViewport({
           }}
         >
           <div className={s.space} style={{ paddingInline: padX, paddingBlock: padY }}>
-            <div
-              className={s.sheetWrap}
-              style={balancePads(frame, baseTrimRef.current.box, manual, scale)}
-            >
+            <div className={s.sheetWrap} style={pads?.style}>
               <div
                 ref={sheet}
                 className={s.sheet}

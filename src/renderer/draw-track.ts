@@ -12,6 +12,8 @@ import { drawTinsel } from "./decor/tinsel.js";
 import { drawGarland, drawZonedLights } from "./lights/lights.js";
 import { hash, num, type RenderContext, type SmoothCurve } from "./math.js";
 
+import { drawNeon } from "./neon.js";
+
 export function drawModifiers(
   rc: RenderContext,
   track: DecorTrack,
@@ -30,7 +32,9 @@ export function drawModifiers(
 
   for (const effect of track.effects ?? []) {
     if (effect.visible === false) continue;
-    drawEffect(rc, effect, pts, ih);
+    if (effect.type === "neon" && effect.neon)
+      drawNeon(rc, effect.neon, pts, !!track.closed, effect.id);
+    else drawEffect(rc, effect, pts, ih);
   }
 
   ctx.restore();

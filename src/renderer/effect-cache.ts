@@ -41,6 +41,7 @@ export class EffectCache {
   private width = 0;
   private height = 0;
   private remaining = MAX_PIXELS;
+  private clocks = new Map<string, { seconds: number; rate: number; cycles: number }>();
   private runs = new Map<string, Paint[]>();
 
   begin(widget: WidgetConfig, canvas: HTMLCanvasElement): void {
@@ -49,6 +50,15 @@ export class EffectCache {
       this.firstFrame = false;
       this.stampBudget = 8;
       return;
+    }
+
+    if (this.clocks.size) {
+      const active = new Set(
+        widget.layers.flatMap((layer) =>
+          "effects" in layer ? layer.effects.map((effect) => effect.id) : [],
+        ),
+      );
+      for (const id of this.clocks.keys()) if (!active.has(id)) this.clocks.delete(id);
     }
 
     this.firstFrame = true;
@@ -64,6 +74,17 @@ export class EffectCache {
     this.runs.clear();
     this.contours.clear();
     this.wires.clear();
+  }
+
+  // Integrate only new frames. Editing the rate must not rescale elapsed playback.
+  cycles(id: string, seconds: number, rate: number): number {
+    const prev = this.clocks.get(id);
+    const cycles =
+      prev && seconds >= prev.seconds
+        ? prev.cycles + (seconds - prev.seconds) * prev.rate
+        : seconds * rate;
+    this.clocks.set(id, { seconds, rate, cycles });
+    return cycles;
   }
 
   drawBulb(ctx: CanvasRenderingContext2D, sprite: Sprite): void {

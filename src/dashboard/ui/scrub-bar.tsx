@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { durationAt, speedPosition } from "./log-scale.js";
 import styles from "./scrub-bar.module.css";
 import { SharedButton } from "./shared-button.js";
 import { useScrubClick } from "./use-scrub-click.js";
@@ -11,6 +12,7 @@ interface ScrubBarProps {
   min: number;
   max: number;
   step?: number;
+  inverseLog?: boolean;
   unit?: string;
   defaultValue?: number;
   disabled?: boolean;
@@ -308,6 +310,21 @@ function scrubActions({
   return { handleKeyDown, handleDoubleClick };
 }
 
+function trackProps(props: ScrubBarProps): ScrubBarProps {
+  const { inverseLog, min, max, value, onChange, onCommit, defaultValue } = props;
+  if (!inverseLog || min <= 0 || max <= min) return props;
+  return {
+    ...props,
+    min: 0,
+    max: 100,
+    step: 0.1,
+    value: speedPosition(value, min, max),
+    defaultValue: defaultValue === undefined ? undefined : speedPosition(defaultValue, min, max),
+    onChange: (position) => onChange(durationAt(position, min, max)),
+    onCommit: (position) => onCommit?.(durationAt(position, min, max)),
+  };
+}
+
 export function ScrubBar(props: ScrubBarProps) {
   const {
     label,
@@ -327,14 +344,17 @@ export function ScrubBar(props: ScrubBarProps) {
     onResetOverride,
   } = props;
 
+  const track = trackProps(props);
   const { handlePointerDown, handlePointerMove, handlePointerUp, cancelPendingClick } =
-    useScrubDrag(props);
+    useScrubDrag(track);
 
-  const { handleKeyDown, handleDoubleClick } = scrubActions(props);
+  const { handleKeyDown, handleDoubleClick } = scrubActions(
+    track === props ? props : { ...track, step: 1 },
+  );
 
-  const ratio = (value - min) / (max - min || 1);
+  const ratio = (track.value - track.min) / (track.max - track.min || 1);
   const thumb = Math.max(0, Math.min(100, ratio * 100));
-  const fill = computeFillStyle(value, min, max);
+  const fill = computeFillStyle(track.value, track.min, track.max);
   const display = formatValue ? formatValue(value) : `${value}${unit}`;
 
   return (

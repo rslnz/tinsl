@@ -56,7 +56,7 @@ function useSceneVisits(
   };
 }
 
-type Part = number | "entire" | `stop:${number}` | `cut:${number}`;
+type Part = number | `neon:${number}` | "entire" | `stop:${number}` | `cut:${number}`;
 
 function usePartHover() {
   const [hoveredPart, setHoveredPart] = useState<Part | null>(null);

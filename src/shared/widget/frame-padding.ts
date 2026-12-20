@@ -7,6 +7,7 @@ import {
   sectionLightMounting,
   strandDirection,
 } from "./light-mounting.js";
+import { neonReach } from "./neon.js";
 import type {
   DecorEffect,
   DecorTrack,
@@ -54,6 +55,15 @@ function mountReach(
 }
 
 function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number): Reach {
+  if (eff.type === "neon" && eff.neon) return uniformReach(neonReach(eff.neon));
+  return decorReach(eff, bh);
+}
+
+function uniformReach(reach: number): Reach {
+  return { top: reach, bot: reach, side: reach, sag: 0, isFringe: false };
+}
+
+function decorReach(eff: DecorEffect, bh: number): Reach {
   const isTinsel = eff.type === "tinsel" || (eff.type === "garland" && eff.kind === "tinsel");
 
   const mounting = isTinsel ? "wire" : resolveLightMounting(eff);

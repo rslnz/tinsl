@@ -1,6 +1,6 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Point2D } from "../../../shared/widget/schema.js";
-import { selectContour } from "../../frame-selection.js";
+import { isPointEditing, selectContour } from "../../frame-selection.js";
 import { canUseShortcut } from "../editor-controls.js";
 import type { PathPreview } from "./path-editor.js";
 import type { CanvasPointer, StageProps } from "./stage.js";
@@ -27,8 +27,7 @@ function useCanvasKeys(
   function enterContour(e: KeyboardEvent) {
     const { selected, studio } = props;
     if (e.code !== "KeyC" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-    if (!selected?.points || selected.hidden || menu || studio.selection?.edit === "contour")
-      return;
+    if (!selected?.points || selected.hidden || menu || isPointEditing(studio.selection)) return;
     e.preventDefault();
     if (abort()) return;
     picker.dismiss();

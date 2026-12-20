@@ -49,7 +49,7 @@ export function useUndo({ canUndo, canRedo, step }: Studio, output: ToolbarProps
       const isUndo = key === "z";
       const isRedoY = key === "y" && !e.shiftKey && e.ctrlKey && !e.metaKey;
       if (!(e.metaKey || e.ctrlKey) || e.altKey || (!isUndo && !isRedoY)) return;
-      if (!canUseShortcut(e)) return;
+      if (!canUseShortcut(e, "history")) return;
 
       e.preventDefault();
       latest.current(isRedoY || e.shiftKey);

@@ -3,12 +3,15 @@ import type { CornersControl } from "./inspector/corner-tools.js";
 import j from "./journey.module.css";
 import type { Studio } from "./use-studio.js";
 
-export function canUseShortcut(e: KeyboardEvent): boolean {
+export function canUseShortcut(e: KeyboardEvent, scope: "canvas" | "history" = "canvas"): boolean {
   if (e.defaultPrevented || e.isComposing) return false;
   if (e.target instanceof Element && e.target.closest("input,select,textarea,[contenteditable]"))
     return false;
 
-  return !document.querySelector('dialog[open],[role="dialog"],[role="menu"],[data-popover-menu]');
+  if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]')) return false;
+  const menu =
+    scope === "history" ? "[data-popover-menu]:not([data-screen] *)" : "[data-popover-menu]";
+  return !document.querySelector(menu);
 }
 
 export function useDeleteKey(studio: Studio, corners: CornersControl) {

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useReducer, useRef, useState } from "react";
 import { blank, type Project, type Scene, type Source } from "../../shared/scene/scene.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
 import type { FrameSelection } from "../frame-selection.js";
+import { restoreFocus } from "./canvas/path-history.js";
 import { editedScenes } from "./obs/auto-apply.js";
 import { loadDocument } from "./obs/drafts.js";
 import { mergePublished, sameProject } from "./obs/merge-published.js";
@@ -35,7 +36,10 @@ function pushSelection(history: WorkspaceHistory) {
   history.forwardSelection = [];
 }
 
-function stepSelection(history: WorkspaceHistory, redo: boolean) {
+function takeEntry(history: WorkspaceHistory, doc: DocumentState, redo: boolean) {
+  const value = (redo ? history.forward : history.back).pop();
+  if (!value) return;
+
   const from = redo ? history.forwardSelection : history.backSelection;
   const restored = from?.pop() ?? null;
   const current = history.focus?.selection ?? null;
@@ -43,7 +47,12 @@ function stepSelection(history: WorkspaceHistory, redo: boolean) {
   if (redo) history.backSelection = [...(history.backSelection ?? []), current];
   else history.forwardSelection = [...(history.forwardSelection ?? []), current];
 
-  return restored;
+  return restoreFocus(doc, value, current, restored);
+}
+
+function undoTitle(key: string, history: WorkspaceHistory, scenes: Scene[]) {
+  const last = history.back.at(-1);
+  return key && last ? `Undo · ${scenes[last.scene]?.name}` : "Undo";
 }
 
 // Only compare archives once per catalog refresh, not for every undo snapshot.
@@ -75,6 +84,7 @@ export function useHistory(
   });
   const last = useRef(doc);
   const [edited, mark] = useState<string[]>([]);
+  const [historyRevision, advance] = useReducer((n: number) => n + 1, 0);
 
   useLayoutEffect(() => {
     const previous = history.scenes;
@@ -123,21 +133,21 @@ export function useHistory(
   }
 
   function step(redo = false) {
-    const value = (redo ? history.forward : history.back).pop();
-    if (!value) return;
+    const entry = takeEntry(history, doc, redo);
+    if (!entry) return;
 
-    const restored = stepSelection(history, redo);
-
-    if (key) mark(editedScenes(doc.project, value.project, scenes));
-    else editWidget({ before: last.current, after: value });
+    if (key) mark(editedScenes(doc.project, entry.doc.project, scenes));
+    else editWidget({ before: last.current, after: entry.doc });
 
     (redo ? history.back : history.forward).push(last.current);
-    save(value);
-    return { doc: value, selection: restored };
+    advance();
+    save(entry.doc);
+    return entry;
   }
 
   return {
     doc,
+    historyRevision,
     edited,
     save,
     update,
@@ -145,10 +155,7 @@ export function useHistory(
     discardPreview() {
       if (doc !== last.current) update(last.current, false);
     },
-    undoTitle:
-      key && history.back.length
-        ? `Undo · ${scenes[history.back[history.back.length - 1]?.scene ?? doc.scene]?.name}`
-        : "Undo",
+    undoTitle: undoTitle(key, history, scenes),
     canUndo: !!history.back.length,
     canRedo: !!history.forward.length,
   };

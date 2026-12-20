@@ -53,6 +53,9 @@ export function PointsPanel({ studio, corners, item: explicit }: Props) {
   return (
     <AccordionCard
       title="Points"
+      onOpenChange={(open) => {
+        if (open && !corners.chosen.length) corners.focus(0);
+      }}
       defaultOpen
       summary={`${points.length} pts${closed ? " · Closed" : ""}`}
       actions={

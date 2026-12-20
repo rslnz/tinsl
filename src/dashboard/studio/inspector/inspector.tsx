@@ -130,37 +130,38 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
   const hasShapeTab = Boolean(
     !studio.line && !isWeather(style.kind) && (!studio.layout || item.points?.length),
   );
-  const pointMode = isPointEditing(studio.selection);
+  const inShape = studio.selection?.edit === "contour";
   const [tab, setTab] = useState<InspectorTab>(() => {
-    if (pointMode && hasShapeTab) return "shape";
+    if (inShape && hasShapeTab) return "shape";
     if (editingZone) return "style";
     return loadInspectorTab();
   });
   const activeTab = hasShapeTab ? tab : "style";
   const container = useRef<HTMLElement>(null);
-  const prevPointMode = useRef(pointMode);
+  const wasInShape = useRef(inShape);
   const showAdvanced = !editingZone && (style.kind === "lights" || style.kind === "tinsel");
 
   useEffect(() => {
-    if (pointMode && hasShapeTab) {
+    if (inShape && hasShapeTab) {
       setTab("shape");
       saveInspectorTab("shape");
       if (container.current) container.current.scrollTop = 0;
-    } else if (editingZone || (prevPointMode.current && !pointMode)) {
+    } else if (editingZone || (wasInShape.current && !inShape)) {
       setTab("style");
       saveInspectorTab("style");
       if (container.current) container.current.scrollTop = 0;
     }
 
-    prevPointMode.current = pointMode;
-  }, [pointMode, editingZone, hasShapeTab]);
+    wasInShape.current = inShape;
+  }, [inShape, editingZone, hasShapeTab]);
 
   function selectTab(next: InspectorTab) {
     setTab(next);
     saveInspectorTab(next);
     if (container.current) container.current.scrollTop = 0;
-    if (next === "style" && studio.selection?.edit === "contour") studio.select(null);
-    if (next === "shape" && !pointMode && item.points?.length) corners.focus(0);
+    if (next === "style" && inShape) studio.select(null);
+    if (next === "shape" && !isPointEditing(studio.selection) && item.points?.length)
+      corners.focus(0);
   }
 
   return (

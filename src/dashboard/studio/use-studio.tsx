@@ -185,7 +185,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     session.widgets.onConflict,
   );
 
-  const { doc, step, canUndo, canRedo, undoTitle } = controls;
+  const { doc, canUndo, canRedo, undoTitle } = controls;
   const { scene, project, id, layout } = doc;
 
   const { scenes } = useScenes();
@@ -221,7 +221,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
 
   const styles = project.styles;
 
-  const deletion = useDeletion(doc, update, cancel, step, target);
+  const deletion = useDeletion(doc, update, cancel, editing.step, target);
 
   const [sourceContainPrefs, setSourceContainPrefs] = useState<Record<string, boolean>>({});
   const containFor = (src: Source) => {
@@ -281,6 +281,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     },
     stage: (doc: DocumentState) => raw.update(doc, true, false),
     edited: controls.edited,
+    historyRevision: controls.historyRevision,
     ...deletion,
     ...drawingCommands(controls, editing, items, scenes[scene]?.sources, canvasSize, containFor),
     ...styleCommands(controls, item),

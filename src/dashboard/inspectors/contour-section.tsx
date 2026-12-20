@@ -122,7 +122,6 @@ export function ContourInspector({
   if (scope && index !== undefined)
     return (
       <ContourSectionControls
-        key={index}
         {...appearance}
         index={index}
         indices={scope.selected}

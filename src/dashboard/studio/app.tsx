@@ -1,4 +1,4 @@
-import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { batchKey } from "../../shared/scene/output.js";
 import type { Placement, Source } from "../../shared/scene/scene.js";
 import { NavigationContext, useNavigationField } from "../state/navigation.js";
@@ -39,11 +39,11 @@ interface WorkspaceProps extends EditorProps {
 const small = "(max-width: 420px), (max-width: 619px) and (max-height: 519px)";
 
 function usePanels(studio: Studio) {
-  const { item, anchor, selection, navigation } = studio;
+  const { item, anchor, selection, navigation, historyRevision, scene } = studio;
   const corners = useCorners(studio);
   const [layers, setLayers] = useState(true);
   const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
-  const previous = useRef(item?.id);
+  const previous = useRef({ id: item?.id, historyRevision, scene });
   const [outputSize, setOutputSize] =
     useState<import("../../shared/geometry/obs-geometry.js").Video>();
 
@@ -55,16 +55,21 @@ function usePanels(studio: Studio) {
   }, []);
 
   const id = item?.id;
+  const exists = useEffectEvent((key: string) =>
+    studio.items.some((entry) => entry.id === key && entry.style),
+  );
 
   useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { id, historyRevision, scene };
+
+    // Undo and automatic selection after removal must not open a different inspector.
+    if (last.historyRevision !== historyRevision) return;
+    if (last.scene === scene && last.id && last.id !== id && !exists(last.id)) return;
+
     if (!id && !anchor) setLayers(true);
-    else if ((id && previous.current !== id) || anchor) setLayers(false);
-    previous.current = id;
-  }, [id, anchor]);
-
-  useLayoutEffect(() => {
-    if (selection) setLayers(false);
-  }, [selection]);
+    else if (id !== last.id || anchor || selection) setLayers(false);
+  }, [id, anchor, selection, historyRevision, scene]);
 
   const showLayers = layers || !studio.style;
   useNavigationField(

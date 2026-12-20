@@ -11,8 +11,46 @@ import {
   sourceKey,
 } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
-import type { FrameSelection } from "../../frame-selection.js";
+import {
+  activeSelection,
+  type FrameSelection,
+  isPointEditing,
+  zoneCount,
+} from "../../frame-selection.js";
 import type { DocumentState } from "../use-history.js";
+
+function partCount(doc: DocumentState, selection: FrameSelection) {
+  const item = doc.project.items.find((entry) => entry.id === selection.trackId);
+  if (!item || selection.edit === "contour") return item?.points?.length;
+  const style = doc.project.styles[item.style];
+  return style && zoneCount(style);
+}
+
+export function restoreFocus(
+  current: DocumentState,
+  saved: DocumentState,
+  active: FrameSelection | null,
+  previous: FrameSelection | null,
+) {
+  if (current.scene !== saved.scene || !current.id) return { doc: saved, selection: previous };
+
+  const item = saved.project.items.find(
+    (entry) => entry.id === current.id && entry.scene === current.scene,
+  );
+  const style = item && saved.project.styles[item.style];
+  if (!item || !style) return { doc: saved, selection: previous };
+
+  const doc = current.id === saved.id ? saved : { ...saved, id: current.id };
+  // Indices can shift on insertion or deletion. Ordinary edits keep the user's later selection.
+  const restoreIndices =
+    active &&
+    previous?.trackId === current.id &&
+    active.edit === previous.edit &&
+    isPointEditing(active) === isPointEditing(previous) &&
+    partCount(current, active) !== partCount(saved, active);
+
+  return { doc, selection: activeSelection(restoreIndices ? previous : active, item, style) };
+}
 
 function sameTarget(current: DocumentState, next: DocumentState) {
   if (current.scene !== next.scene || current.id !== next.id) return false;

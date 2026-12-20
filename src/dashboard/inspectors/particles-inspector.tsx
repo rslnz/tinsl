@@ -65,7 +65,7 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
         <ScrubBar
           label="Fall speed"
           value={weather.speed}
-          min={-250}
+          min={-400}
           max={400}
           step={1}
           unit="px/s"

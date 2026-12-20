@@ -1,10 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
 import { Card } from "./card.js";
 import styles from "./card.module.css";
 import { IconChevronRight } from "./icons.js";
-import { Modal } from "./modal.js";
+import { Screen } from "./screen.js";
 import { useSheet } from "./use-sheet.js";
 
 interface AccordionCardProps {
@@ -37,6 +36,8 @@ function SettingRow({
   onOpenChange,
 }: AccordionCardProps) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (forceOpen) setOpen(true);
     if (!enabled) setOpen(false);
@@ -53,7 +54,7 @@ function SettingRow({
         type="button"
         className={styles.group}
         aria-label={title}
-        aria-haspopup="dialog"
+        ref={trigger}
         disabled={!enabled}
         onClick={() => change(true)}
       >
@@ -63,14 +64,11 @@ function SettingRow({
       </button>
       {collapsedNote}
       {quickToggle}
-      {open &&
-        enabled &&
-        createPortal(
-          <Modal title={title} close={() => change(false)} actions={actions}>
-            <div className={styles.body}>{children}</div>
-          </Modal>,
-          document.body,
-        )}
+      {open && enabled && (
+        <Screen trigger={trigger} title={title} close={() => change(false)} actions={actions}>
+          <div className={styles.body}>{children}</div>
+        </Screen>
+      )}
     </section>
   );
 }

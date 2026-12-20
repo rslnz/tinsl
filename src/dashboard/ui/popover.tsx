@@ -10,8 +10,8 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "./button.js";
 import { ICON_SIZE, IconChevronDown } from "./icons.js";
-import { Modal } from "./modal.js";
 import styles from "./popover.module.css";
+import { Screen } from "./screen.js";
 import { useSheet } from "./use-sheet.js";
 
 export interface PopoverProps {
@@ -83,6 +83,7 @@ function useMenuPosition(
   matchWidth: boolean,
   triggerRef: TriggerRef,
   menuRef: MenuRef,
+  close: () => void,
 ) {
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({ visibility: "hidden" });
 
@@ -93,6 +94,7 @@ function useMenuPosition(
       const btn = triggerRef.current;
       const menu = menuRef.current;
       if (!btn || !menu) return;
+      if (!btn.getClientRects().length) return close();
 
       setMenuStyle(
         computeMenuStyle(
@@ -110,6 +112,7 @@ function useMenuPosition(
     const resize = new ResizeObserver(updatePosition);
 
     if (menuRef.current) resize.observe(menuRef.current);
+    if (triggerRef.current) resize.observe(triggerRef.current);
 
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
@@ -119,7 +122,7 @@ function useMenuPosition(
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open, align, matchWidth, menuRef, triggerRef]);
+  }, [open, align, matchWidth, menuRef, triggerRef, close]);
 
   return menuStyle;
 }
@@ -144,15 +147,15 @@ function useMenuDismissal(
     };
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && onBack) {
+      if (e.defaultPrevented || e.key !== "Escape") return;
+
+      if (onBack) {
         e.preventDefault();
         e.stopPropagation();
         menuRef.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
         onBack();
         return;
       }
-
-      if (e.key !== "Escape") return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -211,7 +214,17 @@ export function Popover({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const menuStyle = useMenuPosition(floating, align, matchWidth, triggerRef, menuRef);
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+
+    const trigger = triggerRef.current;
+
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) trigger?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const menuStyle = useMenuPosition(floating, align, matchWidth, triggerRef, menuRef, closeMenu);
 
   const menuVisible = sheet || menuStyle.visibility === "visible";
 
@@ -223,16 +236,6 @@ export function Popover({
     const firstOption = menu?.querySelector<HTMLButtonElement>("button");
     (selected ?? firstOption)?.focus();
   }, [focusMenu, menuVisible]);
-
-  const closeMenu = useCallback(() => {
-    setOpen(false);
-
-    const trigger = triggerRef.current;
-
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) trigger?.focus({ preventScroll: true });
-    });
-  }, []);
 
   useMenuDismissal(floating, focusMenu, triggerRef, menuRef, closeMenu, onBack);
 
@@ -258,7 +261,6 @@ export function Popover({
         className={triggerClassName}
         title={triggerTitle ?? undefined}
         aria-label={triggerLabel}
-        aria-haspopup={sheet ? "dialog" : undefined}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
@@ -270,14 +272,13 @@ export function Popover({
       </Button>
 
       {open &&
-        (sheet
-          ? createPortal(
-              <Modal title={panelTitle(triggerLabel, trigger)} close={closeMenu}>
-                {panel}
-              </Modal>,
-              document.body,
-            )
-          : createPortal(panel, triggerRef.current?.closest("dialog") ?? document.body))}
+        (sheet ? (
+          <Screen trigger={triggerRef} title={panelTitle(triggerLabel, trigger)} close={closeMenu}>
+            {panel}
+          </Screen>
+        ) : (
+          createPortal(panel, triggerRef.current?.closest("dialog") ?? document.body)
+        ))}
     </div>
   );
 }

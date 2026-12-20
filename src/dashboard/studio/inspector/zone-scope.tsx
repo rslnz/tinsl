@@ -163,6 +163,7 @@ export function ZoneScopeBar({ studio }: { studio: Studio }) {
         triggerLabel={`Editing scope: ${triggerText}`}
         trigger={triggerText}
         focusOptions
+        onDismiss={() => studio.setHoveredPart(null)}
       >
         {(close) => <ScopeMenu model={model} studio={studio} close={close} />}
       </Popover>

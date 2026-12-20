@@ -48,7 +48,8 @@ export function Hints({ dismiss, workspace, connected }: HintProps) {
 
   useEffect(() => {
     const hide = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]"))
+        dismiss();
     };
 
     window.addEventListener("keydown", hide);

@@ -125,6 +125,12 @@ main.dock {
   color: var(--warning);
 }
 
+@media (max-height: 199px) {
+  .dock:has(> [data-screen]) > :is(.bar, .pending) {
+    display: none;
+  }
+}
+
 @media (max-width: 300px) {
   main.dock {
     --icon-button-size: 23px;

@@ -1,7 +1,7 @@
 import { resolveLightMounting } from "../../shared/index.js";
 import { SHARED_BULB_OPTIONS } from "../state/presets.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { ShapePoolEditor } from "../ui/shape-pool-editor.js";
+import { useShapePool } from "../ui/shape-pool-editor.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS } from "./param-limits.js";
@@ -12,7 +12,7 @@ export interface GarlandBodyControlsProps extends GarlandSubCardProps {
   contourSectionCount?: number;
 }
 
-export function GarlandBodyControls(props: GarlandBodyControlsProps) {
+export function useGarlandBody(props: GarlandBodyControlsProps) {
   const {
     effect,
     side,
@@ -36,7 +36,33 @@ export function GarlandBodyControls(props: GarlandBodyControlsProps) {
   const size = limits.lightsSize;
   const localSection = spacingControl === "inherit" ? side : null;
 
-  return (
+  const pool = useShapePool({
+    kind: "bulb",
+    labelNote: effect.mixed?.some((key) => ["bulbShapes", "assets", "poolOrder"].includes(key)) ? (
+      <small>Mixed</small>
+    ) : (
+      sectionOverrideNote(effect, contourSectionCount, ["bulbShapes", "assets", "poolOrder"], {
+        side: localSection,
+      })
+    ),
+    orderNote: sectionOverrideNote(effect, contourSectionCount, ["shapeMode"], {
+      side: localSection,
+    }),
+    options: SHARED_BULB_OPTIONS,
+    selectedShapes: shapesList,
+    assets: assets.value ?? [],
+    poolOrder: poolOrder.value,
+    shapeMode: shapeMode.value ?? colorMode.value ?? "seq",
+    onChangeShapes: (nextShapes, nextOrder, nextAssets) =>
+      onUpdate(
+        { bulbShapes: nextShapes, poolOrder: nextOrder, ...(nextAssets && { assets: nextAssets }) },
+        true,
+      ),
+    onReorderPool: (nextOrder) => onUpdate({ poolOrder: nextOrder }, true),
+    onChangeMode: (mode) => onUpdate({ shapeMode: mode }, true),
+  });
+
+  const controls = (
     <div className={styles.sliderStack}>
       <div className={styles.lampSizeGrid}>
         {spacingControl !== undefined && (
@@ -68,41 +94,9 @@ export function GarlandBodyControls(props: GarlandBodyControlsProps) {
         />
       </div>
 
-      <ShapePoolEditor
-        kind="bulb"
-        labelNote={
-          effect.mixed?.some((key) => ["bulbShapes", "assets", "poolOrder"].includes(key)) ? (
-            <small>Mixed</small>
-          ) : (
-            sectionOverrideNote(
-              effect,
-              contourSectionCount,
-              ["bulbShapes", "assets", "poolOrder"],
-              { side: localSection },
-            )
-          )
-        }
-        orderNote={sectionOverrideNote(effect, contourSectionCount, ["shapeMode"], {
-          side: localSection,
-        })}
-        options={SHARED_BULB_OPTIONS}
-        selectedShapes={shapesList}
-        assets={assets.value ?? []}
-        poolOrder={poolOrder.value}
-        shapeMode={shapeMode.value ?? colorMode.value ?? "seq"}
-        onChangeShapes={(nextShapes, nextOrder, nextAssets) =>
-          onUpdate(
-            {
-              bulbShapes: nextShapes,
-              poolOrder: nextOrder,
-              ...(nextAssets && { assets: nextAssets }),
-            },
-            true,
-          )
-        }
-        onReorderPool={(nextOrder) => onUpdate({ poolOrder: nextOrder }, true)}
-        onChangeMode={(mode) => onUpdate({ shapeMode: mode }, true)}
-      />
+      {pool.editor}
     </div>
   );
+
+  return { controls, dialog: pool.dialog };
 }

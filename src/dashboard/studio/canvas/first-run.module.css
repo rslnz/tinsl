@@ -33,6 +33,11 @@
   box-shadow: var(--float-shadow);
   border-radius: var(--radius-card);
 }
+
+main:has(> [data-screen]) .tip {
+  display: none;
+}
+
 .tip::before {
   content: "";
   position: absolute;

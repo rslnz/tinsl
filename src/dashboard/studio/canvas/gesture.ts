@@ -1,4 +1,4 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { selectContour } from "../../frame-selection.js";
 import { canUseShortcut } from "../editor-controls.js";
@@ -16,12 +16,13 @@ function useCanvasKeys(
 
   const canCycle = () => cursorRef.current && matches.length > 1;
 
-  function dismiss() {
+  // Escape cancels a drag or context menu before it can navigate back a screen.
+  const cancelInteraction = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (!menu && !abort()) return;
     picker.dismiss();
-    if (menu || abort()) return;
-    if (props.studio.selection) props.studio.select(null);
-    else cancel();
-  }
+    event.preventDefault();
+  });
 
   function enterContour(e: KeyboardEvent) {
     const { selected, studio } = props;
@@ -47,24 +48,28 @@ function useCanvasKeys(
     picker.cycle((picker.index + (e.shiftKey ? -1 : 1) + matches.length) % matches.length);
   }
 
-  const latest = useRef<(e: KeyboardEvent) => void>(undefined);
-  latest.current = (e: KeyboardEvent) => {
+  const keys = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || (!menu && !canUseShortcut(e))) return;
 
     if (e.key === "Escape") {
-      dismiss();
+      picker.dismiss();
+      if (props.studio.selection) props.studio.select(null);
+      else cancel();
       return;
     }
 
     enterContour(e);
     switchCandidate(e);
-  };
+  });
 
   useEffect(() => {
-    const keys = (e: KeyboardEvent) => latest.current?.(e);
+    window.addEventListener("keydown", cancelInteraction, true);
     window.addEventListener("keydown", keys);
 
-    return () => window.removeEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("keydown", cancelInteraction, true);
+      window.removeEventListener("keydown", keys);
+    };
   }, []);
 }
 

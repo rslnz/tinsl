@@ -146,7 +146,7 @@
   .middle {
     order: 1;
     flex: none;
-    height: clamp(240px, 44dvh, 380px);
+    height: min(clamp(240px, 44dvh, 380px), 50dvh - 24px);
     overflow: hidden;
     border-bottom: 1px solid var(--line);
   }

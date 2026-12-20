@@ -104,8 +104,7 @@
 }
 
 .treeActions {
-  display: inline-grid;
-  grid-template-columns: repeat(2, var(--icon-button-size));
+  display: inline-flex;
   align-items: center;
 }
 

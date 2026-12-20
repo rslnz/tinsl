@@ -3,7 +3,7 @@ import { AccordionCard } from "../ui/accordion-card.js";
 import { ColorEditor } from "../ui/color-editor.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { effectSlider, readEffectValue } from "./effect-value.js";
-import { GarlandBodyControls, type GarlandBodyControlsProps } from "./garland-body-controls.js";
+import { type GarlandBodyControlsProps, useGarlandBody } from "./garland-body-controls.js";
 import { formatGlow } from "./param-limits.js";
 import { sectionOverrideNote } from "./section-override-note.js";
 import { TinselControls } from "./tinsel-controls.js";
@@ -18,41 +18,55 @@ export function GarlandAppearance(props: GarlandBodyControlsProps) {
   const colorMode = readEffectValue(effect, side, "colorMode");
   const localSection = spacingControl === "inherit" ? side : null;
 
+  const palette = (
+    <ColorEditor
+      colors={colors.value ?? ["#ffd28c"]}
+      presets={COLOR_PRESETS}
+      labelNote={
+        effect.mixed?.includes("colors") ? (
+          <small>Mixed</small>
+        ) : (
+          sectionOverrideNote(effect, contourSectionCount, ["colors"], {
+            side: localSection,
+          })
+        )
+      }
+      orderNote={sectionOverrideNote(effect, contourSectionCount, ["colorMode"], {
+        side: localSection,
+      })}
+      colorMode={colorMode.value ?? "seq"}
+      onChangeColors={(next, record = true) => onUpdate({ colors: next }, record)}
+      onChangeMode={(mode) => onUpdate({ colorMode: mode }, true)}
+    />
+  );
+
+  if (!isTinsel) return <LightsAppearance {...props} palette={palette} />;
+
   return (
     <AccordionCard title="Appearance">
-      {!isTinsel && (
-        <GarlandBodyControls
-          effect={effect}
-          side={side}
-          limits={limits}
-          onUpdate={onUpdate}
-          onResetSideKey={onResetSideKey}
-          spacingControl={spacingControl}
-          contourSectionCount={contourSectionCount}
-        />
-      )}
-
-      <ColorEditor
-        colors={colors.value ?? ["#ffd28c"]}
-        presets={COLOR_PRESETS}
-        labelNote={
-          effect.mixed?.includes("colors") ? (
-            <small>Mixed</small>
-          ) : (
-            sectionOverrideNote(effect, contourSectionCount, ["colors"], {
-              side: localSection,
-            })
-          )
-        }
-        orderNote={sectionOverrideNote(effect, contourSectionCount, ["colorMode"], {
-          side: localSection,
-        })}
-        colorMode={colorMode.value ?? "seq"}
-        onChangeColors={(next, record = true) => onUpdate({ colors: next }, record)}
-        onChangeMode={(mode) => onUpdate({ colorMode: mode }, true)}
+      {palette}
+      <TinselControls
+        effect={effect}
+        side={side}
+        limits={limits}
+        onUpdate={onUpdate}
+        onResetSideKey={onResetSideKey}
       />
+    </AccordionCard>
+  );
+}
 
-      {!isTinsel && (
+function LightsAppearance({
+  palette,
+  ...props
+}: GarlandBodyControlsProps & { palette: React.ReactNode }) {
+  const { effect, contourSectionCount } = props;
+  const { controls, dialog } = useGarlandBody(props);
+  return (
+    <>
+      <AccordionCard title="Appearance">
+        {controls}
+        {palette}
         <ScrubBar
           label="Glow"
           labelNote={sectionOverrideNote(effect, contourSectionCount, ["glow"])}
@@ -62,17 +76,8 @@ export function GarlandAppearance(props: GarlandBodyControlsProps) {
           step={20}
           editable={false}
         />
-      )}
-
-      {isTinsel && (
-        <TinselControls
-          effect={effect}
-          side={side}
-          limits={limits}
-          onUpdate={onUpdate}
-          onResetSideKey={onResetSideKey}
-        />
-      )}
-    </AccordionCard>
+      </AccordionCard>
+      {dialog}
+    </>
   );
 }

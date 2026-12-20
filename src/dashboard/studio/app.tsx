@@ -1,9 +1,10 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { batchKey } from "../../shared/scene/output.js";
 import type { Placement, Source } from "../../shared/scene/scene.js";
 import { Button } from "../ui/button.js";
 import { IconTrash } from "../ui/icons.js";
 import { Actions, Modal } from "../ui/modal.js";
+import { ScreenActive } from "../ui/screen.js";
 import { Hints, useHints } from "./canvas/first-run.js";
 import { Stage } from "./canvas/stage.js";
 import type { WidgetView } from "./canvas/zoom.js";
@@ -34,32 +35,22 @@ interface WorkspaceProps extends EditorProps {
   output: ReturnType<typeof useOutput>;
 }
 
+const small = "(max-width: 420px), (max-width: 619px) and (max-height: 519px)";
+
 function usePanels(studio: Studio) {
   const { item, anchor, selection } = studio;
   const corners = useCorners(studio);
   const [layers, setLayers] = useState(true);
-  const [showPreview, setShowPreview] = useState(
-    () =>
-      !window.matchMedia("(max-width: 420px)").matches &&
-      !window.matchMedia("(max-width: 619px) and (max-height: 519px)").matches,
-  );
+  const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
   const previous = useRef(item?.id);
   const [outputSize, setOutputSize] =
     useState<import("../../shared/geometry/obs-geometry.js").Video>();
 
-  useEffect(() => {
-    const narrowDock = window.matchMedia(
-      "(max-width: 420px), (max-width: 619px) and (max-height: 519px)",
-    );
-    const sync = () => {
-      if (narrowDock.matches) setShowPreview(false);
-    };
-
-    narrowDock.addEventListener("change", sync);
-
-    return () => {
-      narrowDock.removeEventListener("change", sync);
-    };
+  useLayoutEffect(() => {
+    const media = window.matchMedia(small);
+    const sync = () => setShowPreview(!media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
   }, []);
 
   const id = item?.id;
@@ -75,7 +66,7 @@ function usePanels(studio: Studio) {
   }, [selection]);
 
   return {
-    layers,
+    layers: layers || !studio.style,
     setLayers,
     showPreview,
     setShowPreview,
@@ -102,7 +93,8 @@ export function Editor({
 
   function interactWithWidget(event: { target: EventTarget }) {
     if (workspace !== "manual" || !(event.target instanceof Element)) return;
-    if (event.target.closest(`.${s.sourceList}, .${s.right}, .${s.middle}`)) session.cancelResume();
+    if (event.target.closest(`.${s.sourceList}, .${s.right}, .${s.middle}, [data-screen]`))
+      session.cancelResume();
   }
 
   return (
@@ -124,7 +116,9 @@ export function Editor({
       />
 
       <ActiveWidgetSize.Provider value={panels.outputSize}>
-        <SourcePanel output={output} studio={studio} inspect={() => panels.setLayers(false)} />
+        <ScreenActive.Provider value={panels.layers}>
+          <SourcePanel output={output} studio={studio} inspect={() => panels.setLayers(false)} />
+        </ScreenActive.Provider>
       </ActiveWidgetSize.Provider>
       <Canvas
         studio={studio}

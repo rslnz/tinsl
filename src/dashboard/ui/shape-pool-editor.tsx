@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type ColorOrderMode, isUrlRef } from "../../shared/index.js";
 import { MAX_POOL_ITEMS } from "../../shared/widget/schema.js";
 import { projectImages } from "../state/image-library.js";
@@ -268,10 +269,27 @@ function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
   );
 }
 
-export function ShapePoolEditor(props: ShapePoolEditorProps) {
+// The dialog and pending image loads must outlive the switch between inline and screen controls.
+export function useShapePool(props: ShapePoolEditorProps) {
   const pool = usePool(props);
+  const { urlTarget, setUrlTarget, addImages } = pool;
 
-  const { files, urlTarget, setUrlTarget, addImages, tokens, remaining } = pool;
+  return {
+    editor: <ShapePoolEditor props={props} pool={pool} />,
+    dialog:
+      urlTarget !== null &&
+      createPortal(
+        <AddImageUrlModal
+          onAdd={(url) => addImages([url], urlTarget)}
+          onClose={() => setUrlTarget(null)}
+        />,
+        document.body,
+      ),
+  };
+}
+
+function ShapePoolEditor({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
+  const { files, tokens, remaining } = pool;
   const { labelNote, onChangeMode, orderNote, shapeMode = "seq" } = props;
 
   return (
@@ -313,13 +331,6 @@ export function ShapePoolEditor(props: ShapePoolEditorProps) {
       </div>
 
       <Slots props={props} pool={pool} />
-
-      {urlTarget !== null ? (
-        <AddImageUrlModal
-          onAdd={(url) => addImages([url], urlTarget)}
-          onClose={() => setUrlTarget(null)}
-        />
-      ) : null}
     </div>
   );
 }

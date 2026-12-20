@@ -12,7 +12,7 @@ import { ICON_SIZE } from "../ui/icons.js";
 import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
-import { ShapePoolEditor } from "../ui/shape-pool-editor.js";
+import { useShapePool } from "../ui/shape-pool-editor.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS, formatGlow, type ShapeLimits } from "./param-limits.js";
 
@@ -197,7 +197,24 @@ export function ParticlesControls({
   limits = DEFAULT_LIMITS,
   onUpdate,
 }: ParticlesControlsProps) {
-  const shapes = weather.flakeShapes ?? (weather.assets?.length ? [] : ["dot"]);
+  const pool = useShapePool({
+    kind: "flake",
+    options: SHARED_FLAKE_OPTIONS,
+    selectedShapes: weather.flakeShapes ?? (weather.assets?.length ? [] : ["dot"]),
+    assets: weather.assets ?? [],
+    poolOrder: weather.poolOrder,
+    shapeMode: weather.shapeMode ?? "random",
+    onChangeShapes: (nextShapes, nextOrder, nextAssets) =>
+      onUpdate(
+        {
+          flakeShapes: nextShapes,
+          poolOrder: nextOrder,
+          ...(nextAssets && { assets: nextAssets }),
+        },
+        true,
+      ),
+    onChangeMode: (mode) => onUpdate({ shapeMode: mode }, true),
+  });
 
   return (
     <>
@@ -239,25 +256,7 @@ export function ParticlesControls({
           />
         </div>
 
-        <ShapePoolEditor
-          kind="flake"
-          options={SHARED_FLAKE_OPTIONS}
-          selectedShapes={shapes}
-          assets={weather.assets ?? []}
-          poolOrder={weather.poolOrder}
-          shapeMode={weather.shapeMode ?? "random"}
-          onChangeShapes={(nextShapes, nextOrder, nextAssets) =>
-            onUpdate(
-              {
-                flakeShapes: nextShapes,
-                poolOrder: nextOrder,
-                ...(nextAssets && { assets: nextAssets }),
-              },
-              true,
-            )
-          }
-          onChangeMode={(shapeMode) => onUpdate({ shapeMode }, true)}
-        />
+        {pool.editor}
 
         <ColorEditor
           colors={weather.colors}
@@ -267,6 +266,8 @@ export function ParticlesControls({
           onChangeMode={(colorMode) => onUpdate({ colorMode }, true)}
         />
       </AccordionCard>
+
+      {pool.dialog}
 
       <MotionCard weather={weather} onUpdate={onUpdate} />
 

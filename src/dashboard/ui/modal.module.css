@@ -149,7 +149,8 @@
   --card-body-gap: 8px;
 }
 
-.dialog[data-sheet][open] {
+.dialog[data-sheet][open],
+.dialog.screen {
   display: flex;
   flex-direction: column;
 }
@@ -175,6 +176,75 @@
   padding: 10px 12px max(10px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Keep earlier screens mounted so returning preserves edits and scroll positions. */
+main:has(> .screen) > aside,
+.dialog.screen:has(~ .screen) {
+  display: none;
+}
+
+.dialog.screen[data-sheet] {
+  position: static;
+  order: 2;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+main > .screen {
+  --dialog-bg: var(--rail);
+}
+
+/* A picker inside a sheet should not change the sheet's height. */
+dialog:has(> .screen) > :is(.title, .content) {
+  visibility: hidden;
+}
+
+dialog > .screen.dialog[data-sheet] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.dialog.screen[data-sheet] > :is(.title, .content) {
+  width: min(100%, 464px);
+  margin-inline: auto;
+}
+
+.dialog.screen[data-sheet] > .title {
+  padding: 2px 12px 4px;
+  gap: 4px;
+}
+
+.back {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  align-items: center;
+  min-height: max(28px, var(--icon-button-size));
+  font-size: var(--font-lg);
+  font-weight: 600;
+  text-align: left;
+  border-radius: var(--radius-ctrl);
+}
+
+.back:hover:enabled {
+  color: var(--accent-text);
+}
+
+.back svg {
+  flex: none;
+}
+
+.back span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dialog[data-sheet] .content:has(> [data-popover-menu]) {

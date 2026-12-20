@@ -93,6 +93,7 @@ export function PointsPanel({ studio, corners, item: explicit }: Props) {
           triggerLabel={`Point: ${triggerText}`}
           trigger={triggerText}
           focusOptions
+          onDismiss={() => studio.setHoveredPart(null)}
         >
           {(close) => (
             <fieldset className={s.pointMenu} aria-label="Points">

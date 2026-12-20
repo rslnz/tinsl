@@ -1,7 +1,6 @@
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { IconChevronLeft, IconChevronRight } from "../ui/icons.js";
-import { Modal } from "../ui/modal.js";
+import { Screen } from "../ui/screen.js";
 import { useSheet } from "../ui/use-sheet.js";
 import { Action } from "./action.js";
 import s from "./submenu.module.css";
@@ -130,14 +129,11 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
         {label}
       </Action>
 
-      {active &&
-        sheet &&
-        createPortal(
-          <Modal title={label} close={close}>
-            <div id={id}>{children}</div>
-          </Modal>,
-          document.body,
-        )}
+      {active && sheet && (
+        <Screen trigger={trigger} title={label} close={close}>
+          <div id={id}>{children}</div>
+        </Screen>
+      )}
       {active && !sheet && (
         <fieldset
           aria-label={label}

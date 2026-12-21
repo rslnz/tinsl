@@ -61,6 +61,8 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
   if (isWeather(kind))
     return (
       <ParticlesControls
+        key={item.id}
+        cutouts={props.cutouts}
         weather={style.weather}
         limits={limits}
         onUpdate={(patch: Partial<AtmosphereLayer>, record = true) =>

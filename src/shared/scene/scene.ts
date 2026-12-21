@@ -1,5 +1,6 @@
 import { roundedPath } from "../geometry/contour.js";
 import { type PointShape, pointPosition } from "../geometry/point-shape.js";
+import type { Cutout } from "../widget/cutouts.js";
 import {
   type AtmosphereLayer,
   createAtmosphereLayer,
@@ -7,7 +8,6 @@ import {
   type DecorEffect,
   type Point2D,
 } from "../widget/schema.js";
-import type { TextureCutout } from "../widget/textures.js";
 import type { Dividers } from "../zones/dividers.js";
 
 export const W = 1280,
@@ -48,7 +48,7 @@ export type Scene = { key: string; name: string; sources: Source[]; disabled?: s
 export type Insets = Record<Exclude<Edge, "Around">, number>;
 
 export type Placement = {
-  cutouts?: TextureCutout[];
+  cutouts?: Cutout[];
   pointShape?: PointShape;
   id: string;
   name?: string;

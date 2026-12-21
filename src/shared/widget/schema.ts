@@ -1,3 +1,4 @@
+import { type CutoutMask, validMasks } from "./cutouts.js";
 import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
 import { defaultNeon, isNeon, type Neon } from "./neon.js";
 import { defaultTextures, isTextures, type Textures } from "./textures.js";
@@ -195,6 +196,7 @@ export interface AtmosphereWidget {
 
 export interface AtmosphereLayer extends AtmosphereWidget {
   clipPath?: Point2D[];
+  cutouts?: CutoutMask[];
   name?: string;
   visible?: boolean;
 }
@@ -405,7 +407,7 @@ function isCanvasWidget(value: unknown): value is CanvasWidget {
       (layer) =>
         isRecord(layer) &&
         typeof layer.id === "string" &&
-        (layer.type === "snow" ||
+        ((layer.type === "snow" && validMasks(layer.cutouts)) ||
           (layer.type === undefined &&
             Array.isArray(layer.effects) &&
             layer.effects.every(validDecoration))),

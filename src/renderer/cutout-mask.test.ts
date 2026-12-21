@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createFeatherMeasure, featherWidth } from "../shared/geometry/feather.js";
 import type { Point2D } from "../shared/widget/schema.js";
-import { featherDistances } from "./texture-mask.js";
+import { featherDistances } from "./cutout-mask.js";
 
 test("the inward feather uses Euclidean distance at a concave vertex", () => {
   const points: Point2D[] = [

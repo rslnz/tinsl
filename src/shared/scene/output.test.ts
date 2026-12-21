@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { isDecorTrack } from "../widget/schema.js";
+import { createCutout } from "../geometry/cutouts.js";
+import { isDecorTrack, isWidgetConfig } from "../widget/schema.js";
 import { batchesFor, batchKey, outputFrame, translatedBox } from "./output.js";
 import { place, type Source, screen, styleFor } from "./scene.js";
 
@@ -90,4 +91,31 @@ it("expands only the overflowing sides of a cropped particle source", () => {
   assert.ok(particles && !isDecorTrack(particles));
   assert.equal(particles.clipPath?.[0]?.[0], 0);
   assert.equal(particles.clipPath?.[2]?.[1], 1);
+});
+
+it("fits particle cutouts to cropped OBS sources without modifying the shared style", () => {
+  const item = { ...snow, target: camera };
+  const cut = createCutout(item, video, "rectangle");
+  item.cutouts = [cut, { ...cut, id: "hidden", hidden: true }];
+  const batch = batchesFor({ items: [item], styles }).get(batchKey(item));
+  assert.ok(batch);
+  const { config } = outputFrame(batch, video, true);
+  const particles = config.layers[0];
+  assert.ok(particles && !isDecorTrack(particles));
+  assert.equal(particles.cutouts?.length, 1);
+  const mask = particles.cutouts?.[0];
+  assert.ok(mask);
+  assert.deepEqual(
+    mask.points.map(([x, y]) => [Math.round(x * 100), Math.round(y * 100)]),
+    [
+      [30, 30],
+      [70, 30],
+      [70, 70],
+      [30, 70],
+    ],
+  );
+  assert.equal(styles.snow.weather.cutouts, undefined);
+  assert.ok(isWidgetConfig(config));
+  mask.softness = 101;
+  assert.equal(isWidgetConfig(config), false);
 });

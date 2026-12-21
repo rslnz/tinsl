@@ -6,7 +6,7 @@ import {
   isDecorTrack,
   type WidgetConfig,
 } from "../shared/index.js";
-import { drawAtmosphere } from "./atmosphere/renderer.js";
+import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
@@ -67,7 +67,13 @@ function drawAtmosphereLayer(
   } else ctx.rect(0, 0, width, height);
 
   ctx.clip();
-  drawAtmosphere({ ...rc, width, height }, layer, visibleAtmospheres);
+  // Particles use inner coordinates, but their clip can extend into the frame padding.
+  drawMaskedAtmosphere({ ...rc, width, height }, layer, visibleAtmospheres, [
+    -left,
+    -top,
+    rc.width,
+    rc.height,
+  ]);
   ctx.restore();
 }
 

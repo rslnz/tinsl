@@ -1,6 +1,4 @@
-import type { Curves } from "../geometry/bezier.js";
-import type { Corners } from "../geometry/corners.js";
-import type { Point2D } from "./schema.js";
+import { type CutoutMask, validMasks } from "./cutouts.js";
 
 export const TEXTURE_PROFILES = [
   { value: "frost", label: "Frost crystals", color: "#cbeaf6" },
@@ -20,27 +18,6 @@ export const TEXTURE_COVERAGE = [
   { value: "corners", label: "Corners" },
 ] as const;
 
-export const MAX_TEXTURE_CUTOUTS = 16;
-
-export interface TextureCutout {
-  id: string;
-  name: string;
-  hidden?: boolean;
-  points: Point2D[];
-  curves?: Curves;
-  corners?: Corners;
-  rounding?: number;
-  rotation?: number;
-  rotationBase?: import("../geometry/transform-path.js").RotationBase;
-  lockRatio?: boolean;
-  softness: number;
-}
-
-export interface TextureMask {
-  points: Point2D[];
-  softness: number;
-}
-
 export interface Textures {
   profile: (typeof TEXTURE_PROFILES)[number]["value"];
   coverage: (typeof TEXTURE_COVERAGE)[number]["value"];
@@ -51,7 +28,7 @@ export interface Textures {
   roughness: number;
   color: string;
   seed: number;
-  cutouts?: TextureMask[];
+  cutouts?: CutoutMask[];
 }
 
 export function defaultTextures(): Textures {
@@ -72,17 +49,6 @@ function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && value >= min && value <= max;
 }
 
-function isMask(value: unknown): value is TextureMask {
-  if (!value || typeof value !== "object") return false;
-  const mask = value as Record<string, unknown>;
-  return (
-    inRange(mask.softness, 0, 100) &&
-    Array.isArray(mask.points) &&
-    mask.points.length >= 3 &&
-    mask.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
-  );
-}
-
 export function isTextures(value: unknown): value is Textures {
   if (!value || typeof value !== "object") return false;
 
@@ -99,9 +65,6 @@ export function isTextures(value: unknown): value is Textures {
     Number.isInteger(texture.seed) &&
     typeof texture.color === "string" &&
     /^#[0-9a-f]{6}$/i.test(texture.color) &&
-    (texture.cutouts === undefined ||
-      (Array.isArray(texture.cutouts) &&
-        texture.cutouts.length <= MAX_TEXTURE_CUTOUTS &&
-        texture.cutouts.every(isMask)))
+    validMasks(texture.cutouts)
   );
 }

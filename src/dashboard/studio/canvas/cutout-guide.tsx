@@ -1,9 +1,17 @@
 import { type PointerEvent, useId, useMemo, useRef, useState } from "react";
+import { cutoutFrame } from "../../../shared/geometry/cutouts.js";
 import { createFeatherMeasure } from "../../../shared/geometry/feather.js";
 import { H, pathOf, W } from "../../../shared/scene/scene.js";
+import type { Cutout } from "../../../shared/widget/cutouts.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { selectContour } from "../../frame-selection.js";
-import { canCloseCutout, completeCutout, cutoutEditor } from "../cutout-editor.js";
+import {
+  canCloseCutout,
+  completeCutout,
+  cutoutEditor,
+  cutoutList,
+  cutoutShape,
+} from "../cutout-editor.js";
 import { useCorners } from "../inspector/corner-tools.js";
 import type { Studio } from "../use-studio.js";
 import s from "./cutout-guide.module.css";
@@ -197,21 +205,82 @@ export function CutoutGuide(props: Props) {
   if (studio.cutout?.draft) return <Draw studio={studio} />;
   const model = cutoutEditor(studio);
   if (!model) return null;
-  if (studio.cutout?.editing)
-    return (
-      <div className={s.layer}>
-        <Feather model={model} draft={props.draft} />
-        <Editor {...props} model={model} />
-      </div>
-    );
+  return (
+    <div className={s.layer}>
+      <Feather model={model} draft={props.draft} />
+      <Editor {...props} model={model} />
+    </div>
+  );
+}
+
+export function CutoutOutlines({ studio }: { studio: Studio }) {
+  const parent = studio.item;
+  if (parent?.id !== studio.cutoutOwner || !parent?.cutouts?.length) return null;
+  const frame = cutoutFrame(parent, studio.canvasSize);
+  const list = cutoutList(studio, parent);
   return (
     <svg
       className={s.outline}
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
-      aria-hidden="true"
+      aria-label="Cutouts"
     >
-      <polygon points={pathOf(model.shape).join(" ")} vectorEffect="non-scaling-stroke" />
+      {parent.cutouts.map((cut) => {
+        const active = list.hovered === cut.id;
+        if (cut.hidden && !active) return null;
+        const shape = cutoutShape(studio, parent, frame.toWorld(cut));
+        return (
+          <Outline
+            key={cut.id}
+            cut={cut}
+            active={active}
+            points={pathOf(shape).join(" ")}
+            list={list}
+          />
+        );
+      })}
     </svg>
+  );
+}
+
+function Outline({
+  cut,
+  active,
+  points,
+  list,
+}: {
+  cut: Cutout;
+  active: boolean;
+  points: string;
+  list: ReturnType<typeof cutoutList>;
+}) {
+  return (
+    <g data-active={active} className={s.guide}>
+      <polygon points={points} vectorEffect="non-scaling-stroke" />
+      {/* biome-ignore lint/a11y/useSemanticElements: HTML buttons cannot follow an SVG stroke. */}
+      <g
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          list.edit(cut.id);
+        }}
+        aria-label={`Edit ${cut.name}`}
+        onPointerEnter={() => list.show(cut.id)}
+        onPointerLeave={() => list.show(null)}
+        onPointerMove={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onPointerUp={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          list.edit(cut.id);
+        }}
+      >
+        <title>{cut.name}</title>
+        <polygon points={points} className={s.hit} vectorEffect="non-scaling-stroke" />
+      </g>
+    </g>
   );
 }

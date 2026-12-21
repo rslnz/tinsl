@@ -1,6 +1,6 @@
-import { H, type Placement, pathOf, W } from "../scene/scene.js";
+import { H, outline, type Placement, W } from "../scene/scene.js";
+import type { Cutout, CutoutMask } from "../widget/cutouts.js";
 import type { Point2D } from "../widget/schema.js";
-import type { TextureCutout, TextureMask } from "../widget/textures.js";
 import { ellipse, mapHandles, refreshSmoothCurves, remapCurves } from "./bezier.js";
 import { roundedPath } from "./contour.js";
 import { remapCorners } from "./corners.js";
@@ -12,7 +12,7 @@ type Convert = (p: Point2D) => Point2D;
 
 // Store the contour in the parent's unrotated coordinate system. Handles
 // are vectors, so translation only applies to vertices.
-function mapShape(shape: TextureCutout, convert: Convert, angle: number): TextureCutout {
+function mapShape(shape: Cutout, convert: Convert, angle: number): Cutout {
   const [x, y] = convert([0, 0]);
   const vector = (p: Point2D): Point2D => {
     const [a, b] = convert(p);
@@ -34,9 +34,10 @@ function mapShape(shape: TextureCutout, convert: Convert, angle: number): Textur
 }
 
 export function cutoutFrame(parent: Placement, size: Video) {
-  const shape = parent.points?.length
-    ? parent
-    : { ...parent, points: pathOf(parent), closed: true };
+  const shape =
+    (parent.points?.length ?? 0) >= 3
+      ? parent
+      : { ...parent, points: outline(parent), closed: true };
   const frame = orientedFrame(shape, size);
   const [x, y] = frame.local(frame.at([0, 0]));
   const world: Convert = ([u, v]) => frame.at([u / W, v / H]);
@@ -52,8 +53,8 @@ export function cutoutFrame(parent: Placement, size: Video) {
     width: frame.width,
     height: frame.height,
     local,
-    toWorld: (value: TextureCutout) => mapShape(value, world, frame.degrees),
-    toLocal: (value: TextureCutout) => mapShape(value, local, -frame.degrees),
+    toWorld: (value: Cutout) => mapShape(value, world, frame.degrees),
+    toLocal: (value: Cutout) => mapShape(value, local, -frame.degrees),
   };
 }
 
@@ -62,7 +63,7 @@ export function createCutout(
   size: Video,
   kind: "rectangle" | "circle" | "custom",
   points?: Point2D[],
-): TextureCutout {
+): Cutout {
   const frame = cutoutFrame(parent, size);
   const diameter = Math.min(frame.width, frame.height) * 0.45;
   const w = (diameter / Math.max(1, frame.width)) * W,
@@ -87,7 +88,7 @@ export function createCutout(
   };
 }
 
-export function textureMasks(item: Placement, size: Video): TextureMask[] {
+export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
   const frame = cutoutFrame(item, size);
   const aspect = (size.width * H) / (size.height * W);
   return (item.cutouts ?? [])
@@ -115,7 +116,7 @@ export function rebaseCutouts(before: Placement, after: Placement, size: Video):
   return { ...after, cutouts: before.cutouts.map((c) => to.toLocal(from.toWorld(c))) };
 }
 
-export function removeCutoutVertices(cut: TextureCutout, selected: number[]) {
+export function removeCutoutVertices(cut: Cutout, selected: number[]) {
   const indices = [...new Set(selected)]
     .filter((i) => i >= 0 && i < cut.points.length)
     .sort((a, b) => b - a);
@@ -140,4 +141,13 @@ export function removeCutoutVertices(cut: TextureCutout, selected: number[]) {
     },
     index: Math.min(indices.at(-1) ?? 0, points.length - 1),
   };
+}
+
+export function cutoutName(items: Cutout[], name: string) {
+  const base = name.slice(0, 48).trimEnd();
+  if (!items.some((item) => item.name === base)) return base;
+  const stem = base.slice(0, 40).trimEnd();
+  let next = `${stem} copy`;
+  for (let i = 2; items.some((item) => item.name === next); i++) next = `${stem} copy ${i}`;
+  return next;
 }

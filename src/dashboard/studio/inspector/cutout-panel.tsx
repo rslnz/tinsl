@@ -98,7 +98,7 @@ export function CutoutPanel({ studio }: { studio: Studio }) {
         <h2>
           <button type="button" className={css.returnLink} onClick={() => studio.showCutout(null)}>
             <IconChevronLeft size={16} />
-            {studio.item ? decorationName(studio.item, studio.project) : "Textures"}
+            {studio.item ? decorationName(studio.item, studio.project) : "Back"}
           </button>
         </h2>
       </div>

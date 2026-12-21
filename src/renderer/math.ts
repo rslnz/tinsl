@@ -74,6 +74,7 @@ export interface RenderCache {
   textures: Map<string, HTMLCanvasElement>;
   composites: Map<string, HTMLCanvasElement>;
   measureFeather: ReturnType<typeof createFeatherMeasure>;
+  particleBuffer?: HTMLCanvasElement;
   masks: Map<string, HTMLCanvasElement>;
   bulbs: Map<string, Sprite>;
   flakes: Map<string, Sprite>;

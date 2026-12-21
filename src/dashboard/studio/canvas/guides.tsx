@@ -22,7 +22,7 @@ import { lineOffset } from "../../../shared/widget/neon.js";
 import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { isPointEditing } from "../../frame-selection.js";
 import { hoveredIndex } from "../use-editing.js";
-import { CutoutGuide } from "./cutout-guide.js";
+import { CutoutGuide, CutoutOutlines } from "./cutout-guide.js";
 import { PathEditor, type PathPreview } from "./path-editor.js";
 import { PointHandle } from "./point-handle.js";
 import { PickerOverlay, type useSelection } from "./selection.js";
@@ -250,7 +250,7 @@ export function CanvasGuides({
   return (
     <>
       <div data-inner="" className={s.inner} style={innerBox(frame)}>
-        {editableItem && <DecorationGuide studio={studio} preview={!!preview} />}
+        <DecorationGuide studio={studio} editable={!!editableItem} preview={!!preview} />
         {showTransform && editable && item && (
           <TransformBox
             studio={studio}
@@ -299,10 +299,19 @@ export function CanvasGuides({
   );
 }
 
-function DecorationGuide({ studio, preview }: { studio: StageProps["studio"]; preview: boolean }) {
+function DecorationGuide({
+  studio,
+  editable,
+  preview,
+}: {
+  studio: StageProps["studio"];
+  editable: boolean;
+  preview: boolean;
+}) {
+  if (!editable) return null;
   if (studio.style?.kind === "neon") return <NeonGuide studio={studio} />;
-  if (preview || !studio.cutout || studio.style?.kind !== "textures") return null;
-  return <CutoutGuide studio={studio} />;
+  if (preview || !studio.cutoutOwner) return null;
+  return <CutoutOutlines studio={studio} />;
 }
 
 function NeonGuide({ studio }: { studio: StageProps["studio"] }) {

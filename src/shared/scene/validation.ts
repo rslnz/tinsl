@@ -1,6 +1,6 @@
 import { isPointShape } from "../geometry/point-shape.js";
+import { MAX_CUTOUTS } from "../widget/cutouts.js";
 import { isRecord, validDecoration } from "../widget/schema.js";
-import { MAX_TEXTURE_CUTOUTS } from "../widget/textures.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
 function coordinates(value: unknown, length: number): boolean {
@@ -141,7 +141,7 @@ function validPlacementStyle(value: Record<string, unknown>, styles: Record<stri
 
 function validCutouts(value: unknown) {
   if (value === undefined) return true;
-  if (!Array.isArray(value) || value.length > MAX_TEXTURE_CUTOUTS) return false;
+  if (!Array.isArray(value) || value.length > MAX_CUTOUTS) return false;
   const seen = new Set<string>();
   return value.every((c) => {
     if (!isRecord(c) || typeof c.id !== "string" || !c.id || seen.has(c.id)) return false;

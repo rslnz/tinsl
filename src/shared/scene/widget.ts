@@ -1,5 +1,5 @@
 import { contourGeometry } from "../geometry/contour.js";
-import { textureMasks } from "../geometry/cutouts.js";
+import { cutoutMasks } from "../geometry/cutouts.js";
 import type { Video } from "../geometry/obs-geometry.js";
 import { pointPosition } from "../geometry/point-shape.js";
 import { pointStrandAngle, resolveLightMounting } from "../widget/light-mounting.js";
@@ -34,14 +34,16 @@ function sideIndex(item: Placement): number {
   return item.points || item.edge === "Around" ? -1 : sides.indexOf(item.edge);
 }
 
+function layerMasks(item: Placement, size?: Video) {
+  return item.cutouts?.length ? cutoutMasks(item, size ?? { width: W, height: H }) : undefined;
+}
+
 function renderEffect(item: Placement, style: Style, size?: Video) {
   const effect = { ...style.effect, id: item.id };
   if (effect.textures) {
     effect.textures = {
       ...effect.textures,
-      cutouts: item.cutouts?.length
-        ? textureMasks(item, size ?? { width: W, height: H })
-        : undefined,
+      cutouts: layerMasks(item, size),
     };
     return effect;
   }
@@ -117,6 +119,7 @@ export function layer(item: Placement, style: Style, size?: Video): CanvasLayer 
     return {
       ...style.weather,
       id,
+      cutouts: layerMasks(item, size),
       clipPath: (usesParticleInsets(item, style.kind) ? outline(item) : pathOf(item)).map(
         ([x, y]) => [x / W, y / H],
       ),

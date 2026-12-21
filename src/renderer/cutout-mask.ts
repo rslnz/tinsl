@@ -1,6 +1,8 @@
+import type { CutoutMask } from "../shared/widget/cutouts.js";
 import type { Point2D } from "../shared/widget/schema.js";
-import type { TextureMask } from "../shared/widget/textures.js";
 import { lruGet, lruSet, type RenderCache } from "./math.js";
+
+export const MAX_RASTER_PIXELS = 1_500_000;
 
 interface RasterSize {
   width: number;
@@ -14,10 +16,10 @@ interface PixelGrid extends RasterSize {
   scaleY: number;
 }
 
-export function cachedTextureMask(
+export function cachedCutoutMask(
   { masks, measureFeather }: RenderCache,
   key: string,
-  cutouts: TextureMask[],
+  resolveCutouts: () => CutoutMask[],
   size: RasterSize,
   bounds: RasterSize,
 ): HTMLCanvasElement | undefined {
@@ -35,7 +37,7 @@ export function cachedTextureMask(
   const alpha = ctx.createImageData(size.width, size.height);
   const scaleX = size.width / bounds.width;
   const scaleY = size.height / bounds.height;
-  for (const { points, softness } of cutouts) {
+  for (const { points, softness } of resolveCutouts()) {
     const grid = pixelGrid(points, scaleX, scaleY, size);
     if (!grid) continue;
     const { left, top, width, height } = grid;

@@ -1,32 +1,53 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ellipseAxes } from "../../shared/geometry/circle.js";
+import { cutoutName } from "../../shared/geometry/cutouts.js";
 import { shapeExtent } from "../../shared/geometry/transform-path.js";
 import { W } from "../../shared/scene/scene.js";
-import { MAX_TEXTURE_CUTOUTS, type TextureCutout } from "../../shared/widget/textures.js";
+import { type Cutout, MAX_CUTOUTS } from "../../shared/widget/cutouts.js";
 import { Action } from "../studio/action.js";
+import { Submenu } from "../studio/submenu.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { IconButton } from "../ui/icon-button.js";
 import {
+  IconBroadcast,
   IconCircle,
+  IconCopy,
   IconDuplicate,
   IconEdit,
   IconEye,
   IconEyeOff,
   IconFrame,
   IconMore,
+  IconPaste,
   IconPlus,
   IconScissors,
+  IconTransform,
   IconTrash,
 } from "../ui/icons.js";
 import { Popover } from "../ui/popover.js";
 import styles from "./cutout-list.module.css";
 
+type CutoutShape = Omit<Cutout, "id" | "name" | "softness"> & { softness?: number };
+interface Choice {
+  key: string;
+  label: string;
+  shape: CutoutShape;
+}
+
 export interface CutoutListProps {
-  items: TextureCutout[];
+  owner: string;
+  setOwner: (id?: string) => void;
+  hovered?: string;
+  copy: (cut: Cutout) => void;
+  clipboard?: Cutout;
+  shapes: () => Choice[];
+  sources: () => Choice[];
+  importShape: (shape: CutoutShape, name: string) => void;
+  items: Cutout[];
   edit: (id: string) => void;
   show: (id: string | null) => void;
   add: (shape: "rectangle" | "circle" | "custom") => void;
-  change: (items: TextureCutout[]) => void;
+  change: (items: Cutout[]) => void;
 }
 
 const shapes = [
@@ -35,7 +56,7 @@ const shapes = [
   { shape: "custom", label: "Custom", Icon: IconScissors },
 ] as const;
 
-function iconFor({ points, curves }: TextureCutout): typeof IconFrame {
+function iconFor({ points, curves }: CutoutShape): typeof IconFrame {
   if (curves && ellipseAxes(points, curves)) return IconCircle;
 
   if (points.length === 4 && !Object.keys(curves ?? {}).length) {
@@ -49,23 +70,19 @@ function iconFor({ points, curves }: TextureCutout): typeof IconFrame {
   return IconScissors;
 }
 
-function duplicate(item: TextureCutout, items: TextureCutout[]): TextureCutout {
+function duplicate(item: Cutout, items: Cutout[]): Cutout {
   const extents = shapeExtent(item.points, item.curves, true).map(([x]) => x);
   const dx = Math.max(...extents) + 20 <= W ? 20 : Math.min(...extents) >= 20 ? -20 : 0;
-  const base = item.name.slice(0, 40).trimEnd();
-  let name = `${base} copy`;
-  for (let i = 2; items.some((other) => other.name === name); i++) name = `${base} copy ${i}`;
-
   return {
     ...item,
     id: crypto.randomUUID(),
-    name,
+    name: cutoutName(items, item.name),
     rotationBase: undefined,
     points: item.points.map(([x, y]) => [x + dx, y]),
   };
 }
 
-function CutoutName({ item, commit }: { item: TextureCutout; commit: (name: string) => void }) {
+function CutoutName({ item, commit }: { item: Cutout; commit: (name: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     input.current?.focus();
@@ -92,22 +109,26 @@ function CutoutName({ item, commit }: { item: TextureCutout; commit: (name: stri
 }
 
 interface RowProps {
-  item: TextureCutout;
+  item: Cutout;
   full: boolean;
   edit: CutoutListProps["edit"];
   show: CutoutListProps["show"];
-  update: (patch: Partial<TextureCutout>) => void;
+  update: (patch: Partial<Cutout>) => void;
+  duplicate: () => void;
   copy: () => void;
+  active: boolean;
   remove: () => void;
 }
 
-function CutoutRow({ item, full, edit, show, update, copy, remove }: RowProps) {
+function CutoutRow(props: RowProps) {
+  const { item, edit, show, update, active } = props;
   const [renaming, setRenaming] = useState(false);
   const Icon = iconFor(item);
 
   return (
     <li
       className={styles.row}
+      data-active={active}
       data-hidden={item.hidden}
       onPointerEnter={(event) => {
         if (event.pointerType !== "touch" && !event.buttons) show(item.id);
@@ -138,54 +159,109 @@ function CutoutRow({ item, full, edit, show, update, copy, remove }: RowProps) {
       >
         {item.hidden ? <IconEyeOff size={14} /> : <IconEye size={14} />}
       </IconButton>
-      <Popover
-        triggerQuiet
-        triggerIcon
-        trigger={<IconMore size={15} />}
-        triggerLabel={`Options for ${item.name}`}
-        triggerTitle="Cutout options"
-        screenKey={`cutout:${item.id}:options`}
-        focusOptions
-      >
-        {(close) => (
-          <>
-            <Action
-              icon={<IconEdit size={15} />}
-              onClick={() => {
-                close();
-                setRenaming(true);
-              }}
-            >
-              Rename
-            </Action>
-            <Action
-              icon={<IconDuplicate size={15} />}
-              disabled={full}
-              onClick={() => {
-                close();
-                copy();
-              }}
-            >
-              Duplicate
-            </Action>
-            <Action
-              icon={<IconTrash size={15} />}
-              danger
-              onClick={() => {
-                close();
-                remove();
-              }}
-            >
-              Delete
-            </Action>
-          </>
-        )}
-      </Popover>
+      <RowMenu row={props} rename={() => setRenaming(true)} />
     </li>
   );
 }
 
-function AddCutout({ add, full }: { add: CutoutListProps["add"]; full: boolean }) {
+function RowMenu({ row, rename }: { row: RowProps; rename: () => void }) {
+  const { item, full, copy, duplicate, remove } = row;
+  return (
+    <Popover
+      triggerQuiet
+      triggerIcon
+      trigger={<IconMore size={15} />}
+      triggerLabel={`Options for ${item.name}`}
+      triggerTitle="Cutout options"
+      screenKey={`cutout:${item.id}:options`}
+      focusOptions
+    >
+      {(close) => {
+        const run = (action: () => void) => () => {
+          close();
+          action();
+        };
+
+        return (
+          <>
+            <Action icon={<IconEdit size={15} />} onClick={run(rename)}>
+              Rename
+            </Action>
+            <Action icon={<IconDuplicate size={15} />} disabled={full} onClick={run(duplicate)}>
+              Duplicate
+            </Action>
+            <Action icon={<IconCopy size={15} />} onClick={run(copy)}>
+              Copy
+            </Action>
+            <Action icon={<IconTrash size={15} />} danger onClick={run(remove)}>
+              Delete
+            </Action>
+          </>
+        );
+      }}
+    </Popover>
+  );
+}
+
+function Choices({ choices, select }: { choices: Choice[]; select: (choice: Choice) => void }) {
+  return choices.map((choice) => {
+    const Shape = iconFor(choice.shape);
+    return (
+      <Action
+        key={choice.key}
+        title={choice.label}
+        icon={<Shape size={15} />}
+        onClick={() => select(choice)}
+      >
+        {choice.label}
+      </Action>
+    );
+  });
+}
+
+function ImportMenu({ list, close }: { list: CutoutListProps; close: () => void }) {
+  const [active, setActive] = useState<string>();
+  const { clipboard } = list;
+  const groups = [
+    { label: "From shape", Icon: IconTransform, choices: list.shapes() },
+    { label: "From OBS source", Icon: IconBroadcast, choices: list.sources() },
+  ];
+  function select({ label, shape }: Omit<Choice, "key">) {
+    close();
+    list.importShape(shape, label);
+  }
+
+  return (
+    <>
+      {groups.map(
+        ({ label, Icon, choices }) =>
+          choices.length > 0 && (
+            <Submenu
+              key={label}
+              label={label}
+              icon={<Icon size={15} />}
+              active={active === label}
+              setActive={(open) =>
+                setActive((prev) => (open ? label : prev === label ? undefined : prev))
+              }
+            >
+              <Choices choices={choices} select={select} />
+            </Submenu>
+          ),
+      )}
+      {clipboard && (
+        <Action
+          icon={<IconPaste size={15} />}
+          onClick={() => select({ shape: clipboard, label: clipboard.name })}
+        >
+          Paste cutout
+        </Action>
+      )}
+    </>
+  );
+}
+
+function AddCutout({ list, full }: { list: CutoutListProps; full: boolean }) {
   return (
     <Popover
       trigger={<IconPlus size={15} />}
@@ -197,26 +273,38 @@ function AddCutout({ add, full }: { add: CutoutListProps["add"]; full: boolean }
       disabled={full}
       focusOptions
     >
-      {(close) =>
-        shapes.map(({ shape, label, Icon }) => (
-          <Action
-            key={shape}
-            icon={<Icon size={15} />}
-            onClick={() => {
-              close();
-              add(shape);
-            }}
-          >
-            {label}
-          </Action>
-        ))
-      }
+      {(close) => (
+        <>
+          {shapes.map(({ shape, label, Icon }) => (
+            <Action
+              key={shape}
+              icon={<Icon size={15} />}
+              onClick={() => {
+                close();
+                list.add(shape);
+              }}
+            >
+              {label}
+            </Action>
+          ))}
+          <ImportMenu list={list} close={close} />
+        </>
+      )}
     </Popover>
   );
 }
 
-export function CutoutList({ items, edit, show, add, change }: CutoutListProps) {
-  const full = items.length >= MAX_TEXTURE_CUTOUTS;
+function GuideOwner({ owner, setOwner }: Pick<CutoutListProps, "owner" | "setOwner">) {
+  useLayoutEffect(() => {
+    setOwner(owner);
+    return () => setOwner(undefined);
+  }, [owner, setOwner]);
+  return null;
+}
+
+export function CutoutList(list: CutoutListProps) {
+  const { items, edit, show, change } = list;
+  const full = items.length >= MAX_CUTOUTS;
 
   return (
     <AccordionCard
@@ -224,13 +312,14 @@ export function CutoutList({ items, edit, show, add, change }: CutoutListProps) 
       preferenceKey="texture-cutouts"
       defaultOpen={items.length > 0}
       summary={items.length ? String(items.length) : undefined}
-      actions={<AddCutout full={full} add={add} />}
+      actions={<AddCutout full={full} list={list} />}
       onOpenChange={(open) => {
         if (!open) show(null);
       }}
     >
       {items.length > 0 ? (
         <ul className={styles.list}>
+          <GuideOwner owner={list.owner} setOwner={list.setOwner} />
           {items.map((item) => (
             <CutoutRow
               key={item.id}
@@ -245,7 +334,9 @@ export function CutoutList({ items, edit, show, add, change }: CutoutListProps) 
                   ),
                 )
               }
-              copy={() => change([...items, duplicate(item, items)])}
+              active={list.hovered === item.id}
+              copy={() => list.copy(item)}
+              duplicate={() => change([...items, duplicate(item, items)])}
               remove={() => {
                 show(null);
                 change(items.filter((current) => current.id !== item.id));

@@ -50,3 +50,19 @@
   overflow: visible;
   opacity: 0.32;
 }
+
+.guide {
+  opacity: 0.65;
+}
+.guide[data-active="true"] {
+  opacity: 1;
+  stroke: var(--accent-text);
+  stroke-width: 2;
+}
+.guide .hit {
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 10;
+  stroke-dasharray: none;
+  cursor: pointer;
+}

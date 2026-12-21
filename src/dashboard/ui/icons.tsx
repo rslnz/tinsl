@@ -446,6 +446,14 @@ export const IconHelp = (p: IconProps) => (
   </Svg>
 );
 
+export const IconCopy = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
+    <rect x="8" y="7" width="13" height="14" rx="2" />
+    <path d="M12 12h5m-5 4h4" />
+  </Svg>
+);
+
 export const IconPaste = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3" />

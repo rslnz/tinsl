@@ -1,9 +1,10 @@
+import type { CutoutMask } from "../shared/widget/cutouts.js";
 import type { Point2D } from "../shared/widget/schema.js";
-import type { TextureMask, Textures } from "../shared/widget/textures.js";
+import type { Textures } from "../shared/widget/textures.js";
+import { cachedCutoutMask, MAX_RASTER_PIXELS } from "./cutout-mask.js";
 import { hexToRgb, lruGet, lruSet, noise, type RenderContext } from "./math.js";
 import { type Coverage, textureCoverage, usesPolygon } from "./texture-coverage.js";
 import { frostVein, iceFacets, textureMark } from "./texture-marks.js";
-import { cachedTextureMask } from "./texture-mask.js";
 
 interface Bounds {
   x: number;
@@ -11,8 +12,6 @@ interface Bounds {
   width: number;
   height: number;
 }
-
-const MAX_RASTER_PIXELS = 1_500_000;
 
 function boundsOf(points: Point2D[]): Bounds {
   let left = Infinity;
@@ -235,7 +234,7 @@ export function drawTextures(
   { ctx, cache }: RenderContext,
   value: Textures,
   pts: Point2D[],
-  masks?: TextureMask[],
+  masks?: CutoutMask[],
 ): void {
   if (pts.length < 3 || value.opacity <= 0 || value.density <= 0) return;
 
@@ -248,7 +247,7 @@ export function drawTextures(
   const cutouts = (masks ?? [])
     .filter(({ softness }) => softness < 100)
     .map(
-      ({ points, softness }): TextureMask => ({
+      ({ points, softness }): CutoutMask => ({
         points: points.map(([px, py]) => [px - x, py - y]),
         softness,
       }),
@@ -274,7 +273,7 @@ function cachedTexture(
   value: Textures,
   resolution: number,
   maskKey: string,
-  cutouts: TextureMask[],
+  cutouts: CutoutMask[],
 ): HTMLCanvasElement | undefined {
   const { width, height } = bounds;
   const key = JSON.stringify([
@@ -296,7 +295,7 @@ function cachedTexture(
   const compositeKey = key + maskKey;
   const cached = lruGet(cache.composites, compositeKey);
   if (cached) return cached;
-  const mask = cachedTextureMask(cache, maskKey, cutouts, raster, bounds);
+  const mask = cachedCutoutMask(cache, maskKey, () => cutouts, raster, bounds);
   if (!mask) return raster;
   const result = applyMask(raster, mask);
   if (!result) return raster;

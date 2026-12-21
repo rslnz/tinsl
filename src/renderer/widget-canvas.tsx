@@ -108,6 +108,7 @@ function player(ctx: CanvasRenderingContext2D) {
       stop();
       cache.textures.clear();
       cache.masks.clear();
+      cache.particleBuffer = undefined;
       cache.composites.clear();
       cancelAnimationFrame(frame);
     },

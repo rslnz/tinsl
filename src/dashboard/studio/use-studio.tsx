@@ -249,6 +249,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
 
   return {
     ...editing,
+    notify: session.notify,
     ...doc,
     navigation,
     containFor,

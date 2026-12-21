@@ -16,9 +16,10 @@ import { framedWidget, standaloneFrame } from "../widget/standalone-frame.js";
 import {
   createCutout,
   cutoutFrame,
+  cutoutMasks,
+  cutoutName,
   rebaseCutouts,
   removeCutoutVertices,
-  textureMasks,
 } from "./cutouts.js";
 import { rotateTo } from "./transform-path.js";
 
@@ -84,7 +85,7 @@ test("vertex edits preserve the world position and ellipse handles", () => {
     size,
   );
   const outline = (p: Placement) =>
-    textureMasks(p, size)[0]?.points.map(([x, y]) => [Math.round(x * W), Math.round(y * H)]);
+    cutoutMasks(p, size)[0]?.points.map(([x, y]) => [Math.round(x * W), Math.round(y * H)]);
   assert.deepEqual(outline(after), outline(before));
 });
 
@@ -156,4 +157,24 @@ test("unframed preview uses the OBS video aspect for a rotated cutout parent", (
   const preview = framedWidget([item], styles, undefined, video);
   assert.deepEqual(preview.layers[0], layer(item, style, video));
   assert.notDeepEqual(preview.layers[0], layer(item, style));
+});
+
+test("cutout names reserve space for numbered copies", () => {
+  const stem = "x".repeat(40);
+  const name = `${stem}123456789`;
+  const item = createCutout(frame, size, "circle");
+  const first = cutoutName([], name);
+  assert.equal(first, name.slice(0, 48));
+  const second = cutoutName([{ ...item, name: first }], name);
+  assert.equal(second, `${stem} copy`);
+  assert.equal(
+    cutoutName(
+      [
+        { ...item, name: first },
+        { ...item, name: second },
+      ],
+      name,
+    ),
+    `${stem} copy 2`,
+  );
 });

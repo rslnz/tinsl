@@ -1,11 +1,13 @@
 import { type FocusEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import {
   custom,
+  needsArea,
   type Placement,
   type Source,
   type Style,
   sourceKey,
 } from "../../shared/scene/scene.js";
+import type { Cutout } from "../../shared/widget/cutouts.js";
 import { activeSelection, type FrameSelection } from "../frame-selection.js";
 import { loadFrameSelection, saveFrameSelection } from "../state/ui-prefs.js";
 import { historyStep } from "./canvas/path-history.js";
@@ -81,6 +83,30 @@ function usePartHover() {
 
 type HistoryControls = ReturnType<typeof useHistory>;
 
+function useCutouts(item?: Placement, style?: Style) {
+  const [cutoutClipboard, copyCutout] = useState<Cutout>();
+  const [cutoutOwner, setCutoutOwner] = useState<string>();
+  const [mask, showCutout] = useState<CutoutFocus | null>(null);
+  const cutout =
+    mask &&
+    mask.owner === item?.id &&
+    style &&
+    needsArea(style.kind) &&
+    (mask.draft || item.cutouts?.some((c) => c.id === mask.id))
+      ? mask
+      : null;
+  if (mask && !cutout) showCutout(null);
+
+  return {
+    cutout,
+    showCutout,
+    cutoutClipboard,
+    copyCutout,
+    cutoutOwner,
+    setCutoutOwner,
+  };
+}
+
 export function useEditing(
   { doc, save, step }: HistoryControls,
   history: WorkspaceHistory,
@@ -98,15 +124,7 @@ export function useEditing(
   if (item && selection !== requested) setSelection(selection);
   const [previewRotation, setPreviewRotation] = useState<number>();
   const hover = usePartHover();
-  const [mask, showCutout] = useState<CutoutFocus | null>(null);
-  const cutout =
-    mask &&
-    mask.owner === item?.id &&
-    style?.kind === "textures" &&
-    (mask.draft || item.cutouts?.some((c) => c.id === mask.id))
-      ? mask
-      : null;
-  if (mask && !cutout) showCutout(null);
+  const masks = useCutouts(item, style);
 
   const [selected, target] = useState<Source | undefined>(history.focus?.anchor);
   const { scenes } = useScenes();
@@ -127,7 +145,7 @@ export function useEditing(
   }
 
   function cancel() {
-    showCutout(null);
+    masks.showCutout(null);
     select(null);
     target(undefined);
 
@@ -149,8 +167,8 @@ export function useEditing(
     selection,
     select,
     ...hover,
-    cutout,
-    showCutout,
+    ...masks,
+    sceneSources: scenes[doc.scene]?.sources ?? [],
     previewRotation,
     setPreviewRotation,
     anchor,

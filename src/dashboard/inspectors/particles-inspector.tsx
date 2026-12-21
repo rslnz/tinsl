@@ -13,6 +13,7 @@ import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { useShapePool } from "../ui/shape-pool-editor.js";
+import { CutoutList, type CutoutListProps } from "./cutout-list.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS, formatGlow, type ShapeLimits } from "./param-limits.js";
 
@@ -26,6 +27,7 @@ const HAZE_COLOR_PRESETS = [
 ] as const;
 
 interface ParticlesControlsProps {
+  cutouts: CutoutListProps;
   weather: AtmosphereLayer;
   limits?: ShapeLimits;
   onUpdate: (patch: Partial<AtmosphereLayer>, record?: boolean) => void;
@@ -195,6 +197,7 @@ function MotionCard({ weather, onUpdate }: Pick<ParticlesControlsProps, "weather
 }
 
 export function ParticlesControls({
+  cutouts,
   weather,
   limits = DEFAULT_LIMITS,
   onUpdate,
@@ -273,6 +276,7 @@ export function ParticlesControls({
 
       <MotionCard weather={weather} onUpdate={onUpdate} />
 
+      <CutoutList {...cutouts} />
       <AccordionCard title="Glow & Opacity" defaultOpen={false}>
         <div className={styles.pairGrid}>
           <ScrubBar

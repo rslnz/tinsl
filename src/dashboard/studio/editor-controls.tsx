@@ -17,6 +17,7 @@ export function canUseShortcut(e: KeyboardEvent, scope: "canvas" | "history" = "
 export function useDeleteKey(studio: Studio, corners: CornersControl) {
   const latest = useRef<(e: KeyboardEvent) => void>(undefined);
   latest.current = (e: KeyboardEvent) => {
+    if (studio.cutout?.editing) return;
     if (e.key !== "Backspace" && e.key !== "Delete") return;
     if (!studio.item || e.metaKey || e.ctrlKey || e.altKey || !canUseShortcut(e)) return;
 

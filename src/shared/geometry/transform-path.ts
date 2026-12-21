@@ -132,9 +132,12 @@ export interface RotationBase {
   angle: number;
 }
 
-// Reuse the pre-fit geometry so returning to zero restores the original size.
+export function normalizedRotation(angle: number) {
+  return angle >= -180 && angle <= 180 ? angle : (((angle % 360) + 540) % 360) - 180;
+}
+
 export function rotateTo(item: Placement, size: Video, angle: number) {
-  const rotation = angle >= -180 && angle <= 180 ? angle : (((angle % 360) + 540) % 360) - 180;
+  const rotation = normalizedRotation(angle);
   const base = item.rotationBase ?? {
     points: item.points ?? [],
     curves: item.curves,

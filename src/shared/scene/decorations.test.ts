@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { createCutout } from "../geometry/cutouts.js";
 import { isWidgetConfig } from "../widget/schema.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
-import { place, screen, styleFor } from "./scene.js";
+import { place, requiresClosedShape, screen, styleFor } from "./scene.js";
 import { isSceneProject } from "./validation.js";
 import { layer, widget } from "./widget.js";
 
 const size = { width: 1280, height: 720 };
-const kinds = ["lighting", "neon"] as const;
+const kinds = ["lighting", "neon", "textures"] as const;
 
 it("round-trips mixed decorations and rejects incomplete style data", () => {
   const items = kinds.map((k) => place(k, 0, screen, k));
   const styles = Object.fromEntries(kinds.map((k) => [k, styleFor(k)]));
+  for (const item of items)
+    if (item.style === "textures") item.cutouts = [createCutout(item, size, "circle")];
   const copy = JSON.parse(JSON.stringify({ items, styles })) as unknown;
   assert.ok(isSceneProject(copy));
   for (const k of kinds) {
@@ -21,6 +24,14 @@ it("round-trips mixed decorations and rejects incomplete style data", () => {
     delete effect[k];
     assert.equal(isSceneProject(invalid), false);
   }
+});
+
+it("keeps a shared contour closed until the last area decoration is removed", () => {
+  const item = { ...place("neon", 0, screen, "n"), contour: "frame" };
+  const mask = { ...place("textures", 0, screen, "f"), contour: "frame" };
+  const styles = { n: styleFor("neon"), f: styleFor("textures") };
+  assert.ok(requiresClosedShape(item, { items: [item, mask], styles }));
+  assert.ok(!requiresClosedShape(item, { items: [item], styles }));
 });
 
 it("preserves lighting direction for an open edge", () => {
@@ -110,4 +121,21 @@ it("expands the export for parallel neon lines", () => {
   const single = pads();
   neon.strips = 4;
   assert.ok(pads().every((n, i) => n > (single[i] ?? 0)));
+});
+
+it("rejects invalid area masks in a live widget before rendering", () => {
+  const style = styleFor("textures");
+  const textures = style.effect.textures;
+  assert.ok(textures);
+  const item = place("textures", 0, screen, "a");
+  item.cutouts = [createCutout(item, size, "rectangle")];
+  const config = widget([item], { a: style });
+  assert.ok(isWidgetConfig(config));
+  const broken = structuredClone(config);
+  const track = broken.layers[0];
+  assert.ok(track && "effects" in track);
+  const mask = track.effects[0]?.textures?.cutouts?.[0];
+  assert.ok(mask);
+  mask.softness = -5;
+  assert.equal(isWidgetConfig(broken), false);
 });

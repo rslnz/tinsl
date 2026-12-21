@@ -1,0 +1,58 @@
+.empty {
+  color: var(--text-3);
+  font-size: var(--font-sm);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  composes: row from "../studio/sidebar/list-row.module.css";
+}
+
+.name {
+  composes: label from "../studio/sidebar/list-row.module.css";
+}
+
+.row .name {
+  padding-inline-start: 0;
+  gap: 6px;
+}
+
+.name svg {
+  flex: none;
+}
+
+.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row:where([data-hidden="true"]) .name {
+  opacity: 0.5;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.row:has(.input:focus) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.name .input {
+  flex: 1;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  user-select: text;
+}

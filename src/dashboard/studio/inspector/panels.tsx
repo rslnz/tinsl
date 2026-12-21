@@ -22,6 +22,7 @@ import {
   IconSnowCap,
   IconSparkles,
   IconSun,
+  IconTextures,
   IconTinsel,
 } from "../../ui/icons.js";
 import { Actions } from "../../ui/modal.js";
@@ -40,6 +41,7 @@ export const icons = {
   icicles: IconIcicle,
   snow: IconSparkles,
   neon: IconNeon,
+  textures: IconTextures,
   lighting: IconSun,
 };
 

@@ -262,7 +262,7 @@ export function TransformBox(props: Props) {
         )}
         {!outset && (
           <>
-            <polyline className={s.outline} points={curve.join(" ")} />
+            <polyline data-contour="" className={s.outline} points={curve.join(" ")} />
             <polyline
               className={s.hit}
               points={curve.join(" ")}

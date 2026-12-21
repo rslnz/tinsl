@@ -12,12 +12,14 @@ import { AdvancedCard } from "../../inspectors/garland-inspector.js";
 import { type InspectorTab, loadInspectorTab, saveInspectorTab } from "../../state/ui-prefs.js";
 import { IconChevronLeft, IconSettings } from "../../ui/icons.js";
 import { useSheet } from "../../ui/use-sheet.js";
+import { cutoutList } from "../cutout-editor.js";
 import { DecorationNameInput } from "../decoration-name.js";
 import s from "../studio.module.css";
 import type { Studio } from "../use-studio.js";
 import { PointsPanel } from "./contour-panel.js";
 import { ContourTransform } from "./contour-tools.js";
 import type { CornersControl } from "./corner-tools.js";
+import { CutoutPanel } from "./cutout-panel.js";
 import css from "./inspector.module.css";
 import { PlacementPanel } from "./panels.js";
 import { PointPanel } from "./point-panel.js";
@@ -217,6 +219,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
 
             <Settings
               discard={studio.discardPreview}
+              cutouts={cutoutList(studio, item)}
               hover={studio.setHoveredPart}
               scope={styleScope(item, style, studio)}
               canvasSize={studio.canvasSize}
@@ -244,6 +247,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
 
 export function Inspector({ studio, corners, onBack }: Props) {
   const { item, style } = studio;
+  if (studio.cutout?.editing) return <CutoutPanel studio={studio} />;
   if (item && style)
     return (
       <DecorationInspector

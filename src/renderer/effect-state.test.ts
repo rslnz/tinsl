@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { defaultLighting } from "../shared/widget/lighting.js";
 import type { DecorEffect } from "../shared/widget/schema.js";
+import { defaultTextures } from "../shared/widget/textures.js";
 import { isWidgetAnimated, resolvePads } from "./draw-widget.js";
 import { EffectCache } from "./effect-cache.js";
 
@@ -49,4 +50,17 @@ it("preserves position across rate changes and time spent with motion off", () =
   assert.equal(cache.cycles("a", 12, 0), 26);
   assert.equal(cache.cycles("a", 17, 4), 26);
   assert.equal(cache.cycles("a", 18, 4), 30);
+});
+
+it("keeps texture-only widgets static", () => {
+  const textures = defaultTextures();
+  textures.profile = "dust";
+  assert.equal(
+    isWidgetAnimated({
+      id: "c",
+      type: "canvas",
+      layers: [{ id: "t", kind: "path", effects: [{ id: "a", type: "textures", textures }] }],
+    }),
+    false,
+  );
 });

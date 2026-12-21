@@ -106,6 +106,9 @@ function player(ctx: CanvasRenderingContext2D) {
     sync,
     dispose() {
       stop();
+      cache.textures.clear();
+      cache.masks.clear();
+      cache.composites.clear();
       cancelAnimationFrame(frame);
     },
   };

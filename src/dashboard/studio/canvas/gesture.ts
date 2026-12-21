@@ -1,9 +1,50 @@
 import { type PointerEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { removeCutoutVertices } from "../../../shared/geometry/cutouts.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { isPointEditing, selectContour } from "../../frame-selection.js";
+import { completeCutout, cutoutEditor } from "../cutout-editor.js";
 import { canUseShortcut } from "../editor-controls.js";
 import type { PathPreview } from "./path-editor.js";
 import type { CanvasPointer, StageProps } from "./stage.js";
+
+function cutoutKey(studio: StageProps["studio"], e: KeyboardEvent) {
+  const focus = studio.cutout;
+  if (!focus) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    studio.setPreviewRotation(undefined);
+    studio.showCutout(focus.vertices ? { ...focus, vertices: undefined } : null);
+    return;
+  }
+
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Enter" && focus.draft) {
+    if (e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
+    e.preventDefault();
+    completeCutout(studio);
+    return;
+  }
+
+  if (!["Backspace", "Delete"].includes(e.key)) return;
+  e.preventDefault();
+  deleteCutoutPoints(studio);
+}
+
+function deleteCutoutPoints(studio: StageProps["studio"]) {
+  const focus = studio.cutout;
+  if (!focus) return;
+  if (focus.draft) {
+    studio.showCutout({ ...focus, draft: focus.draft.slice(0, -1) });
+    return;
+  }
+
+  const model = cutoutEditor(studio);
+  if (!model || !focus.vertices?.length) return;
+  const result = removeCutoutVertices(model.world, focus.vertices);
+  if (!result) return;
+  model.save(model.convert(result.cut));
+  studio.showCutout({ ...focus, vertices: [result.index] });
+}
 
 function useCanvasKeys(
   props: StageProps,
@@ -50,6 +91,7 @@ function useCanvasKeys(
   const keys = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || (!menu && !canUseShortcut(e))) return;
 
+    if (props.studio.cutout?.editing) return cutoutKey(props.studio, e);
     if (e.key === "Escape") {
       picker.dismiss();
       if (props.studio.selection) props.studio.select(null);

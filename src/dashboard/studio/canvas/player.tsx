@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useWidgetImages } from "../../../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../../../renderer/widget-canvas.js";
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { WidgetConfig } from "../../../shared/index.js";
 import { H, type Project, W } from "../../../shared/scene/scene.js";
 import { visibleByLevel } from "../../../shared/scene/widget.js";
@@ -26,18 +27,23 @@ function Layer({ config }: { config: WidgetConfig }) {
   return <WidgetCanvas widget={config} images={images} maxResolution={4096} />;
 }
 
-export function Layers({ items, styles, frame }: Project & { frame?: StandaloneFrame }) {
+export function Layers({
+  items,
+  styles,
+  frame,
+  size,
+}: Project & { frame?: StandaloneFrame; size?: Video }) {
   const layers = useMemo(
     () =>
       Array.from(visibleByLevel(items), ([level, batch]) => ({
         level,
         config: {
-          ...framedWidget(batch, styles, frame),
+          ...framedWidget(batch, styles, frame, size),
           pads: frame?.pads,
           referenceSize: { w: frame?.width ?? W, h: frame?.height ?? H },
         },
       })),
-    [items, styles, frame],
+    [items, styles, frame, size],
   );
 
   return (

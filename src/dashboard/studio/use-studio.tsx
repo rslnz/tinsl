@@ -284,7 +284,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     historyRevision: controls.historyRevision,
     ...deletion,
     ...drawingCommands(controls, editing, items, scenes[scene]?.sources, canvasSize, containFor),
-    ...styleCommands(controls, item),
+    ...styleCommands(controls, item, canvasSize),
     ...placementActions(doc, style, update, cancel),
     canUndo,
     canRedo,

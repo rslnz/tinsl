@@ -1,9 +1,11 @@
 import { ellipse } from "../../shared/geometry/bezier.js";
+import { rebaseCutouts } from "../../shared/geometry/cutouts.js";
 import {
   circleBox,
   duplicateShape,
   widgetPlacement,
 } from "../../shared/geometry/decoration-shape.js";
+import type { Video } from "../../shared/geometry/obs-geometry.js";
 import {
   blank,
   changePlacement,
@@ -311,12 +313,23 @@ export function drawingCommands(
   };
 }
 
-export function styleCommands({ doc, update }: HistoryControls, item: Placement | undefined) {
+export function styleCommands(
+  { doc, update }: HistoryControls,
+  item: Placement | undefined,
+  size: Video,
+) {
   const { project } = doc;
 
   return {
     patch(p: Placement, delta: Partial<Placement>, record = true, nextStyle?: Style) {
       const items = changePlacement(project.items, p, delta);
+      if ("curves" in delta && delta.points === p.points) {
+        for (const [i, next] of items.entries()) {
+          const before = project.items[i];
+          if (before && before.curves !== next.curves) items[i] = rebaseCutouts(before, next, size);
+        }
+      }
+
       const styles = nextStyle ? { ...project.styles, [p.style]: nextStyle } : project.styles;
       update({ ...doc, project: { ...project, items, styles } }, record);
     },

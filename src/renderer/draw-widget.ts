@@ -191,6 +191,8 @@ function hasLightingMotion(effect: DecorEffect): boolean {
 function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
   if (eff.visible === false) return false;
   switch (eff.type) {
+    case "textures":
+      return false;
     case "neon":
       return hasNeonMotion(eff);
     case "lighting":

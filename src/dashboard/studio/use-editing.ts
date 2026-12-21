@@ -9,6 +9,7 @@ import {
 import { activeSelection, type FrameSelection } from "../frame-selection.js";
 import { loadFrameSelection, saveFrameSelection } from "../state/ui-prefs.js";
 import { historyStep } from "./canvas/path-history.js";
+import type { CutoutFocus } from "./cutout-editor.js";
 import type { Backup } from "./persistence/backup.js";
 import { useScenes } from "./scene-context.js";
 import type { DocumentState, useHistory, WorkspaceHistory } from "./use-history.js";
@@ -97,6 +98,15 @@ export function useEditing(
   if (item && selection !== requested) setSelection(selection);
   const [previewRotation, setPreviewRotation] = useState<number>();
   const hover = usePartHover();
+  const [mask, showCutout] = useState<CutoutFocus | null>(null);
+  const cutout =
+    mask &&
+    mask.owner === item?.id &&
+    style?.kind === "textures" &&
+    (mask.draft || item.cutouts?.some((c) => c.id === mask.id))
+      ? mask
+      : null;
+  if (mask && !cutout) showCutout(null);
 
   const [selected, target] = useState<Source | undefined>(history.focus?.anchor);
   const { scenes } = useScenes();
@@ -117,6 +127,7 @@ export function useEditing(
   }
 
   function cancel() {
+    showCutout(null);
     select(null);
     target(undefined);
 
@@ -138,6 +149,8 @@ export function useEditing(
     selection,
     select,
     ...hover,
+    cutout,
+    showCutout,
     previewRotation,
     setPreviewRotation,
     anchor,

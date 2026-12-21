@@ -1,3 +1,4 @@
+import { createFeatherMeasure } from "../shared/geometry/feather.js";
 import type { Point2D } from "../shared/index.js";
 import { EffectCache } from "./effect-cache.js";
 import { type ImageMap, type LoadedImage, resolveImageFrame } from "./images/animated-image.js";
@@ -70,6 +71,10 @@ export interface AtmoSim {
 
 export interface RenderCache {
   effects: EffectCache;
+  textures: Map<string, HTMLCanvasElement>;
+  composites: Map<string, HTMLCanvasElement>;
+  measureFeather: ReturnType<typeof createFeatherMeasure>;
+  masks: Map<string, HTMLCanvasElement>;
   bulbs: Map<string, Sprite>;
   flakes: Map<string, Sprite>;
   imgBulbs: Map<string, ImageSprite>;
@@ -99,6 +104,10 @@ export interface PoolItem {
 export function createRenderCache(): RenderCache {
   return {
     effects: new EffectCache(),
+    textures: new Map(),
+    composites: new Map(),
+    measureFeather: createFeatherMeasure(),
+    masks: new Map(),
     bulbs: new Map(),
     flakes: new Map(),
     imgBulbs: new Map(),

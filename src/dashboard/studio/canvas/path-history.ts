@@ -1,14 +1,17 @@
 import { refreshSmoothCurves, remapCurves } from "../../../shared/geometry/bezier.js";
 import { remapCorners } from "../../../shared/geometry/corners.js";
+import { rebaseCutouts } from "../../../shared/geometry/cutouts.js";
 import { joinAnchor, pathVertices, remapSections } from "../../../shared/geometry/path-edit.js";
 import {
   bounds,
   changePlacement,
   closedPath,
   custom,
+  H,
   type Placement,
   pathOf,
   sourceKey,
+  W,
 } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import {
@@ -146,7 +149,12 @@ export function editPath(
     joinAnchor: loop ? undefined : anchor,
     corners,
   };
-  return { ...doc, project: { styles, items: changePlacement(project.items, item, delta) } };
+  const size = doc.layout?.size ?? { width: W * (item.aspect ?? 1), height: H };
+  const items = changePlacement(project.items, item, delta).map((next, i) => {
+    const before = project.items[i];
+    return before && before.points !== next.points ? rebaseCutouts(before, next, size) : next;
+  });
+  return { ...doc, project: { styles, items } };
 }
 
 function remapPins(values: number[], before: Point2D[], points: Point2D[]) {

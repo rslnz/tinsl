@@ -1,5 +1,6 @@
 import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
 import { defaultNeon, isNeon, type Neon } from "./neon.js";
+import { defaultTextures, isTextures, type Textures } from "./textures.js";
 
 export type { Lighting } from "./lighting.js";
 
@@ -15,7 +16,7 @@ export type FramePads = [number, number, number, number];
 
 type TrackKind = "path";
 
-type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon" | "lighting";
+type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon" | "textures" | "lighting";
 
 type GarlandKind = "bulbs" | "tinsel" | "fringe";
 
@@ -88,6 +89,7 @@ export type BulbOrientation =
 
 export interface EffectParams {
   neon?: Neon;
+  textures?: Textures;
   waveOrigin?: "contour" | "zone";
   savedSag?: number;
   savedMotion?: BlinkMode;
@@ -290,6 +292,8 @@ const EFFECT_DEFAULTS: Record<
 
 export function createEffect(type: EffectType, enabled = true): DecorEffect {
   if (type === "neon") return { id: shortId("n"), type, visible: enabled, neon: defaultNeon() };
+  if (type === "textures")
+    return { id: shortId("t"), type, visible: enabled, textures: defaultTextures() };
   if (type === "lighting")
     return { id: shortId("l"), type, visible: enabled, lighting: defaultLighting() };
 
@@ -384,6 +388,8 @@ export function validDecoration(value: unknown): boolean {
       );
     case "neon":
       return isNeon(value.neon);
+    case "textures":
+      return isTextures(value.textures);
     default:
       return true;
   }

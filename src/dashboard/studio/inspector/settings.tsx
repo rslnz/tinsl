@@ -11,11 +11,13 @@ import {
 import { type Lighting, toggleLightingMotion } from "../../../shared/widget/lighting.js";
 import { type SectionScope, selectZones, zoneCount } from "../../frame-selection.js";
 import { ContourInspector } from "../../inspectors/contour-section.js";
+import type { CutoutListProps } from "../../inspectors/cutout-list.js";
 import { GarlandControls } from "../../inspectors/garland-inspector.js";
 import { LightingControls } from "../../inspectors/lighting-controls.js";
 import { NeonControls } from "../../inspectors/neon-controls.js";
 import { DEFAULT_LIMITS, shapeLimits } from "../../inspectors/param-limits.js";
 import { ParticlesControls } from "../../inspectors/particles-inspector.js";
+import { TextureControls } from "../../inspectors/texture-controls.js";
 import { WinterControls } from "../../inspectors/winter-inspector.js";
 import { overflowZonesOf } from "../canvas/zone-editor.js";
 import type { Studio } from "../use-studio.js";
@@ -23,6 +25,7 @@ import type { Studio } from "../use-studio.js";
 interface Props {
   hover: Studio["setHoveredPart"];
   discard: Studio["discardPreview"];
+  cutouts: CutoutListProps;
   item: Placement;
   style: Style;
   change: (style: Style, record?: boolean) => void;
@@ -79,6 +82,16 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
         value={neon}
         closed={closedPath(item)}
         onUpdate={(patch, record) => update({ neon: { ...neon, ...patch } }, record)}
+      />
+    );
+  const textures = effect.textures;
+  if (kind === "textures" && textures)
+    return (
+      <TextureControls
+        key={item.id}
+        cutouts={props.cutouts}
+        value={textures}
+        onUpdate={(patch, record) => update({ textures: { ...textures, ...patch } }, record)}
       />
     );
   if (kind === "lighting")

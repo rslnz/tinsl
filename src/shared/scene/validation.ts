@@ -1,5 +1,6 @@
 import { isPointShape } from "../geometry/point-shape.js";
 import { isRecord, validDecoration } from "../widget/schema.js";
+import { MAX_TEXTURE_CUTOUTS } from "../widget/textures.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
 function coordinates(value: unknown, length: number): boolean {
@@ -133,7 +134,30 @@ function validPlacementStyle(value: Record<string, unknown>, styles: Record<stri
   if (value.style === "") return typeof value.contour === "string" && value.contour.length > 0;
   if (!Object.hasOwn(styles, value.style)) return false;
   const style = styles[value.style];
-  return !value.pointShape || (isRecord(style) && style.kind !== "snow");
+  return (
+    !value.pointShape || (isRecord(style) && style.kind !== "snow" && style.kind !== "textures")
+  );
+}
+
+function validCutouts(value: unknown) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > MAX_TEXTURE_CUTOUTS) return false;
+  const seen = new Set<string>();
+  return value.every((c) => {
+    if (!isRecord(c) || typeof c.id !== "string" || !c.id || seen.has(c.id)) return false;
+    seen.add(c.id);
+    return (
+      typeof c.name === "string" &&
+      (c.hidden === undefined || typeof c.hidden === "boolean") &&
+      typeof c.softness === "number" &&
+      c.softness >= 0 &&
+      c.softness <= 100 &&
+      validContour(c) &&
+      Array.isArray(c.points) &&
+      c.points.length >= 3 &&
+      c.points.every((p) => coordinates(p, 2))
+    );
+  });
 }
 
 function validPlacement(value: unknown, styles: Record<string, unknown>): boolean {
@@ -141,7 +165,7 @@ function validPlacement(value: unknown, styles: Record<string, unknown>): boolea
 
   if (!validPlacementStyle(value, styles) || !isSource(value.target)) return false;
 
-  if (!validFields(value) || !validContour(value)) return false;
+  if (!validFields(value) || !validContour(value) || !validCutouts(value.cutouts)) return false;
 
   if (value.edge !== "Around" && !sides.some((side) => side === value.edge)) return false;
 
@@ -243,6 +267,7 @@ function validKind(
       return validParticles(weather);
     case "lighting":
     case "neon":
+    case "textures":
       return effect.type === kind && validDecoration(effect);
     default:
       return ["garland", "cap", "icicles", "tinsel"].some((type) => type === effect.type);

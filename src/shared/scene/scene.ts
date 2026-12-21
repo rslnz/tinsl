@@ -7,6 +7,7 @@ import {
   type DecorEffect,
   type Point2D,
 } from "../widget/schema.js";
+import type { TextureCutout } from "../widget/textures.js";
 import type { Dividers } from "../zones/dividers.js";
 
 export const W = 1280,
@@ -20,6 +21,7 @@ export const kinds = {
   icicles: "Icicles",
   snow: "Particles",
   lighting: "Lighting",
+  textures: "Textures",
 };
 
 export type Kind = keyof typeof kinds;
@@ -46,6 +48,7 @@ export type Scene = { key: string; name: string; sources: Source[]; disabled?: s
 export type Insets = Record<Exclude<Edge, "Around">, number>;
 
 export type Placement = {
+  cutouts?: TextureCutout[];
   pointShape?: PointShape;
   id: string;
   name?: string;
@@ -104,7 +107,7 @@ export function foreground(sources: readonly Source[]): number {
 }
 
 export function needsArea(kind: Kind): boolean {
-  return isWeather(kind);
+  return kind === "textures" || isWeather(kind);
 }
 
 export function requiresClosedShape(item: Placement, project: Project): boolean {

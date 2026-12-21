@@ -59,6 +59,7 @@ export function framedWidget(
   items: Placement[],
   styles: Project["styles"],
   frame?: StandaloneFrame,
+  video?: Video,
 ): CanvasWidget {
   const size =
     frame &&
@@ -66,7 +67,7 @@ export function framedWidget(
       width: frame.width - frame.pads[1] - frame.pads[3],
       height: frame.height - frame.pads[0] - frame.pads[2],
     });
-  const config = widget(items, styles, size);
+  const config = widget(items, styles, size ?? video);
   if (frame?.trim) trimWidget(config, frame.trim.box, frame.trim.size);
 
   return config;

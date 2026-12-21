@@ -13,8 +13,8 @@ import { drawTinsel } from "./decor/tinsel.js";
 import { drawLighting } from "./lighting.js";
 import { drawGarland, drawZonedLights } from "./lights/lights.js";
 import { hash, num, type RenderContext, type SmoothCurve } from "./math.js";
-
 import { drawNeon } from "./neon.js";
+import { drawTextures } from "./textures.js";
 
 export function drawModifiers(
   rc: RenderContext,
@@ -35,13 +35,28 @@ export function drawModifiers(
   for (const effect of track.effects ?? []) {
     if (effect.visible === false) continue;
     const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
-    if (effect.type === "neon" && effect.neon)
-      drawNeon(rc, effect.neon, path, !!track.closed, effect.id);
-    else if (effect.type === "lighting") drawLighting(rc, effect, path, !!track.closed);
-    else drawEffect(rc, effect, path, ih);
+    if (effect.type === "textures" && effect.textures) {
+      const masks = effect.textures.cutouts?.map((c) => ({
+        ...c,
+        points: c.points.map(([x, y]): [number, number] => [pl + x * iw, pt + y * ih]),
+      }));
+      drawTextures(rc, effect.textures, path, masks);
+    } else drawLayer(rc, effect, path, ih, !!track.closed);
   }
 
   ctx.restore();
+}
+
+function drawLayer(
+  rc: RenderContext,
+  effect: DecorEffect,
+  pts: SmoothCurve,
+  ih: number,
+  closed: boolean,
+) {
+  if (effect.type === "neon" && effect.neon) drawNeon(rc, effect.neon, pts, closed, effect.id);
+  else if (effect.type === "lighting") drawLighting(rc, effect, pts, closed);
+  else drawEffect(rc, effect, pts, ih);
 }
 
 function drawEffect(rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, height: number) {

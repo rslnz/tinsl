@@ -1,4 +1,5 @@
 import { contourGeometry } from "../geometry/contour.js";
+import { textureMasks } from "../geometry/cutouts.js";
 import type { Video } from "../geometry/obs-geometry.js";
 import { pointPosition } from "../geometry/point-shape.js";
 import { pointStrandAngle, resolveLightMounting } from "../widget/light-mounting.js";
@@ -33,8 +34,18 @@ function sideIndex(item: Placement): number {
   return item.points || item.edge === "Around" ? -1 : sides.indexOf(item.edge);
 }
 
-function renderEffect(item: Placement, style: Style) {
+function renderEffect(item: Placement, style: Style, size?: Video) {
   const effect = { ...style.effect, id: item.id };
+  if (effect.textures) {
+    effect.textures = {
+      ...effect.textures,
+      cutouts: item.cutouts?.length
+        ? textureMasks(item, size ?? { width: W, height: H })
+        : undefined,
+    };
+    return effect;
+  }
+
   const local = effect.segmentOverrides;
   if (style.dividers || !local || !supportsZones(style) || item.points) return effect;
 
@@ -111,7 +122,7 @@ export function layer(item: Placement, style: Style, size?: Video): CanvasLayer 
       ),
     };
 
-  const effect = renderEffect(item, style);
+  const effect = renderEffect(item, style, size);
   const point = pointLayer(item, effect);
   if (point) return point;
   const contour = item.points

@@ -22,6 +22,7 @@ import { lineOffset } from "../../../shared/widget/neon.js";
 import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { isPointEditing } from "../../frame-selection.js";
 import { hoveredIndex } from "../use-editing.js";
+import { CutoutGuide } from "./cutout-guide.js";
 import { PathEditor, type PathPreview } from "./path-editor.js";
 import { PointHandle } from "./point-handle.js";
 import { PickerOverlay, type useSelection } from "./selection.js";
@@ -199,6 +200,23 @@ function canTransform(
   return !(contour && editable.length === 2 && !item.curves);
 }
 
+function canMoveItem(props: StageProps, item?: Placement, frame?: StandaloneFrame) {
+  return (
+    !item ||
+    !frame?.trim ||
+    props.items.some(
+      (other) =>
+        !other.hidden && other.id !== item.id && (!item.contour || other.contour !== item.contour),
+    )
+  );
+}
+
+function zoneModel(studio: StageProps["studio"], zones: boolean) {
+  const { item, style } = studio;
+  if (!item || item.pointShape || !supportsZones(style)) return;
+  if (zones || style.dividers?.cuts.length) return zoneEditor(studio, item, style);
+}
+
 export function CanvasGuides({
   props,
   pointer,
@@ -215,31 +233,24 @@ export function CanvasGuides({
   const { cursor, picker, box, menu, editable } = pointer;
   const line = lineEdge(props.size);
   const { studio } = props;
-  const { item, style, selection } = studio;
+  const { item, selection } = studio;
   const editableItem = item && !item.hidden && item.id === props.selected?.id;
   const contour = isPointEditing(selection);
   const zones = selection?.edit === "zones";
   const showTransform = canTransform(editable, item, contour);
-  const canMove =
-    !item ||
-    !frame?.trim ||
-    props.items.some(
-      (other) =>
-        !other.hidden && other.id !== item.id && (!item.contour || other.contour !== item.contour),
+  const canMove = canMoveItem(props, item, frame);
+  if (item && item.id === props.selected?.id && studio.cutout?.editing)
+    return (
+      <div data-inner="" className={s.inner} style={innerBox(frame)}>
+        <CutoutGuide key={studio.cutout.id} studio={studio} preview={showPath} draft={preview} />
+      </div>
     );
-  const model =
-    editableItem &&
-    !item.pointShape &&
-    supportsZones(style) &&
-    !contour &&
-    (zones || style.dividers?.cuts.length)
-      ? zoneEditor(studio, item, style)
-      : undefined;
+  const model = editableItem && !contour ? zoneModel(studio, zones) : undefined;
 
   return (
     <>
       <div data-inner="" className={s.inner} style={innerBox(frame)}>
-        {editableItem && style?.kind === "neon" && <NeonGuide studio={studio} />}
+        {editableItem && <DecorationGuide studio={studio} preview={!!preview} />}
         {showTransform && editable && item && (
           <TransformBox
             studio={studio}
@@ -286,6 +297,12 @@ export function CanvasGuides({
       {line && menu && <PickerOverlay picker={picker} />}
     </>
   );
+}
+
+function DecorationGuide({ studio, preview }: { studio: StageProps["studio"]; preview: boolean }) {
+  if (studio.style?.kind === "neon") return <NeonGuide studio={studio} />;
+  if (preview || !studio.cutout || studio.style?.kind !== "textures") return null;
+  return <CutoutGuide studio={studio} />;
 }
 
 function NeonGuide({ studio }: { studio: StageProps["studio"] }) {

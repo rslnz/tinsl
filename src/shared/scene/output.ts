@@ -45,7 +45,10 @@ export function fitWidget(widget: CanvasWidget, box: Box, video: Video): void {
   for (const layer of widget.layers) {
     const points = isDecorTrack(layer) ? layer.points : layer.clipPath;
 
-    for (const point of points ?? []) {
+    const masks = isDecorTrack(layer)
+      ? layer.effects.flatMap((e) => e.textures?.cutouts?.flatMap((c) => c.points) ?? [])
+      : [];
+    for (const point of [...(points ?? []), ...masks]) {
       point[0] = (point[0] * video.width - left) / width;
       point[1] = (point[1] * video.height - top) / height;
     }

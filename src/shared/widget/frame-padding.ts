@@ -58,6 +58,7 @@ function mountReach(
 }
 
 function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number): Reach {
+  if (eff.type === "textures") return uniformReach(0);
   if (eff.type === "neon" && eff.neon) return uniformReach(neonReach(eff.neon));
   return decorReach(eff, bh);
 }

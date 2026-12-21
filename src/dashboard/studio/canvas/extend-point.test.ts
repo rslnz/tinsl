@@ -70,7 +70,7 @@ it("keeps an empty point available and excludes area-only decorations", () => {
   const { items, styles } = fixture();
   const empty = { ...items[0], style: "" };
   assert.ok(isSceneProject({ items: [empty], styles: {} }));
-  for (const kind of ["snow"] as const) {
+  for (const kind of ["snow", "textures"] as const) {
     assert.ok(
       !isSceneProject({
         items: [{ ...empty, style: kind }],

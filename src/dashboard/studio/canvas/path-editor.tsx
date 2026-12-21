@@ -238,7 +238,12 @@ export function PathEditor(props: Props) {
             vectorEffect="non-scaling-stroke"
           />
         )}
-        <polyline points={curve.join(" ")} vectorEffect="non-scaling-stroke" className={s.line} />
+        <polyline
+          data-contour=""
+          points={curve.join(" ")}
+          vectorEffect="non-scaling-stroke"
+          className={s.line}
+        />
       </svg>
       {Array.from(points.entries(), ([index, point]) => {
         const to = loop[index + 1];
@@ -279,10 +284,11 @@ export function PathEditor(props: Props) {
             props.control.remove(index);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Backspace" || event.key === "Delete") {
-              event.preventDefault();
-              props.control.remove(index);
-            }
+            if (event.key !== "Backspace" && event.key !== "Delete") return;
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            if (studio.cutout?.editing && props.control.chosen.includes(index)) return;
+            event.preventDefault();
+            props.control.remove(index);
           }}
         />
       ))}

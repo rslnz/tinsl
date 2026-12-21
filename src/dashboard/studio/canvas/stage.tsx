@@ -1,6 +1,7 @@
 import { type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { remapCurves } from "../../../shared/geometry/bezier.js";
 import { remapCorners } from "../../../shared/geometry/corners.js";
+import { rebaseCutouts } from "../../../shared/geometry/cutouts.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { pointLine } from "../../../shared/geometry/point-shape.js";
 import type { Point2D } from "../../../shared/index.js";
@@ -23,10 +24,12 @@ import { type StandaloneFrame, standaloneFrame } from "../../../shared/widget/st
 import { isPointEditing, multiSelect } from "../../frame-selection.js";
 import { Button } from "../../ui/button.js";
 import { IconFocus } from "../../ui/icons.js";
+import { cutoutEditor } from "../cutout-editor.js";
 import type { CornersControl } from "../inspector/corner-tools.js";
 import { useScenes } from "../scene-context.js";
 import { useCanvasGesture } from "./gesture.js";
 import { CanvasGuides, innerBox } from "./guides.js";
+import type { PathPreview } from "./path-editor.js";
 import { Layers } from "./player.js";
 import { StackNav, useSelection } from "./selection.js";
 import { SceneLayer } from "./sources.js";
@@ -36,7 +39,7 @@ import s from "./stage.module.css";
 import { WidgetViewport } from "./widget-viewport.js";
 import type { WidgetView } from "./zoom.js";
 
-function Preview({ project, scene }: { project: Project; scene: number }) {
+function Preview({ project, scene, size }: { project: Project; scene: number; size?: Video }) {
   const { scenes } = useScenes();
   const items = useMemo(() => project.items.filter((p) => p.scene === scene), [scene, project]);
 
@@ -46,7 +49,7 @@ function Preview({ project, scene }: { project: Project; scene: number }) {
         {scenes[scene]?.sources.map((src) => (
           <SceneLayer src={src} scene={scene} key={src.id} />
         ))}
-        <Layers items={items} styles={project.styles} />
+        <Layers items={items} styles={project.styles} size={size} />
       </div>
     </div>
   );
@@ -291,7 +294,34 @@ function applyPreview(
   });
 }
 
+function previewItems(props: StageProps, draft?: PathPreview) {
+  if (!props.studio.cutout?.editing) {
+    const items = applyPreview(props.items, props.selected, draft);
+    if (!draft || !isPointEditing(props.studio.selection)) return items;
+    return items.map((next, i) => {
+      const before = props.items[i];
+      return before && next !== before
+        ? rebaseCutouts(before, next, props.studio.canvasSize)
+        : next;
+    });
+  }
+
+  if (!draft) return props.items;
+  const model = cutoutEditor(props.studio);
+  if (!model) return props.items;
+  const next = model.convert(draft);
+  return props.items.map((item) =>
+    item.id !== props.selected?.id
+      ? item
+      : {
+          ...item,
+          cutouts: item.cutouts?.map((c) => (c.id === next.id ? next : c)),
+        },
+  );
+}
+
 function StageLayers({
+  size,
   sources,
   scene,
   rendered,
@@ -301,6 +331,7 @@ function StageLayers({
 }: {
   sources: Source[];
   scene: number;
+  size?: Video;
   rendered: Placement[];
   styles: Project["styles"];
   paint?: StandaloneFrame;
@@ -323,16 +354,18 @@ function StageLayers({
               items={rendered.filter((i) => sourceKey(i.target) !== isoKey)}
               styles={styles}
               frame={paint}
+              size={size}
             />
           </div>
           <Layers
             items={rendered.filter((i) => sourceKey(i.target) === isoKey)}
             styles={styles}
             frame={paint}
+            size={size}
           />
         </>
       ) : (
-        <Layers items={rendered} styles={styles} frame={paint} />
+        <Layers items={rendered} styles={styles} frame={paint} size={size} />
       )}
     </>
   );
@@ -395,17 +428,18 @@ export function Stage(props: StageProps) {
   const isoKey = props.isolatedSource ? sourceKey(props.isolatedSource) : undefined;
   const pickItems = isoKey ? items.filter((i) => sourceKey(i.target) === isoKey) : items;
   const pointer = usePointer(isoKey ? { ...props, items: pickItems } : props);
-  const { menu, hover, down, up, start, move, picker } = pointer;
+  const { menu, start, move, picker } = pointer;
+  const { hover, down, up } = props.studio.cutout?.editing ? {} : pointer;
 
   const { preview, showPath, events } = useCanvasGesture(props, pointer);
 
   const line = lineEdge(props.layout ? size : undefined);
-  const rendered = applyPreview(items, props.selected, preview);
+  const rendered = previewItems(props, preview);
   const { frame, paint, viewportFrame, auto } = useStageFrame(props, rendered, preview);
   const sources = scenes[scene]?.sources ?? [];
 
   const content = props.comparison ? (
-    <Preview project={props.comparison} scene={scene} />
+    <Preview project={props.comparison} scene={scene} size={size} />
   ) : (
     <div
       role="application"
@@ -427,6 +461,7 @@ export function Stage(props: StageProps) {
       {...events}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (!down) return;
 
         const pos = point(e);
         move(pos);
@@ -441,6 +476,7 @@ export function Stage(props: StageProps) {
         {paint && <div className={s.checkerAnchor} style={innerBox(paint)} />}
         <OverflowOverlay paint={paint} auto={auto} crop={props.crop} />
         <StageLayers
+          size={size}
           sources={sources}
           scene={scene}
           rendered={rendered}

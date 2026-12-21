@@ -6,13 +6,12 @@ import { framedWidget, standaloneFrame } from "../widget/standalone-frame.js";
 import { copyShape, duplicateShape, lineGeometry, widgetPlacement } from "./decoration-shape.js";
 
 const size = { width: 1280, height: 720 };
-const first = widgetPlacement(place("lights", blank, screen, "a"), "lights", []);
-const second = widgetPlacement(place("lights", blank, screen, "b"), "lights", [first]);
+const first = widgetPlacement(place("lights", blank, screen, "a"), []);
+const second = widgetPlacement(place("lights", blank, screen, "b"), [first]);
 const styles = { a: styleFor("lights"), b: styleFor("lights") };
 
 it("starts each string on an independent line", () => {
   assert.notDeepEqual(first.points, second.points);
-  assert.equal(widgetPlacement({ ...first }, "snow", [first]).points, undefined);
 });
 
 it("keeps copied geometry independent from the source", () => {

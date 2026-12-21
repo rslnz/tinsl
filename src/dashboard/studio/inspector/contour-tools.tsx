@@ -6,8 +6,8 @@ import { rotateTo, shapeExtent } from "../../../shared/geometry/transform-path.j
 import {
   bounds,
   H,
-  isWeather,
   type Placement,
+  requiresClosedShape,
   supportsZones,
   W,
 } from "../../../shared/scene/scene.js";
@@ -132,7 +132,7 @@ export function ContourTransform({ item, size, studio }: Props) {
   const points = item.points;
   const [confirmKind, setConfirmKind] = useState<Preset | null>(null);
   const current = detectPreset(item);
-  const paths = studio.style && !isWeather(studio.style.kind);
+  const paths = !requiresClosedShape(item, studio.project);
 
   function applyPreset(kind: Preset) {
     setConfirmKind(null);

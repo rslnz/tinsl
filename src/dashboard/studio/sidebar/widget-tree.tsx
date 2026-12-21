@@ -1,10 +1,11 @@
 import { useState } from "react";
 import {
+  closedPath,
   decorationName,
   isEmptyShape,
-  isWeather,
   type Kind,
   kinds,
+  needsArea,
   type Placement,
   type Source,
   screen,
@@ -69,7 +70,7 @@ function DecorationPicker({
   const [chosenKind, setChosenKind] = useState<Kind | null>(null);
   useNavigationField("shapeFor", chosenKind ?? undefined, (saved) => {
     const kind = ALL_KINDS.find((entry) => entry === saved);
-    if (kind && !isWeather(kind)) setChosenKind(kind);
+    if (kind) setChosenKind(kind);
   });
 
   if (chosenKind) {
@@ -80,7 +81,10 @@ function DecorationPicker({
           <span>{kinds[chosenKind]} · Shape</span>
         </button>
         <div className={s.starter}>
-          {SHAPE_OPTIONS.map(({ shape, label, icon: Icon }) => (
+          {SHAPE_OPTIONS.filter(({ shape }) => {
+            if (shape === "point") return !needsArea(chosenKind);
+            return !needsArea(chosenKind) || shape !== "line";
+          }).map(({ shape, label, icon: Icon }) => (
             <button
               key={shape}
               type="button"
@@ -106,21 +110,7 @@ function DecorationPicker({
       {ALL_KINDS.map((k) => {
         const Icon = icons[k];
         return (
-          <button
-            key={k}
-            type="button"
-            className={s.starterCard}
-            onClick={() => {
-              if (isWeather(k)) {
-                onDone?.();
-                inspect();
-                studio.add(k, target);
-                return;
-              }
-
-              setChosenKind(k);
-            }}
-          >
+          <button key={k} type="button" className={s.starterCard} onClick={() => setChosenKind(k)}>
             <Icon size={18} />
             <span>{kinds[k]}</span>
           </button>
@@ -129,8 +119,6 @@ function DecorationPicker({
     </div>
   );
 }
-
-const CONTOUR_KINDS = ALL_KINDS.filter((k) => !isWeather(k));
 
 const SHAPE_META = {
   point: { label: "Point", icon: IconPointShape },
@@ -202,7 +190,7 @@ function ShapeGroup({
         >
           {(close) => (
             <div className={s.menu}>
-              {CONTOUR_KINDS.map((k) => {
+              {ALL_KINDS.filter((k) => !needsArea(k) || closedPath(lead)).map((k) => {
                 const Icon = icons[k];
                 return (
                   <Action
@@ -298,7 +286,7 @@ function DecorationEntries({
   inspect,
 }: Pick<WidgetTreeProps, "studio" | "session" | "inspect"> & { list: Placement[] }) {
   const { makeDrag, makeEndDrop } = useListReorder();
-  const entries = layerEntries(list, studio.styles);
+  const entries = layerEntries(list);
   const topIds = entries.map((entry) => entry.id);
 
   function commitOrder(next: Placement[] | null) {

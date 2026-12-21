@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   closedPath,
   decorationName,
-  isWeather,
   type Placement,
   pathOf,
   type Style,
+  usesParticleInsets,
 } from "../../../shared/scene/scene.js";
 import { isPointEditing } from "../../frame-selection.js";
 import { AdvancedCard } from "../../inspectors/garland-inspector.js";
@@ -131,7 +131,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
   const editingZone = studio.selection?.edit === "zones" && studio.selection.zones.length > 0;
   const hasShapeTab = Boolean(
     !studio.line &&
-      !isWeather(style.kind) &&
+      !usesParticleInsets(item, style.kind) &&
       (item.pointShape || !studio.layout || item.points?.length),
   );
   const inShape = studio.selection?.edit === "contour";

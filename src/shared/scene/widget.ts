@@ -106,10 +106,9 @@ export function layer(item: Placement, style: Style, size?: Video): CanvasLayer 
     return {
       ...style.weather,
       id,
-      clipPath: (usesParticleInsets(item) ? outline(item) : pathOf(item)).map(([x, y]) => [
-        x / W,
-        y / H,
-      ]),
+      clipPath: (usesParticleInsets(item, style.kind) ? outline(item) : pathOf(item)).map(
+        ([x, y]) => [x / W, y / H],
+      ),
     };
 
   const effect = renderEffect(item, style);

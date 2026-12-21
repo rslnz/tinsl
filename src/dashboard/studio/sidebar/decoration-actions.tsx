@@ -1,9 +1,10 @@
 import { copyShape } from "../../../shared/geometry/decoration-shape.js";
 import {
   blank,
+  closedPath,
   decorationName,
-  isWeather,
   type Placement,
+  requiresClosedShape,
   supportsZones,
 } from "../../../shared/scene/scene.js";
 import { lightSectionParams } from "../../../shared/widget/light-mounting.js";
@@ -96,8 +97,13 @@ export function DecorationActions({
       : [];
   const widget = item.scene === blank;
   const linked = studio.project.items.some((p) => p.id !== item.id && p.style === item.style);
+  const closedOnly = requiresClosedShape(item, studio.project);
   const others = studio.items.filter(
-    (other) => other.id !== item.id && other.contour && other.contour !== item.contour,
+    (other) =>
+      other.id !== item.id &&
+      other.contour &&
+      other.contour !== item.contour &&
+      (!closedOnly || closedPath(other)),
   );
   const shared =
     item.contour &&
@@ -183,7 +189,7 @@ export function DecorationActions({
           Unlink style
         </Action>
       )}
-      {widget && !isWeather(style.kind) && others.length > 0 && (
+      {widget && others.length > 0 && (
         <Submenu
           label="Copy shape from"
           icon={<IconTransform />}

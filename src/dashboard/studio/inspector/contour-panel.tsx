@@ -1,6 +1,6 @@
 import { divide } from "../../../shared/geometry/bezier.js";
 import { joinPath, pathVertices } from "../../../shared/geometry/path-edit.js";
-import { H, isWeather, type Placement, W } from "../../../shared/scene/scene.js";
+import { H, type Placement, requiresClosedShape, W } from "../../../shared/scene/scene.js";
 import { multiSelect } from "../../frame-selection.js";
 import { AccordionCard } from "../../ui/accordion-card.js";
 import { IconButton } from "../../ui/icon-button.js";
@@ -29,7 +29,7 @@ export function PointsPanel({ studio, corners, item: explicit }: Props) {
   if (!item?.points?.length) return null;
 
   const { points, closed } = item;
-  const canToggleClosed = points.length >= 3 && studio.style && !isWeather(studio.style.kind);
+  const canToggleClosed = points.length >= 3 && !requiresClosedShape(item, studio.project);
   const activeChosen = corners.chosen.length ? corners.chosen : [0];
   const activeCorners = corners.chosen.length ? corners : { ...corners, chosen: activeChosen };
   const singleIndex = activeChosen.length === 1 ? activeChosen[0] : undefined;

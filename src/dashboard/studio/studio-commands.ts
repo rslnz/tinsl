@@ -10,12 +10,11 @@ import {
   closedPath,
   H,
   isEmptyShape,
-  isWeather,
   type Kind,
+  needsArea,
   nextDecorationName,
   type Placement,
   type Project,
-  pathOf,
   place,
   prepareSource,
   type Source,
@@ -90,22 +89,6 @@ function initialShapeGeometry(
   return {};
 }
 
-function ensureObsContour(
-  item: Placement,
-  kind: Kind,
-  canvasSize: { width: number; height: number },
-  contain: boolean,
-) {
-  if (item.scene === blank) return;
-  if (contain) item.contain = true;
-  if (isWeather(kind) || item.points?.length) return;
-  const closed = closedPath(item);
-  item.points = pathOf(item);
-  item.closed = closed;
-  item.contour = item.id;
-  item.aspect = aspectOf(canvasSize);
-}
-
 function splitAtCornersIfSupported(
   base: Style,
   item: Placement,
@@ -116,15 +99,15 @@ function splitAtCornersIfSupported(
   return stops.filter((n) => n >= 0).length >= 2 ? splitCorners(base, true, stops) : base;
 }
 
-function insertPlacement(items: Placement[], next: Placement, shared?: Placement) {
-  return shared && isEmptyShape(shared)
+function insertPlacement(items: Placement[], next: Placement, shared: Placement) {
+  return isEmptyShape(shared)
     ? items.map((p) => (p.id === shared.id ? next : p))
     : [...items, next];
 }
 
-function copySharedGeometry(next: Placement, shared?: Placement) {
-  if (!shared) return;
+function copySharedGeometry(next: Placement, shared: Placement) {
   Object.assign(next, {
+    aspect: shared.aspect ?? next.aspect,
     pointShape: shared.pointShape,
     points: shared.points,
     contour: shared.contour,
@@ -246,8 +229,12 @@ function buildShapeEntry(
   }
 
   const next: Placement = {
-    ...(scene === blank ? widgetPlacement(base, kind, items) : base),
-    ...initialShapeGeometry(shape, size, scene === blank ? undefined : dest),
+    ...(scene === blank ? widgetPlacement(base, items) : base),
+    ...initialShapeGeometry(
+      shape === "custom" && needsArea(kind) ? "rectangle" : shape,
+      size,
+      scene === blank ? undefined : dest,
+    ),
     contour: id,
     aspect: aspectOf(size),
     ...(autoName ? { name: autoName } : undefined),
@@ -270,14 +257,13 @@ export function drawingCommands(
   const { focus, cancel } = editing;
   const { scene, project } = doc;
 
-  function add(k: Kind, src: Source, shared?: Placement) {
+  function attach(shared: Placement, k: Kind) {
+    if (needsArea(k) && !closedPath(shared)) return;
     const id = crypto.randomUUID();
-    const dest = prepareSource(src, items);
-    const base = place(k, scene, dest, id, id, sources);
-    const next = scene === blank ? widgetPlacement(base, k, items) : base;
+    const next = place(k, scene, shared.target, id, id, sources);
+    next.offset = 0;
     const autoName = nextDecorationName(k, project.items, project.styles, scene, next.target);
     if (autoName) next.name = autoName;
-    ensureObsContour(next, k, canvasSize, containFor(dest));
     if (doc.layout) next.aspect = aspectOf(doc.layout.size);
     copySharedGeometry(next, shared);
 
@@ -298,6 +284,7 @@ export function drawingCommands(
   }
 
   function addShape(shape: NewShape, kind: Kind = "lights", dest: Source = screen) {
+    if (needsArea(kind) && (shape === "point" || shape === "line")) return;
     const { id, next, nextStyle } = buildShapeEntry(
       doc,
       shape,
@@ -318,10 +305,9 @@ export function drawingCommands(
   }
 
   return {
-    add,
     addShape,
     pick: (src: Source) => focus("", src),
-    attach: (item: Placement, kind: Kind) => add(kind, item.target, item),
+    attach,
   };
 }
 

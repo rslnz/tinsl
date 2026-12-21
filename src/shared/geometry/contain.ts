@@ -198,7 +198,7 @@ function fitGroup(group: Placement[], styles: Project["styles"], size: Video, pe
   if (!first || (!perSource && !first.points?.length && !first.pointShape)) return;
   if (first.pointShape) return fitPointGroup(first, group, styles, size, perSource);
 
-  if (styles[first.style]?.kind === "snow" && usesParticleInsets(first)) return;
+  if (usesParticleInsets(first, styles[first.style]?.kind)) return;
 
   const base = first.points?.length
     ? first

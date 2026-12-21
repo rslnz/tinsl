@@ -1,11 +1,11 @@
-import { isWeather, type Placement, type Project } from "../../../shared/scene/scene.js";
+import type { Placement } from "../../../shared/scene/scene.js";
 
 type ShapeEntry = { kind: "shape"; id: string; contour: string; items: Placement[] };
 
 type LayerEntry = { kind: "weather"; id: string; items: [Placement] } | ShapeEntry;
 
 // Returns entries in front-to-back display order (top of list = drawn on top).
-export function layerEntries(list: Placement[], styles: Project["styles"]): LayerEntry[] {
+export function layerEntries(list: Placement[]): LayerEntry[] {
   const entries: LayerEntry[] = [];
   const byContour = new Map<string, ShapeEntry>();
 
@@ -13,8 +13,7 @@ export function layerEntries(list: Placement[], styles: Project["styles"]): Laye
     const item = list[i];
     if (!item) continue;
 
-    const kind = styles[item.style]?.kind;
-    if (!item.contour || (kind && isWeather(kind))) {
+    if (!item.contour) {
       entries.push({ kind: "weather", id: item.id, items: [item] });
       continue;
     }

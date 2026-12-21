@@ -92,7 +92,7 @@ interface Props {
 
 export function PlacementPanel({ children, line, item, style, patch }: Props) {
   const custom = ["area", "path"].includes(item.target.id);
-  const inset = isWeather(style.kind) ? usesParticleInsets(item) : !item.points;
+  const inset = !item.points || usesParticleInsets(item, style.kind);
 
   const edges: Edge[] =
     style.kind === "lights" ||

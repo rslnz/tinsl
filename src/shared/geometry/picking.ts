@@ -3,7 +3,6 @@ import {
   custom,
   decorationName,
   hit,
-  isWeather,
   type Placement,
   type Project,
   pathOf,
@@ -12,6 +11,7 @@ import {
   type Style,
   sourceKey,
   sourceName,
+  usesParticleInsets,
 } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { buildWire } from "./geometry.js";
@@ -76,7 +76,7 @@ function effectMatch(p: Placement, style: Style, pos: Point2D): "stroke" | "inte
     return Math.hypot(pos[0] - x, pos[1] - y) <= 24 ? "stroke" : false;
   }
 
-  if (isWeather(style.kind)) {
+  if (usesParticleInsets(p, style.kind)) {
     return hit({ ...p.target, box: placementBox(p) }, pos) ? "stroke" : false;
   }
 
@@ -113,7 +113,11 @@ export function candidatesAt(
     recordArea(areas, item, pos, Boolean(match));
     if (!match) continue;
 
-    const bucket = isWeather(style.kind) ? wide : match === "stroke" ? rows : interiors;
+    const bucket = usesParticleInsets(item, style.kind)
+      ? wide
+      : match === "stroke"
+        ? rows
+        : interiors;
     bucket.push({
       key: item.id,
       name: `${decorationName(item, { items, styles })} · ${sourceName(item.target, item.scene)}`,

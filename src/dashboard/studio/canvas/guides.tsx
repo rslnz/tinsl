@@ -14,6 +14,7 @@ import {
   sourceKey,
   sourceOutline,
   supportsZones,
+  usesParticleInsets,
   W,
 } from "../../../shared/scene/scene.js";
 import { lineEdge } from "../../../shared/widget/layout.js";
@@ -41,7 +42,7 @@ function Guide({
   hover?: boolean;
   curve?: Point2D[];
 }) {
-  const path = isWeather(kind) ? outline(item) : pathOf(item);
+  const path = usesParticleInsets(item, kind) ? outline(item) : pathOf(item);
 
   const closed = isWeather(kind) || closedPath(item);
 

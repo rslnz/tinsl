@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { smoothHandles } from "../../../shared/geometry/bezier.js";
 import { canRound, setCorners } from "../../../shared/geometry/corners.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { bounds, H, isWeather, W } from "../../../shared/scene/scene.js";
+import { bounds, H, requiresClosedShape, W } from "../../../shared/scene/scene.js";
 import { selectContour } from "../../frame-selection.js";
 import { ScrubBar } from "../../ui/scrub-bar.js";
 import type { Studio } from "../use-studio.js";
@@ -41,7 +41,7 @@ export function useCorners(studio: Studio) {
     );
   }
 
-  const minimum = studio.style && isWeather(studio.style.kind) ? 3 : 2;
+  const minimum = item && requiresClosedShape(item, studio.project) ? 3 : 2;
   const canRemove = (points?.length ?? 0) > minimum;
 
   function remove(index: number) {

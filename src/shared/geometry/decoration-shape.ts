@@ -1,11 +1,9 @@
-import { H, isWeather, type Kind, type Placement, W } from "../scene/scene.js";
+import { H, type Placement, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import type { Video } from "./obs-geometry.js";
 import { initialPath, movePath } from "./path-edit.js";
 
-export function widgetPlacement(item: Placement, kind: Kind, items: Placement[]): Placement {
-  if (isWeather(kind)) return { ...item, points: undefined, offset: 0 };
-
+export function widgetPlacement(item: Placement, items: Placement[]): Placement {
   const points = initialPath();
   const rows = items.flatMap((entry) => entry.points?.[0]?.[1] ?? []);
   let dy = 0;

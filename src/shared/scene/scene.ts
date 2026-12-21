@@ -103,6 +103,19 @@ export function foreground(sources: readonly Source[]): number {
   return (sources[0]?.z ?? 0) + 1;
 }
 
+export function needsArea(kind: Kind): boolean {
+  return isWeather(kind);
+}
+
+export function requiresClosedShape(item: Placement, project: Project): boolean {
+  return project.items.some((p) => {
+    if (p.id !== item.id && (!item.contour || item.contour !== p.contour || item.scene !== p.scene))
+      return false;
+    const style = project.styles[p.style];
+    return style && needsArea(style.kind);
+  });
+}
+
 export function supportsZones(
   style: Style | undefined,
 ): style is Style & { kind: "lights" | "lighting" } {
@@ -181,7 +194,7 @@ export function place(
     target,
     level: target.id === "screen" || custom(target) ? foreground(sources) : target.z + 1,
     edge: kind === "cap" || kind === "icicles" || kind === "snow" ? "Top" : "Around",
-    offset: target.id === "screen" && !isWeather(kind) && kind !== "lighting" ? 24 : 0,
+    offset: target.id === "screen" && !needsArea(kind) && kind !== "lighting" ? 24 : 0,
   };
 }
 
@@ -212,9 +225,9 @@ export function changeInset(
   return Object.keys(next).length ? next : undefined;
 }
 
-export function usesParticleInsets(item: Placement): boolean {
+export function usesParticleInsets(item: Placement, kind: Kind | undefined): boolean {
   // Older versions could save a two-point edge while fitting particles. It cannot clip an area.
-  return (item.points?.length ?? 0) < 3;
+  return kind === "snow" && (item.points?.length ?? 0) < 3;
 }
 
 export function insetRange(item: Placement) {

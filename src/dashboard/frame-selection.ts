@@ -1,4 +1,4 @@
-import type { Placement, Style } from "../shared/scene/scene.js";
+import { type Placement, type Style, supportsZones } from "../shared/scene/scene.js";
 
 type InspectorMode = "general" | "contour" | "zones";
 
@@ -23,7 +23,7 @@ export interface SectionScope {
 export function inspectorModes(item: Placement, style: Style): InspectorMode[] {
   const modes: InspectorMode[] = ["general"];
   if (item.points?.length) modes.push("contour");
-  if (!item.pointShape && style.kind === "lights") modes.push("zones");
+  if (!item.pointShape && supportsZones(style)) modes.push("zones");
 
   return modes;
 }

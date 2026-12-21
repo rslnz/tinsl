@@ -160,3 +160,27 @@
   --button-justify: flex-start;
   --button-text: var(--text);
 }
+
+.angleControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.angleDial {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  border-radius: 50%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.angleDial[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.45;
+}
+.angleDial[aria-disabled="false"]:hover,
+.angleDial:focus-visible {
+  outline-offset: -5px;
+  outline: 1px solid var(--accent);
+}

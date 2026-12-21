@@ -13,6 +13,7 @@ import {
   type Source,
   sourceKey,
   sourceOutline,
+  supportsZones,
   W,
 } from "../../../shared/scene/scene.js";
 import { lineEdge } from "../../../shared/widget/layout.js";
@@ -228,7 +229,7 @@ export function CanvasGuides({
   const model =
     editableItem &&
     !item.pointShape &&
-    style?.kind === "lights" &&
+    supportsZones(style) &&
     !contour &&
     (zones || style.dividers?.cuts.length)
       ? zoneEditor(studio, item, style)

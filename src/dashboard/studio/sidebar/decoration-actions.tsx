@@ -1,5 +1,11 @@
 import { copyShape } from "../../../shared/geometry/decoration-shape.js";
-import { blank, decorationName, isWeather, type Placement } from "../../../shared/scene/scene.js";
+import {
+  blank,
+  decorationName,
+  isWeather,
+  type Placement,
+  supportsZones,
+} from "../../../shared/scene/scene.js";
 import { lightSectionParams } from "../../../shared/widget/light-mounting.js";
 import {
   IconDuplicate,
@@ -52,6 +58,12 @@ function CopySection({
         const effect = {
           ...style.effect,
           ...lightSectionParams(style.effect, style.effect.segmentOverrides?.[index] ?? {}),
+          lighting: style.effect.lighting
+            ? {
+                ...style.effect.lighting,
+                ...style.effect.segmentOverrides?.[index]?.lighting,
+              }
+            : undefined,
           segmentOverrides: undefined,
           visible: style.effect.visible,
         };
@@ -154,7 +166,7 @@ export function DecorationActions({
           Paste style
         </Action>
       )}
-      {clipboard?.kind === "lights" && style.kind === "lights" && selected.length > 0 && (
+      {supportsZones(style) && clipboard?.kind === style.kind && selected.length > 0 && (
         <Action
           icon={<IconPaste />}
           onClick={() =>

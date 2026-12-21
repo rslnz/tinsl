@@ -1,7 +1,7 @@
 import type { Video } from "../geometry/obs-geometry.js";
 import { blank, closedPath, type Placement, type Project, type Style } from "../scene/scene.js";
 import { onLine } from "../widget/layout.js";
-import type { EffectParams } from "../widget/schema.js";
+import type { SegmentParams } from "../widget/schema.js";
 import { anchored, cornerStops } from "./anchors.js";
 import type { Zone } from "./zones.js";
 
@@ -30,7 +30,7 @@ export function sideOf(rows: Zone[], at: number) {
 }
 
 function assign(style: Style, dividers: Dividers, owners: number[]): Style {
-  const segmentOverrides: Record<number, EffectParams> = {};
+  const segmentOverrides: Record<number, SegmentParams> = {};
   owners.forEach((old, i) => {
     const patch = style.effect.segmentOverrides?.[old];
     if (patch) segmentOverrides[i] = patch;
@@ -64,7 +64,12 @@ export function removeDivider(style: Style, index: number): Style {
   owners.splice(index + Number(!d.closed), 1);
   if (owners.length === 1) {
     const previous = style.effect.segmentOverrides?.[owners[0] ?? 0];
-    const effect = { ...style.effect, ...previous };
+    const base = style.effect.lighting;
+    const effect = {
+      ...style.effect,
+      ...previous,
+      lighting: base ? { ...base, ...previous?.lighting } : undefined,
+    };
     delete effect.segmentOverrides;
     const next = { ...style, effect };
     delete next.dividers;

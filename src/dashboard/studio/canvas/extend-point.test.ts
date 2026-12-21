@@ -13,7 +13,7 @@ import { layer } from "../../../shared/scene/widget.js";
 import { editPath } from "./path-history.js";
 
 const pointShape = { x: 25, y: 50 };
-const kinds = ["lights", "neon", "cap", "icicles", "tinsel"] as const;
+const kinds = ["lights", "neon", "cap", "icicles", "tinsel", "lighting"] as const;
 function fixture(): Project {
   return {
     items: kinds.map((k) => ({ ...place(k, 0, screen, k), contour: "group", pointShape })),

@@ -1,6 +1,9 @@
+import { supportsZones } from "../../../shared/scene/scene.js";
 import { pieces } from "../../../shared/zones/zones.js";
+import styles from "../../inspectors/inspectors.module.css";
+import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
-import { IconCheck, IconScissors, IconTrash } from "../../ui/icons.js";
+import { IconCheck, IconReset, IconScissors, IconTrash } from "../../ui/icons.js";
 import { popoverStyles as menu, Popover } from "../../ui/popover.js";
 import { RangeBar } from "../../ui/range-bar.js";
 import { Action } from "../action.js";
@@ -261,7 +264,7 @@ function ZoneMap({
 
 export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: boolean }) {
   const { item, style } = studio;
-  if (!item || style?.kind !== "lights") return null;
+  if (!item || !supportsZones(style)) return null;
 
   const m = zoneEditor(studio, item, style);
   if (!m.rows.length || (compact && !m.selected.length)) return null;
@@ -279,6 +282,15 @@ export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: b
       <ZoneMap item={item} studio={studio} model={m} highlighted={pinnedPoints} />
 
       {single !== undefined && <ZoneRangeSlider model={m} studio={studio} zoneIndex={single} />}
+      {style.kind === "lighting" && m.selected.length > 0 && (
+        <div className={styles.styleHead}>
+          <span>Style</span>
+          <Button className={styles.styleReset} disabled={!m.hasCustom} onClick={m.resetStyle}>
+            <IconReset size={13} />
+            Reset
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

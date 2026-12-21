@@ -14,7 +14,7 @@ import { createRenderCache, num, type RenderCache, type RenderContext } from "./
 
 const DEFAULT_CACHE = createRenderCache();
 
-function resolvePads(
+export function resolvePads(
   pads: readonly number[] | undefined,
   width: number,
   height: number,
@@ -25,10 +25,10 @@ function resolvePads(
   let pl = 0;
 
   if (Array.isArray(pads) && pads.length === 4) {
-    pt = num(pads[0], 0, 0, 2000);
-    pr = num(pads[1], 0, 0, 2000);
-    pb = num(pads[2], 0, 0, 2000);
-    pl = num(pads[3], 0, 0, 2000);
+    pt = num(pads[0], 0, 0, height);
+    pr = num(pads[1], 0, 0, width);
+    pb = num(pads[2], 0, 0, height);
+    pl = num(pads[3], 0, 0, width);
   }
 
   if (pl + pr > width - 1) {
@@ -165,7 +165,7 @@ function hasAnimatedOverride(
   });
 }
 
-function hasLightMotion(eff: DecorEffect) {
+function hasNeonMotion(eff: DecorEffect) {
   const value = eff.neon;
   if (!value || value.motion === "off") return false;
   const movingColors =
@@ -174,9 +174,28 @@ function hasLightMotion(eff: DecorEffect) {
   return value.brightness > 0;
 }
 
+function hasLightingMotion(effect: DecorEffect): boolean {
+  const light = effect.lighting;
+  if (!light) return false;
+  const moving = (value: typeof light) =>
+    value.motion !== "off" && value.intensity > 0 && value.depth > 0 && value.speed > 0;
+  return (
+    moving(light) ||
+    Object.values(effect.segmentOverrides ?? {}).some(
+      (section) =>
+        section.visible !== false && section.lighting && moving({ ...light, ...section.lighting }),
+    )
+  );
+}
+
 function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
   if (eff.visible === false) return false;
-  if (eff.type === "neon") return hasLightMotion(eff);
+  switch (eff.type) {
+    case "neon":
+      return hasNeonMotion(eff);
+    case "lighting":
+      return hasLightingMotion(eff);
+  }
 
   const isTinsel = eff.type === "tinsel" || eff.kind === "tinsel";
   if (isTinsel && (eff.sparkle ?? 40) > 0) return true;

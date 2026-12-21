@@ -1,4 +1,6 @@
 import { catenaryMaxY, contourSections } from "../geometry/geometry.js";
+import { beamBounds, projectBeam } from "../geometry/lighting-geometry.js";
+import { strips } from "../geometry/lighting-strips.js";
 import { pointFootprint } from "../geometry/point-shape.js";
 import { zoneGeometry } from "../zones/geometry.js";
 import {
@@ -116,6 +118,42 @@ function padPixels(value: number) {
   return Math.max(0, Math.ceil(value - 1e-7));
 }
 
+function expandLightingPads(
+  pads: FramePads,
+  track: DecorTrack,
+  effect: DecorEffect,
+  width: number,
+  height: number,
+): void {
+  const light = effect.lighting;
+  if (!light) return;
+
+  const points: Point2D[] = (track.points ?? []).map(([x, y]) => [x * width, y * height]);
+  if (points.length === 1 && points[0]) {
+    const [x, y] = points[0];
+    const radius = light.distance;
+    pads[0] = Math.max(pads[0], padPixels(radius - y));
+    pads[1] = Math.max(pads[1], padPixels(x + radius - width));
+    pads[2] = Math.max(pads[2], padPixels(y + radius - height));
+    pads[3] = Math.max(pads[3], padPixels(radius - x));
+    return;
+  }
+
+  const closed = !!track.closed && points.length >= 3;
+  for (const part of strips(effect, light, points, closed)) {
+    const margin = part.closed && part.light.side !== "inside" ? part.light.distance : 0;
+    const polygon = part.closed
+      ? part.points
+      : beamBounds(projectBeam(part.points, part.left, part.light));
+    for (const [x, y] of polygon) {
+      pads[0] = Math.max(pads[0], padPixels(margin - y));
+      pads[1] = Math.max(pads[1], padPixels(x + margin - width));
+      pads[2] = Math.max(pads[2], padPixels(y + margin - height));
+      pads[3] = Math.max(pads[3], padPixels(margin - x));
+    }
+  }
+}
+
 function expandPadsForRun(
   pads: FramePads,
   eff: DecorEffect | (DecorEffect & EffectParams),
@@ -182,6 +220,11 @@ function evalTrackEffectPads(
   bw: number,
   bh: number,
 ): void {
+  if (eff.lighting) {
+    expandLightingPads(pads, track, eff, bw, bh);
+    return;
+  }
+
   const point = track.points?.[0];
   if (!point) return;
   if (track.points?.length === 1) {

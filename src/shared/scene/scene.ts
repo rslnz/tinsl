@@ -19,6 +19,7 @@ export const kinds = {
   cap: "Snow cap",
   icicles: "Icicles",
   snow: "Particles",
+  lighting: "Lighting",
 };
 
 export type Kind = keyof typeof kinds;
@@ -102,6 +103,12 @@ export function foreground(sources: readonly Source[]): number {
   return (sources[0]?.z ?? 0) + 1;
 }
 
+export function supportsZones(
+  style: Style | undefined,
+): style is Style & { kind: "lights" | "lighting" } {
+  return style?.kind === "lights" || style?.kind === "lighting";
+}
+
 export function isWeather(kind: Kind) {
   return kind === "snow";
 }
@@ -173,8 +180,8 @@ export function place(
     scene,
     target,
     level: target.id === "screen" || custom(target) ? foreground(sources) : target.z + 1,
-    edge: kind === "lights" || kind === "neon" || kind === "tinsel" ? "Around" : "Top",
-    offset: target.id === "screen" && !isWeather(kind) ? 24 : 0,
+    edge: kind === "cap" || kind === "icicles" || kind === "snow" ? "Top" : "Around",
+    offset: target.id === "screen" && !isWeather(kind) && kind !== "lighting" ? 24 : 0,
   };
 }
 

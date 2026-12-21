@@ -1,4 +1,7 @@
+import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
 import { defaultNeon, isNeon, type Neon } from "./neon.js";
+
+export type { Lighting } from "./lighting.js";
 
 export const MAX_POOL_ITEMS = 7;
 
@@ -12,7 +15,7 @@ export type FramePads = [number, number, number, number];
 
 type TrackKind = "path";
 
-type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon";
+type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon" | "lighting";
 
 type GarlandKind = "bulbs" | "tinsel" | "fringe";
 
@@ -134,13 +137,18 @@ export interface EffectParams {
   seed?: number;
 }
 
+export interface SegmentParams extends EffectParams {
+  lighting?: Partial<Lighting>;
+}
+
 export interface DecorEffect extends EffectParams {
+  lighting?: Lighting;
   id: string;
   type: EffectType;
   name?: string;
   curveGroups?: number[];
   zoneRuns?: import("../zones/zones.js").ZoneRuns;
-  segmentOverrides?: Record<string, EffectParams>;
+  segmentOverrides?: Record<string, SegmentParams>;
 }
 
 export interface DecorTrack {
@@ -282,6 +290,9 @@ const EFFECT_DEFAULTS: Record<
 
 export function createEffect(type: EffectType, enabled = true): DecorEffect {
   if (type === "neon") return { id: shortId("n"), type, visible: enabled, neon: defaultNeon() };
+  if (type === "lighting")
+    return { id: shortId("l"), type, visible: enabled, lighting: defaultLighting() };
+
   const def = EFFECT_DEFAULTS[type];
   const isTinsel = type === "tinsel";
 
@@ -332,9 +343,45 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function validLightingZones(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+  return Object.values(value).every(
+    (spans) =>
+      Array.isArray(spans) &&
+      spans.every((span) => {
+        if (!Array.isArray(span) || span.length !== 3) return false;
+        const [start, end, zone] = span as unknown[];
+        return (
+          typeof start === "number" &&
+          typeof end === "number" &&
+          start >= 0 &&
+          end <= 1 &&
+          end > start &&
+          typeof zone === "number" &&
+          Number.isSafeInteger(zone) &&
+          zone >= 0
+        );
+      }),
+  );
+}
+
 export function validDecoration(value: unknown): boolean {
   if (!isRecord(value)) return false;
   switch (value.type) {
+    case "lighting":
+      return (
+        isLighting(value.lighting) &&
+        validLightingZones(value.zoneRuns) &&
+        (value.segmentOverrides === undefined ||
+          (isRecord(value.segmentOverrides) &&
+            Object.values(value.segmentOverrides).every(
+              (section) =>
+                isRecord(section) &&
+                (section.visible === undefined || typeof section.visible === "boolean") &&
+                (section.lighting === undefined || isLightingPatch(section.lighting)),
+            )))
+      );
     case "neon":
       return isNeon(value.neon);
     default:

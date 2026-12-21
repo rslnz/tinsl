@@ -23,6 +23,7 @@ import {
   screen,
   sourceKey,
   styleFor,
+  supportsZones,
   W,
 } from "../../shared/scene/scene.js";
 import { aspectOf, preset } from "../../shared/widget/contour.js";
@@ -105,13 +106,12 @@ function ensureObsContour(
   item.aspect = aspectOf(canvasSize);
 }
 
-function splitAtCornersIfLights(
-  kind: Kind,
+function splitAtCornersIfSupported(
+  base: Style,
   item: Placement,
   size: { width: number; height: number },
 ) {
-  const base = styleFor(kind);
-  if (kind !== "lights") return base;
+  if (!supportsZones(base) || base.dividers) return base;
   const stops = cornerStops(item, size);
   return stops.filter((n) => n >= 0).length >= 2 ? splitCorners(base, true, stops) : base;
 }
@@ -254,7 +254,7 @@ function buildShapeEntry(
     ...(sourceContain ? { contain: true } : undefined),
   };
   const nextStyle =
-    shape === "rectangle" ? splitAtCornersIfLights(kind, next, size) : styleFor(kind);
+    shape === "rectangle" ? splitAtCornersIfSupported(styleFor(kind), next, size) : styleFor(kind);
 
   return { id, next, nextStyle };
 }
@@ -282,10 +282,9 @@ export function drawingCommands(
     copySharedGeometry(next, shared);
 
     const baseStyle = styleFor(k);
-    const nextStyle =
-      k === "lights" && closedPath(next) && !baseStyle.dividers
-        ? splitAtCornersIfLights(k, next, doc.layout?.size ?? canvasSize)
-        : baseStyle;
+    const nextStyle = closedPath(next)
+      ? splitAtCornersIfSupported(baseStyle, next, doc.layout?.size ?? canvasSize)
+      : baseStyle;
 
     update({
       scene,

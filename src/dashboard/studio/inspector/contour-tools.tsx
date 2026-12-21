@@ -3,7 +3,14 @@ import { ellipse } from "../../../shared/geometry/bezier.js";
 import { contourLimits } from "../../../shared/geometry/contain.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { rotateTo, shapeExtent } from "../../../shared/geometry/transform-path.js";
-import { bounds, H, isWeather, type Placement, W } from "../../../shared/scene/scene.js";
+import {
+  bounds,
+  H,
+  isWeather,
+  type Placement,
+  supportsZones,
+  W,
+} from "../../../shared/scene/scene.js";
 import { aspectOf, type Preset, preset } from "../../../shared/widget/contour.js";
 import { cornerStops } from "../../../shared/zones/anchors.js";
 import { splitCorners } from "../../../shared/zones/dividers.js";
@@ -143,7 +150,7 @@ export function ContourTransform({ item, size, studio }: Props) {
     };
     let nextStyle: typeof studio.style;
 
-    if (kind === "rectangle" && studio.style?.kind === "lights" && !studio.style.dividers) {
+    if (kind === "rectangle" && supportsZones(studio.style) && !studio.style.dividers) {
       const updated = { ...item, ...patch };
       const stops = cornerStops(updated, size);
       if (stops.filter((n) => n >= 0).length >= 2) {

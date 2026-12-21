@@ -24,6 +24,7 @@ import {
   type Style,
   sides,
   sourceKey,
+  supportsZones,
   usesParticleInsets,
   W,
 } from "./scene.js";
@@ -35,7 +36,7 @@ function sideIndex(item: Placement): number {
 function renderEffect(item: Placement, style: Style) {
   const effect = { ...style.effect, id: item.id };
   const local = effect.segmentOverrides;
-  if (style.dividers || !local || style.kind !== "lights" || item.points) return effect;
+  if (style.dividers || !local || !supportsZones(style) || item.points) return effect;
 
   const edge = sideIndex(item);
   const stride = item.target.shape === "round" ? 12 : 1;

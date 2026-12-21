@@ -1,6 +1,6 @@
 import { measurePath, type StyleRange } from "../geometry/contour.js";
 import type { Video } from "../geometry/obs-geometry.js";
-import type { EffectParams, Point2D } from "../widget/schema.js";
+import type { Point2D, SegmentParams } from "../widget/schema.js";
 
 export interface Zone {
   start: number;
@@ -92,9 +92,9 @@ export function zoneRuns(
 export function styledRuns(
   curves: Point2D[][],
   runs: ZoneRuns,
-  overrides?: Record<string, EffectParams>,
+  overrides?: Record<string, SegmentParams>,
 ) {
-  const result: { curve: Point2D[]; zone?: number; override?: EffectParams }[] = [];
+  const result: { curve: Point2D[]; zone?: number; override?: SegmentParams }[] = [];
   curves.forEach((curve, i) => {
     const spans = runs[i];
     if (!spans?.length) {

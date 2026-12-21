@@ -241,6 +241,7 @@ function validKind(
   switch (kind) {
     case "snow":
       return validParticles(weather);
+    case "lighting":
     case "neon":
       return effect.type === kind && validDecoration(effect);
     default:

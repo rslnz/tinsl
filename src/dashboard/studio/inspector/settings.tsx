@@ -1,10 +1,18 @@
 import { useMemo } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { AtmosphereLayer, DecorEffect } from "../../../shared/index.js";
-import { closedPath, isWeather, type Placement, type Style } from "../../../shared/scene/scene.js";
+import {
+  closedPath,
+  isWeather,
+  type Placement,
+  type Style,
+  supportsZones,
+} from "../../../shared/scene/scene.js";
+import { type Lighting, toggleLightingMotion } from "../../../shared/widget/lighting.js";
 import { type SectionScope, selectZones, zoneCount } from "../../frame-selection.js";
 import { ContourInspector } from "../../inspectors/contour-section.js";
 import { GarlandControls } from "../../inspectors/garland-inspector.js";
+import { LightingControls } from "../../inspectors/lighting-controls.js";
 import { NeonControls } from "../../inspectors/neon-controls.js";
 import { DEFAULT_LIMITS, shapeLimits } from "../../inspectors/param-limits.js";
 import { ParticlesControls } from "../../inspectors/particles-inspector.js";
@@ -14,6 +22,7 @@ import type { Studio } from "../use-studio.js";
 
 interface Props {
   hover: Studio["setHoveredPart"];
+  discard: Studio["discardPreview"];
   item: Placement;
   style: Style;
   change: (style: Style, record?: boolean) => void;
@@ -24,7 +33,7 @@ export function styleScope(
   style: Style,
   { selection, select }: Pick<Studio, "selection" | "select">,
 ): SectionScope | undefined {
-  if (item.pointShape || style.kind !== "lights") return;
+  if (item.pointShape || !supportsZones(style)) return;
   const count = zoneCount(style);
   if (!count) return;
 
@@ -72,6 +81,16 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
         onUpdate={(patch, record) => update({ neon: { ...neon, ...patch } }, record)}
       />
     );
+  if (kind === "lighting")
+    return (
+      <ScopedLighting
+        discard={props.discard}
+        item={item}
+        effect={effect}
+        scope={scope}
+        update={update}
+      />
+    );
 
   const shared = { effect, side: null, limits, onUpdate: update, onResetSideKey: () => undefined };
   if (kind === "cap" || kind === "icicles")
@@ -95,5 +114,73 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
         closed={closed}
       />
     </ContourInspector>
+  );
+}
+
+function ScopedLighting({
+  item,
+  effect,
+  scope,
+  update,
+  discard,
+}: {
+  item: Placement;
+  effect: DecorEffect;
+  scope?: SectionScope;
+  update: (patch: Partial<DecorEffect>, record?: boolean) => void;
+  discard: () => void;
+}) {
+  const base = effect.lighting;
+  if (!base) return null;
+  const selected = scope?.selected ?? [];
+  const values = selected.map((i) => ({ ...base, ...effect.segmentOverrides?.[i]?.lighting }));
+  const value = values[0] ?? base;
+  const mixed = (field: keyof Lighting) => values.some((v) => v[field] !== value[field]);
+  const count = scope?.count ?? 0;
+  const hidden = Array.from(
+    { length: count },
+    (_, i) => effect.segmentOverrides?.[i]?.visible === false,
+  ).filter(Boolean).length;
+  const closed = closedPath(item);
+
+  function change(patch: (current: Lighting) => Partial<Lighting>, record = true) {
+    if (!selected.length) {
+      update({ lighting: { ...value, ...patch(value) } }, record);
+      return;
+    }
+
+    const segmentOverrides = { ...effect.segmentOverrides };
+    selected.forEach((index, i) => {
+      const delta = patch(values[i] ?? value);
+      if (!Object.keys(delta).length) return;
+      const previous = segmentOverrides[index];
+      segmentOverrides[index] = {
+        ...previous,
+        lighting: { ...previous?.lighting, ...delta },
+      };
+    });
+    update({ segmentOverrides }, record);
+  }
+
+  return (
+    <LightingControls
+      point={!!item.pointShape}
+      value={value}
+      closed={closed}
+      freeEnds={
+        !closed ||
+        (selected.length > 0 && selected.length < count) ||
+        (hidden > 0 && hidden < count)
+      }
+      mixed={mixed}
+      discard={discard}
+      mixedEnabled={values.some((v) => (v.motion === "off") !== (value.motion === "off"))}
+      toggle={(on) =>
+        change((current) =>
+          on && current.motion !== "off" ? {} : toggleLightingMotion(current, on),
+        )
+      }
+      onUpdate={(patch, record) => change(() => patch, record)}
+    />
   );
 }

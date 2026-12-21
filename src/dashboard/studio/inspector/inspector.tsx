@@ -216,6 +216,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
             {!item.pointShape && <ZoneRangeCard studio={studio} compact={compact} />}
 
             <Settings
+              discard={studio.discardPreview}
               hover={studio.setHoveredPart}
               scope={styleScope(item, style, studio)}
               canvasSize={studio.canvasSize}

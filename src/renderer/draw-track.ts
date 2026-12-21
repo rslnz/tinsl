@@ -10,6 +10,7 @@ import {
 import { drawCap } from "./decor/cap.js";
 import { drawIcicles } from "./decor/icicles.js";
 import { drawTinsel } from "./decor/tinsel.js";
+import { drawLighting } from "./lighting.js";
 import { drawGarland, drawZonedLights } from "./lights/lights.js";
 import { hash, num, type RenderContext, type SmoothCurve } from "./math.js";
 
@@ -36,6 +37,7 @@ export function drawModifiers(
     const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
     if (effect.type === "neon" && effect.neon)
       drawNeon(rc, effect.neon, path, !!track.closed, effect.id);
+    else if (effect.type === "lighting") drawLighting(rc, effect, path, !!track.closed);
     else drawEffect(rc, effect, path, ih);
   }
 

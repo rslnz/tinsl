@@ -71,7 +71,7 @@ function valueFromClientX(
   return clampAndStep(min + ratio * (max - min), min, max, step);
 }
 
-function ScrubValue({
+export function ScrubValue({
   label,
   value,
   display,

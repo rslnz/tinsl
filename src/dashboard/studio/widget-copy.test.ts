@@ -180,3 +180,15 @@ it("keeps empty contours valid when copying a widget to OBS", () => {
   assert.ok(project.items[0]?.contour);
   assert.deepEqual(project.styles, {});
 });
+
+it("pastes lighting to selected segments without revealing hidden ones", () => {
+  const source = styleFor("lighting"),
+    target = styleFor("lighting");
+  target.effect.segmentOverrides = { 2: { visible: false } };
+  const next = pasteZones(target, source, [1, 2]);
+  const local = next.effect.segmentOverrides;
+  assert.deepEqual(local?.[1]?.lighting, source.effect.lighting);
+  assert.notEqual(local?.[1]?.lighting, local?.[2]?.lighting);
+  assert.equal(local?.[2]?.visible, false);
+  assert.equal(local?.[0], undefined);
+});

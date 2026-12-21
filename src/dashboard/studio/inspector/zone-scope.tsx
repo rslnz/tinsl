@@ -1,3 +1,4 @@
+import { supportsZones } from "../../../shared/scene/scene.js";
 import { multiSelect } from "../../frame-selection.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconCheck, IconEye, IconEyeOff, IconPlus, IconTrash } from "../../ui/icons.js";
@@ -132,7 +133,7 @@ function ScopeMenu({
 
 export function ZoneScopeBar({ studio }: { studio: Studio }) {
   const { item, style } = studio;
-  if (!item || style?.kind !== "lights") return null;
+  if (!item || !supportsZones(style)) return null;
 
   const model = zoneEditor(studio, item, style);
   const hasZones = model.rows.length > 0;

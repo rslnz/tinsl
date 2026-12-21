@@ -233,6 +233,9 @@ function balancePads(
   return {
     x,
     y,
+    // Overflow on either side can move the original canvas within the wrapper.
+    originX: (x - (ref?.[0] ?? 0)) * scale,
+    originY: (y - (ref?.[1] ?? 0)) * scale,
     style: {
       paddingTop: (y - top) * scale,
       paddingRight: (x - right) * scale,
@@ -244,18 +247,16 @@ function balancePads(
 
 function useAnchor(
   scroll: RefObject<HTMLDivElement | null>,
-  sheet: RefObject<HTMLDivElement | null>,
-  frame: ViewportFrame,
-  scale: number,
+  wrap: RefObject<HTMLDivElement | null>,
+  innerX: number,
+  innerY: number,
   resetKey: string,
 ) {
-  const innerX = (frame.pads ? frame.pads[3] - (frame.trim?.box[0] ?? 0) : 0) * scale;
-  const innerY = (frame.pads ? frame.pads[0] - (frame.trim?.box[1] ?? 0) : 0) * scale;
   const anchor = useRef<{ x: number; y: number; key: string } | null>(null);
 
   const capture = () => {
     const node = scroll.current;
-    const el = sheet.current;
+    const el = wrap.current;
     if (!node || !el) return;
     const sRect = node.getBoundingClientRect();
     const eRect = el.getBoundingClientRect();
@@ -268,7 +269,7 @@ function useAnchor(
 
   useLayoutEffect(() => {
     const node = scroll.current;
-    const el = sheet.current;
+    const el = wrap.current;
     if (!node || !el) return;
 
     const sRect = node.getBoundingClientRect();
@@ -289,7 +290,7 @@ function useAnchor(
       y: next.top - sRect.top + innerY,
       key: resetKey,
     };
-  }, [scroll, sheet, innerX, innerY, resetKey]);
+  }, [scroll, wrap, innerX, innerY, resetKey]);
 
   return capture;
 }
@@ -347,7 +348,8 @@ export function WidgetViewport({
     baseTrimRef.current = pads ? { ...reserve, x: pads.x, y: pads.y } : reserve;
   });
 
-  const captureAnchor = useAnchor(scroll, sheet, frame, scale, anchorKey);
+  const wrap = useRef<HTMLDivElement>(null);
+  const captureAnchor = useAnchor(scroll, wrap, pads?.originX ?? 0, pads?.originY ?? 0, anchorKey);
 
   const padX = focusBox && available ? Math.ceil(available.width / 2) : inset;
   const padY = focusBox && available ? Math.ceil(available.height / 2) : inset;
@@ -409,7 +411,7 @@ export function WidgetViewport({
           }}
         >
           <div className={s.space} style={{ paddingInline: padX, paddingBlock: padY }}>
-            <div className={s.sheetWrap} style={pads?.style}>
+            <div ref={wrap} className={s.sheetWrap} style={pads?.style}>
               <div
                 ref={sheet}
                 className={s.sheet}

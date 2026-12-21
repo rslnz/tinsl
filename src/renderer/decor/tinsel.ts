@@ -7,7 +7,6 @@ import {
   noise,
   num,
   paletteOf,
-  pickIndex,
   type RenderContext,
   type Rgb,
   type SceneLight,
@@ -17,14 +16,18 @@ import {
   strokeCurve,
   type TinselReflection,
 } from "../math.js";
+import {
+  buildFoil,
+  drawFoil,
+  drawTinselGlintStar,
+  pompomFoil,
+  TINSEL_TWIST_FREQ,
+  type TinselRunStyle,
+} from "./tinsel-foil.js";
 
-// Tinsel foil strand & reflection tuning constants
 const TINSEL_RADIUS_RATIO = 0.52;
 const TINSEL_MULTI_STRAND_SCALE = 0.72;
-const TINSEL_TWIST_FREQ = 0.28;
 const TINSEL_UNDER_STEP_SCALE = 1.1;
-const TINSEL_FOIL_STEP_SCALE = 0.72;
-const TINSEL_SPECULAR_SHIMMER_EXP = 4;
 const TINSEL_LIGHT_RESPONSE_EXP = 2.6; // Steep drop-off so foil dims quickly when bulbs dim
 const TINSEL_MIN_REFLECTION_WEIGHT = 0.06;
 
@@ -59,42 +62,6 @@ function buildTinselCurves(
       return [x + nx * off, y + ny * off] as Point2D;
     }),
   );
-}
-
-interface TinselRunStyle {
-  subRadius: number;
-  palette: readonly string[];
-  paletteRgb: readonly Rgb[];
-  baseRgb: Rgb;
-  coreDark: string;
-  shadeCol: string;
-  colorMode: string;
-  jitter: number;
-  sparkle: number;
-  strandW: number;
-  step: number;
-}
-
-function drawTinselGlintStar(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  sr: number,
-  alpha: number,
-  color: string,
-  lineWidth: number,
-): void {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.moveTo(x - sr, y);
-  ctx.lineTo(x + sr, y);
-  ctx.moveTo(x, y - sr);
-  ctx.lineTo(x, y + sr);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function prepareUnderlayer(
@@ -148,94 +115,6 @@ function prepareUnderlayer(
   if (points.length) flush();
 }
 
-interface Foil extends TinselReflection {
-  phase: number;
-  width: number;
-  lightSide: number;
-  dark: string;
-}
-
-function buildFoil(
-  curve: readonly Point2D[],
-  cRun: number,
-  runSeed: number,
-  st: TinselRunStyle,
-): Foil[] {
-  const colorState = { prev: -1 };
-  const foil: Foil[] = [];
-
-  distribute(curve, st.step * TINSEL_FOIL_STEP_SCALE, st.step * 0.35, (x, y, dx, dy, i) => {
-    const twist = Math.sin(i * TINSEL_TWIST_FREQ + 0.8);
-    const side = i % 2 ? 1 : -1;
-    const n1 = noise(i * 5 + 1, runSeed);
-    const n2 = noise(i * 5 + 2, runSeed);
-    const n3 = noise(i * 5 + 3, runSeed);
-    const env = 0.68 + 0.32 * Math.abs(twist);
-    const len = st.subRadius * env * (0.58 + n1 * (0.34 + st.jitter * 0.26)) * side;
-    const forward = (0.22 + twist * 0.16 + (n2 - 0.5) * (0.24 + st.jitter * 0.38)) * Math.abs(len);
-    const bend = (n3 - 0.5) * (0.22 + st.jitter * 0.28) * Math.abs(len);
-    const cIdx = pickIndex(i + cRun, st.palette.length, runSeed + 31, st.colorMode, colorState);
-    const rgb: Rgb = st.paletteRgb[cIdx] ?? st.baseRgb;
-
-    const lightSide = side < 0 ? 0.14 : -0.1;
-    const endX = x + dy * len + dx * forward;
-    const endY = y - dx * len + dy * forward;
-    const midX = x + dy * len * 0.52 + dx * (forward * 0.35 + bend);
-    const midY = y - dx * len * 0.52 + dy * (forward * 0.35 + bend);
-
-    const sr = Math.min(
-      3.2,
-      Math.max(1.3, (1.2 + st.subRadius * 0.09) * (0.5 + st.sparkle * 0.45)),
-    );
-    foil.push({
-      x,
-      y,
-      midX,
-      midY,
-      endX,
-      endY,
-      w: st.strandW * (0.85 + n1 * 0.35),
-      baseRgb: rgb,
-      sparkle: st.sparkle,
-      shimmerWave: 0,
-      phase: i * 0.48 + n2 * 6.28,
-      width: st.strandW * (0.8 + n1 * 0.35),
-      lightSide,
-      dark: mixRgb(rgb, [14, 18, 24], -lightSide),
-      n3,
-      sr,
-    });
-  });
-
-  return foil;
-}
-
-function drawFoil({ ctx, seconds, tinselReflections }: RenderContext, foil: Foil[]): void {
-  for (const strand of foil) {
-    const { n3, phase, sparkle } = strand;
-    const wave = 0.5 + 0.5 * Math.sin(seconds * (2 + n3 * 2.5) + phase);
-    const glint = wave ** TINSEL_SPECULAR_SHIMMER_EXP * sparkle * 0.72;
-    const boost = Math.min(0.85, strand.lightSide + glint);
-
-    ctx.strokeStyle = boost > 0.02 ? mixRgb(strand.baseRgb, [255, 253, 244], boost) : strand.dark;
-    ctx.lineWidth = strand.width;
-    ctx.beginPath();
-    ctx.moveTo(strand.x, strand.y);
-    ctx.quadraticCurveTo(strand.midX, strand.midY, strand.endX, strand.endY);
-    ctx.stroke();
-
-    if (sparkle <= 0) continue;
-
-    strand.shimmerWave = wave;
-    tinselReflections.push(strand);
-
-    if (wave > 0.96 && n3 > 1 - sparkle * 0.22) {
-      const alpha = Math.min(0.72, (wave - 0.96) * 20 * (0.35 + sparkle * 0.65));
-      drawTinselGlintStar(ctx, strand.endX, strand.endY, strand.sr, alpha, "#ffffff", 0.8);
-    }
-  }
-}
-
 export function drawTinsel(
   rc: RenderContext,
   layer: EffectParams,
@@ -253,22 +132,10 @@ function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, 
   const palette = paletteOf(layer, "#8cc9a3");
   const fullness = num(layer.fullness, 100, 50, 150) / 100;
 
-  const rawCurve = buildWire(
-    pts,
-    num(layer.interval, 260, 10, 6000),
-    num(layer.sag, 0, 0, 100),
-    layer.spansCount,
-    !!pts._smooth,
-  );
-  const wShape = layer.wireShape || "straight";
-  const baseCurve = shapeCurve(rawCurve, wShape, seed, Math.max(0.85, radius / 12));
-  const curves = buildTinselCurves(baseCurve, layer.wireStyle || "single", radius, seed);
-
   const paletteRgb: Rgb[] = palette.map((hex) => hexToRgb(hex, [120, 185, 145]));
   const baseRgb: Rgb = paletteRgb[0] ?? [120, 185, 145];
   const st: TinselRunStyle = {
-    subRadius: curves.length > 1 ? radius * TINSEL_MULTI_STRAND_SCALE : radius,
-    palette,
+    subRadius: radius,
     paletteRgb,
     baseRgb,
     coreDark: mixRgb(baseRgb, [8, 10, 14], 0.72),
@@ -280,6 +147,43 @@ function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, 
     step: Math.max(1.3, (2.2 + size * 0.045) / fullness),
   };
 
+  if (pts.length === 1 && pts[0]) {
+    const foil = pompomFoil(pts[0], seed, st, fullness);
+    const [x, y] = pts[0];
+    plan.frame((rc) => {
+      rc.ctx.fillStyle = st.coreDark;
+      rc.ctx.beginPath();
+      rc.ctx.arc(x, y, radius * 0.36, 0, Math.PI * 2);
+      rc.ctx.fill();
+      drawFoil(rc, foil);
+    });
+    return;
+  }
+
+  prepareStrands(plan, layer, pts, seed, st);
+}
+
+function prepareStrands(
+  plan: EffectPlan,
+  layer: EffectParams,
+  pts: SmoothCurve,
+  seed: number,
+  style: TinselRunStyle,
+) {
+  const radius = style.subRadius;
+  const rawCurve = buildWire(
+    pts,
+    num(layer.interval, 260, 10, 6000),
+    num(layer.sag, 0, 0, 100),
+    layer.spansCount,
+    !!pts._smooth,
+  );
+  const wShape = layer.wireShape || "straight";
+  const baseCurve = shapeCurve(rawCurve, wShape, seed, Math.max(0.85, radius / 12));
+  const curves = buildTinselCurves(baseCurve, layer.wireStyle || "single", radius, seed);
+
+  const st =
+    curves.length > 1 ? { ...style, subRadius: radius * TINSEL_MULTI_STRAND_SCALE } : style;
   curves.forEach((curve, cRun) => {
     const runSeed = seed + cRun * 97;
     const foil = buildFoil(curve, cRun, runSeed, st);

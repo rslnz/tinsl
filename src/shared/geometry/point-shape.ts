@@ -27,7 +27,7 @@ export function pointLine(box: Box, point: PointShape, end?: Point2D): Point2D[]
   return [start, next];
 }
 
-// A snow patch, tuft or icicle has a short base centered on its anchor.
+// A snow patch or icicle has a short base centered on its anchor.
 export function pointFootprint(effect: DecorEffect, center: Point2D): Point2D[] {
   const [x, y] = center;
   const size = effect.size ?? 24;
@@ -38,14 +38,6 @@ export function pointFootprint(effect: DecorEffect, center: Point2D): Point2D[] 
     ];
   if (effect.type === "icicles") {
     const half = Math.max(6, size * 0.23);
-    return [
-      [x - half, y],
-      [x + half, y],
-    ];
-  }
-
-  if (effect.type === "tinsel" || effect.kind === "tinsel") {
-    const half = Math.max(4, size * 0.32);
     return [
       [x - half, y],
       [x + half, y],

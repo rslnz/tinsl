@@ -62,6 +62,14 @@ describe("geometry", () => {
     assert.equal(bottom, 0);
   });
 
+  it("pads point tinsel equally on both axes", () => {
+    const track = pathTrack("pom", [createEffect("tinsel")]);
+    track.points = [[0, 0]];
+    const [top, , , left] = autoFramePads({ tracks: [track] }, 1280, 720);
+    assert.ok(top > 0);
+    assert.equal(left, top);
+  });
+
   it("computes polyline length and non-negative auto frame pads", () => {
     assert.equal(
       curveLength([

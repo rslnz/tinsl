@@ -5,13 +5,17 @@
 
 .textTrigger {
   --button-text: var(--text);
-  --button-hover: transparent;
+  --button-hover: var(--control);
   --button-hover-text: var(--accent-text);
 }
 
 .chevron {
   flex: none;
   color: var(--text-2);
+}
+
+[aria-expanded="true"] > .chevron {
+  rotate: 180deg;
 }
 
 .menu {

@@ -9,7 +9,9 @@
   --button-padding: 0 10px 0 12px;
   --button-font-size: var(--font-md);
   --button-text: var(--text);
-  border: 1px solid var(--line);
+  --button-background: transparent;
+  --button-hover: var(--control);
+  border: 1px solid transparent;
 }
 
 .trigger[aria-invalid="true"] {

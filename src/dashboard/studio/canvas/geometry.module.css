@@ -11,6 +11,8 @@
 }
 
 .pointHeadTrigger {
+  --button-background: transparent;
+  --button-hover: var(--control);
   width: 100%;
   justify-content: space-between;
   --button-height: 32px;

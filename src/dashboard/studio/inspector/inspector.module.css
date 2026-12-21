@@ -122,14 +122,13 @@
   min-height: 32px;
   margin-top: 8px;
   border-radius: var(--radius-ctrl);
-  background: var(--card);
   color: var(--text);
   font-size: var(--font-md);
   --icon-button-size: 26px;
   transition: background var(--control-transition) ease;
 }
 
-.scopeBar:hover {
+.scopeBar:is(:hover, :has(.scopeTrigger[aria-expanded="true"])) {
   background: var(--control);
 }
 
@@ -138,7 +137,7 @@
   color: var(--accent-text);
 }
 
-.scopeBar[data-scoped="true"]:hover {
+.scopeBar[data-scoped="true"]:is(:hover, :has(.scopeTrigger[aria-expanded="true"])) {
   background: var(--accent-bar);
 }
 

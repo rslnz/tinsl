@@ -5,6 +5,7 @@ import type { Box, Placement, Project } from "../scene/scene.js";
 import { exportItems, widget } from "../scene/widget.js";
 import { styledRuns } from "../zones/zones.js";
 import { autoFramePads } from "./frame-padding.js";
+import { resolveLightMounting } from "./light-mounting.js";
 import { type CanvasWidget, type FramePads, isDecorTrack } from "./schema.js";
 
 export interface StandaloneFrame extends Video {
@@ -37,6 +38,23 @@ function contentBounds(config: CanvasWidget, size: Video): Box | undefined {
   return [left, top, Math.max(1, right - left), Math.max(1, bottom - top)];
 }
 
+function trimWidget(config: CanvasWidget, box: Box, size: Video) {
+  // Auto-cropping a point or horizontal line leaves only one pixel of reference height.
+  for (const track of config.layers) {
+    if (!isDecorTrack(track)) continue;
+    for (const effect of track.effects) {
+      if (effect.type !== "garland" || effect.kind === "tinsel") continue;
+      if (
+        resolveLightMounting(effect) === "hanging" ||
+        Object.values(effect.segmentOverrides ?? {}).some((s) => s.mounting === "hanging")
+      )
+        effect.mountHeight = size.height;
+    }
+  }
+
+  fitWidget(config, box, size);
+}
+
 export function framedWidget(
   items: Placement[],
   styles: Project["styles"],
@@ -49,7 +67,7 @@ export function framedWidget(
       height: frame.height - frame.pads[0] - frame.pads[2],
     });
   const config = widget(items, styles, size);
-  if (frame?.trim) fitWidget(config, frame.trim.box, frame.trim.size);
+  if (frame?.trim) trimWidget(config, frame.trim.box, frame.trim.size);
 
   return config;
 }
@@ -65,7 +83,7 @@ export function standaloneFrame(
 
   const config = widget(exportItems(items), styles, size);
   const box = auto ? contentBounds(config, size) : undefined;
-  if (box) fitWidget(config, box, size);
+  if (box) trimWidget(config, box, size);
 
   const width = box?.[2] ?? size.width;
   const height = box?.[3] ?? size.height;

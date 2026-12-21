@@ -138,6 +138,7 @@ export function editPath(
     loop,
   );
   const delta = {
+    pointShape: undefined,
     curves,
     points,
     target,

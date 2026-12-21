@@ -175,3 +175,14 @@ export function neonRate(value: Neon): number {
   if (value.motion === "off") return 0;
   return value.motion === "flicker" ? value.frequency : 1 / value.duration;
 }
+
+export function pointNeon(value: Neon): Neon {
+  const allowed = (mode: Neon["motion"] | undefined) => mode === "pulse" || mode === "flicker";
+  return {
+    ...value,
+    strips: 1,
+    colorMode: "single",
+    motion: allowed(value.motion) ? value.motion : "off",
+    savedMotion: allowed(value.savedMotion) ? value.savedMotion : undefined,
+  };
+}

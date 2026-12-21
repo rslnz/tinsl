@@ -23,6 +23,7 @@ import {
   IconFrame,
   IconMore,
   IconPlus,
+  IconPointShape,
   IconSmoothCurve,
   IconTrash,
 } from "../../ui/icons.js";
@@ -33,6 +34,7 @@ import { detectPreset } from "../inspector/contour-tools.js";
 import { icons } from "../inspector/panels.js";
 import { useScenes } from "../scene-context.js";
 import type { Session } from "../session.js";
+import type { NewShape } from "../studio-commands.js";
 import type { Studio } from "../use-studio.js";
 import { DecorationRow, type OrderActions, OrderMenu } from "./decoration-row.js";
 import { layerEntries, reorderEntries, reorderWithinShape } from "./layer-order.js";
@@ -48,9 +50,8 @@ interface WidgetTreeProps {
   items?: Placement[];
 }
 
-type NewShape = "rectangle" | "line" | "circle" | "custom";
-
 const SHAPE_OPTIONS: { shape: NewShape; label: string; icon: typeof IconFrame }[] = [
+  { shape: "point", label: "Point", icon: IconPointShape },
   { shape: "rectangle", label: "Frame", icon: IconFrame },
   { shape: "line", label: "Line", icon: IconSmoothCurve },
   { shape: "circle", label: "Circle", icon: IconCircle },
@@ -132,6 +133,7 @@ function DecorationPicker({
 const CONTOUR_KINDS = ALL_KINDS.filter((k) => !isWeather(k));
 
 const SHAPE_META = {
+  point: { label: "Point", icon: IconPointShape },
   rectangle: { label: "Frame", icon: IconFrame },
   circle: { label: "Circle", icon: IconCircle },
   line: { label: "Line", icon: IconSmoothCurve },
@@ -139,6 +141,7 @@ const SHAPE_META = {
 } as const;
 
 function shapeMeta(item: Placement | undefined) {
+  if (item?.pointShape) return SHAPE_META.point;
   return SHAPE_META[(item ? detectPreset(item) : undefined) ?? "custom"];
 }
 

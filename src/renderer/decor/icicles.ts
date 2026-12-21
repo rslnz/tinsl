@@ -303,7 +303,10 @@ function buildMergedIcicles(
   rimAt: (d: number) => IcicleRimPt | null,
 ): IcicleItem[] {
   const baseHalfW = Math.max(2.4, Math.min((pLen / pCount) * 0.44, maxLen * 0.145) * thick);
-  const specs = generateIcicleSpecs(pIdx, pLen, pCount, baseHalfW, jitter, seed);
+  const specs =
+    pCount === 1
+      ? [{ d: pLen / 2, scaleLen: 1, scaleW: 1, idxSeed: 0 }]
+      : generateIcicleSpecs(pIdx, pLen, pCount, baseHalfW, jitter, seed);
   const merged: IcicleItem[] = [];
 
   for (const sp of specs) {
@@ -632,7 +635,7 @@ function prepareIcicles(
     const { pLen, rimAt } = buildIcicleRimSampler(patch, rimBaseH, rimOff, seed);
     if (pLen < 6) return;
 
-    const pCount = Math.max(2, Math.round((count * pLen) / totalLen));
+    const pCount = layer.itemCount === 1 ? 1 : Math.max(2, Math.round((count * pLen) / totalLen));
     const merged = buildMergedIcicles(
       pIdx,
       pLen,

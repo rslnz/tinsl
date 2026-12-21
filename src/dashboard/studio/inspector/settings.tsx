@@ -24,7 +24,7 @@ export function styleScope(
   style: Style,
   { selection, select }: Pick<Studio, "selection" | "select">,
 ): SectionScope | undefined {
-  if (style.kind !== "lights") return;
+  if (item.pointShape || style.kind !== "lights") return;
   const count = zoneCount(style);
   if (!count) return;
 
@@ -36,7 +36,10 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
   const { item, style, scope, canvasSize } = props;
   const { kind } = style;
   const overflow = useMemo(
-    () => (kind === "lights" && canvasSize ? overflowZonesOf(item, style, canvasSize) : undefined),
+    () =>
+      kind === "lights" && !item.pointShape && canvasSize
+        ? overflowZonesOf(item, style, canvasSize)
+        : undefined,
     [kind, canvasSize, item, style],
   );
   const limits = useMemo(
@@ -62,6 +65,7 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
   if (kind === "neon" && neon)
     return (
       <NeonControls
+        point={!!item.pointShape}
         hover={props.hover}
         value={neon}
         closed={closedPath(item)}
@@ -70,7 +74,9 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
     );
 
   const shared = { effect, side: null, limits, onUpdate: update, onResetSideKey: () => undefined };
-  if (kind === "cap" || kind === "icicles") return <WinterControls {...shared} />;
+  if (kind === "cap" || kind === "icicles")
+    return <WinterControls {...shared} point={!!item.pointShape} />;
+  if (item.pointShape) return <GarlandControls {...shared} point />;
 
   const closed = closedPath(item);
 

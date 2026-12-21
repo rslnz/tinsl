@@ -2,6 +2,7 @@ import { type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "r
 import { remapCurves } from "../../../shared/geometry/bezier.js";
 import { remapCorners } from "../../../shared/geometry/corners.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
+import { pointLine } from "../../../shared/geometry/point-shape.js";
 import type { Point2D } from "../../../shared/index.js";
 import {
   bounds,
@@ -162,6 +163,13 @@ function pointerEvents(
     const pos = point(e);
     move(pos);
 
+    const selected = props.selected;
+    if (selected?.pointShape && !selected.hidden && multiSelect(e)) {
+      const points = pointLine(selected.target.box, selected.pointShape, pos);
+      if (points.length) props.editPath(points, false);
+      return;
+    }
+
     if (isPointEditing(props.studio.selection)) {
       contourDown(e, pos);
       return;
@@ -198,7 +206,7 @@ function usePointer(props: StageProps) {
   const picker = useSelection(props);
   const selectedStyle = props.selected ? props.styles[props.selected.style] : undefined;
   const editable =
-    !props.selected?.hidden && props.selected
+    !props.selected?.hidden && !props.selected?.pointShape && props.selected
       ? (props.selected.points ??
         (selectedStyle && !isWeather(selectedStyle.kind) ? pathOf(props.selected) : undefined))
       : undefined;

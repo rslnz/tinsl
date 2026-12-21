@@ -32,7 +32,12 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-function buildLimits(width: number, height: number, length: number): ShapeLimits {
+function buildLimits(
+  width: number,
+  height: number,
+  length: number,
+  strandHeight = height,
+): ShapeLimits {
   const minSide = Math.min(width, height);
   const maxSide = Math.max(width, height);
   const area = width * height;
@@ -42,7 +47,7 @@ function buildLimits(width: number, height: number, length: number): ShapeLimits
     lightsSize: { min: 8, max: clamp(maxSide * 0.25, 24, 64) },
     arcs: { min: 1, max: clamp(maxSide / 60, 2, 16) },
     strandBulbs: (mountLength, bulbSize) => {
-      const strandPx = (height * mountLength) / 100;
+      const strandPx = (strandHeight * mountLength) / 100;
       const max = clamp(strandPx / Math.max(10, bulbSize * 0.7), 3, 24);
 
       return { min: 1, max };
@@ -67,7 +72,8 @@ export function shapeLimits(item: Placement, canvasSize: Video, kind?: string): 
       ? (width + height) * 2
       : Math.max(1, ruler(pathOf(item), closedPath(item), canvasSize).total);
 
-  return buildLimits(width, height, length);
+  // Strands use the target height even when the path itself is horizontal.
+  return buildLimits(width, height, length, (item.target.box[3] * canvasSize.height) / H);
 }
 
 const GLOW_LEVELS = ["Off", "Subtle", "Soft", "Medium", "Bright", "Max"] as const;

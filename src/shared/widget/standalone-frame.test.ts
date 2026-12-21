@@ -4,7 +4,7 @@ import { blank, place, screen, styleFor } from "../scene/scene.js";
 import { layer } from "../scene/widget.js";
 import { lineEdge, onLine } from "./layout.js";
 import { isDecorTrack } from "./schema.js";
-import { standaloneFrame } from "./standalone-frame.js";
+import { framedWidget, standaloneFrame } from "./standalone-frame.js";
 
 const item = place("lights", blank, screen, "lights");
 const styles = { lights: styleFor("lights") };
@@ -44,4 +44,51 @@ it("adjusts the output to the visible decoration size", () => {
     ...size,
     pads: [0, 0, 0, 0],
   });
+});
+
+it("keeps strand length and direction when Auto crops a point or its extended line", () => {
+  const size = { width: 1920, height: 1080 };
+  const single = { ...item, contour: item.id, pointShape: { x: 50, y: 50 } };
+  const line = {
+    ...item,
+    contour: item.id,
+    points: [
+      [640, 360],
+      [960, 360],
+    ] as [number, number][],
+    closed: false,
+  };
+  const project = structuredClone(styles);
+  Object.assign(project.lights.effect, {
+    mounting: "hanging",
+    mountLength: 35,
+    fringeBulbs: 7,
+    fringeMix: "bulb",
+    mountDirection: "up",
+  });
+  for (const source of [single, line]) {
+    const frame = standaloneFrame(size, [source], project, false, true);
+    const track = framedWidget([source], project, frame).layers[0];
+    assert.ok(track && isDecorTrack(track));
+    const effect = track.effects[0];
+    assert.equal(effect?.mountHeight, 1080);
+    assert.equal(effect?.mounting, "hanging");
+    assert.equal(effect?.fringeBulbs, 7);
+    assert.equal(effect?.fringeMix, "bulb");
+    assert.ok(frame.pads[0] > 370 && frame.pads[2] < 60);
+  }
+
+  assert.equal(project.lights.effect.mountHeight, undefined);
+});
+
+it("retains the original height for legacy fringe with a percentage length", () => {
+  const legacy = structuredClone(styles);
+  Object.assign(legacy.lights.effect, { kind: "fringe", mountLength: 25 });
+  const size = { width: 1280, height: 720 };
+  const line = { ...item, edge: "Top" as const };
+  const frame = standaloneFrame(size, [line], legacy, false, true);
+  const track = framedWidget([line], legacy, frame).layers[0];
+  assert.ok(track && isDecorTrack(track));
+  assert.equal(track.effects[0]?.mountHeight, 720);
+  assert.ok(frame.pads[2] > 175);
 });

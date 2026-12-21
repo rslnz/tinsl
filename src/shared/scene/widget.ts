@@ -1,5 +1,8 @@
 import { contourGeometry } from "../geometry/contour.js";
 import type { Video } from "../geometry/obs-geometry.js";
+import { pointPosition } from "../geometry/point-shape.js";
+import { pointStrandAngle, resolveLightMounting } from "../widget/light-mounting.js";
+import { pointNeon } from "../widget/neon.js";
 import type {
   CanvasLayer,
   CanvasWidget,
@@ -69,6 +72,32 @@ function assignRuns(
   }
 }
 
+function pointLayer(item: Placement, effect: DecorEffect): CanvasLayer | undefined {
+  if (!item.pointShape) return;
+  const [px, py] = pointPosition(item.target.box, item.pointShape);
+  if (effect.type === "icicles") effect.itemCount = 1;
+  if (effect.type === "garland") {
+    effect.sag = 0;
+    effect.wireShape = "straight";
+    effect.wireStyle = "none";
+    effect.itemCount = 1;
+    if (effect.kind !== "tinsel") {
+      effect.mounting = resolveLightMounting(effect);
+      if (effect.mounting === "hanging") {
+        effect.fringeMix = "bulb";
+        effect.blinkAngle = pointStrandAngle(effect);
+        effect.jitter = 0;
+      } else {
+        effect.shapeMode = "seq";
+        effect.colorMode = "seq";
+      }
+    }
+  }
+
+  if (effect.neon) effect.neon = pointNeon(effect.neon);
+  return { id: item.id, kind: "path", points: [[px / W, py / H]], effects: [effect] };
+}
+
 export function layer(item: Placement, style: Style, size?: Video): CanvasLayer {
   const id = item.id;
 
@@ -83,6 +112,8 @@ export function layer(item: Placement, style: Style, size?: Video): CanvasLayer 
     };
 
   const effect = renderEffect(item, style);
+  const point = pointLayer(item, effect);
+  if (point) return point;
   const contour = item.points
     ? contourGeometry(
         item.points,

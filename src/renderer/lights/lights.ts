@@ -234,6 +234,13 @@ export function drawGarland(
   const fLen = lightMountLength(layer, mounting, size, refH, fringe);
   const useFringe = fLen > 0.5;
 
+  if (pts.length === 1 && pts[0]) {
+    const [x, y] = pts[0];
+    const fc = garlandContext(rc, layer, pts, pts, seed, mounting, fLen, size);
+    bulbPainter(fc, newPickStates(), useFringe)({ x, y, tangent: [1, 0] }, 0);
+    return;
+  }
+
   const spacing = num(layer.spacing, useFringe ? 30 : 42, 4, 4000);
 
   const interval = num(layer.interval, 260, 10, 6000);

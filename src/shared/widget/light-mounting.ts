@@ -4,6 +4,10 @@ export function resolveLightMounting(effect: EffectParams, legacyFringe = false)
   return effect.mounting ?? (legacyFringe || effect.kind === "fringe" ? "hanging" : "wire");
 }
 
+export function pointStrandAngle(effect: EffectParams): number {
+  return effect.blinkAngle ?? 90;
+}
+
 export function strandDirection(effect: EffectParams): StrandDirection {
   return effect.mountDirection ?? "down";
 }
@@ -88,5 +92,9 @@ export function lightMountLength(
     return Math.max(10, Math.min(600, effect.size ?? 90));
   }
 
-  return (Math.max(10, refHeight - size * 0.6) * mountLengthPercent(effect)) / 100;
+  const height =
+    effect.mountHeight && effect.mountHeight > 0 && effect.mountHeight <= 16384
+      ? effect.mountHeight
+      : refHeight;
+  return (Math.max(10, height - size * 0.6) * mountLengthPercent(effect)) / 100;
 }

@@ -21,6 +21,7 @@ import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js
 import { isPointEditing } from "../../frame-selection.js";
 import { hoveredIndex } from "../use-editing.js";
 import { PathEditor, type PathPreview } from "./path-editor.js";
+import { PointHandle } from "./point-handle.js";
 import { PickerOverlay, type useSelection } from "./selection.js";
 import type { CanvasPointer, StageProps } from "./stage.js";
 import s from "./stage.module.css";
@@ -134,6 +135,8 @@ function LayerGuide({
   src: Source;
   hover?: boolean;
 }) {
+  if (item?.pointShape)
+    return <PointHandle item={item} point={item.pointShape} studio={props.studio} hover={hover} />;
   if (item) {
     const style = props.styles[item.style];
 
@@ -223,7 +226,11 @@ export function CanvasGuides({
         !other.hidden && other.id !== item.id && (!item.contour || other.contour !== item.contour),
     );
   const model =
-    editableItem && style?.kind === "lights" && !contour && (zones || style.dividers?.cuts.length)
+    editableItem &&
+    !item.pointShape &&
+    style?.kind === "lights" &&
+    !contour &&
+    (zones || style.dividers?.cuts.length)
       ? zoneEditor(studio, item, style)
       : undefined;
 

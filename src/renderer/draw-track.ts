@@ -1,3 +1,4 @@
+import { pointFootprint } from "../shared/geometry/point-shape.js";
 import {
   CONTOUR_LIGHT_SPACING,
   contourSections,
@@ -23,7 +24,7 @@ export function drawModifiers(
   ih: number,
 ): void {
   const pts = trackCurve(track, pl, pt, iw, ih);
-  if (pts.length < 2) return;
+  if (!pts.length) return;
 
   const { ctx } = rc;
   ctx.save();
@@ -32,9 +33,10 @@ export function drawModifiers(
 
   for (const effect of track.effects ?? []) {
     if (effect.visible === false) continue;
+    const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
     if (effect.type === "neon" && effect.neon)
-      drawNeon(rc, effect.neon, pts, !!track.closed, effect.id);
-    else drawEffect(rc, effect, pts, ih);
+      drawNeon(rc, effect.neon, path, !!track.closed, effect.id);
+    else drawEffect(rc, effect, path, ih);
   }
 
   ctx.restore();
@@ -62,7 +64,7 @@ function trackCurve(
   iw: number,
   ih: number,
 ): SmoothCurve {
-  if (!track.points || track.points.length < 2) return [];
+  if (!track.points?.length) return [];
 
   const pts: PathPoint[] = track.points.map(([nx, ny, sh]) =>
     sh ? [pl + nx * iw, pt + ny * ih, sh] : [pl + nx * iw, pt + ny * ih],

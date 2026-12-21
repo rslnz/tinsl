@@ -95,6 +95,7 @@ export interface EffectParams {
   mounting?: LightMounting;
   mountDirection?: StrandDirection;
   mountLength?: number;
+  mountHeight?: number;
   strandWidth?: number;
   bulbOrientation?: BulbOrientation;
   spacing?: number;

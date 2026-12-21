@@ -125,6 +125,7 @@ function insertPlacement(items: Placement[], next: Placement, shared?: Placement
 function copySharedGeometry(next: Placement, shared?: Placement) {
   if (!shared) return;
   Object.assign(next, {
+    pointShape: shared.pointShape,
     points: shared.points,
     contour: shared.contour,
     closed: shared.closed,
@@ -198,9 +199,22 @@ function removeGroupFromDoc(doc: DocumentState, group: Placement[]): DocumentSta
   return { ...doc, id: nextId, project: { items: remaining, styles } };
 }
 
+function pointCenter(items: Placement[], target: Source): number {
+  const occupied = items.flatMap((item) =>
+    item.pointShape && sourceKey(item.target) === sourceKey(target) ? [item.pointShape] : [],
+  );
+  return (
+    [50, 60, 40, 70, 30, 80, 20, 90, 10].find((x) =>
+      occupied.every((p) => Math.hypot(p.x - x, p.y - 50) >= 5),
+    ) ?? 50
+  );
+}
+
+export type NewShape = "point" | "line" | "rectangle" | "circle" | "custom";
+
 function buildShapeEntry(
   doc: DocumentState,
-  shape: "line" | "rectangle" | "circle" | "custom",
+  shape: NewShape,
   kind: Kind,
   dest: Source,
   items: Placement[],
@@ -211,18 +225,28 @@ function buildShapeEntry(
   const { scene, project } = doc;
   const id = crypto.randomUUID();
   const size = doc.layout?.size ?? canvasSize;
-  const base =
-    scene === blank
-      ? widgetPlacement(place(kind, scene, screen, id, id, sources), kind, items)
-      : place(kind, scene, prepareSource(dest, items), id, id, sources);
+  const target = scene === blank ? screen : prepareSource(dest, items);
+  const base = place(kind, scene, target, id, id, sources);
   const sourceContain =
     scene !== blank &&
     (containFor(dest) ||
       items.some((entry) => sourceKey(entry.target) === sourceKey(dest) && entry.contain));
 
   const autoName = nextDecorationName(kind, project.items, project.styles, scene, base.target);
+  if (shape === "point") {
+    base.name = autoName;
+    base.contour = id;
+    base.aspect = aspectOf(size);
+    base.pointShape = {
+      x: pointCenter(items, target),
+      y: 50,
+    };
+    if (sourceContain) base.contain = true;
+    return { id, next: base, nextStyle: styleFor(kind) };
+  }
+
   const next: Placement = {
-    ...base,
+    ...(scene === blank ? widgetPlacement(base, kind, items) : base),
     ...initialShapeGeometry(shape, size, scene === blank ? undefined : dest),
     contour: id,
     aspect: aspectOf(size),
@@ -274,11 +298,7 @@ export function drawingCommands(
     cancel();
   }
 
-  function addShape(
-    shape: "line" | "rectangle" | "circle" | "custom",
-    kind: Kind = "lights",
-    dest: Source = screen,
-  ) {
+  function addShape(shape: NewShape, kind: Kind = "lights", dest: Source = screen) {
     const { id, next, nextStyle } = buildShapeEntry(
       doc,
       shape,

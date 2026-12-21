@@ -6,17 +6,19 @@ import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effec
 import { AdvancedCard } from "./garland-inspector.js";
 import { DEFAULT_LIMITS, formatSparkle, type ShapeLimits } from "./param-limits.js";
 
-function IcicleControls(props: GarlandSubCardProps) {
+function IcicleControls(props: GarlandSubCardProps & { point?: boolean }) {
   const count = (props.limits ?? DEFAULT_LIMITS).icicleCount;
 
   return (
     <>
-      <ScrubBar
-        label="Count"
-        {...effectSlider(props, "itemCount", 24)}
-        min={count.min}
-        max={count.max}
-      />
+      {!props.point && (
+        <ScrubBar
+          label="Count"
+          {...effectSlider(props, "itemCount", 24)}
+          min={count.min}
+          max={count.max}
+        />
+      )}
       <ScrubBar
         label="Thickness"
         {...effectSlider(props, "fullness", 100)}
@@ -52,6 +54,7 @@ const WINTER_SPEC = {
 } as const;
 
 interface WinterControlsProps {
+  point?: boolean;
   effect: DecorEffect;
   side: number | null;
   limits?: ShapeLimits;
@@ -89,6 +92,7 @@ export function WinterControls(props: WinterControlsProps) {
           />
         ) : (
           <IcicleControls
+            point={props.point}
             effect={effect}
             side={side}
             limits={limits}

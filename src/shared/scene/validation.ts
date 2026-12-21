@@ -1,3 +1,4 @@
+import { isPointShape } from "../geometry/point-shape.js";
 import { isRecord, validDecoration } from "../widget/schema.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
@@ -124,9 +125,15 @@ function validFields(value: Record<string, unknown>): boolean {
 
 function validPlacementStyle(value: Record<string, unknown>, styles: Record<string, unknown>) {
   if (typeof value.style !== "string") return false;
+  if (
+    value.pointShape !== undefined &&
+    (!isPointShape(value.pointShape) || value.points !== undefined || !value.contour)
+  )
+    return false;
   if (value.style === "") return typeof value.contour === "string" && value.contour.length > 0;
-
-  return Object.hasOwn(styles, value.style);
+  if (!Object.hasOwn(styles, value.style)) return false;
+  const style = styles[value.style];
+  return !value.pointShape || (isRecord(style) && style.kind !== "snow");
 }
 
 function validPlacement(value: unknown, styles: Record<string, unknown>): boolean {

@@ -1,4 +1,5 @@
 import { roundedPath } from "../geometry/contour.js";
+import { type PointShape, pointPosition } from "../geometry/point-shape.js";
 import {
   type AtmosphereLayer,
   createAtmosphereLayer,
@@ -44,6 +45,7 @@ export type Scene = { key: string; name: string; sources: Source[]; disabled?: s
 export type Insets = Record<Exclude<Edge, "Around">, number>;
 
 export type Placement = {
+  pointShape?: PointShape;
   id: string;
   name?: string;
   style: string;
@@ -270,10 +272,12 @@ export function sourceOutline(target: Source): Point2D[] {
 }
 
 export function closedPath(item: Placement): boolean {
+  if (item.pointShape) return false;
   return item.points ? !!item.closed && item.points.length >= 3 : item.edge === "Around";
 }
 
 export function pathOf(item: Placement): Point2D[] {
+  if (item.pointShape) return [pointPosition(item.target.box, item.pointShape)];
   if (item.points)
     return roundedPath(
       item.points,
@@ -337,6 +341,7 @@ export function prepareSource(src: Source, items: Placement[]): Source {
 function applyContour(item: Placement, delta: Partial<Placement>) {
   const next = { ...item };
   for (const key of [
+    "pointShape",
     "points",
     "closed",
     "joinAnchor",

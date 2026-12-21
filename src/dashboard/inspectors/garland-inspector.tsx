@@ -1,4 +1,5 @@
-import type { DecorEffect, EffectParams } from "../../shared/index.js";
+import { type DecorEffect, type EffectParams, resolveLightMounting } from "../../shared/index.js";
+import { pointStrandAngle } from "../../shared/widget/light-mounting.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { AnimationCard } from "./animation-card.js";
@@ -10,6 +11,7 @@ import { SagCard } from "./sag-card.js";
 import { WireCard } from "./wire-card.js";
 
 interface GarlandControlsProps {
+  point?: boolean;
   closed?: boolean;
   contourSectionCount?: number;
   effect: DecorEffect;
@@ -45,6 +47,7 @@ export function AdvancedCard({
 }
 
 export function GarlandControls({
+  point,
   effect,
   closed,
   contourSectionCount,
@@ -57,55 +60,39 @@ export function GarlandControls({
   const isTinsel =
     effect.type === "tinsel" || readEffectValue(effect, side, "kind").value === "tinsel";
 
+  const strand = point && !isTinsel && resolveLightMounting(effect) === "hanging";
+  const props = {
+    effect: strand ? { ...effect, blinkAngle: pointStrandAngle(effect) } : effect,
+    side,
+    limits,
+    onUpdate,
+    onResetSideKey,
+  };
+  const pointSpacing = strand ? "strand" : "point";
+  const pathSpacing = contourSectionCount === undefined ? undefined : "edit";
+
   return (
     <>
       <GarlandAppearance
+        {...props}
         contourSectionCount={contourSectionCount}
-        spacingControl={contourSectionCount === undefined ? undefined : "edit"}
-        effect={effect}
-        side={side}
-        limits={limits}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
+        spacingControl={point ? pointSpacing : pathSpacing}
       />
-
       {!isTinsel && (
         <MountingCard
-          effect={effect}
+          {...props}
+          point={point}
           contourSectionCount={contourSectionCount}
           closed={closed}
-          side={side}
-          limits={limits}
-          onUpdate={onUpdate}
-          onResetSideKey={onResetSideKey}
         />
       )}
-
-      <WireCard
-        effect={effect}
-        side={side}
-        isTinsel={isTinsel}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
-
-      <SagCard
-        effect={effect}
-        side={side}
-        isTinsel={isTinsel}
-        limits={limits}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
-
-      {!isTinsel && (
-        <AnimationCard
-          effect={effect}
-          side={side}
-          onUpdate={onUpdate}
-          onResetSideKey={onResetSideKey}
-        />
+      {!point && (
+        <>
+          <WireCard {...props} isTinsel={isTinsel} />
+          <SagCard {...props} isTinsel={isTinsel} />
+        </>
       )}
+      {!isTinsel && <AnimationCard {...props} />}
     </>
   );
 }

@@ -5,6 +5,7 @@ import {
   lineColor,
   MAX_NEON_LINES,
   type Neon,
+  pointNeon,
   toggleNeonMotion,
 } from "../../shared/widget/neon.js";
 import { AccordionCard } from "../ui/accordion-card.js";
@@ -39,6 +40,7 @@ interface NeonControlsProps {
   value: Neon;
   hover: (part: `neon:${number}` | null) => void;
   closed: boolean;
+  point?: boolean;
   onUpdate: (patch: Partial<Neon>, record?: boolean) => void;
 }
 
@@ -77,6 +79,7 @@ function NeonColors({
 }
 
 export function NeonControls(props: NeonControlsProps) {
+  if (props.point) props = { ...props, value: pointNeon(props.value) };
   const { value, onUpdate } = props;
   function slider(field: NumericField, label: string, min = 0, max = 100, unit = "%") {
     return (
@@ -99,7 +102,7 @@ export function NeonControls(props: NeonControlsProps) {
 
   return (
     <>
-      <Lines value={value} slider={slider} />
+      <Lines value={value} slider={slider} point={props.point} />
       <Colors {...props} slider={slider} />
       <Motion {...props} slider={slider} />
     </>
@@ -115,12 +118,12 @@ type Slider = (
 ) => React.ReactNode;
 type CardProps = NeonControlsProps & { slider: Slider };
 
-function Lines({ value, slider }: Pick<CardProps, "value" | "slider">) {
+function Lines({ value, slider, point }: Pick<CardProps, "value" | "slider" | "point">) {
   return (
-    <AccordionCard title="Lines" preferenceKey="neon-tube">
+    <AccordionCard title={point ? "Appearance" : "Lines"} preferenceKey="neon-tube">
       <div className={styles.pairGrid}>
-        {slider("strips", "Count", 1, MAX_NEON_LINES, "")}
-        {slider("width", "Width", 1, 80, "px")}
+        {!point && slider("strips", "Count", 1, MAX_NEON_LINES, "")}
+        {slider("width", point ? "Size" : "Width", 1, 80, "px")}
       </div>
       {value.strips > 1 && slider("gap", "Gap", 0, 100, "px")}
       <div className={styles.pairGrid}>
@@ -131,7 +134,7 @@ function Lines({ value, slider }: Pick<CardProps, "value" | "slider">) {
   );
 }
 
-function Colors({ value, onUpdate, hover, slider }: CardProps) {
+function Colors({ value, onUpdate, hover, slider, point }: CardProps) {
   const multi = value.strips > 1;
   const segment = value.motion === "segment";
   const perLine = segment || value.colorMode === "single";
@@ -139,7 +142,7 @@ function Colors({ value, onUpdate, hover, slider }: CardProps) {
   const sections = !segment && value.colorMode === "sections";
   return (
     <AccordionCard title="Color" preferenceKey="neon-color">
-      {!segment && (
+      {!segment && !point && (
         <FieldRow label="Color mode">
           <Select<Neon["colorMode"]>
             label="Color mode"
@@ -161,7 +164,7 @@ function Colors({ value, onUpdate, hover, slider }: CardProps) {
   );
 }
 
-function Motion({ value, onUpdate, closed, slider }: CardProps) {
+function Motion({ value, onUpdate, closed, slider, point }: CardProps) {
   const enabled = value.motion !== "off";
   const modeLabel = MOTIONS.find((option) => option.value === value.motion)?.label;
   const directional = ["flow", "segment", "chase", "ignition"].includes(value.motion);
@@ -184,7 +187,9 @@ function Motion({ value, onUpdate, closed, slider }: CardProps) {
       <FieldRow label="Animation">
         <Select<Neon["motion"]>
           label="Animation"
-          options={MOTIONS}
+          options={
+            point ? MOTIONS.filter((m) => m.value === "pulse" || m.value === "flicker") : MOTIONS
+          }
           value={value.motion}
           onChange={(motion) => onUpdate({ motion }, true)}
         />

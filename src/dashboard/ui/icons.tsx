@@ -38,6 +38,13 @@ export const IconNeon = (p: IconProps) => (
   </Svg>
 );
 
+export const IconPointShape = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="9" strokeDasharray="2 3.65" />
+  </Svg>
+);
+
 export const IconPlus = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 5v14M5 12h14" />

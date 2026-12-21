@@ -15,6 +15,7 @@ import {
 } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { buildWire } from "./geometry.js";
+import { pointPosition } from "./point-shape.js";
 
 export interface Candidate {
   key: string;
@@ -70,6 +71,11 @@ export function insidePolygon([x, y]: Point2D, poly: Point2D[]): boolean {
 }
 
 function effectMatch(p: Placement, style: Style, pos: Point2D): "stroke" | "interior" | false {
+  if (p.pointShape) {
+    const [x, y] = pointPosition(p.target.box, p.pointShape);
+    return Math.hypot(pos[0] - x, pos[1] - y) <= 24 ? "stroke" : false;
+  }
+
   if (isWeather(style.kind)) {
     return hit({ ...p.target, box: placementBox(p) }, pos) ? "stroke" : false;
   }

@@ -38,6 +38,7 @@ export function circleBox(
 export function copyShape(item: Placement): Partial<Placement> {
   const { target, points, closed, joinAnchor, offset, insets, edge } = item;
   return structuredClone({
+    pointShape: item.pointShape,
     target,
     points,
     rounding: item.rounding,
@@ -65,6 +66,11 @@ export function duplicateShape(item: Placement, id: string): Placement {
     style: id,
     hidden: undefined,
   });
+  if (copy.pointShape) {
+    const x = copy.pointShape.x;
+    copy.pointShape.x = x + (x > 90 ? -8 : 8);
+  }
+
   if (copy.points) {
     const dy = copy.points.every(([, y]) => y <= H - 36) ? 36 : -36;
     copy.points = movePath(copy.points, null, 0, dy);

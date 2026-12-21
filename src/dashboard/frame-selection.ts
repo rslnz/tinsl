@@ -23,7 +23,7 @@ export interface SectionScope {
 export function inspectorModes(item: Placement, style: Style): InspectorMode[] {
   const modes: InspectorMode[] = ["general"];
   if (item.points?.length) modes.push("contour");
-  if (style.kind === "lights") modes.push("zones");
+  if (!item.pointShape && style.kind === "lights") modes.push("zones");
 
   return modes;
 }

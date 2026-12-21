@@ -28,6 +28,11 @@ const MOUNTS = [
   { value: "hanging", label: "Strands" },
 ] as const;
 
+const POINT_MOUNTS = [
+  { value: "wire", label: "Single" },
+  { value: "hanging", label: "Strand" },
+] as const;
+
 const DIRECTIONS = [
   { value: "down", label: "Down" },
   { value: "up", label: "Up" },
@@ -69,6 +74,7 @@ const TYPE_KEYS = ["mounting"] as const;
 const GROUP_KEYS = [...MOUNT_KEYS, "bulbOrientation"] as const;
 
 interface MountingProps extends GarlandSubCardProps {
+  point?: boolean;
   closed?: boolean;
   contourSectionCount?: number;
 }
@@ -81,6 +87,7 @@ export function MountingCard({
   onResetSideKey,
   contourSectionCount,
   closed = false,
+  point = false,
 }: MountingProps) {
   const section = side === null ? undefined : effect.segmentOverrides?.[side];
   const baseMount = resolveLightMounting(effect);
@@ -97,7 +104,8 @@ export function MountingCard({
   const note = sectionOverrideNote(effect, contourSectionCount, TYPE_KEYS);
   const independent = ownsMounting(section);
 
-  const mountLabel = MOUNTS.find((m) => m.value === mounting)?.label;
+  const mounts = point ? POINT_MOUNTS : MOUNTS;
+  const mountLabel = mounts.find((m) => m.value === mounting)?.label;
 
   return (
     <AccordionCard
@@ -124,10 +132,10 @@ export function MountingCard({
             )
           }
           value={mounting}
-          options={MOUNTS}
-          onChange={(value) => onUpdate({ mounting: value }, true)}
+          options={mounts}
+          onChange={(mounting) => onUpdate({ mounting }, true)}
         />
-        {side === null && !effect.mixed?.includes("mounting") && mounting !== "wire" && (
+        {!point && side === null && !effect.mixed?.includes("mounting") && mounting !== "wire" && (
           <OverflowHint
             direction={dir}
             effect={effect}
@@ -161,6 +169,7 @@ export function MountingCard({
             onUpdate={onUpdate}
             onResetSideKey={onResetSideKey}
             contourSectionCount={contourSectionCount}
+            point={point}
             mounting={mounting}
           />
         )}
@@ -241,7 +250,7 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
   const widthVal = strandThickness(values);
   const bulbsLimit = limits.strandBulbs(lengthVal, values.size ?? 24);
   const defaultBulbs = Math.min(4, bulbsLimit.max);
-  const bulbsVal = Math.min(bulbsLimit.max, values.fringeBulbs ?? defaultBulbs);
+  const bulbsVal = values.fringeBulbs ?? defaultBulbs;
 
   return (
     <>
@@ -275,7 +284,7 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
           value={bulbsVal}
           formatValue={mixedValue(effect.mixed?.includes("fringeBulbs"))}
           min={bulbsLimit.min}
-          max={bulbsLimit.max}
+          max={Math.max(bulbsLimit.max, bulbsVal)}
           defaultValue={defaultBulbs}
           overridden={!independent && section?.fringeBulbs !== undefined}
           onChange={(fringeBulbs) => onUpdate({ fringeBulbs }, false)}
@@ -300,14 +309,16 @@ function SupportControls(props: MountingProps & { mounting: LightMounting }) {
         onResetOverride={() => onResetSideKey("strandWidth")}
       />
 
-      <SupportOptions
-        {...props}
-        values={values}
-        section={section}
-        independent={independent}
-        bulbsVal={bulbsVal}
-        dir={dir}
-      />
+      {!props.point && (
+        <SupportOptions
+          {...props}
+          values={values}
+          section={section}
+          independent={independent}
+          bulbsVal={bulbsVal}
+          dir={dir}
+        />
+      )}
     </>
   );
 }

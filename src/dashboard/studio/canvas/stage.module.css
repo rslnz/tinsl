@@ -186,3 +186,34 @@
   font-size: var(--font-sm);
   font-weight: 650;
 }
+
+.pointShape {
+  position: absolute;
+  z-index: var(--z-overlay);
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+button.pointShape {
+  cursor: grab;
+  touch-action: none;
+}
+
+.pointShape::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-text);
+  box-shadow:
+    0 0 0 1px var(--stage),
+    inset 0 0 0 1px var(--stage);
+}
+
+button.pointShape:active {
+  cursor: grabbing;
+}

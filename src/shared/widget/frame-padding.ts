@@ -1,4 +1,5 @@
 import { catenaryMaxY, contourSections } from "../geometry/geometry.js";
+import { pointFootprint } from "../geometry/point-shape.js";
 import { zoneGeometry } from "../zones/geometry.js";
 import {
   lightMountLength,
@@ -181,7 +182,13 @@ function evalTrackEffectPads(
   bw: number,
   bh: number,
 ): void {
-  if ((track.points?.length ?? 0) < 2) return;
+  const point = track.points?.[0];
+  if (!point) return;
+  if (track.points?.length === 1) {
+    const pts = pointFootprint(eff, [point[0] * bw, point[1] * bh]);
+    expandPadsForRun(pads, eff, pts, bw, bh);
+    return;
+  }
 
   if (track.editableContour) {
     evalContourPads(pads, track, eff, bw, bh);

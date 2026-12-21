@@ -345,6 +345,22 @@ function prepareLines(
   return { lines, cap: ends.length === 0 ? ("round" as const) : ("butt" as const) };
 }
 
+function drawDot(rc: RenderContext, neon: Neon, at: Point2D, id: string) {
+  const cycles = rc.cache.effects.cycles(id, rc.seconds, neonRate(neon));
+  const alpha = (level(neon, 0, cycles, false, 0) * neon.brightness) / 100;
+  const { ctx } = rc;
+  ctx.save();
+  for (const layer of strokes(neon)) {
+    ctx.fillStyle = layer.style === "core" ? "#fff8fa" : lineColor(neon, 0);
+    ctx.globalAlpha = layer.alpha * alpha;
+    ctx.beginPath();
+    ctx.arc(at[0], at[1], layer.width / 2, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 export function drawNeon(
   rc: RenderContext,
   value: Neon,
@@ -352,7 +368,12 @@ export function drawNeon(
   closed: boolean,
   id: string,
 ): void {
-  if (value.brightness === 0 || pts.length < 2) return;
+  if (value.brightness === 0 || !pts.length) return;
+  if (pts.length === 1 && pts[0]) {
+    drawDot(rc, value, pts[0], id);
+    return;
+  }
+
   rc.cache.effects.draw(rc, `neon:${id}:${rc.width}:${rc.height}`, (plan) => {
     const { curve, loop } = parallelPath(pts, closed);
     if (curve.length < 2) return;

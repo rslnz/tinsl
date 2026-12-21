@@ -20,6 +20,7 @@ import { ContourTransform } from "./contour-tools.js";
 import type { CornersControl } from "./corner-tools.js";
 import css from "./inspector.module.css";
 import { PlacementPanel } from "./panels.js";
+import { PointPanel } from "./point-panel.js";
 import { Settings, styleScope } from "./settings.js";
 import { ZoneRangeCard, ZoneScopeBar } from "./zone-panel.js";
 
@@ -67,6 +68,7 @@ function InspectorTitle({ studio, item }: { studio: Studio; item: Placement }) {
 }
 
 function ShapeTab({ studio, item, corners }: DecorationProps & { corners: CornersControl }) {
+  if (item.pointShape) return <PointPanel studio={studio} item={item} point={item.pointShape} />;
   const shaped = item.points?.length
     ? item
     : { ...item, points: pathOf(item), closed: closedPath(item) };
@@ -128,7 +130,9 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
   const compact = useSheet();
   const editingZone = studio.selection?.edit === "zones" && studio.selection.zones.length > 0;
   const hasShapeTab = Boolean(
-    !studio.line && !isWeather(style.kind) && (!studio.layout || item.points?.length),
+    !studio.line &&
+      !isWeather(style.kind) &&
+      (item.pointShape || !studio.layout || item.points?.length),
   );
   const inShape = studio.selection?.edit === "contour";
   const [tab, setTab] = useState<InspectorTab>(() => {
@@ -192,7 +196,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
 
         {hasShapeTab && <InspectorTabs activeTab={activeTab} selectTab={selectTab} />}
 
-        {activeTab === "style" && <ZoneScopeBar studio={studio} />}
+        {activeTab === "style" && !item.pointShape && <ZoneScopeBar studio={studio} />}
       </div>
 
       <div className={s.inspector}>
@@ -200,7 +204,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
           <ShapeTab studio={studio} item={item} style={style} corners={corners} />
         ) : (
           <>
-            {!hasShapeTab && !studio.layout && (
+            {!hasShapeTab && !studio.layout && !item.pointShape && (
               <PlacementPanel
                 line={false}
                 item={item}
@@ -209,7 +213,7 @@ function DecorationInspector({ studio, item, style, corners, onBack }: Decoratio
               />
             )}
 
-            <ZoneRangeCard studio={studio} compact={compact} />
+            {!item.pointShape && <ZoneRangeCard studio={studio} compact={compact} />}
 
             <Settings
               hover={studio.setHoveredPart}

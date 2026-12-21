@@ -18,7 +18,17 @@ export function GarlandAppearance(props: GarlandBodyControlsProps) {
   const colorMode = readEffectValue(effect, side, "colorMode");
   const localSection = spacingControl === "inherit" ? side : null;
 
-  const palette = (
+  const point = spacingControl === "point" && !isTinsel;
+  const palette = point ? (
+    <ColorEditor
+      colors={[colors.value?.[0] ?? "#ffd28c"]}
+      fixedCount
+      showOrderToggle={false}
+      onChangeColors={(next, record = true) =>
+        onUpdate({ colors: [...next, ...(colors.value?.slice(1) ?? [])] }, record)
+      }
+    />
+  ) : (
     <ColorEditor
       colors={colors.value ?? ["#ffd28c"]}
       presets={COLOR_PRESETS}

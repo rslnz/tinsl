@@ -8,7 +8,7 @@ import { DEFAULT_LIMITS } from "./param-limits.js";
 import { sectionOverrideNote } from "./section-override-note.js";
 
 export interface GarlandBodyControlsProps extends GarlandSubCardProps {
-  spacingControl?: "edit" | "inherit";
+  spacingControl?: "edit" | "inherit" | "point" | "strand";
   contourSectionCount?: number;
 }
 
@@ -38,6 +38,7 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
 
   const pool = useShapePool({
     kind: "bulb",
+    single: spacingControl === "point",
     labelNote: effect.mixed?.some((key) => ["bulbShapes", "assets", "poolOrder"].includes(key)) ? (
       <small>Mixed</small>
     ) : (
@@ -65,7 +66,7 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
   const controls = (
     <div className={styles.sliderStack}>
       <div className={styles.lampSizeGrid}>
-        {spacingControl !== undefined && (
+        {(spacingControl === "edit" || spacingControl === "inherit") && (
           <ScrubBar
             label="Spacing"
             labelNote={sectionOverrideNote(effect, contourSectionCount, ["spacing"])}

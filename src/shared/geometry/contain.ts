@@ -70,6 +70,7 @@ function measureContour(
   styles: Project["styles"],
   size: Video,
   box?: Box,
+  signed = false,
 ): Measure {
   return (item) => {
     // Measure every visible effect on the same candidate path, including during a drag.
@@ -78,6 +79,7 @@ function measureContour(
         ? [item]
         : group.map((layer) => ({
             ...layer,
+            pointShape: item.pointShape,
             points: item.points,
             curves: item.curves,
             closed: item.closed,
@@ -90,12 +92,13 @@ function measureContour(
     const [left, top, width, height] = box;
     const sx = size.width / W;
     const sy = size.height / H;
-    return [
-      Math.max(0, top * sy - y + pads[0]),
-      Math.max(0, x + w + pads[1] - (left + width) * sx),
-      Math.max(0, y + h + pads[2] - (top + height) * sy),
-      Math.max(0, left * sx - x + pads[3]),
+    const overflow: FramePads = [
+      top * sy - y + pads[0],
+      x + w + pads[1] - (left + width) * sx,
+      y + h + pads[2] - (top + height) * sy,
+      left * sx - x + pads[3],
     ];
+    return signed ? overflow : (overflow.map((pad) => Math.max(0, pad)) as FramePads);
   };
 }
 
@@ -161,10 +164,40 @@ function contours(project: Project, perSource: boolean) {
   return groups.values();
 }
 
+function fitPointGroup(
+  first: Placement,
+  group: Placement[],
+  styles: Project["styles"],
+  size: Video,
+  perSource: boolean,
+) {
+  const original = first.pointShape;
+  if (!original) return;
+  const [, , w, h] = first.target.box;
+  const width = (w * size.width) / W,
+    height = (h * size.height) / H;
+  if (width <= 0 || height <= 0) return;
+  const box = perSource ? first.target.box : screen.box;
+  const measure = measureContour(group, styles, size, box, true);
+  const [top, right, bottom, left] = measure(first);
+  const shift = (start: number, end: number) => {
+    if (start > -end) return (start - end) / 2;
+    return Math.min(-end, Math.max(start, 0));
+  };
+
+  const x = Math.min(100, Math.max(0, original.x + (shift(left, right) * 100) / width));
+  const y = Math.min(100, Math.max(0, original.y + (shift(top, bottom) * 100) / height));
+
+  if (x === original.x && y === original.y) return;
+  return { pointShape: { x, y } };
+}
+
 function fitGroup(group: Placement[], styles: Project["styles"], size: Video, perSource: boolean) {
   if (perSource && !group.some((item) => item.contain)) return;
   const first = group.find((item) => !item.hidden && item.style);
-  if (!first || (!perSource && !first.points?.length)) return;
+  if (!first || (!perSource && !first.points?.length && !first.pointShape)) return;
+  if (first.pointShape) return fitPointGroup(first, group, styles, size, perSource);
+
   if (styles[first.style]?.kind === "snow" && usesParticleInsets(first)) return;
 
   const base = first.points?.length
@@ -175,6 +208,10 @@ function fitGroup(group: Placement[], styles: Project["styles"], size: Video, pe
   const patch = fit(base, size, box ?? screen.box, measure);
   if (patch) return { ...patch, closed: base.closed };
 
+  return alignGroup(group, first);
+}
+
+function alignGroup(group: Placement[], first: Placement) {
   // Older saves may have fitted the same contour differently for each effect.
   if (group.length > 1 && first.points && group.some((item) => !samePath(item, first))) {
     return {

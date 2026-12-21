@@ -55,6 +55,7 @@ export interface ShapeOption {
 }
 
 export interface ShapePoolEditorProps {
+  single?: boolean;
   kind: "bulb" | "flake";
   options: readonly ShapeOption[];
   selectedShapes: readonly string[];
@@ -125,12 +126,12 @@ function useImageFiles(accept: (ids: string[], target?: string) => void) {
   return { input, open, load, error, loading };
 }
 
-function poolActions(props: ShapePoolEditorProps, tokens: string[], remaining: number) {
+function poolActions(props: ShapePoolEditorProps, all: string[], remaining: number) {
   const { selectedShapes, onChangeShapes, assets, poolOrder } = props;
 
   const toggleShape = (id: string) => {
     const exists = selectedShapes.includes(id);
-    if (exists ? tokens.length <= 1 : remaining === 0) return;
+    if (exists ? all.length <= 1 : remaining === 0) return;
 
     const nextShapes = exists ? selectedShapes.filter((s) => s !== id) : [...selectedShapes, id];
     onChangeShapes(nextShapes, resolveOrderedTokens(nextShapes, assets, poolOrder));
@@ -141,20 +142,21 @@ function poolActions(props: ShapePoolEditorProps, tokens: string[], remaining: n
     onChangeShapes(shapes, order, assets);
   }
 
+  function replace(previous: string, next: string) {
+    if (all.includes(previous)) writePool(replacePoolToken(all, previous, next));
+  }
+
   function addImages(ids: string[], previous?: string) {
     const next = ids.map((id) => `a:${id}`);
-
     if (previous) {
-      if (tokens.includes(previous) && next[0])
-        writePool(replacePoolToken(tokens, previous, next[0]));
-
+      if (next[0]) replace(previous, next[0]);
       return;
     }
 
-    writePool([...new Set([...tokens, ...next])].slice(0, MAX_POOL_ITEMS));
+    if (remaining) writePool([...new Set([...all, ...next])].slice(0, all.length + remaining));
   }
 
-  return { toggleShape, writePool, addImages };
+  return { toggleShape, writePool, replace, addImages };
 }
 
 function usePool(props: ShapePoolEditorProps) {
@@ -162,7 +164,8 @@ function usePool(props: ShapePoolEditorProps) {
 
   const [urlTarget, setUrlTarget] = useState<string | null>(null);
 
-  const tokens = resolveOrderedTokens(selectedShapes, assets, poolOrder);
+  const all = resolveOrderedTokens(selectedShapes, assets, poolOrder);
+  const tokens = props.single ? all.slice(0, 1) : all;
 
   const reorder = usePoolReorder(shapeMode === "seq" && !!onReorderPool, (from, to) => {
     const order = [...tokens];
@@ -173,7 +176,7 @@ function usePool(props: ShapePoolEditorProps) {
     onReorderPool?.(order);
   });
 
-  const remaining = Math.max(0, MAX_POOL_ITEMS - tokens.length);
+  const remaining = Math.max(0, (props.single ? 1 : MAX_POOL_ITEMS) - tokens.length);
   const labelMap = new Map(options.map((o) => [o.id, o.label]));
 
   const nameOf = (token: string) =>
@@ -181,7 +184,7 @@ function usePool(props: ShapePoolEditorProps) {
       ? assetLabel(token.slice(2), assets)
       : (labelMap.get(token.slice(2)) ?? token.slice(2));
 
-  const actions = poolActions(props, tokens, remaining);
+  const actions = poolActions(props, all, remaining);
 
   const files = useImageFiles(actions.addImages);
 
@@ -198,7 +201,7 @@ function picker(props: ShapePoolEditorProps, pool: Pool, close: () => void, toke
     <PoolPicker
       kind={kind}
       options={options}
-      selectedShapes={selectedShapes}
+      selectedShapes={props.single ? splitPool(tokens).shapes : selectedShapes}
       replacing={!!token}
       canRemove={tokens.length > 1}
       onRemove={() => {
@@ -209,7 +212,7 @@ function picker(props: ShapePoolEditorProps, pool: Pool, close: () => void, toke
       toggleShape={(id) => {
         if (!token) return toggleShape(id);
 
-        writePool(replacePoolToken(tokens, token, `s:${id}`));
+        pool.replace(token, `s:${id}`);
         close();
       }}
       onFile={

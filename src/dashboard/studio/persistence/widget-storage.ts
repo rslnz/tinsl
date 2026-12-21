@@ -171,19 +171,15 @@ export function recoverWidget(value: unknown): SavedWidget | undefined {
   return isSavedWidget(recovered) ? recovered : undefined;
 }
 
-export function loadWidgets() {
+export function loadWidgets(): LocalWidget[] {
   const widgets: LocalWidget[] = [];
 
-  const keys = storedKeys(prefix);
-  for (const key of keys) {
+  for (const key of storedKeys(prefix)) {
     const value = recoverWidget(read(key));
     if (value) widgets.push(restore(key, value));
   }
 
-  return {
-    widgets: widgets.sort((a, b) => a.created - b.created),
-    skipped: keys.length - widgets.length,
-  };
+  return widgets.sort((a, b) => a.created - b.created);
 }
 
 export function selectedIndex(list: LocalWidget[]) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { Project } from "../../../shared/scene/scene.js";
 import { onLine } from "../../../shared/widget/layout.js";
@@ -24,30 +24,26 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
 }
 
 function useWidgetList(enabled: boolean, notify: (message: string) => void) {
-  const [{ widgets: list, skipped }, set] = useState(() => {
-    if (!enabled) return { widgets: [], skipped: 0 };
+  const [list, setList] = useState(() => {
+    if (!enabled) return [];
     const saved = loadWidgets();
-    if (!saved.widgets.length) saved.widgets.push(createWidget("Widget 1", defaultSize));
+    if (!saved.length) saved.push(createWidget("Widget 1", defaultSize));
     return saved;
   });
 
-  useEffect(() => {
-    if (skipped) notify("Some saved widgets couldn’t be opened. Their files were kept.");
-  }, [skipped, notify]);
-
   const onConflict = useCallback(
     (copy: LocalWidget, original?: LocalWidget) => {
-      set(({ widgets }) => {
+      setList((widgets) => {
         const next = widgets.map((entry) => (entry.id === copy.id ? copy : entry));
         if (original) next.push(original);
-        return { widgets: next, skipped: 0 };
+        return next;
       });
       notify("Widget changed in another tab. Saved your changes as a copy.");
     },
     [notify],
   );
 
-  return { list, onConflict, setList: (widgets: LocalWidget[]) => set({ widgets, skipped: 0 }) };
+  return { list, onConflict, setList };
 }
 
 function nextWidgetName(list: LocalWidget[], next: { current: number }, base?: string) {

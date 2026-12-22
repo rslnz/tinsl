@@ -3,6 +3,7 @@ import { type Scene, sourceKey } from "../../../shared/scene/scene.js";
 import { Button } from "../../ui/button.js";
 import { Actions, Modal } from "../../ui/modal.js";
 import { Select } from "../../ui/select.js";
+import { Warning } from "../../ui/warning.js";
 import type { State } from "../obs/use-output.js";
 import type { Session, Workspace } from "../session.js";
 import type { Studio } from "../use-studio.js";
@@ -151,6 +152,12 @@ function ExportDialog(props: Props) {
 
   return (
     <Modal title="Export project" close={props.close} busy={busy}>
+      {props.session.widgets.incompatible.length > 0 && (
+        <Warning>
+          Incompatible widgets excluded from this backup:{" "}
+          {props.session.widgets.incompatible.map((entry) => entry.name).join(", ")}.
+        </Warning>
+      )}
       <Group title="Widgets" names={widgets.map((w) => w.name)} selection={widgetSet} />
       <Group title="OBS scenes" names={data.scenes.map((s) => s.name)} selection={sceneSet} />
       {!props.session.connected && <p>Connect OBS to include scene decorations.</p>}

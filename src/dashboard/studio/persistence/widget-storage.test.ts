@@ -5,7 +5,6 @@ import { initialLayout } from "../../../shared/widget/layout.js";
 import {
   duplicateWidget,
   isSavedWidget,
-  recoverWidget,
   restoreWidget,
   serializeWidget,
   widgetChanged,
@@ -28,13 +27,6 @@ it("accepts a standalone widget with a one-pixel line and image references", () 
 it("rejects scene placements in a standalone widget", () => {
   const record = structuredClone(saved);
   record.document.project.items = [place("lights", 0, screen, "a")];
-  assert.equal(isSavedWidget(record), false);
-});
-
-it("rejects an incomplete freeform path", () => {
-  const record = structuredClone(saved);
-  record.document.layout.shape = "freeform";
-  record.document.layout.points = [[12, 34]];
   assert.equal(isSavedWidget(record), false);
 });
 
@@ -100,24 +92,29 @@ it("does not delete a newer version saved in another tab", () => {
   assert.equal(widgetWrite("widget:one", saved, { ...saved, name: "New" }, null), undefined);
 });
 
-it("recovers oversized copies from their stored output margins only when needed", () => {
-  const size = { width: 16444, height: 1144, pads: [23, 30, 41, 30] };
-  const old = { ...saved, document: { ...saved.document, layout: initialLayout(size) } };
-  assert.deepEqual(recoverWidget(old)?.document.layout?.size, { width: 16384, height: 1080 });
-  assert.equal(recoverWidget(saved), saved);
-  assert.equal(
-    recoverWidget({
-      ...old,
-      document: { ...old.document, layout: initialLayout({ ...size, width: 17000 }) },
-    }),
-    undefined,
-  );
-});
-
 it("does not fork a content edit when another tab only changed selection", () => {
   const remote = { ...saved, document: { ...saved.document, id: "" } };
   assert.equal(
     widgetWrite("widget:one", saved, remote, { ...saved, name: "New" })?.key,
     "widget:one",
   );
+});
+
+it("tags an unmarked widget only when saving it and ignores metadata-only changes", () => {
+  const widget = restoreWidget(saved);
+  const encoded = serializeWidget(widget);
+  assert.equal(encoded?.document.project.schemaVersion, 1);
+  assert.ok(!("schemaVersion" in project));
+  assert.ok(encoded);
+  assert.equal(widgetChanged(saved.document, encoded.document), false);
+});
+
+it("keeps a newer widget intact when another tab edits its old copy", () => {
+  const future = {
+    ...saved,
+    document: { ...saved.document, project: { ...project, schemaVersion: 2 } },
+  };
+  assert.equal(isSavedWidget(future), false);
+  const change = widgetWrite("widget:a", saved, future, { ...saved, name: "Changed" });
+  assert.ok(change && change.key !== "widget:a");
 });

@@ -73,7 +73,7 @@ function drawEffect(rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, he
   else if (effect.type === "garland") {
     const count = effect.itemCount ?? 0;
     const slots = Number.isInteger(count) && count > 0 ? Math.min(400, count) : 0;
-    drawGarland(rc, effect, pts, effect.kind === "fringe", seed, slots, height);
+    drawGarland(rc, effect, pts, seed, slots, height);
   }
 }
 

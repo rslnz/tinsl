@@ -49,7 +49,7 @@ export function projectImageIds(project: Project): Set<string> {
   const ids = new Set<string>();
 
   for (const node of imageNodes(project)) {
-    for (const id of [node.asset, ...(node.assets ?? [])]) {
+    for (const id of node.assets ?? []) {
       if (id && !isUrlRef(id)) ids.add(id);
     }
   }

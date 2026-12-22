@@ -3,8 +3,6 @@ import type { Point2D as Point } from "../widget/schema.js";
 interface Handles {
   incoming?: Point;
   outgoing?: Point;
-  // Older projects stored the last disabled handle here.
-  inactive?: Point;
   smooth?: boolean;
   linked?: boolean;
   tension?: number;
@@ -148,7 +146,6 @@ export function mapHandles(
         ...h,
         incoming: h.incoming && transform(h.incoming),
         outgoing: h.outgoing && transform(h.outgoing),
-        inactive: h.inactive && transform(h.inactive),
       },
     ]),
   );

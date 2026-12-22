@@ -117,3 +117,12 @@ it("moves an attached point without converting it to a path", () => {
   assert.deepEqual(moved?.pointShape, { x: 30, y: 40 });
   assert.equal(moved?.points, undefined);
 });
+
+it("does not fall back to stale OBS data on an unsupported decoration version", () => {
+  assert.ok(parseArchive(JSON.stringify(record)));
+  assert.throws(
+    () =>
+      parseArchive(JSON.stringify({ ...record, project: { ...record.project, schemaVersion: 2 } })),
+    /Unsupported decoration format/,
+  );
+});

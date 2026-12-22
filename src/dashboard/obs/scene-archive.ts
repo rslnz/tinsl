@@ -1,3 +1,4 @@
+import { UnsupportedDecorations, versioned } from "../../shared/decoration-format.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
 import { normalizeWidgetUrl } from "../../shared/routes.js";
@@ -88,7 +89,7 @@ export async function saveArchive(
   if (!supportsArchive(await requests(session.client))) return;
 
   const { scene, batch, binding, box, previous, sceneItemId, moved } = update;
-  const project = { items: batch.items, styles: batch.styles };
+  const project = versioned({ items: batch.items, styles: batch.styles });
   const archive: Archive = {
     version: 1,
     id: binding.id,
@@ -231,6 +232,7 @@ async function recoverFiles(archive: Archive, settings: Record<string, unknown>)
 export async function discoverArchives(
   client: ObsClient,
   inputs: BrowserInput[],
+  incompatible: Map<string, string>,
   cached?: Map<string, Restored>,
 ): Promise<Map<string, Restored>> {
   const archives = new Map<string, Restored>();
@@ -247,7 +249,8 @@ export async function discoverArchives(
     let result: Awaited<ReturnType<typeof readSource>>;
     try {
       result = await readSource(client, input, id, cached?.get(input.name));
-    } catch {
+    } catch (error) {
+      if (error instanceof UnsupportedDecorations) incompatible.set(input.name, error.message);
       continue;
     }
 

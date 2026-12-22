@@ -165,12 +165,9 @@ export function num(value: unknown, fallback: number, min: number, max: number):
     : fallback;
 }
 
-export function paletteOf(
-  layer: { colors?: string[]; color?: string },
-  fallback: string,
-): string[] {
+export function paletteOf(layer: { colors?: string[] }, fallback: string): string[] {
   if (Array.isArray(layer.colors) && layer.colors.length) return layer.colors;
-  return [layer.color || fallback];
+  return [fallback];
 }
 
 function swapBagIdx(bag: number[], i: number, j: number): void {
@@ -327,16 +324,8 @@ function getImage(images: ImageMap, id: string | undefined): LoadedImage | null 
   return image?.naturalWidth && image.naturalHeight ? image : null;
 }
 
-export function assetsOf(
-  images: ImageMap,
-  layer: { assets?: string[]; asset?: string },
-): LoadedImage[] {
-  const raw =
-    Array.isArray(layer.assets) && layer.assets.length
-      ? layer.assets
-      : layer.asset
-        ? [layer.asset]
-        : [];
+export function assetsOf(images: ImageMap, layer: { assets?: string[] }): LoadedImage[] {
+  const raw = layer.assets ?? [];
   const out: LoadedImage[] = [];
   for (const id of raw) {
     const im = getImage(images, id);

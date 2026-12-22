@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { particleDrift } from "../../shared/widget/atmosphere-presets.js";
 import { createAtmosphereLayer } from "../../shared/widget/schema.js";
 import { localGust, response } from "./powder.js";
 import { background, currentAt, velocity, windField, windOf } from "./wind.js";
@@ -253,9 +252,4 @@ it("falls back to finite wind settings for malformed widget inputs", () => {
       42,
     ),
   );
-});
-it("prefers explicit drift, including zero, over saved wind streaks", () => {
-  const old = { ...layer, windStreaks: 65 };
-  assert.equal(particleDrift(old), 65);
-  assert.equal(particleDrift({ ...old, drift: 0 }), 0);
 });

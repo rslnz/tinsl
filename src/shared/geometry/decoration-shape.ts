@@ -50,7 +50,6 @@ export function copyShape(item: Placement): Partial<Placement> {
     offset,
     insets,
     edge,
-    savedPath: undefined,
     savedClosed: undefined,
   });
 }

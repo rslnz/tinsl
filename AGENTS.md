@@ -8,6 +8,13 @@
 - Keep `src/widget/` isolated: never import from `src/dashboard/`.
 - Keep `src/renderer/` pure and parameter-driven (shared by dashboard preview and OBS), with a transparent background and no dashboard markup or styles.
 
+## Decoration data
+
+- Bump `DECORATION_VERSION` for persisted or exchanged schema changes, including added, renamed or removed fields and changes to types, units, ranges, defaults or meaning. Keep transport versions and edit revisions independent.
+- Support every released version. Validate against its original schema, migrate losslessly in steps and save the current format on the next successful write. Treat compatible unmarked data as v1.
+- Never overwrite unsupported data or silently drop settings. If conversion needs a decision, preserve the original and show a distinct warning naming the affected settings and the recovery action.
+- Test old fixtures, migration, round trips and rejection of newer versions across local storage, backups, OBS and rendered widgets.
+
 ## Product & UX
 
 - Design the full user flow, including discovery, repeated actions, cancellation, and recovery.

@@ -1,3 +1,4 @@
+import { versioned } from "../shared/decoration-format.js";
 import { type FramePads, isDecorTrack, type WidgetConfig } from "../shared/index.js";
 
 export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): WidgetConfig {
@@ -17,5 +18,5 @@ export function sanitizeForExport(widget: WidgetConfig, pads: FramePads): Widget
         : layer,
     );
 
-  return clean;
+  return versioned(clean);
 }

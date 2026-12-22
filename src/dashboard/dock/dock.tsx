@@ -6,6 +6,7 @@ import { useCorners } from "../studio/inspector/corner-tools.js";
 import { Inspector } from "../studio/inspector/inspector.js";
 import { Transfer } from "../studio/inspector/panels.js";
 import { Connect } from "../studio/obs/connect.js";
+import { DraftWarning, SceneWarning } from "../studio/obs/publish.js";
 import { RetryStatus } from "../studio/obs/retry-status.js";
 import { SyncSpinner } from "../studio/obs/sync-status.js";
 import { type State, useOutput } from "../studio/obs/use-output.js";
@@ -202,6 +203,8 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
             />
           )}
           <ScenePicker studio={studio} output={output} />
+          <SceneWarning session={session} name={session.scenes[scene]?.name} />
+          <DraftWarning session={session} />
           <ProjectMenu studio={studio} output={output} workspace="obs" history={undo} />
         </header>
         {output.issue && (
@@ -219,7 +222,7 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
 
         <PendingChanges output={output} />
 
-        <Notices notice={session.notice}>{studio.message}</Notices>
+        <Notices session={session}>{studio.message}</Notices>
         {modal === "transfer" && item && style && (
           <Modal title="Copy to scenes" close={close}>
             <Transfer close={close} item={item} done={studio.copy} />

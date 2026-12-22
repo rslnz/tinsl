@@ -220,6 +220,8 @@ function useControl(obs: Connection, active: boolean) {
 
 function useNotice() {
   const [notice, notify] = useState("");
+  const [warning, warn] = useState("");
+  const [syncWarning, warnSync] = useState("");
   const [importFailure, reportImportFailure] = useState("");
 
   useEffect(() => {
@@ -230,7 +232,16 @@ function useNotice() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  return { notice, notify, importFailure, reportImportFailure };
+  return {
+    syncWarning,
+    warnSync,
+    warning,
+    warn,
+    notice,
+    notify,
+    importFailure,
+    reportImportFailure,
+  };
 }
 
 const dividerKey = "tinsl-navigation-height";
@@ -305,20 +316,14 @@ function useTransfer(nav: Navigation) {
   };
 }
 
-function useDraftKeys(
-  scope: string,
-  dock: boolean,
-  offline: boolean,
-  notify: (message: string) => void,
-) {
+function useDraftKeys(scope: string, dock: boolean, offline: boolean) {
   const primary = dock ? `dock-project-${scope}` : `project-${scope}`;
   const key = useMemo(() => writableDraftKey(primary), [primary]);
-
-  useEffect(() => {
-    if (primary !== key) notify("Couldn’t open the OBS draft. The original was kept.");
-  }, [primary, key, notify]);
-
-  return { obsDraftKey: key, draftKey: offline ? "" : key };
+  return {
+    obsDraftKey: key,
+    draftKey: offline ? "" : key,
+    alternateDraft: !!scope && key !== primary,
+  };
 }
 
 function obsBusy(obs: Connection) {
@@ -330,8 +335,8 @@ export function useSession(dock = false) {
   const obs = useObsConnection(initial.connect);
 
   const notices = useNotice();
-  const { notify } = notices;
-  const catalog = useCatalog(obs, notify);
+  const { notify, warn } = notices;
+  const catalog = useCatalog(obs, notify, warn, notices.warnSync);
 
   const { current, connected, loading, refresh } = catalog;
 
@@ -366,7 +371,7 @@ export function useSession(dock = false) {
   );
 
   const busy = loading || obsBusy(obs);
-  const keys = useDraftKeys(list.scope, dock, offline, notify);
+  const keys = useDraftKeys(list.scope, dock, offline);
 
   return {
     ...nav,

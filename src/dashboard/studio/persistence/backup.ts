@@ -1,8 +1,10 @@
+import { versioned } from "../../../shared/decoration-format.js";
+import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
 import type { Project, Scene } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
 import { packImages } from "../../state/project-files.js";
-import { recoverWidget, type SavedWidget } from "./widget-storage.js";
+import { isSavedWidget, type SavedWidget, savedWidget } from "./widget-storage.js";
 
 type Destination = Pick<Scene, "name" | "key">;
 
@@ -30,8 +32,8 @@ export async function downloadBackup({
   const backup: Backup = {
     version: 1,
     scenes: scenes.map(({ name, key }) => ({ name, key })),
-    project,
-    ...(savedWidgets.length ? { widgets: savedWidgets } : undefined),
+    project: versioned(project),
+    ...(savedWidgets.length ? { widgets: savedWidgets.map(savedWidget) } : undefined),
     images,
   };
 
@@ -45,6 +47,7 @@ export async function downloadBackup({
 }
 
 export function parseBackup(value: unknown): Backup {
+  if (isRecord(value)) checkProjectFormat(value.project);
   if (
     !isRecord(value) ||
     value.version !== 1 ||
@@ -69,9 +72,9 @@ export function parseBackup(value: unknown): Backup {
   if (value.widgets !== undefined && !Array.isArray(value.widgets))
     throw Error("Invalid widgets in backup.");
   const widgets = value.widgets?.map((entry: unknown) => {
-    const widget = recoverWidget(entry);
-    if (!widget) throw Error("Invalid widgets in backup.");
-    return widget;
+    if (isRecord(entry) && isRecord(entry.document)) checkProjectFormat(entry.document.project);
+    if (!isSavedWidget(entry)) throw Error("Invalid widgets in backup.");
+    return entry;
   });
 
   return {

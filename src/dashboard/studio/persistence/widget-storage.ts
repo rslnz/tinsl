@@ -1,8 +1,10 @@
 import { useLayoutEffect, useState } from "react";
+import { UnsupportedDecorations, versioned } from "../../../shared/decoration-format.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
+import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
-import { initialLayout, shapeItem, type WidgetLayout } from "../../../shared/widget/layout.js";
+import { initialLayout, type WidgetLayout } from "../../../shared/widget/layout.js";
 import { isRecord } from "../../../shared/widget/schema.js";
 import { initialView, type WidgetView } from "../canvas/zoom.js";
 import type { DocumentState, WorkspaceHistory } from "../use-history.js";
@@ -47,23 +49,7 @@ function validLayout(value: unknown): value is WidgetLayout {
   )
     return false;
 
-  if (
-    value.shape !== "frame" &&
-    value.shape !== "line" &&
-    value.shape !== "circle" &&
-    value.shape !== "freeform"
-  )
-    return false;
-
-  if (value.points === undefined) return value.shape !== "freeform";
-
-  return (
-    Array.isArray(value.points) &&
-    value.points.length >= 2 &&
-    value.points.every(
-      (point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite),
-    )
-  );
+  return value.shape === "frame" || value.shape === "line";
 }
 
 export function isSavedWidget(value: unknown): value is SavedWidget {
@@ -88,16 +74,6 @@ export function isSavedWidget(value: unknown): value is SavedWidget {
 }
 
 function restore(id: string, { name, created, document }: SavedWidget): LocalWidget {
-  const { layout, project } = document;
-  // Older widgets applied one shared shape to every decoration.
-  if (layout && layout.auto === undefined) {
-    document = {
-      ...document,
-      layout: { ...initialLayout(layout.size), crop: layout.crop },
-      project: { ...project, items: project.items.map((item) => shapeItem(item, layout)) },
-    };
-  }
-
   return {
     id: crypto.randomUUID(),
     file: { key: id },
@@ -114,15 +90,20 @@ export function widgetChanged(before: DocumentState, after: DocumentState): bool
     (before.layout !== after.layout &&
       JSON.stringify(before.layout) !== JSON.stringify(after.layout)) ||
     (before.project !== after.project &&
-      JSON.stringify(before.project) !== JSON.stringify(after.project))
+      JSON.stringify([before.project.items, before.project.styles]) !==
+        JSON.stringify([after.project.items, after.project.styles]))
   );
+}
+
+export function savedWidget({ name, created, document }: SavedWidget): SavedWidget {
+  return { name, created, document: { ...document, project: versioned(document.project) } };
 }
 
 export function serializeWidget(widget: LocalWidget): SavedWidget | null {
   const document = widget.history.last;
   if (!document) return null;
 
-  return { name: widget.name, created: widget.created, document };
+  return savedWidget({ name: widget.name, created: widget.created, document });
 }
 
 export function restoreWidget(saved: SavedWidget): LocalWidget {
@@ -150,36 +131,39 @@ export function createWidget(name: string, size: Video, project: Project = empty
   });
 }
 
-// A previous Duplicate action saved the padded output as the canvas. Only
-// repair otherwise unreadable copies, never resize a valid user document.
-export function recoverWidget(value: unknown): SavedWidget | undefined {
-  if (isSavedWidget(value)) return value;
-  if (!isRecord(value) || !isRecord(value.document) || !isRecord(value.document.layout)) return;
-  const { size } = value.document.layout;
-  if (!isRecord(size) || validSize(size) || !Array.isArray(size.pads) || size.pads.length !== 4)
-    return;
-  if (!size.pads.every((n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0))
-    return;
-  if (typeof size.width !== "number" || typeof size.height !== "number") return;
+function unavailableWidget(key: string, raw: unknown) {
+  if (!isRecord(raw) || !isRecord(raw.document)) return;
+  let problem = "This widget could not be read. Its original data was kept.";
+  try {
+    checkProjectFormat(raw.document.project);
+  } catch (error) {
+    if (error instanceof UnsupportedDecorations) problem = error.message;
+  }
 
-  const [t, r, b, l] = size.pads as [number, number, number, number];
-  const original = { width: size.width - l - r, height: size.height - t - b };
-  if (!validSize(original)) return;
-
-  const layout = { ...value.document.layout, size: original, frameSize: original };
-  const recovered = { ...value, document: { ...value.document, layout } };
-  return isSavedWidget(recovered) ? recovered : undefined;
+  return {
+    key,
+    name: typeof raw.name === "string" ? raw.name : "Widget",
+    created: typeof raw.created === "number" ? raw.created : 0,
+    problem,
+  };
 }
 
-export function loadWidgets(): LocalWidget[] {
+export function loadWidgets() {
+  const incompatible: { key: string; name: string; created: number; problem: string }[] = [];
   const widgets: LocalWidget[] = [];
 
   for (const key of storedKeys(prefix)) {
-    const value = recoverWidget(read(key));
-    if (value) widgets.push(restore(key, value));
+    const raw = read(key);
+    if (isSavedWidget(raw)) {
+      widgets.push(restore(key, raw));
+      continue;
+    }
+
+    const problem = unavailableWidget(key, raw);
+    if (problem) incompatible.push(problem);
   }
 
-  return widgets.sort((a, b) => a.created - b.created);
+  return { widgets: widgets.sort((a, b) => a.created - b.created), incompatible };
 }
 
 export function selectedIndex(list: LocalWidget[]) {
@@ -230,7 +214,7 @@ async function saveWidget(widget: LocalWidget, document: DocumentState, onConfli
   const start = file.key;
   const result = await updateStored(file, (key, expected, stored) => {
     const { name, created } = key !== start && isSavedWidget(expected) ? expected : widget;
-    return widgetWrite(key, expected, stored, { name, created, document });
+    return widgetWrite(key, expected, stored, savedWidget({ name, created, document }));
   });
 
   if (!result || result.key === file.key || !isSavedWidget(result.value)) return;

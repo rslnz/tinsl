@@ -1,5 +1,6 @@
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
+import { checkProjectFormat } from "../../shared/scene/decoration-data.js";
 import { batchesFor, batchKey, outputFrame } from "../../shared/scene/output.js";
 import type { Box, Project, Scene } from "../../shared/scene/scene.js";
 import { isSceneProject } from "../../shared/scene/validation.js";
@@ -24,6 +25,7 @@ export function parseArchive(json: unknown): Archive | undefined {
     return;
   }
 
+  if (isRecord(entry)) checkProjectFormat(entry.project);
   if (
     !isRecord(entry) ||
     entry.version !== 1 ||

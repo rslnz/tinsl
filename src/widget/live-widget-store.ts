@@ -1,4 +1,5 @@
-import { isLiveWidgetSnapshot, type LiveWidgetSnapshot } from "../shared/index.js";
+import { supportsDecorations, versioned } from "../shared/decoration-format.js";
+import { isLiveWidgetSnapshot, isRecord, type LiveWidgetSnapshot } from "../shared/index.js";
 
 const DB_NAME = "tinsl-live-widgets";
 
@@ -39,8 +40,14 @@ export async function saveLiveWidget(snapshot: LiveWidgetSnapshot): Promise<void
       const request = store.get(snapshot.id);
       request.onsuccess = () => {
         const previous: unknown = request.result;
+        if (
+          isRecord(previous) &&
+          isRecord(previous.widget) &&
+          !supportsDecorations(previous.widget)
+        )
+          return;
         if (!isLiveWidgetSnapshot(previous) || previous.revision < snapshot.revision) {
-          store.put(snapshot, snapshot.id);
+          store.put({ ...snapshot, widget: versioned(snapshot.widget) }, snapshot.id);
         }
       };
 

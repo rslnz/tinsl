@@ -1,3 +1,4 @@
+import { DECORATION_VERSION } from "../decoration-format.js";
 import { contourGeometry } from "../geometry/contour.js";
 import { cutoutMasks } from "../geometry/cutouts.js";
 import type { Video } from "../geometry/obs-geometry.js";
@@ -172,6 +173,7 @@ export function widget(
   size?: Video,
 ): CanvasWidget {
   return {
+    schemaVersion: DECORATION_VERSION,
     id: "studio",
     type: "canvas",
     layers: items

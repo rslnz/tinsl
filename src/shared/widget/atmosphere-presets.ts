@@ -8,7 +8,7 @@ function finite(value: number | undefined, fallback: number) {
 }
 
 export function particleDrift(layer: AtmosphereLayer) {
-  return Math.min(100, Math.max(0, finite(layer.drift, finite(layer.windStreaks, 0))));
+  return Math.min(100, Math.max(0, finite(layer.drift, 0)));
 }
 
 export const DEFAULT_FOG_COLOR = "#e6f0fa";

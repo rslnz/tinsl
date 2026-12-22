@@ -1,7 +1,7 @@
 import type { EffectParams, LightMounting, StrandDirection } from "./schema.js";
 
-export function resolveLightMounting(effect: EffectParams, legacyFringe = false): LightMounting {
-  return effect.mounting ?? (legacyFringe || effect.kind === "fringe" ? "hanging" : "wire");
+export function resolveLightMounting(effect: EffectParams): LightMounting {
+  return effect.mounting ?? "wire";
 }
 
 export function pointStrandAngle(effect: EffectParams): number {
@@ -85,13 +85,8 @@ export function lightMountLength(
   mounting: LightMounting,
   size: number,
   refHeight: number,
-  legacyFringe = false,
 ): number {
   if (mounting === "wire") return 0;
-  if (effect.mountLength === undefined && effect.mounting === undefined && legacyFringe) {
-    return Math.max(10, Math.min(600, effect.size ?? 90));
-  }
-
   const height =
     effect.mountHeight && effect.mountHeight > 0 && effect.mountHeight <= 16384
       ? effect.mountHeight

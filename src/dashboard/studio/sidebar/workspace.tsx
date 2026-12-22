@@ -50,12 +50,10 @@ export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
               active={activeSource}
               onSelect={(src) => {
                 const key = sourceKey(src);
-                const first = items.find((entry) => sourceKey(entry.target) === key);
-                if (first) focus(first.id, src);
-                else {
-                  focus("");
-                  target(src);
-                }
+                const first = window.matchMedia("(max-width: 959px)").matches
+                  ? undefined
+                  : items.find((entry) => sourceKey(entry.target) === key);
+                focus(first?.id ?? "", src);
               }}
               onRemove={(src) => {
                 const key = sourceKey(src);

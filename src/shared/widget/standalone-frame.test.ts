@@ -81,13 +81,13 @@ it("keeps strand length and direction when Auto crops a point or its extended li
   assert.equal(project.lights.effect.mountHeight, undefined);
 });
 
-it("retains the original height for legacy fringe with a percentage length", () => {
-  const legacy = structuredClone(styles);
-  Object.assign(legacy.lights.effect, { kind: "fringe", mountLength: 25 });
+it("retains the original height for hanging strands with a percentage length", () => {
+  const mounted = structuredClone(styles);
+  Object.assign(mounted.lights.effect, { mounting: "hanging", mountLength: 25 });
   const size = { width: 1280, height: 720 };
   const line = { ...item, edge: "Top" as const };
-  const frame = standaloneFrame(size, [line], legacy, false, true);
-  const track = framedWidget([line], legacy, frame).layers[0];
+  const frame = standaloneFrame(size, [line], mounted, false, true);
+  const track = framedWidget([line], mounted, frame).layers[0];
   assert.ok(track && isDecorTrack(track));
   assert.equal(track.effects[0]?.mountHeight, 720);
   assert.ok(frame.pads[2] > 175);

@@ -31,3 +31,27 @@ button.question:is(:hover, :focus-visible) {
   border-radius: var(--radius-ctrl);
   box-shadow: var(--tip-shadow);
 }
+
+.help[data-warning] button.question {
+  color: var(--warning);
+  min-height: var(--row-height, 28px);
+  width: var(--row-height, 28px);
+}
+
+.help[data-warning] .tip {
+  position: fixed;
+  bottom: auto;
+  max-width: min(292px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--font-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.help[data-warning] .tip[data-pinned] {
+  pointer-events: auto;
+  user-select: text;
+}

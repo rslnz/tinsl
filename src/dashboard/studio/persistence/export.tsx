@@ -17,7 +17,8 @@ import {
   standaloneFrame,
 } from "../../../shared/widget/standalone-frame.js";
 import { Button } from "../../ui/button.js";
-import { IconDownload, IconWarning } from "../../ui/icons.js";
+import { Help } from "../../ui/help.js";
+import { IconDownload } from "../../ui/icons.js";
 import { Actions, Modal } from "../../ui/modal.js";
 import { Select } from "../../ui/select.js";
 import { Switch } from "../../ui/switch.js";
@@ -230,7 +231,15 @@ function ExportPreview({
 
       <div className={s.caption}>
         <span>{size ? "Browser Source size" : "Decorations only"}</span>
-        <span>{size ? `${size.width} × ${size.height}` : "Fits browser source"}</span>
+        <span className={s.outputSize}>
+          {size ? `${size.width} × ${size.height}` : "Fits browser source"}
+          {expanded && standalone && (
+            <Help
+              warning
+              label="Why the export is larger"
+            >{`Includes margin beyond ${standalone.size.width} × ${standalone.size.height} so decorations and glow aren’t cut off.`}</Help>
+          )}
+        </span>
       </div>
 
       <p className={s.obsHint}>
@@ -246,16 +255,6 @@ function ExportPreview({
             checked={standalone.crop}
             onChange={onCrop}
           />
-        </div>
-      )}
-
-      {expanded && standalone && (
-        <div className={s.overflowNote}>
-          <IconWarning size={14} className={s.overflowIcon} />
-          <span>
-            Includes margin beyond {standalone.size.width} × {standalone.size.height} so decorations
-            and glow aren’t cut off.
-          </span>
         </div>
       )}
     </>

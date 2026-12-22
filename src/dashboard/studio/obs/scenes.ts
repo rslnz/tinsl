@@ -25,8 +25,20 @@ export interface Catalog extends Video {
   complete: Set<string>;
   archives: Map<string, Restored>;
   canArchive: boolean;
+  incompatible?: Map<string, string>;
   outputItems: Map<string, Map<string, boolean>>;
   previews: Map<string, Frame>;
+}
+
+export function sceneWarning(catalog: Catalog | undefined, name: string) {
+  if (!catalog?.incompatible?.size) return;
+  const issues: string[] = [];
+  for (const input of catalog.outputItems.get(name)?.keys() ?? []) {
+    const problem = catalog.incompatible.get(input);
+    if (problem) issues.push(`OBS source “${input}” is protected. ${problem}`);
+  }
+
+  return issues.length ? issues.join(" ") : undefined;
 }
 
 interface Frame {
@@ -170,7 +182,8 @@ async function studioInputs(session: ObsSession, cached?: Catalog) {
   const owned = new Set<string>();
 
   const inputs = await listBrowserInputs(session.client);
-  const archives = await discoverArchives(session.client, inputs, cached?.archives);
+  const incompatible = new Map<string, string>();
+  const archives = await discoverArchives(session.client, inputs, incompatible, cached?.archives);
 
   const known = new Set(bindings.map(([, binding]) => binding.inputName));
   for (const input of inputs) {
@@ -188,7 +201,7 @@ async function studioInputs(session: ObsSession, cached?: Catalog) {
       await saveBinding(session.address, key, { ...binding, inputName: input.name });
   }
 
-  return { owned, archives };
+  return { owned, archives, incompatible };
 }
 
 function overlayPosition(row: Record<string, unknown>): [number, number] | undefined {
@@ -230,7 +243,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
 
   const group = await collection(client);
   const version = await readVersion(client, group);
-  const [result, video, { owned, archives }] = await Promise.all([
+  const [result, video, { owned, archives, incompatible }] = await Promise.all([
     client.request("GetSceneList"),
     readVideo(client),
     studioInputs(session, group === cached?.group ? cached : undefined),
@@ -274,6 +287,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
 
   return {
     ...video,
+    incompatible,
     canArchive: supportsArchive(await requests(client)),
     scope,
     version,

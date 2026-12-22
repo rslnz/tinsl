@@ -1,9 +1,7 @@
 import type { Video } from "../geometry/obs-geometry.js";
-import { initialPath } from "../geometry/path-edit.js";
 import { type Placement, screen } from "../scene/scene.js";
-import type { Point2D } from "./schema.js";
 
-type Shape = "frame" | "circle" | "line" | "freeform";
+type Shape = "frame" | "line";
 
 export interface WidgetLayout {
   shape: Shape;
@@ -12,7 +10,6 @@ export interface WidgetLayout {
   crop: boolean;
   contain?: boolean;
   auto?: boolean;
-  points?: Point2D[];
 }
 
 export function lineEdge(size?: Video): "Top" | "Left" | undefined {
@@ -47,36 +44,7 @@ export function initialLayout(size: Video): WidgetLayout {
   };
 }
 
-export function changeShape(layout: WidgetLayout, shape: Shape): WidgetLayout {
-  if (shape === layout.shape) return layout;
-
-  const { width, height } = layout.frameSize;
-  const diameter = Math.min(width, height);
-  let size = layout.frameSize;
-
-  if (shape === "freeform")
-    return { ...layout, size, shape, points: layout.points ?? initialPath() };
-  if (shape === "circle") size = { width: diameter, height: diameter };
-  if (shape === "line") size = { width, height: 1 };
-
-  return { ...layout, shape, size, crop: shape === "line" ? false : layout.crop };
-}
-
 export function resizeLayout(layout: WidgetLayout, size: Video): WidgetLayout {
-  if (lineEdge(size)) return { ...changeShape(layout, "line"), size };
-  if (layout.shape === "circle") return { ...layout, size };
-
-  const shape = layout.shape === "line" ? "frame" : layout.shape;
-  return { ...layout, shape, size, frameSize: size };
-}
-
-export function shapeItem(item: Placement, layout?: WidgetLayout): Placement {
-  if (!layout || item.target.id !== screen.id) return item;
-
-  if (layout.shape === "line") return onLine(item, layout.size);
-  if (layout.shape === "circle") return { ...item, target: { ...screen, shape: "round" } };
-  if (layout.shape === "freeform")
-    return { ...item, points: layout.points, offset: 0, insets: undefined };
-
-  return item;
+  if (lineEdge(size)) return { ...layout, shape: "line", size, crop: false };
+  return { ...layout, shape: "frame", size, frameSize: size };
 }

@@ -23,13 +23,15 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
   return standaloneFrame(layout.size, items, project.styles, layout.crop, layout.auto);
 }
 
+function initialWidget(reserved: { name: string }[]) {
+  return createWidget(nextWidgetName(reserved, { current: 1 }), defaultSize);
+}
+
 function useWidgetList(enabled: boolean, notify: (message: string) => void) {
-  const [list, setList] = useState(() => {
-    if (!enabled) return [];
-    const saved = loadWidgets();
-    if (!saved.length) saved.push(createWidget("Widget 1", defaultSize));
-    return saved;
-  });
+  const [initial] = useState(() => (enabled ? loadWidgets() : { widgets: [], incompatible: [] }));
+  const [list, setList] = useState(() =>
+    enabled && !initial.widgets.length ? [initialWidget(initial.incompatible)] : initial.widgets,
+  );
 
   const onConflict = useCallback(
     (copy: LocalWidget, original?: LocalWidget) => {
@@ -43,10 +45,10 @@ function useWidgetList(enabled: boolean, notify: (message: string) => void) {
     [notify],
   );
 
-  return { list, onConflict, setList };
+  return { list, onConflict, setList, incompatible: initial.incompatible };
 }
 
-function nextWidgetName(list: LocalWidget[], next: { current: number }, base?: string) {
+function nextWidgetName(list: { name: string }[], next: { current: number }, base?: string) {
   while (list.some((entry) => entry.name === `Widget ${next.current}`)) next.current++;
   const start = base ?? `Widget ${next.current++}`;
   let name = start;
@@ -61,7 +63,7 @@ export function useWidgets(
   notify: (message: string) => void,
   enabled = true,
 ) {
-  const { list, setList, onConflict } = useWidgetList(enabled, notify);
+  const { list, setList, onConflict, incompatible } = useWidgetList(enabled, notify);
   const [index, setIndex] = useState(() => selectedIndex(list));
   const [operation, open] = useState<"rename" | "delete">();
   const next = useRef(1);
@@ -81,12 +83,8 @@ export function useWidgets(
     select(list.length, entries);
   }
 
-  function duplicate(entry: LocalWidget) {
-    append(duplicateWidget(entry, nextWidgetName(list, next, entry.name)));
-  }
-
   function add(copy?: { name: string; size: Video; project: Project }) {
-    const name = nextWidgetName(list, next, copy?.name);
+    const name = nextWidgetName([...list, ...incompatible], next, copy?.name);
     const size = copy?.size ?? active?.history.last?.layout?.size ?? defaultSize;
     append(createWidget(name, size, copy?.project));
   }
@@ -97,18 +95,18 @@ export function useWidgets(
     onEdit();
     open(undefined);
     const current = latest.current;
-    const selected = current.list[current.index];
+
     const remaining = current.list.filter((entry) => entry.id !== active.id);
 
     if (!remaining.length && !onEmpty()) {
-      const fresh = [createWidget("Widget 1", defaultSize)];
+      const fresh = [initialWidget(incompatible)];
       next.current = 2;
       setList(fresh);
       select(0, fresh);
       return true;
     }
 
-    const nextIndex = afterDelete(remaining, selected, current.index);
+    const nextIndex = afterDelete(remaining, current.list[current.index], current.index);
     setList(remaining);
     select(nextIndex, remaining);
 
@@ -130,11 +128,13 @@ export function useWidgets(
   return {
     list,
     onConflict,
+    incompatible,
     current: active,
     name: active?.name ?? "",
     select,
     add,
-    duplicate,
+    duplicate: (entry: LocalWidget) =>
+      append(duplicateWidget(entry, nextWidgetName([...list, ...incompatible], next, entry.name))),
     remove,
     rename,
     install,

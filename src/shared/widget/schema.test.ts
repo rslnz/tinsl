@@ -15,3 +15,16 @@ it("rejects malformed frame and layer geometry before rendering", () => {
   ])
     assert.ok(!isWidgetConfig({ ...widget, ...patch }));
 });
+
+it("accepts unmarked canvas data but rejects invalid and newer schema versions", () => {
+  const canvas = { type: "canvas", id: "id", layers: [] };
+  assert.ok(isWidgetConfig(canvas));
+  assert.ok(isWidgetConfig({ ...canvas, schemaVersion: 1 }));
+  for (const schemaVersion of [null, 0, "1", 2])
+    assert.ok(!isWidgetConfig({ ...canvas, schemaVersion }));
+});
+
+it("accepts a structured clone with an undefined decoration version", () => {
+  const clone = structuredClone({ schemaVersion: undefined, id: "id", type: "canvas", layers: [] });
+  assert.ok(isWidgetConfig(clone));
+});

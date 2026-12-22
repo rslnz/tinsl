@@ -1,4 +1,5 @@
 import { Button } from "../../ui/button.js";
+import { Help } from "../../ui/help.js";
 import { IconBroadcast, IconPower, IconRotateCw, IconSettings } from "../../ui/icons.js";
 import { popoverStyles as menu, Popover } from "../../ui/popover.js";
 import { Switch } from "../../ui/switch.js";
@@ -6,6 +7,7 @@ import { Action } from "../action.js";
 import layout from "../studio.module.css";
 import styles from "./publish.module.css";
 import { RetryStatus } from "./retry-status.js";
+import { sceneWarning } from "./scenes.js";
 import { SyncSpinner } from "./sync-status.js";
 import type { State } from "./use-output.js";
 
@@ -108,6 +110,26 @@ function ObsActions({ state }: { state: State }) {
   );
 }
 
+export function SceneWarning({ session, name }: { session: State["session"]; name?: string }) {
+  const message = name ? sceneWarning(session.video, name) : undefined;
+  if (!message) return null;
+  return (
+    <Help warning label={`Decoration warning for ${name}`}>
+      {message}
+    </Help>
+  );
+}
+
+export function DraftWarning({ session }: { session: State["session"] }) {
+  if (!session.alternateDraft) return null;
+  return (
+    <Help warning label="OBS draft warning">
+      This collection uses a separate local draft. The original draft could not be read and was kept
+      unchanged.
+    </Help>
+  );
+}
+
 export function ConnectionMenu({ state }: { state: State }) {
   const { syncing, session } = state;
 
@@ -126,6 +148,7 @@ export function ConnectionMenu({ state }: { state: State }) {
           {syncing ? <SyncSpinner /> : <i className={styles.dot} />}
         </span>
       </span>
+      <DraftWarning session={session} />
       <ObsActions state={state} />
     </h2>
   );

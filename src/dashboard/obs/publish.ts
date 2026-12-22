@@ -1,4 +1,5 @@
 import { encryptLiveWidget, importLiveWidgetKey } from "../../live/crypto.js";
+import { versioned } from "../../shared/decoration-format.js";
 import {
   LIVE_CHUNK_SIZE,
   LIVE_MAX_CHUNKS,
@@ -51,7 +52,7 @@ export async function makeEnvelope(
     version: LIVE_WIDGET_VERSION,
     id: binding.id,
     revision: binding.revision,
-    widget,
+    widget: versioned(widget),
     images,
   });
 }

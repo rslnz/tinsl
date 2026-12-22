@@ -82,20 +82,9 @@
   font-size: var(--font-md);
 }
 
-.overflowNote {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-ctrl);
-  background: var(--rail);
-  color: var(--text-2);
-  line-height: 1.4;
-}
-
-.overflowIcon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--warning);
+.outputSize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--row-height);
 }

@@ -1,3 +1,4 @@
+import { supportsDecorations } from "../shared/decoration-format.js";
 import { collectWidgetUrls, type WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import {
@@ -143,7 +144,7 @@ function boot(): void {
     return;
   }
 
-  if (!payload?.widget) return;
+  if (!supportsDecorations(payload?.widget)) return;
 
   mountStandalonePlayer(payload);
 }

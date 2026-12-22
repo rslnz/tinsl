@@ -1,3 +1,4 @@
+import { type DecorationFormat, supportsDecorations } from "../decoration-format.js";
 import { type CutoutMask, validMasks } from "./cutouts.js";
 import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
 import { defaultNeon, isNeon, type Neon } from "./neon.js";
@@ -19,26 +20,16 @@ type TrackKind = "path";
 
 type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon" | "textures" | "lighting";
 
-type GarlandKind = "bulbs" | "tinsel" | "fringe";
-
 export type ColorOrderMode = "seq" | "random";
 
 export type WireStyle = "single" | "double" | "braid" | "none";
 
 export type WireShape = "straight" | "wave" | "zigzag";
 
-export type BlinkMode =
-  | "off"
-  | "wave"
-  | "chase"
-  | "strobe"
-  | "breathe"
-  | "sync"
-  | "alternate"
-  | "sparkle"
-  | "random";
+const blinkModes = ["off", "wave", "breathe", "alternate", "random"] as const;
+export type BlinkMode = (typeof blinkModes)[number];
 
-export type BlinkDir = "right" | "left" | "down" | "up" | "diag";
+export type BlinkDir = "right" | "left";
 
 export type BlinkTarget = "strand" | "bulb";
 
@@ -94,7 +85,8 @@ export interface EffectParams {
   waveOrigin?: "contour" | "zone";
   savedSag?: number;
   savedMotion?: BlinkMode;
-  kind?: GarlandKind;
+  kind?: "bulbs" | "tinsel";
+
   visible?: boolean;
   size?: number;
   overhang?: number;
@@ -108,7 +100,6 @@ export interface EffectParams {
   fringeBulbs?: number;
   fringeMix?: FringeMix;
   fringeAlign?: FringeAlign;
-  bulbShape?: string;
   bulbShapes?: string[];
   shapeMode?: ColorOrderMode;
   poolOrder?: string[];
@@ -132,10 +123,8 @@ export interface EffectParams {
   depth?: number;
   fullness?: number;
   sparkle?: number;
-  color?: string;
   colors?: string[];
   colorMode?: ColorOrderMode;
-  asset?: string;
   assets?: string[];
   seed?: number;
 }
@@ -198,8 +187,6 @@ export interface AtmosphereWidget {
   fogScale?: number;
   turbulence?: number;
   haze?: number;
-  /** @deprecated Older widgets used this for wind intensity. */
-  windStreaks?: number;
   drift?: number;
   hazeColor?: string;
   glow?: number;
@@ -208,10 +195,8 @@ export interface AtmosphereWidget {
   flakeShapes?: string[];
   shapeMode?: ColorOrderMode;
   poolOrder?: string[];
-  color?: string;
   colors: string[];
   colorMode?: ColorOrderMode;
-  asset?: string;
   assets?: string[];
   seed?: number;
 }
@@ -225,7 +210,7 @@ export interface AtmosphereLayer extends AtmosphereWidget {
 
 export type CanvasLayer = DecorTrack | AtmosphereLayer;
 
-export interface CanvasWidget {
+export interface CanvasWidget extends DecorationFormat {
   referenceSize?: StageSize;
   id: string;
   type: "canvas";
@@ -234,7 +219,7 @@ export interface CanvasWidget {
 }
 
 export function isDecorTrack(layer: CanvasLayer): layer is DecorTrack {
-  return !("type" in layer);
+  return !("type" in layer) || layer.type === undefined;
 }
 
 export type WidgetConfig = CanvasWidget;
@@ -328,6 +313,7 @@ export function createEffect(type: EffectType, enabled = true): DecorEffect {
     id: shortId(def.prefix),
     type: isTinsel ? "garland" : type,
     kind: isTinsel ? "tinsel" : type === "garland" ? "bulbs" : undefined,
+
     visible: enabled,
     size: def.size,
     overhang: 35,
@@ -394,8 +380,18 @@ function validLightingZones(value: unknown): boolean {
   );
 }
 
+export function validLightOptions(value: Record<string, unknown>) {
+  return (
+    (value.kind === undefined || value.kind === "bulbs" || value.kind === "tinsel") &&
+    (value.blinkDir === undefined || value.blinkDir === "left" || value.blinkDir === "right") &&
+    [value.blinkMode, value.savedMotion].every(
+      (mode) => mode === undefined || blinkModes.some((entry) => entry === mode),
+    )
+  );
+}
+
 export function validDecoration(value: unknown): boolean {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value) || !validLightOptions(value)) return false;
   switch (value.type) {
     case "lighting":
       return (
@@ -447,7 +443,6 @@ export function validParticles(weather: Record<string, unknown>) {
       "fogScale",
       "turbulence",
       "drift",
-      "windStreaks",
     ].every((key) => weather[key] === undefined || Number.isFinite(weather[key])) &&
     [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
       (v) => v === undefined || typeof v === "boolean",
@@ -511,5 +506,5 @@ function isCanvasWidget(value: unknown): value is CanvasWidget {
 }
 
 export function isWidgetConfig(value: unknown): value is WidgetConfig {
-  return isCanvasWidget(value);
+  return supportsDecorations(value) && isCanvasWidget(value);
 }

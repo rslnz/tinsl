@@ -170,14 +170,17 @@ export function planWidgets(
   current: LocalWidget[],
   saved: SavedWidget[],
   changes: Map<string, unknown>,
+  reserved: { name: string }[] = [],
 ) {
   const entries = [...current];
+  const names = new Set([...current, ...reserved].map((e) => e.name));
   let selected = -1;
   saved.forEach((widget, i) => {
     const index = entries.length;
     let name = widget.name;
     let suffix = 2;
-    while (entries.some((entry) => entry.name === name)) name = `${widget.name} (${suffix++})`;
+    while (names.has(name)) name = `${widget.name} (${suffix++})`;
+    names.add(name);
     const restored = restoreWidget({ ...widget, name, created: Date.now() + i });
     entries.push(restored);
     changes.set(restored.file.key, serializeWidget(restored));

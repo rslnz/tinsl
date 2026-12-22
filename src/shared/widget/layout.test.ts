@@ -1,31 +1,23 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../scene/scene.js";
-import { changeShape, initialLayout, resizeLayout, shapeItem } from "./layout.js";
+import { initialLayout, onLine, resizeLayout } from "./layout.js";
 import { standaloneFrame } from "./standalone-frame.js";
 
 const frame = initialLayout({ width: 800, height: 500 });
 const item = place("lights", blank, screen, "a");
 
-it("uses the smaller side for the diameter and restores frame dimensions", () => {
-  const circle = changeShape(frame, "circle");
-  assert.deepEqual(circle.size, { width: 500, height: 500 });
-  assert.equal(shapeItem(item, circle).target.shape, "round");
-  assert.deepEqual(changeShape(circle, "frame").size, frame.size);
-});
-
-it("keeps a freeform path when switching shapes without changing the underlying decoration", () => {
+it("uses a vertical edge for a one-pixel canvas without changing the underlying path", () => {
+  const line = resizeLayout(frame, { width: 1, height: 400 });
   const path = {
-    ...changeShape(frame, "freeform"),
+    ...item,
     points: [
       [30, 40],
       [100, 115],
     ] as [number, number][],
   };
-  const line = resizeLayout(path, { width: 1, height: 400 });
-  assert.equal(shapeItem(item, line).edge, "Left");
-  assert.deepEqual(shapeItem(item, changeShape(line, "freeform")).points, path.points);
-  assert.equal(item.points, undefined);
+  assert.equal(onLine(path, line.size).edge, "Left");
+  assert.equal(onLine(path, frame.size), path);
 });
 
 it("keeps the requested dimensions when cropped", () => {

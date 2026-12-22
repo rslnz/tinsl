@@ -36,8 +36,8 @@ export function buildGarlandPool(rc: RenderContext, layer: EffectParams): PoolIt
     ? layer.bulbShapes
     : imgs.length
       ? []
-      : [layer.bulbShape || "classic"];
-  const rawAssets = Array.isArray(layer.assets) ? layer.assets : layer.asset ? [layer.asset] : [];
+      : ["classic"];
+  const rawAssets = layer.assets ?? [];
 
   return buildItemPool(shapes, rawAssets, layer.poolOrder, rc.images, "classic");
 }

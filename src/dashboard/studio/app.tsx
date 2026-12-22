@@ -62,14 +62,14 @@ function usePanels(studio: Studio) {
   useLayoutEffect(() => {
     const last = previous.current;
     previous.current = { id, historyRevision, scene };
-    if (!id) {
+    if (!id || last.scene !== scene) {
       setLayers(true);
       return;
     }
 
     // Undo and automatic selection after removal must not open a different inspector.
     if (last.historyRevision !== historyRevision) return;
-    if (last.scene === scene && last.id && last.id !== id && !exists(last.id)) return;
+    if (last.id && last.id !== id && !exists(last.id)) return;
 
     if (id !== last.id || selection) setLayers(false);
   }, [id, selection, historyRevision, scene]);
@@ -167,7 +167,7 @@ export function Editor({
             onBack={() => panels.setLayers(true)}
           />
         </ScreenActive.Provider>
-        <Notices notice={session.notice}>{studio.message}</Notices>
+        <Notices session={session}>{studio.message}</Notices>
         {session.transfer && !session.transfer.commit && (
           <CanvasTransfer name={session.transfer.name} session={session} />
         )}

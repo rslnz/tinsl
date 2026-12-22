@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { UnsupportedDecorations, versioned } from "../../../shared/decoration-format.js";
 import { batchesFor } from "../../../shared/scene/output.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
 import { visibleDecoration } from "../../../shared/scene/widget.js";
@@ -90,8 +91,21 @@ async function withLock(scope: string, apply: () => Promise<void>) {
   else await apply();
 }
 
+function storeOutput(key: string, output?: Output) {
+  return write(key, output ? { ...output, project: versioned(output.project) } : null);
+}
+
+function reportSyncError(
+  error: unknown,
+  warn: (message: string) => void,
+  warnSync: (message: string) => void,
+) {
+  if (error instanceof UnsupportedDecorations) return warn(error.message);
+  warnSync(error instanceof Error ? error.message : "Unable to update OBS.");
+}
+
 function useCommit(session: Session, connected: boolean) {
-  const { obsScenes: scenes, scope, publisher, notify, writable } = session;
+  const { obsScenes: scenes, scope, publisher, warn, warnSync, writable } = session;
 
   const [outputs, store] = useState<Outputs>(() => readOutputs(session));
   const [failed, setFailed] = useState(0);
@@ -128,10 +142,10 @@ function useCommit(session: Session, connected: boolean) {
         const saved = value && (target.restored(entry, value) ?? value);
         store((current) => updateOutput(current, i, saved));
 
-        if (!(await write(key, saved ?? null))) notify("OBS updated. Local changes not saved.");
+        if (!(await storeOutput(key, saved))) warn("OBS updated. Local changes not saved.");
       }
     },
-    [outputs, notify, scenes, scope],
+    [outputs, warn, scenes, scope],
   );
 
   const commit = useCallback(
@@ -152,19 +166,18 @@ function useCommit(session: Session, connected: boolean) {
         };
 
         await withLock(scope, apply);
+        warnSync("");
       } catch (error) {
         if (batch) throw error;
         setFailed((n) => n + 1);
 
-        const message = error instanceof Error ? error.message : "Unable to update OBS.";
-
-        notify(message);
+        reportSyncError(error, warn, warnSync);
       } finally {
         publisher.busy = false;
         setSaving(false);
       }
     },
-    [session.connected, publisher, send, notify, writable, scope],
+    [session.connected, publisher, send, warn, warnSync, writable, scope],
   );
 
   useFollow(connected && writable, session, outputs, saving, commit);
@@ -236,7 +249,7 @@ export function useOutput(scene: number, project: Project, edited: string[], ses
   const state = useDraftOutput(scene, project, session);
   const { connected, saving, failed, changes, apply } = state;
   const { auto, enable, queued, retryOrStop } = useAutoApply({
-    notify: session.notify,
+    notify: session.warn,
     scenes: session.scenes,
     scope: session.scope,
     connected,

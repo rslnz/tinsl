@@ -63,3 +63,8 @@
   --button-justify: flex-start;
   margin-top: var(--group-gap);
 }
+
+.row .entry[data-disabled] {
+  color: var(--text-3);
+  cursor: default;
+}

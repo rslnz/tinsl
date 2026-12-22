@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { removeCutoutVertices } from "../../shared/geometry/cutouts.js";
+import { Warning } from "../ui/warning.js";
 import { completeCutout, cutoutEditor } from "./cutout-editor.js";
 import type { CornersControl } from "./inspector/corner-tools.js";
 import j from "./journey.module.css";
+import type { Session } from "./session.js";
 import type { Studio } from "./use-studio.js";
 
 export function canUseShortcut(e: KeyboardEvent, scope: "canvas" | "history" = "canvas"): boolean {
@@ -84,9 +86,12 @@ export function useDeleteKey(studio: Studio, corners: CornersControl) {
   }, []);
 }
 
-export function Notices({ notice, children }: { notice: string; children: ReactNode }) {
+export function Notices({ session, children }: { session: Session; children: ReactNode }) {
+  const { notice, warning, warn, syncWarning, warnSync } = session;
   return (
     <div className={j.notices}>
+      {syncWarning && <Warning dismiss={() => warnSync("")}>{syncWarning}</Warning>}
+      {warning && <Warning dismiss={() => warn("")}>{warning}</Warning>}
       {notice && (
         <div className={j.toast} role="status">
           {notice}

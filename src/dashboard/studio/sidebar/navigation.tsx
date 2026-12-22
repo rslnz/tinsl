@@ -5,7 +5,7 @@ import { Popover } from "../../ui/popover.js";
 import { Action } from "../action.js";
 import { SceneView } from "../canvas/sources.js";
 import j from "../journey.module.css";
-import { ConnectionMenu } from "../obs/publish.js";
+import { ConnectionMenu, SceneWarning } from "../obs/publish.js";
 import pub from "../obs/publish.module.css";
 import type { State } from "../obs/use-output.js";
 import { exportScene } from "../persistence/quick-export.js";
@@ -122,6 +122,7 @@ function SceneList({ output, scene, go }: Props) {
               )}
               {onAir && i === program && <small className={j.live}>On air</small>}
             </button>
+            <SceneWarning session={session} name={entry.name} />
             <Popover
               triggerIcon
               triggerQuiet

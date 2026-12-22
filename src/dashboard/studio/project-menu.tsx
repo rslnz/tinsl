@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { UnsupportedDecorations } from "../../shared/decoration-format.js";
 
 import { DockSetup } from "../dock/setup.js";
 import {
@@ -61,8 +62,9 @@ export function ProjectMenu({
       }
 
       studio.open({ backup });
-    } catch {
-      session.notify("Couldn’t import the project. Check the file and browser storage.");
+    } catch (error) {
+      if (error instanceof UnsupportedDecorations) return session.warn(error.message);
+      session.warn("Couldn’t import the project. Check the file and browser storage.");
     }
   }
 

@@ -194,3 +194,22 @@ it("rejects a particle widget without its required colors before saving it", () 
   Reflect.deleteProperty(style.weather, "colors");
   assert.throws(() => parseBackup({ ...backup, widgets: [saved] }), /Invalid widgets/);
 });
+
+it("checks the decoration format independently of the backup version", () => {
+  assert.equal(parseBackup(backup).project.items.length, 1);
+  assert.throws(
+    () => parseBackup({ ...backup, project: { ...backup.project, schemaVersion: 2 } }),
+    /Unsupported decoration format/,
+  );
+  assert.throws(
+    () => parseBackup({ ...backup, widgets: [{ document: { project: { schemaVersion: 2 } } }] }),
+    /Unsupported decoration format/,
+  );
+});
+
+it("reserves names of protected widgets when importing", () => {
+  const widget = serializeWidget(createWidget("Camera", { width: 1280, height: 720 }));
+  assert.ok(widget);
+  const { entries } = planWidgets([], [widget], new Map(), [{ name: "Camera" }]);
+  assert.equal(entries[0]?.name, "Camera (2)");
+});

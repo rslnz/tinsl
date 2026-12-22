@@ -1,6 +1,7 @@
+import { supportsDecorations } from "../decoration-format.js";
 import { isPointShape } from "../geometry/point-shape.js";
 import { MAX_CUTOUTS } from "../widget/cutouts.js";
-import { isRecord, validDecoration, validParticles } from "../widget/schema.js";
+import { isRecord, validDecoration, validLightOptions, validParticles } from "../widget/schema.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
 function coordinates(value: unknown, length: number): boolean {
@@ -40,7 +41,7 @@ function validCurves(value: unknown) {
           (h.tension === undefined || Number.isFinite(h.tension)) &&
           (h.smooth === undefined || typeof h.smooth === "boolean") &&
           (h.linked === undefined || typeof h.linked === "boolean") &&
-          [h.incoming, h.outgoing, h.inactive].every((v) => v === undefined || coordinates(v, 2)),
+          [h.incoming, h.outgoing].every((v) => v === undefined || coordinates(v, 2)),
       ))
   );
 }
@@ -110,9 +111,6 @@ function validFields(value: Record<string, unknown>): boolean {
       value.joinAnchor === "end") &&
     (value.closed === undefined || typeof value.closed === "boolean") &&
     (value.savedClosed === undefined || typeof value.savedClosed === "boolean") &&
-    (value.savedPath === undefined ||
-      (Array.isArray(value.savedPath) &&
-        value.savedPath.every((point) => coordinates(point, 2)))) &&
     (value.layerAnchor === undefined || typeof value.layerAnchor === "string") &&
     (value.contain === undefined || typeof value.contain === "boolean") &&
     (value.missingScene === undefined || typeof value.missingScene === "string") &&
@@ -134,6 +132,13 @@ function validPlacementStyle(value: Record<string, unknown>, styles: Record<stri
   if (value.style === "") return typeof value.contour === "string" && value.contour.length > 0;
   if (!Object.hasOwn(styles, value.style)) return false;
   const style = styles[value.style];
+  if (
+    isRecord(style) &&
+    style.kind === "snow" &&
+    Array.isArray(value.points) &&
+    value.points.length < 3
+  )
+    return false;
   return (
     !value.pointShape || (isRecord(style) && style.kind !== "snow" && style.kind !== "textures")
   );
@@ -183,9 +188,7 @@ function validPlacement(value: unknown, styles: Record<string, unknown>): boolea
   );
 }
 
-function validEffect(value: unknown): boolean {
-  if (!isRecord(value)) return false;
-
+function validPools(value: Record<string, unknown>): boolean {
   for (const key of ["colors", "assets", "bulbShapes", "flakeShapes", "poolOrder", "mixed"]) {
     const list = value[key];
 
@@ -196,23 +199,21 @@ function validEffect(value: unknown): boolean {
       return false;
   }
 
+  return true;
+}
+
+function validEffect(value: unknown): boolean {
+  if (!isRecord(value) || !validLightOptions(value) || !validPools(value)) return false;
   for (const key of [
-    "asset",
-    "bulbShape",
-    "color",
     "wireColor",
     "hazeColor",
-    "kind",
     "mountDirection",
     "fringeMix",
     "fringeAlign",
     "bulbOrientation",
-    "blinkDir",
     "blinkTarget",
-    "savedMotion",
     "waveOrigin",
     "mounting",
-    "blinkMode",
     "wireStyle",
     "wireShape",
     "shapeMode",
@@ -277,7 +278,7 @@ function validStyle(value: unknown): boolean {
   const { effect, weather } = value;
   if (!isRecord(effect) || !isRecord(weather) || !validEffect(effect) || !validEffect(weather))
     return false;
-  if (!validKind(value.kind, effect, weather)) return false;
+  if (typeof effect.id !== "string" || !validKind(value.kind, effect, weather)) return false;
   if (!validDividers(value.dividers)) return false;
   const overrides = effect.segmentOverrides;
 
@@ -287,7 +288,7 @@ function validStyle(value: unknown): boolean {
 }
 
 export function isSceneProject(value: unknown): value is Project {
-  if (!isRecord(value) || !Array.isArray(value.items)) return false;
+  if (!isRecord(value) || !supportsDecorations(value) || !Array.isArray(value.items)) return false;
 
   const { styles } = value;
   if (!isRecord(styles) || !Object.values(styles).every(validStyle)) return false;

@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../ui/button.js";
+import { Help } from "../../ui/help.js";
 import {
   IconDownload,
   IconDuplicate,
@@ -23,7 +24,10 @@ export const ActiveWidgetSize = createContext<
 >(undefined);
 
 function taken(widgets: Widgets, name: string) {
-  return widgets.list.some((entry) => entry.id !== widgets.current?.id && entry.name === name);
+  return (
+    widgets.incompatible.some((entry) => entry.name === name) ||
+    widgets.list.some((entry) => entry.id !== widgets.current?.id && entry.name === name)
+  );
 }
 
 function selectName(input: HTMLInputElement | null) {
@@ -250,6 +254,32 @@ function WidgetRow({ session, index }: { session: Session; index: number }) {
   );
 }
 
+function WidgetRows({ session }: { session: Session }) {
+  const { list, incompatible } = session.widgets;
+  const rows = list.map((entry, index) => ({
+    created: entry.created,
+    row: <WidgetRow session={session} index={index} key={entry.id} />,
+  }));
+  for (const { key, name, created, problem } of incompatible) {
+    rows.push({
+      created,
+      row: (
+        <div key={key} className={css.row}>
+          <div className={css.entry} data-disabled="">
+            <strong>{name}</strong>
+          </div>
+          <Help warning label={`Why ${name} is unavailable`}>
+            {problem}
+          </Help>
+        </div>
+      ),
+    });
+  }
+
+  if (incompatible.length) rows.sort((a, b) => a.created - b.created);
+  return rows.map(({ row }) => row);
+}
+
 export function WidgetPicker({ session }: { session: Session }) {
   const { widgets, sidebar } = session;
 
@@ -276,7 +306,7 @@ export function WidgetPicker({ session }: { session: Session }) {
     widgets.add();
   }
 
-  if (!widgets.list.length)
+  if (!widgets.list.length && !widgets.incompatible.length)
     return (
       <Button quiet className={css.create} onClick={create}>
         <IconPlus size={16} />
@@ -299,9 +329,7 @@ export function WidgetPicker({ session }: { session: Session }) {
           widgetScroll.current = event.currentTarget.scrollTop;
         }}
       >
-        {widgets.list.map((entry, index) => (
-          <WidgetRow session={session} index={index} key={entry.id} />
-        ))}
+        <WidgetRows session={session} />
       </div>
     </>
   );

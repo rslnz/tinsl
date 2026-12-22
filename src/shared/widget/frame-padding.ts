@@ -26,7 +26,6 @@ interface Reach {
   bot: number;
   side: number;
   sag: number;
-  isFringe: boolean;
 }
 
 function resolveEffectSag(
@@ -53,8 +52,8 @@ function mountReach(
   const reach = Math.ceil(length + sz + bulbGlow);
 
   return strandDirection(eff) === "up"
-    ? { top: reach, bot: bulbGlow + sz, side: bulbGlow + sz, sag, isFringe: true }
-    : { top: bulbGlow + sz, bot: reach, side: bulbGlow + sz, sag, isFringe: true };
+    ? { top: reach, bot: bulbGlow + sz, side: bulbGlow + sz, sag }
+    : { top: bulbGlow + sz, bot: reach, side: bulbGlow + sz, sag };
 }
 
 function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number): Reach {
@@ -64,7 +63,7 @@ function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number
 }
 
 function uniformReach(reach: number): Reach {
-  return { top: reach, bot: reach, side: reach, sag: 0, isFringe: false };
+  return { top: reach, bot: reach, side: reach, sag: 0 };
 }
 
 function decorReach(eff: DecorEffect, bh: number): Reach {
@@ -81,13 +80,13 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
 
   if (isTinsel) {
     const reach = Math.ceil(sz * 0.85 + 6);
-    return { top: reach, bot: reach, side: reach, sag, isFringe };
+    return { top: reach, bot: reach, side: reach, sag };
   }
 
   if (eff.type === "garland") {
     if (eff.bulbOrientation && eff.bulbOrientation !== "down") {
       const reach = Math.ceil(sz * 1.1 + glow * 1.1 + 4);
-      return { top: reach, bot: reach, side: reach, sag, isFringe };
+      return { top: reach, bot: reach, side: reach, sag };
     }
 
     return {
@@ -95,7 +94,6 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
       bot: Math.ceil(sz * 1.1 + glow * 1.1 + 4),
       side: Math.ceil(sz * 0.65 + glow * 1.1 + 4),
       sag,
-      isFringe,
     };
   }
 
@@ -105,13 +103,12 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
       bot: Math.ceil(sz * 1.8 * ((eff.overhang ?? 35) / 100) + 6),
       side: Math.ceil(sz * 0.65 + 6),
       sag,
-      isFringe,
     };
   }
 
   const thickness = Math.min(1.8, Math.max(0.4, (eff.fullness ?? 100) / 100));
   const rim = Math.max(3, Math.min(13, sz * 0.13) * (0.65 + 0.35 * thickness));
-  return { top: Math.ceil(rim + 4), bot: Math.ceil(sz * 1.15 + 6), side: 8, sag, isFringe };
+  return { top: Math.ceil(rim + 4), bot: Math.ceil(sz * 1.15 + 6), side: 8, sag };
 }
 
 // Rotating a point on a pixel boundary can add a tiny floating-point remainder.
@@ -176,7 +173,6 @@ function expandPadsForRun(
   pts: readonly Point2D[],
   bw: number,
   bh: number,
-  allowVerticalFringe = false,
 ): void {
   const reach = effectReach(eff, bh);
   let minX = Infinity;
@@ -189,16 +185,11 @@ function expandPadsForRun(
     if (y < minY) minY = y;
   }
 
-  const isVertical = pts.length === 2 && Math.abs((pts[1]?.[0] ?? 0) - (pts[0]?.[0] ?? 0)) < 1;
-  const runBot =
-    reach.isFringe && isVertical && !allowVerticalFringe && !eff.mounting
-      ? Math.ceil(reach.top)
-      : reach.bot;
   const maxY = catenaryMaxY(pts, reach.sag, eff.spansCount, eff.interval ?? 260);
 
   pads[0] = Math.max(pads[0], padPixels(reach.top - minY));
   pads[1] = Math.max(pads[1], padPixels(maxX + reach.side - bw));
-  pads[2] = Math.max(pads[2], padPixels(maxY + runBot - bh));
+  pads[2] = Math.max(pads[2], padPixels(maxY + reach.bot - bh));
   pads[3] = Math.max(pads[3], padPixels(reach.side - minX));
 }
 
@@ -225,7 +216,7 @@ function evalContourPads(
         }
       : effect;
 
-    expandPadsForRun(pads, { ...applied, sag: 0 }, run, bw, bh, true);
+    expandPadsForRun(pads, { ...applied, sag: 0 }, run, bw, bh);
   });
 }
 
@@ -258,7 +249,7 @@ function evalTrackEffectPads(
 
   if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
 
-  expandPadsForRun(pads, eff, pts, bw, bh, false);
+  expandPadsForRun(pads, eff, pts, bw, bh);
 }
 
 function evalTrackPads(pads: FramePads, track: DecorTrack, bw: number, bh: number): void {

@@ -8,7 +8,7 @@ it("builds widget paths for root and subpath deployments", () => {
   assert.equal(widgetPath("/tinsl"), "/tinsl/w/");
 });
 
-it("recognizes only canonical and legacy OBS paths under the active base", () => {
+it("recognizes only OBS paths with and without a trailing slash under the active base", () => {
   assert.equal(isWidgetPathname("/w", "/"), true);
   assert.equal(isWidgetPathname("/w/live", "/"), false);
   assert.equal(isWidgetPathname("/widget", "/"), false);
@@ -19,7 +19,7 @@ it("recognizes only canonical and legacy OBS paths under the active base", () =>
   assert.equal(isWidgetPathname("/w", "/tinsl/"), false);
 });
 
-it("normalizes only legacy live URLs from the current site and base", () => {
+it("normalizes only slashless live URLs from the current site and base", () => {
   const origin = "https://example.org";
   const normalize = (url: string) => normalizeWidgetUrl(url, origin, "/tinsl/");
   const hash = "#live=test&key=abc_-";

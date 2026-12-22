@@ -1,3 +1,4 @@
+import { versioned } from "../../../shared/decoration-format.js";
 import { blank, isEmptyShape, type Project } from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
 import { isRecord } from "../../../shared/widget/schema.js";
@@ -15,7 +16,7 @@ import type { StudioOutput } from "./output.js";
 import { reconcileDocument } from "./reconcile.js";
 import type { Output } from "./use-output.js";
 
-type Draft = DocumentState & { keys: string[]; clean?: string[]; removed?: string[] };
+type Draft = DocumentState & { keys: string[]; clean: string[]; removed: string[] };
 
 function isDraft(value: unknown): value is Draft {
   return (
@@ -24,10 +25,10 @@ function isDraft(value: unknown): value is Draft {
     Number.isSafeInteger(value.scene) &&
     Array.isArray(value.keys) &&
     value.keys.every((key) => typeof key === "string") &&
-    (value.clean === undefined ||
-      (Array.isArray(value.clean) && value.clean.every((key) => typeof key === "string"))) &&
-    (value.removed === undefined ||
-      (Array.isArray(value.removed) && value.removed.every((id) => typeof id === "string"))) &&
+    Array.isArray(value.clean) &&
+    value.clean.every((key) => typeof key === "string") &&
+    Array.isArray(value.removed) &&
+    value.removed.every((id) => typeof id === "string") &&
     isSceneProject(value.project)
   );
 }
@@ -62,19 +63,10 @@ export function loadDocument(key: string, initial: DocumentState, list: SceneLis
   return resumeDraft(saved, list);
 }
 
-function wasPublished(saved: Draft, list: SceneList, key: string, index: number, local: Project) {
+function wasPublished(saved: Draft, key: string, index: number) {
   if (index >= saved.keys.length)
     return !saved.project.items.some((item) => item.missingScene === key);
-  if (saved.clean) return saved.clean.includes(key);
-
-  // Older drafts can only be compared with the last local publication.
-  const scene = list.scenes.findIndex((entry) => entry.key === key);
-  const prior = read(outputKey(scene, list));
-  return (
-    isRecord(prior) &&
-    isSceneProject(prior.project) &&
-    sameProject(local, forScene(prior.project, index))
-  );
+  return saved.clean.includes(key);
 }
 
 // A closed editor misses publication events. Only refresh scenes known to have
@@ -83,7 +75,7 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
   const keys = [...new Set([...saved.keys, ...list.scenes.map((scene) => scene.key)])];
   const previous = new Map<string, Project>();
   const additions: Project[] = [];
-  const removed = saved.removed && new Set(saved.removed);
+  const removed = new Set(saved.removed);
   const published = new Map<string, Project>();
 
   const scenes = sceneSnapshots(saved.project, keys.length);
@@ -92,8 +84,8 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
     if (!next) return;
 
     const local = scenes[index] ?? empty;
-    if (!wasPublished(saved, list, key, index, local)) {
-      if (removed && index < saved.keys.length) {
+    if (!wasPublished(saved, key, index)) {
+      if (index < saved.keys.length) {
         const added = unseenLayers(local, forScene(next, index), removed);
         if (added.items.length) additions.push(added);
       }
@@ -131,7 +123,7 @@ export function savedDraft(
   const removed = Object.values(outputs).flatMap(({ project }) =>
     project.items.filter((item) => !ids.has(item.id)).map((item) => item.id),
   );
-  return { ...doc, keys, clean, removed } satisfies Draft;
+  return { ...doc, project: versioned(doc.project), keys, clean, removed } satisfies Draft;
 }
 
 export function outputKey(scene: number, { scope, scenes }: Pick<SceneList, "scope" | "scenes">) {

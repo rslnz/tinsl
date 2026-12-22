@@ -1,0 +1,30 @@
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  background: color-mix(in srgb, var(--warning) 8%, var(--control));
+  border-radius: var(--radius-ctrl);
+  color: var(--warning);
+  font-size: var(--font-md);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.warning > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.warning:has(button) {
+  max-width: min(440px, 94vw);
+  max-height: 45dvh;
+  overflow: auto;
+  box-shadow: var(--menu-shadow);
+}
+
+.warning > button {
+  --icon-button-size: 22px;
+}

@@ -30,8 +30,6 @@ export function collectWidgetUrls(widget: WidgetConfig): string[] {
   const urls = new Set<string>();
 
   walkWidgetNodes(widget, (node) => {
-    if (isUrlRef(node.asset)) urls.add(node.asset);
-
     if (Array.isArray(node.assets)) {
       for (const item of node.assets) {
         if (isUrlRef(item)) urls.add(item);
@@ -46,10 +44,6 @@ export function localAssetIds(widget: WidgetConfig): string[] {
   const ids = new Set<string>();
 
   walkWidgetNodes(widget, (node) => {
-    if (typeof node.asset === "string" && node.asset && !isUrlRef(node.asset)) {
-      ids.add(node.asset);
-    }
-
     if (Array.isArray(node.assets)) {
       for (const item of node.assets) {
         if (typeof item === "string" && item && !isUrlRef(item)) {

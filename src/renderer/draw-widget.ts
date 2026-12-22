@@ -150,13 +150,7 @@ export function drawWidget(
   drawTinselReflections(rc);
 }
 
-function hasAnimatedAsset(
-  assets: readonly string[] | undefined,
-  single: string | undefined,
-  images: ImageMap,
-): boolean {
-  if (single && images[single]?._gif) return true;
-
+function hasAnimatedAsset(assets: readonly string[] | undefined, images: ImageMap): boolean {
   return Array.isArray(assets) && assets.some((id) => Boolean(images[id]?._gif));
 }
 
@@ -176,7 +170,7 @@ function hasAnimatedOverride(
     if (eff.type === "icicles" && (ov.sparkle ?? eff.sparkle ?? 30) > 0) return true;
     if (ov.blinkMode && ov.blinkMode !== "off") return true;
 
-    return hasAnimatedAsset(ov.assets, ov.asset, images);
+    return hasAnimatedAsset(ov.assets, images);
   });
 }
 
@@ -221,7 +215,7 @@ function isEffectAnimated(eff: DecorEffect, images: ImageMap, point: boolean): b
   if (isTinsel && (eff.sparkle ?? 40) > 0) return true;
   if (eff.type === "icicles" && (eff.sparkle ?? 30) > 0) return true;
   if (eff.blinkMode && eff.blinkMode !== "off") return true;
-  if (hasAnimatedAsset(eff.assets, eff.asset, images)) return true;
+  if (hasAnimatedAsset(eff.assets, images)) return true;
 
   return hasAnimatedOverride(eff, eff.segmentOverrides, images);
 }

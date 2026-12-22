@@ -93,15 +93,6 @@ it("does not refit a different scene unless a shared style was edited", () => {
   assert.notEqual(containProjectItems(restyled, size, before).items[1], other);
 });
 
-it("restores a shared path when an older project fitted its layers separately", () => {
-  const item = frame(screen);
-  const before = containProject({ items: [item, icicles(item)], styles }, size);
-  const [fitted] = before.items;
-  assert.ok(fitted);
-  const old = { items: [fitted, icicles(item)], styles };
-  assert.deepEqual(containProject(old, size).items[1]?.points, fitted.points);
-});
-
 it("checks the whole contour when a user moves or rotates one effect", () => {
   const item = frame(screen);
   item.points = [
@@ -138,17 +129,17 @@ it("restores signed particle insets when source containment is turned off", () =
   assert.deepEqual(placementBox(free), [-2, 9, W + 16, H + 5]);
 });
 
-it("uses insets for old two-point particle edges and preserves polygon clipping", () => {
+it("uses insets for a source and preserves polygon clipping", () => {
   const item = place("snow", 0, screen, "snow");
-  item.points = [
-    [40, 40],
-    [50, 70],
-  ];
   const snow = styleFor("snow");
   const edge = layer(item, snow);
   assert.ok("clipPath" in edge);
   assert.deepEqual(edge.clipPath?.[0], [0, 0]);
-  item.points.push([60, 30]);
+  item.points = [
+    [40, 40],
+    [50, 70],
+    [60, 30],
+  ];
   const triangle = layer(item, snow);
   assert.ok("clipPath" in triangle);
   assert.deepEqual(triangle.clipPath?.[0], [40 / W, 40 / H]);

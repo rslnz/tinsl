@@ -39,7 +39,7 @@ const list = {
   program: 0,
   published: new Map([[scene.key, updated]]),
 };
-const saved = { id: lights.id, scene: 0, keys: ["a"], project: original };
+const saved = { id: lights.id, scene: 0, keys: ["a"], clean: [], removed: [], project: original };
 
 it("refreshes clean scenes by key after closing the editor and reordering OBS scenes", () => {
   const result = resumeDraft({ ...saved, clean: ["a"] }, list);
@@ -50,15 +50,14 @@ it("refreshes clean scenes by key after closing the editor and reordering OBS sc
 });
 
 it("keeps unapplied deletions on reopen while loading new OBS scenes", () => {
-  const draft = { ...saved, clean: [], project: { items: [], styles: {} } };
+  const draft = savedDraft({ id: "", scene: 0, project: { items: [], styles: {} } }, [scene], {
+    0: { project: original, hidden: false },
+  });
+  assert.deepEqual(draft.removed, [lights.id]);
   const added = { ...original, items: [{ ...lights, id: "added" }] };
   const published = new Map([...list.published, [other.key, added] as const]);
 
   assert.deepEqual(resumeDraft(draft, { ...list, published }).project.items, added.items);
-});
-
-it("keeps an older draft if its last publication cannot be verified", () => {
-  assert.equal(resumeDraft(saved, list).project.items[0]?.offset, lights.offset);
 });
 
 it("restores a missing scene without duplicating its archived decorations", () => {
@@ -121,15 +120,6 @@ it("restores a newly readable layer alongside an edit without reviving a pending
   assert.ok(!byId.has(deleted.id));
 });
 
-it("keeps the original draft key for legacy styles without an effect ID", () => {
-  const legacy = structuredClone(saved);
-  Reflect.deleteProperty(legacy.project.styles.lights.effect, "id");
-  assert.equal(
-    writableDraftKey("dock", (key) => (key === "dock" ? legacy : undefined)),
-    "dock",
-  );
-});
-
 it("never overwrites an unreadable draft and reopens its working copy", () => {
   const records = new Map<string, unknown>([["studio", { ...saved, project: null }]]);
   const open = () => writableDraftKey("studio", (key) => records.get(key));
@@ -137,4 +127,14 @@ it("never overwrites an unreadable draft and reopens its working copy", () => {
   assert.notEqual(working, "studio");
   records.set(working, saved);
   assert.equal(open(), working);
+});
+
+it("saves the format version and leaves newer drafts under their original key", () => {
+  const draft = savedDraft({ scene: 0, id: lights.id, project: original }, [scene], {});
+  assert.equal(draft.project.schemaVersion, 1);
+  const future = { ...draft, project: { ...draft.project, schemaVersion: 2 } };
+  assert.equal(
+    writableDraftKey("draft", (key) => (key === "draft" ? future : undefined)),
+    "draft:1",
+  );
 });

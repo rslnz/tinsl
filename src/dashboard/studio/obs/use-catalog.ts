@@ -118,6 +118,8 @@ function watchScenes(
 export function useCatalog(
   obs: ReturnType<typeof useObsConnection>,
   notify: (message: string) => void,
+  warn: (message: string) => void,
+  warnSync: (message: string) => void,
 ) {
   const [current, install] = useState<Current>();
   const [error, fail] = useState("");
@@ -160,8 +162,9 @@ export function useCatalog(
           };
         });
 
+        if (requested || initial) warnSync("");
         if (requested && [...catalog.archives.values()].some((item) => item.fallback))
-          notify("Missing image. Restored the last complete OBS version.");
+          warn("Missing image. Restored the last complete OBS version.");
         else if (!initial && requested) notify("Scenes refreshed");
 
         initial = false;
@@ -178,7 +181,7 @@ export function useCatalog(
       manual.current = () => {};
       watcher.stop();
     };
-  }, [owner, collectionChanging, sceneChange, notify]);
+  }, [owner, collectionChanging, sceneChange, notify, warn, warnSync]);
 
   return {
     current,

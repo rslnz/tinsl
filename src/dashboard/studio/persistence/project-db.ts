@@ -1,3 +1,4 @@
+import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
 import { isRecord } from "../../../shared/widget/schema.js";
 
 const store = "projects";
@@ -70,13 +71,44 @@ function put(records: IDBObjectStore, key: string, value: unknown) {
   else records.put({ key, value });
 }
 
-export function persist(db: IDBDatabase, changes: ReadonlyMap<string, unknown>) {
-  return transaction(db, (records) => {
-    for (const [key, value] of changes) put(records, key, value);
+export function checkReplacement(previous: unknown) {
+  if (!isRecord(previous)) return;
+  const { project } = isRecord(previous.document) ? previous.document : previous;
+  checkProjectFormat(project);
+}
 
-    // A reload can close the page before IndexedDB schedules its automatic commit.
-    records.transaction.commit?.();
-  });
+export async function persist(db: IDBDatabase, changes: ReadonlyMap<string, unknown>) {
+  let failure: unknown;
+  try {
+    await transaction(db, (records) => {
+      // Another tab may have written a newer format since the editor loaded.
+      let pending = 0;
+      for (const [key, value] of changes) {
+        if (!/^(?:widget:|project-|dock-project-|output-)/.test(key)) {
+          put(records, key, value);
+          continue;
+        }
+
+        pending++;
+        const request = records.get(key);
+        request.onsuccess = () => {
+          const previous: unknown = request.result?.value;
+          try {
+            checkReplacement(previous);
+            put(records, key, value);
+            if (--pending === 0) records.transaction.commit?.();
+          } catch (error) {
+            failure ??= error;
+            records.transaction.abort();
+          }
+        };
+      }
+
+      if (!pending) records.transaction.commit?.();
+    });
+  } catch (error) {
+    throw failure ?? error;
+  }
 }
 
 // Compare against the last committed value inside the same write transaction.

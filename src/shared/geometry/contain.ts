@@ -206,26 +206,6 @@ function fitGroup(group: Placement[], styles: Project["styles"], size: Video, pe
   const measure = measureContour(group, styles, size, box);
   const patch = fit(base, size, box ?? screen.box, measure);
   if (patch) return { ...patch, closed: base.closed };
-
-  return alignGroup(group, first);
-}
-
-function alignGroup(group: Placement[], first: Placement) {
-  // Older saves may have fitted the same contour differently for each effect.
-  if (group.length > 1 && first.points && group.some((item) => !samePath(item, first))) {
-    return {
-      points: first.points,
-      curves: first.curves,
-      closed: first.closed,
-      rotationBase: undefined,
-    };
-  }
-}
-
-function samePath(a: Placement, b: Placement) {
-  if (a.closed !== b.closed) return false;
-  if (a.points === b.points && a.curves === b.curves) return true;
-  return JSON.stringify([a.points, a.curves]) === JSON.stringify([b.points, b.curves]);
 }
 
 function contain(project: Project, size: Video, perSource: boolean, previous?: Project): Project {

@@ -1,3 +1,4 @@
+import type { DecorationFormat } from "../decoration-format.js";
 import { roundedPath } from "../geometry/contour.js";
 import { type PointShape, pointPosition } from "../geometry/point-shape.js";
 import { SNOW_DEFAULTS } from "../widget/atmosphere-presets.js";
@@ -75,7 +76,6 @@ export type Placement = {
   aspect?: number;
   closed?: boolean;
   joinAnchor?: "start" | "end";
-  savedPath?: Point2D[];
   savedClosed?: boolean;
   offset: number;
   insets?: Partial<Insets>;
@@ -88,7 +88,7 @@ export type Style = {
   weather: AtmosphereLayer;
 };
 
-export type Project = { items: Placement[]; styles: Record<string, Style> };
+export type Project = DecorationFormat & { items: Placement[]; styles: Record<string, Style> };
 
 export const screen: Source = { id: "screen", name: "Entire screen", box: [0, 0, W, H], z: 0 };
 
@@ -220,8 +220,7 @@ export function changeInset(
 }
 
 export function usesParticleInsets(item: Placement, kind: Kind | undefined): boolean {
-  // Older versions could save a two-point edge while fitting particles. It cannot clip an area.
-  return kind === "snow" && (item.points?.length ?? 0) < 3;
+  return kind === "snow" && !item.points;
 }
 
 export function insetRange(item: Placement) {

@@ -224,14 +224,13 @@ export function drawGarland(
   rc: RenderContext,
   layer: EffectParams,
   pts: SmoothCurve,
-  fringe: boolean,
   seed: number,
   forcedSlots: number,
   refH: number,
 ): void {
   const size = num(layer.size, 18, 2, 120);
-  const mounting = resolveLightMounting(layer, fringe);
-  const fLen = lightMountLength(layer, mounting, size, refH, fringe);
+  const mounting = resolveLightMounting(layer);
+  const fLen = lightMountLength(layer, mounting, size, refH);
   const useFringe = fLen > 0.5;
 
   if (pts.length === 1 && pts[0]) {
@@ -256,10 +255,8 @@ export function drawGarland(
 
   drawWire(rc.ctx, curve, layer, seed);
 
-  const isVertical =
-    !layer.mounting && pts.length === 2 && pts[0] && pts[1] && Math.abs(pts[1][0] - pts[0][0]) < 1;
   const fc = garlandContext(rc, layer, pts, curve, seed, mounting, fLen, size);
-  const paint = bulbPainter(fc, newPickStates(), useFringe && !isVertical);
+  const paint = bulbPainter(fc, newPickStates(), useFringe);
   distribute(curve, layout.step, layout.offset, (x, y, dx, dy, i) => {
     paint({ x, y, tangent: [dx, dy] }, i);
   });

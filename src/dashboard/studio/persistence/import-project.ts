@@ -43,6 +43,7 @@ export async function importProject(
     session.widgets.list,
     selected.widgets ?? [],
     changes,
+    session.widgets.incompatible,
   );
   await importImages(file, selected);
   if (!current()) throw Error("The project changed. Reopen the import.");

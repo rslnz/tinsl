@@ -1,3 +1,4 @@
+import { UnsupportedDecorations } from "../../../shared/decoration-format.js";
 import { isRecord } from "../../../shared/index.js";
 import { normalizeWidgetUrl } from "../../../shared/routes.js";
 import {
@@ -86,6 +87,11 @@ export class StudioOutput {
   }
 
   private async verify(scene: Scene) {
+    const names = this.catalog.outputItems.get(scene.name)?.keys() ?? [];
+    for (const name of names)
+      if (this.catalog.incompatible?.has(name))
+        throw new UnsupportedDecorations(this.catalog.incompatible.get(name));
+
     const { client, address } = this.session;
 
     const [group, video, { scenes }, version] = await Promise.all([

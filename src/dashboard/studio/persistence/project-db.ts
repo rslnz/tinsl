@@ -46,9 +46,13 @@ type Projects = Awaited<ReturnType<typeof openProjects>>;
 type Change = { key: string; value: unknown };
 export type Edit = (key: string, expected: unknown, stored: unknown) => Change | undefined;
 
-function transaction(db: IDBDatabase, start: (records: IDBObjectStore) => void): Promise<void> {
+function transaction(
+  db: IDBDatabase,
+  start: (records: IDBObjectStore) => void,
+  mode: IDBTransactionMode = "readwrite",
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, "readwrite");
+    const tx = db.transaction(store, mode);
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
     try {
@@ -96,4 +100,44 @@ export async function editProject({ db, projects }: Projects, file: { key: strin
   });
 
   return change && { ...change, stored };
+}
+
+export type RowEdit = (rows: ReadonlyMap<string, unknown>) => ReadonlyMap<string, unknown>;
+
+function applyChanges(records: IDBObjectStore, rows: Map<string, unknown>, edit: RowEdit) {
+  for (const [key, value] of edit(rows)) {
+    put(records, key, value);
+    if (value === null) rows.delete(key);
+    else rows.set(key, value);
+  }
+}
+
+export async function editRows(db: IDBDatabase, range: IDBKeyRange, edit?: RowEdit) {
+  const rows = new Map<string, unknown>();
+  let failure: unknown;
+  try {
+    await transaction(
+      db,
+      (records) => {
+        const request = records.getAll(range);
+        request.onsuccess = () => {
+          try {
+            for (const { key, value } of request.result) rows.set(key, value);
+            if (edit) {
+              applyChanges(records, rows, edit);
+              records.transaction.commit?.();
+            }
+          } catch (error) {
+            failure = error;
+            records.transaction.abort();
+          }
+        };
+      },
+      edit ? "readwrite" : "readonly",
+    );
+  } catch (error) {
+    throw failure ?? error;
+  }
+
+  return rows;
 }

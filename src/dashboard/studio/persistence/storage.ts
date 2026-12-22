@@ -1,5 +1,12 @@
 import type { Placement, Project } from "../../../shared/scene/scene.js";
-import { type Edit, editProject, openProjects, persist } from "./project-db.js";
+import {
+  type Edit,
+  editProject,
+  editRows,
+  openProjects,
+  persist,
+  type RowEdit,
+} from "./project-db.js";
 
 export const empty: Project = { items: [], styles: {} };
 
@@ -123,4 +130,15 @@ export async function updateStored(file: { key: string }, edit: Edit) {
     unsaved.add(file.key);
     throw error;
   }
+}
+
+export async function updateRange(first: string, last: string, edit?: RowEdit) {
+  const store = storage ?? (await openStorage());
+  const range = IDBKeyRange.bound(first, last);
+  const rows = await editRows(store.db, range, edit);
+  if (first === last && !rows.size) store.projects.delete(first);
+  if (first !== last)
+    for (const key of store.projects.keys())
+      if (range.includes(key) && !rows.has(key)) store.projects.delete(key);
+  for (const [key, value] of rows) store.projects.set(key, value);
 }

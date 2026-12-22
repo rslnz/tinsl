@@ -1,6 +1,7 @@
 import { createLiveWidgetKey, exportLiveWidgetKey } from "../../live/crypto.js";
-import { isRecord } from "../../shared/index.js";
 import { widgetOrigin, widgetPath } from "../../shared/routes.js";
+import { isRecord } from "../../shared/widget/schema.js";
+import { read, storedKeys, updateRange } from "../studio/persistence/storage.js";
 
 export interface Binding {
   id: string;
@@ -10,82 +11,74 @@ export interface Binding {
   pending?: boolean;
 }
 
-type Bindings = Record<string, Binding>;
-
-const STORAGE_KEY = "tinsl-obs-bindings-v2";
-
-function readStorage(key: string): Record<string, unknown> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-    return isRecord(saved) ? saved : {};
-  } catch {
-    return {};
-  }
+function bindingPrefix(address: string) {
+  return `obs-binding:${JSON.stringify(address)}:`;
 }
 
-function parseBindings(raw: unknown): Bindings {
-  if (!isRecord(raw)) return {};
+function isBinding(value: unknown): value is Binding {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    !!value.id &&
+    typeof value.key === "string" &&
+    /^[A-Za-z0-9_-]{43}$/.test(value.key) &&
+    typeof value.revision === "number" &&
+    Number.isSafeInteger(value.revision) &&
+    value.revision >= 0 &&
+    (value.inputName === undefined || typeof value.inputName === "string") &&
+    (value.pending === undefined || typeof value.pending === "boolean")
+  );
+}
 
-  const entries = Object.entries(raw).flatMap(([widgetId, value]): [string, Binding][] => {
-    if (!isRecord(value) || typeof value.id !== "string" || !value.id) return [];
-    if (typeof value.key !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value.key)) return [];
-
-    const { revision } = value;
-    if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) return [];
-
-    const inputName = typeof value.inputName === "string" ? value.inputName : undefined;
-    return [
-      [
-        widgetId,
-        {
-          id: value.id,
-          key: value.key,
-          revision,
-          inputName,
-          pending: value.pending === true || undefined,
-        },
-      ],
-    ];
+export function loadBindings(address: string, prefix = ""): Record<string, Binding> {
+  const base = bindingPrefix(address);
+  const entries = storedKeys(base + prefix).flatMap((key) => {
+    const value = read(key);
+    return isBinding(value) ? [[key.slice(base.length), { ...value }]] : [];
   });
-
   return Object.fromEntries(entries);
 }
 
-export function loadBindings(address: string): Bindings {
-  return parseBindings(readStorage(STORAGE_KEY)[address]);
+export async function bindingAt(address: string, id: string) {
+  const key = bindingPrefix(address) + id;
+  await updateRange(key, key);
+  const value = read(key);
+  return isBinding(value) ? { ...value } : undefined;
 }
 
-export function saveBinding(
+export function refreshBindings(address: string, prefix = "") {
+  const start = bindingPrefix(address) + prefix;
+  return updateRange(start, `${start}\uffff`);
+}
+
+class RevisionConflict extends Error {}
+
+export async function saveBinding(
   address: string,
   widgetId: string,
   binding: Binding | null,
   prefix?: string,
-): void {
-  const saved = readStorage(STORAGE_KEY);
-  const bindings = parseBindings(saved[address]);
-
-  // Moving a layer within this scene keeps the Browser Source under a new key.
-  if (prefix && binding) {
-    for (const [key, entry] of Object.entries(bindings)) {
-      if (key !== widgetId && key.startsWith(prefix) && entry.id === binding.id)
-        delete bindings[key];
-    }
-  }
-
-  if (binding) {
-    const previous = bindings[widgetId];
-    if (previous?.id === binding.id && previous.revision > binding.revision)
-      throw Error("OBS source changed. Refresh scenes first.");
-    bindings[widgetId] = binding;
-  } else {
-    delete bindings[widgetId];
-  }
-
+) {
+  const key = bindingPrefix(address) + widgetId;
+  const start = prefix ? bindingPrefix(address) + prefix : key;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, [address]: bindings }));
-  } catch {
-    // Retrying a publish without its binding can create duplicate Browser Sources.
-    throw Error("Couldn’t save OBS source settings. Check local browser storage.");
+    await updateRange(start, prefix ? `${start}\uffff` : key, (rows) => {
+      const changes = new Map<string, Binding | null>();
+      for (const [id, previous] of rows) {
+        if (!binding || !isBinding(previous) || previous.id !== binding.id) continue;
+        if (previous.revision > binding.revision)
+          throw new RevisionConflict("OBS source changed. Refresh scenes first.");
+        if (id !== key) changes.set(id, null);
+      }
+
+      changes.set(key, binding && { ...binding });
+      return changes;
+    });
+  } catch (error) {
+    if (error instanceof RevisionConflict) throw error;
+    throw new Error("Couldn’t save OBS source settings. Check local browser storage.", {
+      cause: error,
+    });
   }
 }
 

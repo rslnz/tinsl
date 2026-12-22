@@ -1,4 +1,5 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
+import { isRecord } from "../../../shared/widget/schema.js";
 
 export type Zoom = number | "fit";
 
@@ -30,4 +31,35 @@ export function gestureScale(current: number, pixels: number): number {
 
 export function fitScale(frame: Video, available: Video) {
   return Math.min(1, available.width / frame.width, available.height / frame.height);
+}
+
+export function readView(
+  raw: string | undefined,
+  key: string,
+): (WidgetView & Video & { scale: number }) | undefined {
+  if (!raw) return;
+  try {
+    const saved: unknown = JSON.parse(raw);
+    if (!isRecord(saved) || saved.key !== key) return;
+    const { zoom, x, y, scale, width, height } = saved;
+    if (zoom !== "fit" && !(typeof zoom === "number" && zoom > 0 && zoom <= 4)) return;
+    if (
+      typeof scale !== "number" ||
+      !(scale > 0 && scale <= (zoom === "fit" ? 1 : 4)) ||
+      typeof width !== "number" ||
+      typeof height !== "number" ||
+      width <= 0 ||
+      height <= 0
+    )
+      return;
+    if (
+      typeof x !== "number" ||
+      typeof y !== "number" ||
+      ![x, y, width, height].every((n) => Number.isFinite(n) && n >= 0)
+    )
+      return;
+    return { zoom, x, y, scale, width, height };
+  } catch {
+    return;
+  }
 }

@@ -13,14 +13,12 @@ export interface Channel {
 export function channelList(address: string, scope: string, scene: Scene): Channel[] {
   const prefix = prefixFor(scope, scene);
 
-  return Object.entries(loadBindings(address)).flatMap(([key, binding]) =>
-    key.startsWith(prefix) ? [{ key, binding }] : [],
-  );
+  return Object.entries(loadBindings(address, prefix)).map(([key, binding]) => ({ key, binding }));
 }
 
 export async function createChannel(address: string, key: string): Promise<Channel> {
   const binding = await createBinding();
-  saveBinding(address, key, binding);
+  await saveBinding(address, key, binding);
 
   return { key, binding };
 }

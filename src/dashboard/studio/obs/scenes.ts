@@ -1,7 +1,7 @@
 import { dimensions, sourceBox, type Video } from "../../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../../shared/index.js";
 import type { Box, Project, Scene, Source } from "../../../shared/scene/scene.js";
-import { loadBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
+import { loadBindings, refreshBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
 import type { ObsClient } from "../../obs/client.js";
 import { readVersion } from "../../obs/coordination.js";
 import { requests, supportsArchive } from "../../obs/features.js";
@@ -164,9 +164,8 @@ export async function itemsIn(client: ObsClient, sceneName: string) {
 }
 
 async function studioInputs(session: ObsSession, cached?: Catalog) {
-  const bindings = Object.entries(loadBindings(session.address)).filter(([key]) =>
-    key.startsWith("studio:"),
-  );
+  await refreshBindings(session.address);
+  const bindings = Object.entries(loadBindings(session.address, "studio:"));
 
   const owned = new Set<string>();
 
@@ -186,7 +185,7 @@ async function studioInputs(session: ObsSession, cached?: Catalog) {
 
     const input = matches[0];
     if (matches.length === 1 && input && binding.inputName !== input.name)
-      saveBinding(session.address, key, { ...binding, inputName: input.name });
+      await saveBinding(session.address, key, { ...binding, inputName: input.name });
   }
 
   return { owned, archives };
@@ -260,7 +259,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
 
     const entry = { name, key, sources, disabled };
     const positions = overlayPositions(rows, owned);
-    const project = restoreScene(address, scope, entry, outputs, archives, video, positions);
+    const project = await restoreScene(address, scope, entry, outputs, archives, video, positions);
     const allKnown = [...outputs.keys()].every(
       (input) => archives.get(input)?.archive.scene === key,
     );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Project, Scene } from "../../../shared/scene/scene.js";
-import { empty, sceneSnapshots } from "../persistence/storage.js";
+import { empty, read, sceneSnapshots, updateRange, write } from "../persistence/storage.js";
 import { sameProject } from "./merge-published.js";
 
 const RETRY_DELAYS = [80, 500, 1500] as const;
@@ -19,14 +19,11 @@ function preference(scope: string) {
 }
 
 function readAuto(scope: string) {
-  try {
-    return localStorage.getItem(preference(scope)) !== "off";
-  } catch {
-    return true;
-  }
+  return read(preference(scope)) !== "off";
 }
 
 interface AutoProps {
+  notify: (message: string) => void;
   scenes: Scene[];
   scope: string;
   connected: boolean;
@@ -37,7 +34,55 @@ interface AutoProps {
   apply: (ids: number[]) => void;
 }
 
+function useAutoPreference(scope: string, notify: AutoProps["notify"]) {
+  const key = preference(scope);
+  const [auto, setAuto] = useState(() => readAuto(scope));
+  const version = useRef(0);
+  useEffect(() => {
+    setAuto(readAuto(scope));
+    if (!scope) return;
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(key) : null;
+    function refresh() {
+      const current = ++version.current;
+      void updateRange(key, key).then(
+        () => {
+          if (version.current === current) setAuto(readAuto(scope));
+        },
+        () => {
+          if (version.current === current) notify("Couldn’t read Auto Apply settings.");
+        },
+      );
+    }
+
+    if (channel) channel.onmessage = refresh;
+    window.addEventListener("focus", refresh);
+    refresh();
+    return () => {
+      version.current++;
+      channel?.close();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [scope, key, notify]);
+  const save = useCallback(
+    (value: boolean) => {
+      version.current++;
+      setAuto(value);
+      void write(key, value ? "on" : "off").then((saved) => {
+        if (!saved) return notify("Couldn’t save Auto Apply settings.");
+        if (typeof BroadcastChannel === "function") {
+          const channel = new BroadcastChannel(key);
+          channel.postMessage("changed");
+          channel.close();
+        }
+      });
+    },
+    [key, notify],
+  );
+  return { auto, save };
+}
+
 export function useAutoApply({
+  notify,
   scenes,
   scope,
   connected,
@@ -47,15 +92,17 @@ export function useAutoApply({
   changes,
   apply,
 }: AutoProps) {
-  const [auto, setAuto] = useState(() => readAuto(scope));
+  const { auto, save } = useAutoPreference(scope, notify);
   const [queue, queueScenes] = useState<Set<string>>(() => new Set());
   const [retries, setRetries] = useState(0);
   const previous = useRef(edited);
 
   useEffect(() => {
-    setAuto(readAuto(scope));
-    setRetries(0);
-  }, [scope]);
+    if (!auto) {
+      setRetries(0);
+      queueScenes(new Set());
+    }
+  }, [auto]);
 
   const retryOrStop = useCallback(() => {
     setRetries((n) => {
@@ -67,17 +114,11 @@ export function useAutoApply({
 
   const enable = useCallback(
     (value: boolean) => {
-      setAuto(value);
+      save(value);
       setRetries(0);
       queueScenes(new Set(value ? changes.map((i) => scenes[i]?.key ?? "") : []));
-
-      try {
-        localStorage.setItem(preference(scope), value ? "on" : "off");
-      } catch {
-        // The setting still applies for this session.
-      }
     },
-    [scope, changes, scenes],
+    [save, changes, scenes],
   );
 
   // Catalog refreshes, scene selection and draft restoration are not edits.

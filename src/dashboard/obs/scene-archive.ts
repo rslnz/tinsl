@@ -341,7 +341,7 @@ export function hasNewerBinding(
   );
 }
 
-export function restoreScene(
+export async function restoreScene(
   address: string,
   scope: string,
   scene: Scene,
@@ -349,10 +349,10 @@ export function restoreScene(
   archives: Map<string, Restored>,
   video: Video,
   positions?: Map<string, [number, number]>,
-): Project | undefined {
+): Promise<Project | undefined> {
   const project: Project = { items: [], styles: {} };
   const prefix = prefixFor(scope, scene);
-  const bindings = loadBindings(address);
+  const bindings = loadBindings(address, prefix);
 
   for (const input of outputs.keys()) {
     const stored = archives.get(input);
@@ -378,7 +378,7 @@ export function restoreScene(
       current.inputName !== input ||
       current.pending
     )
-      saveBinding(address, key, binding, prefix);
+      await saveBinding(address, key, binding, prefix);
 
     project.items.push(...archive.project.items);
     project.styles = { ...project.styles, ...archive.project.styles };

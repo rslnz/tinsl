@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { fitScale, gestureScale, initialView, zoomStep } from "./zoom.js";
+import { fitScale, gestureScale, initialView, readView, zoomStep } from "./zoom.js";
 
 it("opens each new widget in fit mode regardless of the previous zoom", () => {
   const first = initialView();
@@ -41,4 +41,37 @@ it("limits sudden wheel spikes and respects zoom bounds", () => {
   assert.equal(gestureScale(1, -1000), gestureScale(1, -40));
   assert.equal(gestureScale(4, -10), 4);
   assert.equal(gestureScale(0.01, 10), 0.01);
+});
+
+it("restores the fitted viewport only for the matching canvas", () => {
+  const view = { zoom: "fit", scale: 0.406, x: 24, y: 0, width: 780, height: 600 };
+  const raw = JSON.stringify({ ...view, key: "frame" });
+  assert.deepEqual(readView(raw, "frame"), view);
+  assert.equal(readView(raw, "line"), undefined);
+});
+
+it("ignores invalid saved zoom levels", () => {
+  const raw = JSON.stringify({
+    key: "frame",
+    zoom: 0,
+    scale: 1,
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 600,
+  });
+  assert.equal(readView(raw, "frame"), undefined);
+});
+
+it("ignores a viewport measured while the preview was hidden", () => {
+  const raw = JSON.stringify({
+    key: "frame",
+    zoom: "fit",
+    scale: 1,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
+  assert.equal(readView(raw, "frame"), undefined);
 });

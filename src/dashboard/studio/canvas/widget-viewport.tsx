@@ -2,6 +2,7 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,13 +11,14 @@ import {
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { type Box, H, W } from "../../../shared/scene/scene.js";
 import type { StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
+import { NavigationContext, useNavigationField } from "../../state/navigation.js";
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconMinus, IconPlus } from "../../ui/icons.js";
 import { canUseShortcut } from "../editor-controls.js";
 import { PreviewTools } from "../toolbar.js";
 import s from "./widget-viewport.module.css";
-import { fitScale, gestureScale, type WidgetView, type Zoom, zoomStep } from "./zoom.js";
+import { fitScale, gestureScale, readView, type WidgetView, type Zoom, zoomStep } from "./zoom.js";
 
 const inset = 24;
 
@@ -95,12 +97,41 @@ function wheelPixels(event: WheelEvent) {
   return event.deltaY;
 }
 
+function useWorkspaceSize(scroll: RefObject<HTMLDivElement | null>) {
+  const [available, measure] = useState<Video>();
+  useLayoutEffect(() => {
+    const node = scroll.current;
+    if (!node) return;
+
+    const resize = () => {
+      if (!node.offsetWidth || !node.offsetHeight) return;
+      const width = Math.max(1, node.offsetWidth - 2 * inset);
+      const height = Math.max(1, node.offsetHeight - 2 * inset);
+      measure((prev) =>
+        prev && prev.width === width && prev.height === height ? prev : { width, height },
+      );
+    };
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [scroll]);
+
+  return available;
+}
+
 function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetView) {
   const scroll = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(view.zoom);
-  const [available, measure] = useState<Video>();
+
+  const available = useWorkspaceSize(scroll);
   const fitKey = `${canvasSize.width}x${canvasSize.height}:${auto}`;
+  const navigation = useContext(NavigationContext);
+  const [saved] = useState(() => readView(navigation?.initial?.get("viewport"), fitKey));
+  const [zoom, setZoom] = useState(saved?.zoom ?? view.zoom);
+  const restored = useRef(false);
   const fitRef = useRef<{ key: string; available: Video; view: WidgetView; scale: number } | null>(
     null,
   );
@@ -112,7 +143,11 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
     available &&
     (!fit || fit.key !== fitKey || fit.available !== available || fit.view !== view)
   ) {
-    fit = { key: fitKey, available, view, scale: fitScale(frame, available) };
+    const scale =
+      !restored.current && saved?.width === available.width && saved.height === available.height
+        ? saved.scale
+        : fitScale(frame, available);
+    fit = { key: fitKey, available, view, scale };
   } else if (zoom !== "fit") {
     fit = null;
   }
@@ -125,24 +160,27 @@ function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: WidgetVie
   const focus = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
+    if (!available || restored.current) return;
+    restored.current = true;
+    view.zoom = zoom;
+    scroll.current?.scrollTo(saved?.x ?? view.x, saved?.y ?? view.y);
+  }, [available, saved, view, zoom]);
+
+  const snapshot = useCallback(() => {
     const node = scroll.current;
-    if (!node) return;
-
-    const resize = () => {
-      const width = Math.max(1, node.offsetWidth - 2 * inset);
-      const height = Math.max(1, node.offsetHeight - 2 * inset);
-      measure((prev) =>
-        prev && prev.width === width && prev.height === height ? prev : { width, height },
-      );
-    };
-
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(node);
-    node.scrollTo(view.x, view.y);
-
-    return () => observer.disconnect();
-  }, [view]);
+    return JSON.stringify({
+      key: fitKey,
+      zoom,
+      scale,
+      ...available,
+      x: node?.offsetWidth ? node.scrollLeft : view.x,
+      y: node?.offsetHeight ? node.scrollTop : view.y,
+    });
+  }, [available, fitKey, scale, view, zoom]);
+  useNavigationField(
+    "viewport",
+    available ? snapshot : saved ? JSON.stringify({ ...saved, key: fitKey }) : undefined,
+  );
 
   const change = useCallback(
     (next: Zoom, event?: WheelEvent) => {
@@ -412,6 +450,7 @@ export function WidgetViewport({
           className={s.scroll}
           {...pan}
           onScroll={({ currentTarget }) => {
+            if (!currentTarget.offsetWidth || !currentTarget.offsetHeight) return;
             view.x = currentTarget.scrollLeft;
             view.y = currentTarget.scrollTop;
             captureAnchor();

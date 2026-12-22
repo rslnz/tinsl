@@ -7,7 +7,7 @@ import {
   translatedBox,
 } from "../../../shared/scene/output.js";
 import { type Box, type Scene, sourceName } from "../../../shared/scene/scene.js";
-import { saveBinding, widgetUrl } from "../../obs/bindings.js";
+import { refreshBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
 import { checkpoint } from "../../obs/checkpoint.js";
 import { commitVersion, readVersion } from "../../obs/coordination.js";
 import { requests } from "../../obs/features.js";
@@ -168,7 +168,7 @@ export class StudioOutput {
 
     if (added) this.catalog.outputItems.get(scene.name)?.set(inputName, enabled);
     binding.inputName = inputName;
-    saveBinding(address, key, binding);
+    await saveBinding(address, key, binding);
     this.check();
   }
 
@@ -299,7 +299,7 @@ export class StudioOutput {
     });
 
     if (record) this.catalog.archives.set(name, record);
-    saveBinding(this.session.address, key, current);
+    await saveBinding(this.session.address, key, current);
   }
 
   private async remove(scene: Scene, channel: Channel) {
@@ -317,7 +317,7 @@ export class StudioOutput {
 
     this.senders.get(channel.binding.id)?.close();
     this.senders.delete(channel.binding.id);
-    saveBinding(this.session.address, channel.key, null);
+    await saveBinding(this.session.address, channel.key, null);
   }
 
   private checkPlan(scene: Scene, channels: Channel[], plan: ReturnType<typeof planPublication>) {
@@ -342,6 +342,7 @@ export class StudioOutput {
   async sync(scene: Scene, output?: Output, previous?: Output, mode: SyncMode = "edit") {
     if (!output && mode !== "edit") return;
     await this.verify(scene);
+    await refreshBindings(this.session.address, prefixFor(this.catalog.scope, scene));
     const present = this.catalog.outputItems.get(scene.name);
     const channels = channelList(this.session.address, this.catalog.scope, scene).filter(
       ({ binding }) => !binding.inputName || present?.has(binding.inputName),

@@ -3,7 +3,7 @@ import { normalizeWidgetUrl } from "../../shared/routes.js";
 import type { Box } from "../../shared/scene/scene.js";
 import { snapshotImages } from "../state/project-files.js";
 import { sanitizeForExport } from "../widget-snapshot.js";
-import { type Binding, loadBindings, saveBinding, widgetUrl } from "./bindings.js";
+import { type Binding, bindingAt, saveBinding, widgetUrl } from "./bindings.js";
 import { emitEnvelope, makeEnvelope } from "./publish.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
@@ -52,13 +52,13 @@ export class WidgetPublisher {
         overlay: true,
       });
 
-    const current = loadBindings(address)[move?.from ?? key];
+    const current = await bindingAt(address, move?.from ?? key);
     if (current?.id !== target.id) throw Error("Widget binding changed. Refresh scenes first.");
 
     const binding = { ...current, revision: current.revision + 1, pending: undefined };
     await this.deliver(binding, sanitizeForExport(config, [0, 0, 0, 0]), fresh);
     // Persist the destination before archiving, so a retry reuses this input.
-    saveBinding(address, key, { ...binding, pending: true }, move?.prefix);
+    await saveBinding(address, key, { ...binding, pending: true }, move?.prefix);
     return binding;
   }
 

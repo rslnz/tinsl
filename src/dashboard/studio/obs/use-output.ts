@@ -236,6 +236,7 @@ export function useOutput(scene: number, project: Project, edited: string[], ses
   const state = useDraftOutput(scene, project, session);
   const { connected, saving, failed, changes, apply } = state;
   const { auto, enable, queued, retryOrStop } = useAutoApply({
+    notify: session.notify,
     scenes: session.scenes,
     scope: session.scope,
     connected,

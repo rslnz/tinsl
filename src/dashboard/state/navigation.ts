@@ -43,15 +43,17 @@ function load(scope: string) {
   return new Map<string, string>();
 }
 
+type Field = string | (() => string);
+
 interface Navigation {
   initial?: Map<string, string>;
-  current: Map<string, string>;
+  current: Map<string, Field>;
   next?: string;
 }
 
 export const NavigationContext = createContext<Navigation | null>(null);
 
-function screenKeys(fields: Map<string, string>) {
+function screenKeys(fields: ReadonlyMap<string, unknown>) {
   return Array.from(fields.keys()).filter((key) => key.startsWith(prefix));
 }
 
@@ -59,10 +61,12 @@ function scrollAreas() {
   return document.querySelectorAll<HTMLElement>("main [data-view-scroll]");
 }
 
-function useSnapshot(scope: string, initial: Map<string, string>, current: Map<string, string>) {
+function useSnapshot(scope: string, initial: Map<string, string>, current: Map<string, Field>) {
   const save = useEffectEvent(() => {
     try {
-      const fields = Object.fromEntries(current);
+      const fields: Record<string, string> = {};
+      for (const [key, value] of current)
+        fields[key] = typeof value === "function" ? value() : value;
       for (const area of scrollAreas()) {
         if (area.scrollTop) fields[`scroll:${area.dataset.viewScroll}`] = String(area.scrollTop);
       }
@@ -90,7 +94,7 @@ function useSnapshot(scope: string, initial: Map<string, string>, current: Map<s
 
 export function useNavigation(scope: string): Navigation {
   const [initial] = useState(() => load(scope));
-  const [current] = useState(() => new Map<string, string>());
+  const [current] = useState(() => new Map<string, Field>());
   const [screens] = useState(() => screenKeys(initial));
   const [step, advance] = useState(-1);
   useSnapshot(scope, initial, current);
@@ -122,7 +126,7 @@ export function useNavigation(scope: string): Navigation {
 
 export function useNavigationField(
   key: string,
-  value: string | undefined,
+  value: Field | undefined,
   restore?: (saved: string) => void,
   owner?: Navigation,
 ) {

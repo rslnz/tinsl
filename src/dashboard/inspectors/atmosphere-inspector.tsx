@@ -13,12 +13,9 @@ import { AccordionCard } from "../ui/accordion-card.js";
 import { Button } from "../ui/button.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import { ColorEditor } from "../ui/color-editor.js";
-import colorStyles from "../ui/color-editor.module.css";
-import { ColorPicker } from "../ui/color-picker.js";
-import { FieldRow } from "../ui/field-row.js";
+import { ColorField } from "../ui/color-field.js";
 import { FlakeShapeIcon } from "../ui/flake-shape-icon.js";
 import { ICON_SIZE } from "../ui/icons.js";
-import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
 import { useShapePool } from "../ui/shape-pool-editor.js";
@@ -145,23 +142,13 @@ function FogCard({ weather, onUpdate }: Controls) {
           onCommit={(turbulence) => onUpdate({ turbulence }, true)}
         />
       </div>
-      <FieldRow label="Color">
-        <Popover
-          triggerIcon
-          triggerClassName={colorStyles.swatch}
-          triggerLabel="Fog color"
-          trigger={<span className={colorStyles.tileColor} style={{ background: color }} />}
-        >
-          {(close) => (
-            <ColorPicker
-              current={color}
-              shades={HAZE_COLOR_PRESETS}
-              onPick={(hazeColor, record = true) => onUpdate({ hazeColor }, record)}
-              onPresetPicked={close}
-            />
-          )}
-        </Popover>
-      </FieldRow>
+      <ColorField
+        label="Color"
+        pickerLabel="Fog color"
+        color={color}
+        shades={HAZE_COLOR_PRESETS}
+        onPick={(hazeColor, record = true) => onUpdate({ hazeColor }, record)}
+      />
     </AccordionCard>
   );
 }

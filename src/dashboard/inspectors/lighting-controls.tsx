@@ -1,10 +1,7 @@
 import { type Lighting, localTilt, MAX_BEAM_ANGLE } from "../../shared/widget/lighting.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
-import colorStyles from "../ui/color-editor.module.css";
-import { ColorPicker } from "../ui/color-picker.js";
-import { FieldRow } from "../ui/field-row.js";
-import { Popover } from "../ui/popover.js";
+import { ColorField } from "../ui/color-field.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { Switch } from "../ui/switch.js";
 import { AngleDial } from "./angle-dial.js";
@@ -68,23 +65,13 @@ export function LightingControls({
   return (
     <>
       <AccordionCard title="Light" preferenceKey="lighting-light">
-        <FieldRow label="Color" labelNote={mixed("color") ? <small>Mixed</small> : undefined}>
-          <Popover
-            triggerIcon
-            triggerClassName={colorStyles.swatch}
-            triggerTitle={mixed("color") ? "Mixed" : value.color}
-            triggerLabel={`Light color: ${value.color}`}
-            trigger={<span className={colorStyles.tileColor} style={{ background: value.color }} />}
-          >
-            {(close) => (
-              <ColorPicker
-                current={value.color}
-                onPick={(color, record = true) => onUpdate({ color }, record)}
-                onPresetPicked={close}
-              />
-            )}
-          </Popover>
-        </FieldRow>
+        <ColorField
+          label="Color"
+          pickerLabel="Light color"
+          color={value.color}
+          mixed={mixed("color")}
+          onPick={(color, record = true) => onUpdate({ color }, record)}
+        />
         {slider("intensity", "Intensity")}
         {slider("softness", "Softness")}
       </AccordionCard>

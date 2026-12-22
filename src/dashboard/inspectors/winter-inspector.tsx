@@ -1,7 +1,6 @@
 import { AccordionCard } from "../ui/accordion-card.js";
-import { FieldRow, fieldRowStyles } from "../ui/field-row.js";
+import { ColorField } from "../ui/color-field.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { SharedButton } from "../ui/shared-button.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import { AdvancedCard } from "./garland-inspector.js";
 import { DEFAULT_LIMITS, formatSparkle } from "./param-limits.js";
@@ -105,25 +104,13 @@ export function WinterControls(props: WinterControlsProps) {
       </AccordionCard>
 
       <AccordionCard title="Appearance">
-        <FieldRow
+        <ColorField
           label="Tint color"
-          labelNote={
-            <>
-              {mixedColor && <small>Mixed</small>}
-              {(colors.overridden || mixedColor) && (
-                <SharedButton label="tint color" onClick={() => onResetSideKey("colors")} />
-              )}
-            </>
-          }
-        >
-          <input
-            type="color"
-            className={fieldRowStyles.colorInput}
-            aria-label="Tint color"
-            value={baseColor}
-            onChange={(e) => onUpdate({ colors: [e.target.value] }, true)}
-          />
-        </FieldRow>
+          color={baseColor}
+          mixed={mixedColor}
+          onReset={colors.overridden || mixedColor ? () => onResetSideKey("colors") : undefined}
+          onPick={(color, record = true) => onUpdate({ colors: [color] }, record)}
+        />
       </AccordionCard>
 
       {side === null && (

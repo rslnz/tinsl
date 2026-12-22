@@ -15,7 +15,7 @@ const DEFAULT_SHADES = [
   ["Pink", "#ed5298"],
 ] as const;
 
-interface ColorPickerProps {
+export interface ColorPickerProps {
   current?: string;
   shades?: readonly (readonly [name: string, color: string])[];
   onPick: (color: string, record?: boolean) => void;

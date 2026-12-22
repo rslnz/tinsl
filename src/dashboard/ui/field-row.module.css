@@ -15,17 +15,6 @@
   color: var(--text-2);
 }
 
-.colorInput {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-ctrl);
-  background: transparent;
-  cursor: pointer;
-  flex: none;
-}
-
 .label:has([data-path-reset]) {
   align-items: baseline;
   gap: 0;

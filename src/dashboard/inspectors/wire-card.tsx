@@ -1,9 +1,7 @@
 import type { WireShape, WireStyle } from "../../shared/index.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
-import colorStyles from "../ui/color-editor.module.css";
-import { ColorPicker } from "../ui/color-picker.js";
-import { FieldRow } from "../ui/field-row.js";
+import { ColorField } from "../ui/color-field.js";
 import {
   ICON_SIZE,
   IconNone,
@@ -13,7 +11,6 @@ import {
   IconWireDouble,
   IconZigzag,
 } from "../ui/icons.js";
-import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SharedButton } from "../ui/shared-button.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
@@ -95,36 +92,19 @@ export function WireCard(props: GarlandSubCardProps) {
 
         {!isTinsel && styleVal !== "none" ? (
           <div className={styles.sliderStack}>
-            <FieldRow
-              label={effect.mixed?.includes("wireColor") ? "Wire Color · Mixed" : "Wire Color"}
-              labelNote={
-                wireColor.overridden && (
-                  <SharedButton
-                    label="wire color"
-                    onClick={() => props.onResetSideKey("wireColor")}
-                  />
-                )
+            <ColorField
+              label="Wire Color"
+              pickerLabel="Wire color"
+              color={activeWireColor}
+              shades={WIRE_COLOR_PRESETS}
+              mixed={effect.mixed?.includes("wireColor")}
+              onReset={
+                wireColor.overridden || effect.mixed?.includes("wireColor")
+                  ? () => props.onResetSideKey("wireColor")
+                  : undefined
               }
-            >
-              <Popover
-                triggerIcon
-                triggerClassName={colorStyles.swatch}
-                triggerTitle={activeWireColor}
-                triggerLabel={`Wire color: ${activeWireColor}`}
-                trigger={
-                  <span className={colorStyles.tileColor} style={{ background: activeWireColor }} />
-                }
-              >
-                {(close) => (
-                  <ColorPicker
-                    current={activeWireColor}
-                    shades={WIRE_COLOR_PRESETS}
-                    onPick={(wireColor, record = true) => onUpdate({ wireColor }, record)}
-                    onPresetPicked={close}
-                  />
-                )}
-              </Popover>
-            </FieldRow>
+              onPick={(wireColor, record = true) => onUpdate({ wireColor }, record)}
+            />
 
             <ScrubBar
               label="Wire Opacity"

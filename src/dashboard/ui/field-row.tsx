@@ -18,5 +18,3 @@ export function FieldRow({ label, labelNote, children }: FieldRowProps) {
     </div>
   );
 }
-
-export { styles as fieldRowStyles };

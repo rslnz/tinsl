@@ -22,9 +22,13 @@ export function parallelLine(pts: Point2D[], amount: number, closed: boolean): P
 // Use the same seam and neighbors for the painted tube and its editor guide.
 export function parallelPath(points: readonly Point2D[], closed: boolean) {
   const curve: Point2D[] = [];
-  for (const point of points) {
+  const sourceEdges: number[] = [];
+  for (const [index, point] of points.entries()) {
     const last = curve.at(-1);
-    if (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.001) curve.push(point);
+    if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) <= 0.001) continue;
+    // Section indices refer to the original edges, including zero-length ones.
+    if (last) sourceEdges.push(index - 1);
+    curve.push(point);
   }
 
   const first = curve[0],
@@ -32,6 +36,9 @@ export function parallelPath(points: readonly Point2D[], closed: boolean) {
   if (closed && first && last && Math.hypot(first[0] - last[0], first[1] - last[1]) <= 0.001)
     curve.pop();
   const loop = closed && curve.length >= 3;
-  if (loop && first) curve.push(first);
-  return { curve, loop };
+  if (loop && first) {
+    if (sourceEdges.length < curve.length) sourceEdges.push(points.length - 1);
+    curve.push(first);
+  } else sourceEdges.length = Math.max(0, curve.length - 1);
+  return { curve, loop, sourceEdges };
 }

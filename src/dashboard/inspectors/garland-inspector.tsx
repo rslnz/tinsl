@@ -69,7 +69,8 @@ export function GarlandControls({
     onResetSideKey,
   };
   const pointSpacing = strand ? "strand" : "point";
-  const pathSpacing = contourSectionCount === undefined ? undefined : "edit";
+  const pathSpacing =
+    side !== null ? "inherit" : contourSectionCount === undefined ? undefined : "edit";
 
   return (
     <>
@@ -86,7 +87,7 @@ export function GarlandControls({
           closed={closed}
         />
       )}
-      {!point && (
+      {!point && !(isTinsel && side !== null) && (
         <>
           <WireCard {...props} isTinsel={isTinsel} />
           <SagCard {...props} isTinsel={isTinsel} />

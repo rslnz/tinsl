@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { COLOR_PRESETS } from "../../shared/index.js";
 import {
   DEFAULT_SEGMENT_LENGTH,
-  lineColor,
+  lineColors,
   MAX_NEON_LINES,
   type Neon,
   pointNeon,
@@ -39,6 +39,8 @@ interface NeonControlsProps {
   hover: (part: `neon:${number}` | null) => void;
   closed: boolean;
   point?: boolean;
+  section?: boolean;
+  mixed?: (key: keyof Neon) => boolean;
   onUpdate: (patch: Partial<Neon>, record?: boolean) => void;
 }
 
@@ -51,6 +53,7 @@ function NeonColors({
   value,
   onUpdate,
   perLine,
+  mixed,
 }: Omit<NeonControlsProps, "closed"> & { perLine: boolean }) {
   const onLineHover = useCallback(
     (index: number | null) => hover(index === null ? null : `neon:${index}`),
@@ -59,9 +62,8 @@ function NeonColors({
   return (
     <ColorEditor
       key={perLine ? "lines" : "palette"}
-      colors={
-        perLine ? Array.from({ length: value.strips }, (_, i) => lineColor(value, i)) : value.colors
-      }
+      colors={perLine ? lineColors(value) : value.colors}
+      labelNote={mixed?.(perLine ? "lineColors" : "colors") ? <small>Mixed</small> : undefined}
       fixedCount={perLine}
       onLineHover={perLine && value.strips > 1 ? onLineHover : undefined}
       maxColors={8}
@@ -86,6 +88,7 @@ export function NeonControls(props: NeonControlsProps) {
         min={min}
         max={max}
         unit={unit}
+        formatValue={props.section && props.mixed?.(field) ? () => "Mixed" : undefined}
         editable
         value={value[field] ?? (field === "segmentLength" ? DEFAULT_SEGMENT_LENGTH : 0)}
         onChange={(next) =>
@@ -100,9 +103,9 @@ export function NeonControls(props: NeonControlsProps) {
 
   return (
     <>
-      <Lines value={value} slider={slider} point={props.point} />
+      <Lines value={value} slider={slider} point={props.point} section={props.section} />
       <Colors {...props} slider={slider} />
-      <Motion {...props} slider={slider} />
+      {!props.section && <Motion {...props} slider={slider} />}
     </>
   );
 }
@@ -116,14 +119,19 @@ type Slider = (
 ) => React.ReactNode;
 type CardProps = NeonControlsProps & { slider: Slider };
 
-function Lines({ value, slider, point }: Pick<CardProps, "value" | "slider" | "point">) {
+function Lines({
+  value,
+  slider,
+  point,
+  section,
+}: Pick<CardProps, "value" | "slider" | "point" | "section">) {
   return (
     <AccordionCard title={point ? "Appearance" : "Lines"} preferenceKey="neon-tube">
-      <div className={styles.pairGrid}>
-        {!point && slider("strips", "Count", 1, MAX_NEON_LINES, "")}
+      <div className={section ? undefined : styles.pairGrid}>
+        {!point && !section && slider("strips", "Count", 1, MAX_NEON_LINES, "")}
         {slider("width", point ? "Size" : "Width", 1, 80, "px")}
       </div>
-      {value.strips > 1 && slider("gap", "Gap", 0, 100, "px")}
+      {!section && value.strips > 1 && slider("gap", "Gap", 0, 100, "px")}
       <div className={styles.pairGrid}>
         {slider("brightness", "Brightness")}
         {slider("glow", "Glow")}
@@ -132,7 +140,7 @@ function Lines({ value, slider, point }: Pick<CardProps, "value" | "slider" | "p
   );
 }
 
-function Colors({ value, onUpdate, hover, slider, point }: CardProps) {
+function Colors({ value, onUpdate, hover, slider, point, mixed }: CardProps) {
   const multi = value.strips > 1;
   const segment = value.motion === "segment";
   const perLine = segment || value.colorMode === "single";
@@ -143,12 +151,13 @@ function Colors({ value, onUpdate, hover, slider, point }: CardProps) {
       {!segment && !point && (
         <ChoiceSelect<Neon["colorMode"]>
           label="Color mode"
+          mixed={mixed?.("colorMode")}
           options={modes}
           value={value.colorMode}
           onChange={(colorMode) => onUpdate({ colorMode }, true)}
         />
       )}
-      <NeonColors hover={hover} value={value} onUpdate={onUpdate} perLine={perLine} />
+      <NeonColors mixed={mixed} hover={hover} value={value} onUpdate={onUpdate} perLine={perLine} />
       {sections && (
         <div className={styles.pairGrid}>
           {slider("sectionLength", "Length", 4, 1000, "px")}

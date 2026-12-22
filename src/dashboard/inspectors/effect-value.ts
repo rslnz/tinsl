@@ -1,6 +1,14 @@
 import type { DecorEffect, EffectParams } from "../../shared/index.js";
 import type { ShapeLimits } from "./param-limits.js";
 
+export function mixedFields<T>(values: readonly T[]) {
+  return (field: keyof T) => {
+    if (values.length < 2) return false;
+    const first = JSON.stringify(values[0]?.[field]);
+    return values.some((value) => JSON.stringify(value[field]) !== first);
+  };
+}
+
 export interface GarlandSubCardProps {
   effect: DecorEffect & {
     mixed?: (keyof EffectParams)[];

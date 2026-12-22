@@ -106,11 +106,9 @@ function visiblePoints(layer: CanvasWidget["layers"][number]) {
     const effect = layer.effects[0];
     if (effect && Object.values(effect.segmentOverrides ?? {}).some((p) => p.visible === false)) {
       const runs = contourSections(layer.points, !!layer.closed, false);
-      points = effect.zoneRuns
-        ? styledRuns(runs, effect.zoneRuns, effect.segmentOverrides).flatMap((p) =>
-            p.override?.visible === false ? [] : p.curve,
-          )
-        : runs.flatMap((run, i) => (effect.segmentOverrides?.[i]?.visible === false ? [] : run));
+      points = styledRuns(runs, effect.zoneRuns, effect.segmentOverrides).flatMap((part) =>
+        part.override?.visible === false ? [] : part.curve,
+      );
     }
   }
 

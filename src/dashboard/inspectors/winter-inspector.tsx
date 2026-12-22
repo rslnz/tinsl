@@ -1,10 +1,10 @@
-import type { DecorEffect, EffectParams } from "../../shared/index.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { FieldRow, fieldRowStyles } from "../ui/field-row.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
+import { SharedButton } from "../ui/shared-button.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import { AdvancedCard } from "./garland-inspector.js";
-import { DEFAULT_LIMITS, formatSparkle, type ShapeLimits } from "./param-limits.js";
+import { DEFAULT_LIMITS, formatSparkle } from "./param-limits.js";
 
 function IcicleControls(props: GarlandSubCardProps & { point?: boolean }) {
   const count = (props.limits ?? DEFAULT_LIMITS).icicleCount;
@@ -53,14 +53,7 @@ const WINTER_SPEC = {
   },
 } as const;
 
-interface WinterControlsProps {
-  point?: boolean;
-  effect: DecorEffect;
-  side: number | null;
-  limits?: ShapeLimits;
-  onUpdate: (patch: Partial<EffectParams>, record?: boolean) => void;
-  onResetSideKey: (key: keyof EffectParams) => void;
-}
+type WinterControlsProps = GarlandSubCardProps & { point?: boolean };
 
 export function WinterControls(props: WinterControlsProps) {
   const { effect, side, limits = DEFAULT_LIMITS, onUpdate, onResetSideKey } = props;
@@ -69,6 +62,7 @@ export function WinterControls(props: WinterControlsProps) {
   const spec = isCap ? WINTER_SPEC.cap : WINTER_SPEC.icicles;
   const sizeLimit = isCap ? limits.capDepth : limits.icicleLength;
   const colors = readEffectValue(effect, side, "colors");
+  const mixedColor = effect.mixed?.includes("colors");
   const baseColor = colors.value?.[0] ?? spec.defColor;
 
   return (
@@ -111,7 +105,17 @@ export function WinterControls(props: WinterControlsProps) {
       </AccordionCard>
 
       <AccordionCard title="Appearance">
-        <FieldRow label="Tint color">
+        <FieldRow
+          label="Tint color"
+          labelNote={
+            <>
+              {mixedColor && <small>Mixed</small>}
+              {(colors.overridden || mixedColor) && (
+                <SharedButton label="tint color" onClick={() => onResetSideKey("colors")} />
+              )}
+            </>
+          }
+        >
           <input
             type="color"
             className={fieldRowStyles.colorInput}
@@ -122,12 +126,14 @@ export function WinterControls(props: WinterControlsProps) {
         </FieldRow>
       </AccordionCard>
 
-      <AdvancedCard
-        effect={effect}
-        side={side}
-        onUpdate={onUpdate}
-        onResetSideKey={onResetSideKey}
-      />
+      {side === null && (
+        <AdvancedCard
+          effect={effect}
+          side={side}
+          onUpdate={onUpdate}
+          onResetSideKey={onResetSideKey}
+        />
+      )}
     </>
   );
 }

@@ -192,3 +192,15 @@ it("pastes lighting to selected segments without revealing hidden ones", () => {
   assert.equal(local?.[2]?.visible, false);
   assert.equal(local?.[0], undefined);
 });
+
+it("pastes only defined local settings for winter decorations and tinsel", () => {
+  for (const kind of ["tinsel", "cap", "icicles"] as const) {
+    const source = styleFor(kind);
+    delete source.effect.jitter;
+    const pasted = pasteZones(styleFor(kind), source, [0]).effect.segmentOverrides?.[0];
+    assert.ok(pasted?.colors);
+    assert.ok(!("jitter" in pasted) && !("blinkMode" in pasted) && !("bulbShapes" in pasted));
+    assert.equal("itemCount" in pasted, kind === "icicles");
+    assert.equal("overhang" in pasted, kind === "cap");
+  }
+});

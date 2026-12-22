@@ -41,9 +41,7 @@ function groupsForPath(
     .map((a, i) => [a, points[(i + 1) % points.length] ?? a]);
   const groups: Strip[] = [];
   let previous: string | undefined;
-  const runs = effect.zoneRuns
-    ? styledRuns(edges, effect.zoneRuns, effect.segmentOverrides)
-    : edges.map((curve, i) => ({ curve, override: effect.segmentOverrides?.[i] }));
+  const runs = styledRuns(edges, effect.zoneRuns, effect.segmentOverrides);
   for (const { curve, override } of runs) {
     if (override?.visible === false) {
       previous = undefined;

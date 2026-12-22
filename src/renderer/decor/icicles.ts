@@ -1,4 +1,11 @@
 import { curveLength, type EffectParams, type Point2D } from "../../shared/index.js";
+import type { DecorEffect } from "../../shared/widget/schema.js";
+import {
+  distanceToEnd,
+  hasLocalStyle,
+  type JoinedRun,
+  joinedRuns,
+} from "../../shared/zones/contour-runs.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
 import {
   hexToRgb,
@@ -108,6 +115,24 @@ function sampleRawIciclePts(pts: readonly Point2D[], totalLen: number): IcicleRa
   return raw;
 }
 
+// Join the rim before outlining it so the closing vertex cannot draw a vertical seam.
+function joinRim(patches: IcicleRawPt[][], length: number) {
+  const first = patches[0],
+    last = patches.at(-1);
+  const a = first?.[0],
+    b = last?.at(-1);
+  if (!first || !last || first === last || !a || !b) return;
+  if (
+    a.d !== 0 ||
+    Math.abs(b.d - length) > 1e-6 ||
+    a.xDir !== b.xDir ||
+    Math.hypot(a.x - b.x, a.y - b.y) > 1e-6
+  )
+    return;
+  patches.pop();
+  patches[0] = [...last, ...first.slice(1).map((point) => ({ ...point, d: point.d + length }))];
+}
+
 function splitIciclePatches(pts: readonly Point2D[], totalLen: number): IcicleRawPt[][] {
   const patches: IcicleRawPt[][] = [];
   let cur: IcicleRawPt[] | null = null;
@@ -137,6 +162,7 @@ function splitIciclePatches(pts: readonly Point2D[], totalLen: number): IcicleRa
   }
 
   flush();
+  joinRim(patches, totalLen);
   return patches;
 }
 
@@ -145,6 +171,7 @@ function buildIcicleRimSampler(
   rimBaseH: number,
   rimOff: number,
   seed: number,
+  run?: JoinedRun,
 ): { pLen: number; rimAt: (d: number) => IcicleRimPt | null } {
   const segs: Array<{ a: IcicleRawPt; b: IcicleRawPt; len: number; start: number; end: number }> =
     [];
@@ -160,14 +187,24 @@ function buildIcicleRimSampler(
     pLen += len;
   }
 
+  const joined = (point?: IcicleRawPt) => {
+    if (!run || !point) return false;
+    return point.d < 1e-6 ? run.joinStart : Math.abs(point.d - run.length) < 1e-6 && run.joinEnd;
+  };
+
+  const left = joined(patch[0]),
+    right = joined(patch.at(-1));
   const rimAt = (d: number): IcicleRimPt | null => {
     const cl = Math.max(0, Math.min(pLen, d));
     const sg = segs.find((s, i) => cl <= s.end || i === segs.length - 1);
     if (!sg) return null;
     const t = (cl - sg.start) / sg.len;
     const hold = sg.a.hold + (sg.b.hold - sg.a.hold) * t;
-    const dGlobal = sg.a.d + (sg.b.d - sg.a.d) * t;
-    const edgeU = Math.max(0, Math.min(1, Math.min(cl, pLen - cl) / Math.max(10, rimBaseH * 2.2)));
+    const dGlobal = (run?.offset ?? 0) + sg.a.d + (sg.b.d - sg.a.d) * t;
+    const edgeU = Math.max(
+      0,
+      Math.min(1, distanceToEnd(cl, pLen, left, right) / Math.max(10, rimBaseH * 2.2)),
+    );
     const rh = rimBaseH * hold * (0.2 + 0.8 * Math.sqrt(edgeU));
     const wTop = smooth1D(dGlobal / Math.max(24, rimBaseH * 3.4) + rimOff, seed + 101);
     const wBot = smooth1D(dGlobal / Math.max(18, rimBaseH * 2.4) + rimOff, seed + 137);
@@ -370,8 +407,9 @@ function buildIcicleContour(
 ): { topPts: Point2D[]; botPts: Point2D[] } {
   const topPts: Point2D[] = [];
   const topStep = Math.max(4, Math.min(8, pLen / 40));
-  for (let d = 0; d <= pLen + 0.1; d += topStep) {
-    const pt = rimAt(Math.min(pLen, d));
+  const steps = Math.ceil(pLen / topStep);
+  for (let i = 0; i <= steps; i++) {
+    const pt = rimAt((i * pLen) / steps);
     if (pt) topPts.push([pt.x, pt.y - pt.topH]);
   }
 
@@ -588,12 +626,18 @@ function paintIciclePatch(
 
 export function drawIcicles(
   rc: RenderContext,
-  layer: EffectParams,
+  layer: DecorEffect,
   pts: readonly Point2D[],
   seed: number,
 ): void {
-  const key = `icicles|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.itemCount ?? ""}|${layer.fullness ?? ""}|${layer.jitter ?? ""}|${layer.sparkle ?? ""}|${paletteOf(layer, "#c8ecff")[0] ?? ""}`;
-  rc.cache.effects.draw(rc, key, (plan) => prepareIcicles(plan, layer, pts, seed));
+  const key = `icicles|${layer.id}|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.itemCount ?? ""}|${layer.fullness ?? ""}|${layer.jitter ?? ""}|${layer.sparkle ?? ""}|${paletteOf(layer, "#c8ecff")[0] ?? ""}`;
+  rc.cache.effects.draw(rc, key, (plan) => {
+    if (!hasLocalStyle(layer)) return prepareIcicles(plan, layer, pts, seed);
+    const total = curveLength(pts);
+    for (const run of joinedRuns(pts, layer)) {
+      prepareIcicles(plan, { ...layer, ...run.patch }, run.points, seed, total, run);
+    }
+  });
 }
 
 function prepareIcicles(
@@ -601,6 +645,8 @@ function prepareIcicles(
   layer: EffectParams,
   pts: readonly Point2D[],
   seed: number,
+  referenceLength?: number,
+  run?: JoinedRun,
 ) {
   const totalLen = curveLength(pts);
   if (totalLen < 6) return;
@@ -632,10 +678,13 @@ function prepareIcicles(
     const last = rawPatch[rawPatch.length - 1];
     if (!first || !last) return;
     const patch = last.x < first.x ? rawPatch.slice().reverse() : rawPatch;
-    const { pLen, rimAt } = buildIcicleRimSampler(patch, rimBaseH, rimOff, seed);
+    const { pLen, rimAt } = buildIcicleRimSampler(patch, rimBaseH, rimOff, seed, run);
     if (pLen < 6) return;
 
-    const pCount = layer.itemCount === 1 ? 1 : Math.max(2, Math.round((count * pLen) / totalLen));
+    const pCount =
+      layer.itemCount === 1
+        ? 1
+        : Math.max(2, Math.round((count * pLen) / (referenceLength ?? totalLen)));
     const merged = buildMergedIcicles(
       pIdx,
       pLen,

@@ -36,6 +36,7 @@ it("keeps a collapsed loop open if fewer than three vertices remain", () => {
         [5, 0],
       ],
       loop: false,
+      sourceEdges: [1],
     },
   );
 });

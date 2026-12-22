@@ -14,7 +14,8 @@ import {
   sectionBlend,
   wrapTurn,
 } from "../shared/widget/neon.js";
-import type { Point2D } from "../shared/widget/schema.js";
+import type { DecorEffect, Point2D } from "../shared/widget/schema.js";
+import { type ContourRun, contourRuns, hasLocalStyle } from "../shared/zones/contour-runs.js";
 import { hexToRgb, mixRgb, noise, type RenderContext } from "./math.js";
 
 interface Span {
@@ -218,8 +219,8 @@ function shiftBreaks(ends: number[], phase: number): number[] {
 }
 
 interface Strip {
+  run: ContourRun;
   neon: Neon;
-  points: Point2D[];
   length: number;
   closed: boolean;
   sections: number;
@@ -230,10 +231,24 @@ interface Strip {
 }
 
 function stripSpans(ctx: CanvasRenderingContext2D, strip: Strip, travel: number) {
-  const { neon, points, length, closed, sections, ends, offset, cyclic } = strip;
+  const { neon, length, closed, sections, ends, offset, cyclic } = strip;
   const phase = wrapTurn(offset + (neon.motion === "flow" ? travel : 0));
-  const parts = split(points, shiftBreaks(ends, phase), length, closed);
-  joinSpans(parts, closed);
+  const { start, end, points } = strip.run;
+  const fraction = end - start;
+  const loop = closed && start === 0 && end === 1;
+  const breaks = shiftBreaks(ends, phase);
+  const stops =
+    fraction === 1
+      ? breaks
+      : breaks.filter((t) => t > start + 1e-8 && t < end - 1e-8).map((t) => (t - start) / fraction);
+  const parts = split(points, stops, length * fraction, loop);
+  joinSpans(parts, loop);
+  if (fraction !== 1)
+    for (const span of parts) {
+      span.start = start + fraction * span.start;
+      span.end = start + fraction * span.end;
+    }
+
   return parts.map((span) => ({
     path: pathOf(span.points, span.closed),
     color: paintColor(ctx, neon, span, sections, cyclic, phase),
@@ -251,7 +266,7 @@ function prepareStrip(ctx: CanvasRenderingContext2D, strip: Strip, layers: Strok
     if (neon.motion === "segment") {
       const lit = (length * (neon.segmentLength ?? DEFAULT_SEGMENT_LENGTH)) / 100;
       target.setLineDash([lit, length - lit]);
-      target.lineDashOffset = -length * travel + (neon.reverse ? lit : 0);
+      target.lineDashOffset = length * (strip.run.start - travel) + (neon.reverse ? lit : 0);
       target.lineCap = "butt";
     }
 
@@ -267,6 +282,7 @@ function drawStrip(
   layers: Stroke[],
   brightness: number,
 ): void {
+  if (!brightness) return;
   const opacity = ctx.globalAlpha;
   const alpha = (opacity * brightness) / 100;
   for (const layer of layers) {
@@ -312,38 +328,51 @@ function spanBreaks(neon: Neon, sections: number): number[] {
 function prepareLines(
   ctx: CanvasRenderingContext2D,
   value: Neon,
-  curve: Point2D[],
-  closed: boolean,
+  { curve, loop: closed, sourceEdges }: ReturnType<typeof parallelPath>,
+  effect: DecorEffect,
 ) {
   const length = curveLength(curve);
-  const sections = Math.min(384, Math.max(1, Math.round(length / value.sectionLength)));
-  const ends = value.motion === "segment" ? [] : spanBreaks(value, sections);
-  const layers = strokes(value);
-  const cyclic = cyclicPalette(value, closed);
+  const scoped = hasLocalStyle(effect);
+  let reach = neonReach(value);
   const lines = Array.from({ length: value.strips }, (_, i) => {
     const points = parallelLine(curve, lineOffset(value, i), closed);
-    const neon: Neon = {
-      ...value,
-      color: lineColor(value, i),
-      colorMode: value.motion === "segment" ? "single" : value.colorMode,
-    };
-    return prepareStrip(
-      ctx,
-      {
-        neon,
-        points,
-        closed,
-        sections,
-        ends,
-        cyclic,
-        length: points === curve ? length : curveLength(points),
-        shift: wrapTurn((i * value.phase) / 100),
-        offset: colorOffset(value, i, sections),
-      },
-      layers,
-    );
-  });
-  return { lines, cap: ends.length === 0 ? ("round" as const) : ("butt" as const) };
+    const total = points === curve ? length : curveLength(points);
+    const runs: ContourRun[] = scoped
+      ? contourRuns(points, effect, sourceEdges)
+      : [{ points, start: 0, end: 1 }];
+    return runs.map((run) => {
+      const local = { ...value, ...run.patch?.neon };
+      const sections = Math.min(384, Math.max(1, Math.round(length / local.sectionLength)));
+      const ends = local.motion === "segment" ? [] : spanBreaks(local, sections);
+      const neon: Neon = {
+        ...local,
+        color: lineColor(local, i),
+        colorMode: local.motion === "segment" ? "single" : local.colorMode,
+      };
+      reach = Math.max(reach, neonReach(local, value));
+      const paint = prepareStrip(
+        ctx,
+        {
+          neon,
+          run,
+
+          closed,
+          sections,
+          ends,
+          cyclic: cyclicPalette(local, closed),
+          length: total,
+          shift: wrapTurn((i * value.phase) / 100),
+          offset: colorOffset(local, i, sections),
+        },
+        strokes(local),
+      );
+      return (target: CanvasRenderingContext2D, cycles: number) => {
+        target.lineCap = ends.length ? "butt" : "round";
+        paint(target, cycles);
+      };
+    });
+  }).flat();
+  return { lines, reach };
 }
 
 function drawDot(rc: RenderContext, neon: Neon, at: Point2D, id: string) {
@@ -364,26 +393,25 @@ function drawDot(rc: RenderContext, neon: Neon, at: Point2D, id: string) {
 
 export function drawNeon(
   rc: RenderContext,
-  value: Neon,
+  effect: DecorEffect,
   pts: Point2D[],
   closed: boolean,
-  id: string,
   slot: string,
 ): void {
-  if (value.brightness === 0 || !pts.length) return;
+  const { id, neon: value } = effect;
+  if (!value || !pts.length || (!value.brightness && !hasLocalStyle(effect))) return;
   if (pts.length === 1 && pts[0]) {
     drawDot(rc, value, pts[0], id);
     return;
   }
 
   rc.cache.effects.draw(rc, `neon:${slot}:${rc.width}:${rc.height}`, (plan) => {
-    const { curve, loop } = parallelPath(pts, closed);
-    if (curve.length < 2) return;
-    const { lines, cap } = prepareLines(rc.ctx, value, curve, loop);
+    const path = parallelPath(pts, closed);
+    if (path.curve.length < 2) return;
+    const { lines, reach } = prepareLines(rc.ctx, value, path, effect);
     if (value.motion === "off") {
-      plan.base(pts, neonReach(value) + 2, (ctx) => {
+      plan.base(pts, reach + 2, (ctx) => {
         ctx.save();
-        ctx.lineCap = cap;
         ctx.lineJoin = "round";
         for (const line of lines) line(ctx, 0);
         ctx.restore();
@@ -395,7 +423,6 @@ export function drawNeon(
       const { ctx, cache, seconds } = frame;
       const cycles = cache.effects.cycles(id, seconds, neonRate(value));
       ctx.save();
-      ctx.lineCap = cap;
       ctx.lineJoin = "round";
       for (const line of lines) line(ctx, cycles);
       ctx.restore();

@@ -94,12 +94,20 @@ export function zoneRuns(
 
 export function styledRuns(
   curves: Point2D[][],
-  runs: ZoneRuns,
+  runs: ZoneRuns | undefined,
   overrides?: Record<string, SegmentParams>,
+  sourceEdges?: readonly number[],
 ) {
   const result: { curve: Point2D[]; zone?: number; override?: SegmentParams }[] = [];
+
   curves.forEach((curve, i) => {
-    const spans = runs[i];
+    const edge = sourceEdges?.[i] ?? i;
+    if (!runs) {
+      result.push({ curve, zone: edge, override: overrides?.[edge] });
+      return;
+    }
+
+    const spans = runs[edge];
     if (!spans?.length) {
       result.push({ curve });
       return;

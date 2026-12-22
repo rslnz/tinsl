@@ -1,4 +1,4 @@
-import type { PathPoint, Point2D } from "../widget/schema.js";
+import type { DecorTrack, PathPoint, Point2D } from "../widget/schema.js";
 
 export function curveLength(points: readonly Point2D[]): number {
   let total = 0;
@@ -213,6 +213,20 @@ export function smoothPolyline(pts: readonly PathPoint[], closed: boolean): Poin
   if (pts.length < 3) return pts.map(([x, y]) => [x, y]);
 
   return smoothPolylineSections(pts, closed).flatMap((run, index) => (index ? run.slice(1) : run));
+}
+
+export function trackPath(track: DecorTrack, width: number, height: number, left = 0, top = 0) {
+  const source = track.points ?? [];
+  if (track.smooth && source.length >= 3) {
+    const vertices = source.map(
+      ([x, y, sharp]): PathPoint => [left + x * width, top + y * height, sharp ?? 0],
+    );
+    return { points: smoothPolyline(vertices, !!track.closed), smooth: true };
+  }
+
+  const points = source.map(([x, y]): Point2D => [left + x * width, top + y * height]);
+  if (track.closed && points.length >= 3 && points[0]) points.push(points[0]);
+  return { points, smooth: false };
 }
 
 export function contourSections(

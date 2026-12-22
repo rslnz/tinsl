@@ -1,4 +1,11 @@
 import { curveLength, type EffectParams, type Point2D } from "../../shared/index.js";
+import type { DecorEffect } from "../../shared/widget/schema.js";
+import {
+  distanceToEnd,
+  hasLocalStyle,
+  type JoinedRun,
+  joinedRuns,
+} from "../../shared/zones/contour-runs.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
 import {
   hexToRgb,
@@ -27,6 +34,8 @@ interface CapPatchSample extends CapSample {
 }
 
 interface CapStyle {
+  joinStart?: boolean;
+  joinEnd?: boolean;
   h: number;
   step: number;
   jitter: number;
@@ -275,7 +284,8 @@ function buildCapPatchSamples(
   const endLen = Math.min(patchLen * 0.35, Math.max(12, st.h * 1.35));
 
   const samples: CapPatchSample[] = patch.map((sm, idx) => {
-    const edgeDist = Math.max(0, Math.min(pDist[idx] ?? 0, patchLen - (pDist[idx] ?? 0)));
+    const d = pDist[idx] ?? 0;
+    const edgeDist = distanceToEnd(d, patchLen, st.joinStart, st.joinEnd);
     const u = Math.min(1, edgeDist / endLen);
     const endHold = idx < patch.length / 2 ? (firstP?.hold ?? 0) : (lastP?.hold ?? 0);
     const baseTaper = SNOW_END_BASE_TAPER * endHold;
@@ -480,17 +490,23 @@ function renderCapPatch(plan: EffectPlan, patch: readonly CapSample[], st: CapSt
   });
   const botPts: Point2D[] = pSamples.map((s) => [s.px, s.py + s.hang]);
   const ring: Point2D[] = [
-    ...buildCapEndDrape(pSamples[0], pSamples[1], -1, patchLen, st.h, st.overhang),
+    ...(st.joinStart
+      ? topPts.slice(0, 1)
+      : buildCapEndDrape(pSamples[0], pSamples[1], -1, patchLen, st.h, st.overhang)),
     ...topPts,
-    ...buildCapEndDrape(
-      pSamples[pSamples.length - 1],
-      pSamples[pSamples.length - 2],
-      1,
-      patchLen,
-      st.h,
-      st.overhang,
-    ),
+    ...(st.joinEnd
+      ? topPts.slice(-1)
+      : buildCapEndDrape(
+          pSamples[pSamples.length - 1],
+          pSamples[pSamples.length - 2],
+          1,
+          patchLen,
+          st.h,
+          st.overhang,
+        )),
+    ...(st.joinEnd ? botPts.slice(-1) : []),
     ...botPts.slice().reverse(),
+    ...(st.joinStart ? botPts.slice(0, 1) : []),
   ];
 
   plan.base(ring, Math.max(12, st.h), (ctx) => paintCapRing(ctx, ring, topPts, st));
@@ -498,15 +514,28 @@ function renderCapPatch(plan: EffectPlan, patch: readonly CapSample[], st: CapSt
 
 export function drawCap(
   rc: RenderContext,
-  layer: EffectParams,
+  layer: DecorEffect,
   pts: readonly Point2D[],
   seed: number,
 ): void {
-  const key = `cap|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.jitter ?? ""}|${layer.overhang ?? ""}|${paletteOf(layer, "#f1f8ff")[0] ?? ""}`;
-  rc.cache.effects.draw(rc, key, (plan) => prepareCap(plan, layer, pts, seed));
+  const key = `cap|${layer.id}|${seed}|${pointsKey(pts)}|${layer.size ?? ""}|${layer.jitter ?? ""}|${layer.overhang ?? ""}|${paletteOf(layer, "#f1f8ff")[0] ?? ""}`;
+  rc.cache.effects.draw(rc, key, (plan) => {
+    if (!hasLocalStyle(layer)) return prepareCap(plan, layer, pts, seed);
+    const winding = detectClosedWinding(pts, curveLength(pts));
+    for (const run of joinedRuns(pts, layer)) {
+      prepareCap(plan, { ...layer, ...run.patch }, run.points, seed, winding, run);
+    }
+  });
 }
 
-function prepareCap(plan: EffectPlan, layer: EffectParams, pts: readonly Point2D[], seed: number) {
+function prepareCap(
+  plan: EffectPlan,
+  layer: EffectParams,
+  pts: readonly Point2D[],
+  seed: number,
+  source?: ReturnType<typeof detectClosedWinding>,
+  run?: JoinedRun,
+) {
   const totalLen = curveLength(pts);
   if (totalLen < 2) return;
 
@@ -514,7 +543,9 @@ function prepareCap(plan: EffectPlan, layer: EffectParams, pts: readonly Point2D
   const baseHex = paletteOf(layer, "#f1f8ff")[0] ?? "#f1f8ff";
   const rgb = hexToRgb(baseHex, [241, 248, 255]);
   const step = Math.max(3, Math.min(6, h * 0.22));
-  const { isClosed, useClosedWinding, windSign } = detectClosedWinding(pts, totalLen);
+  const winding = source ?? detectClosedWinding(pts, totalLen);
+  const isClosed = winding.isClosed && (!run || (run.start === 0 && run.end === 1));
+  const { useClosedWinding, windSign } = winding;
 
   const samples = sampleCapPoints(pts, step, useClosedWinding, windSign);
   if (samples.length < 2) return;
@@ -524,6 +555,7 @@ function prepareCap(plan: EffectPlan, layer: EffectParams, pts: readonly Point2D
   smoothCapProp(samples, "nx", normRad, isClosed);
   smoothCapProp(samples, "ny", normRad, isClosed);
   for (const sm of samples) {
+    sm.distAlong += run?.offset ?? 0;
     const nl = Math.hypot(sm.nx, sm.ny) || 1;
     sm.nx /= nl;
     sm.ny /= nl;
@@ -548,6 +580,10 @@ function prepareCap(plan: EffectPlan, layer: EffectParams, pts: readonly Point2D
   };
 
   for (const patch of splitCapPatches(samples, isClosed)) {
-    renderCapPatch(plan, patch, style);
+    renderCapPatch(plan, patch, {
+      ...style,
+      joinStart: run?.joinStart && patch[0] === samples[0],
+      joinEnd: run?.joinEnd && patch.at(-1) === samples.at(-1),
+    });
   }
 }

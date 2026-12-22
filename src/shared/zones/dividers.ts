@@ -2,7 +2,7 @@ import type { Video } from "../geometry/obs-geometry.js";
 import { blank, closedPath, type Placement, type Project, type Style } from "../scene/scene.js";
 import { onLine } from "../widget/layout.js";
 import { lightSectionParams } from "../widget/light-mounting.js";
-import type { SegmentParams } from "../widget/schema.js";
+import type { DecorEffect, SegmentParams } from "../widget/schema.js";
 import { anchored, cornerStops } from "./anchors.js";
 import type { Zone } from "./zones.js";
 
@@ -57,6 +57,20 @@ export function splitZone(style: Style, closed: boolean, selected?: number) {
   return assign(style, { ...current, cuts, pins }, owners);
 }
 
+export function segmentEffect(effect: DecorEffect, patch?: SegmentParams): DecorEffect {
+  if (!patch) return { ...effect };
+  const fields =
+    effect.type === "garland" && effect.kind !== "tinsel"
+      ? lightSectionParams(effect, patch)
+      : patch;
+  return {
+    ...effect,
+    ...fields,
+    neon: effect.neon ? { ...effect.neon, ...patch.neon } : undefined,
+    lighting: effect.lighting ? { ...effect.lighting, ...patch.lighting } : undefined,
+  };
+}
+
 export function removeDivider(style: Style, index: number): Style {
   const d = style.dividers;
   if (!d || d.cuts[index] === undefined) return style;
@@ -65,14 +79,7 @@ export function removeDivider(style: Style, index: number): Style {
   owners.splice(index + Number(!d.closed), 1);
   if (owners.length === 1) {
     const previous = style.effect.segmentOverrides?.[owners[0] ?? 0];
-    const base = style.effect.lighting;
-    const effect = {
-      ...style.effect,
-      ...(style.kind === "lights" && previous
-        ? lightSectionParams(style.effect, previous)
-        : previous),
-      lighting: base ? { ...base, ...previous?.lighting } : undefined,
-    };
+    const effect = segmentEffect(style.effect, previous);
     delete effect.segmentOverrides;
     const next = { ...style, effect };
     delete next.dividers;

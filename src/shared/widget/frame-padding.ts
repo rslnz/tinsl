@@ -1,7 +1,9 @@
-import { catenaryMaxY, contourSections } from "../geometry/geometry.js";
+import { catenaryMaxY, contourSections, trackPath } from "../geometry/geometry.js";
 import { beamBounds, projectBeam } from "../geometry/lighting-geometry.js";
 import { cornerAngles, strips } from "../geometry/lighting-strips.js";
 import { pointFootprint } from "../geometry/point-shape.js";
+import { contourRuns, hasLocalStyle, tinselPath } from "../zones/contour-runs.js";
+import { segmentEffect } from "../zones/dividers.js";
 import { zoneGeometry } from "../zones/geometry.js";
 import {
   lightMountLength,
@@ -173,8 +175,8 @@ function expandPadsForRun(
   pts: readonly Point2D[],
   bw: number,
   bh: number,
+  reach = effectReach(eff, bh),
 ): void {
-  const reach = effectReach(eff, bh);
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -245,11 +247,34 @@ function evalTrackEffectPads(
     return;
   }
 
-  const pts: Point2D[] = (track.points ?? []).map(([nx, ny]) => [nx * bw, ny * bh]);
+  const { points: pts, smooth } = trackPath(track, bw, bh);
 
-  if (track.closed && pts.length >= 3 && pts[0]) pts.push(pts[0]);
+  if (!hasLocalStyle(eff)) {
+    expandPadsForRun(pads, eff, pts, bw, bh);
+    return;
+  }
 
-  expandPadsForRun(pads, eff, pts, bw, bh);
+  expandSectionPads(pads, eff, pts, bw, bh, smooth);
+}
+
+function expandSectionPads(
+  pads: FramePads,
+  eff: DecorEffect,
+  pts: Point2D[],
+  bw: number,
+  bh: number,
+  smooth: boolean,
+) {
+  const tinsel = eff.type === "tinsel" || eff.kind === "tinsel";
+  const runs = tinsel ? tinselPath(pts, eff, smooth).runs : contourRuns(pts, eff);
+  for (const { points, patch } of runs ?? []) {
+    const local = segmentEffect(eff, patch);
+    const reach = local.neon
+      ? uniformReach(neonReach(local.neon, eff.neon))
+      : effectReach(local, bh);
+    if (tinsel) reach.sag = 0;
+    expandPadsForRun(pads, local, points, bw, bh, reach);
+  }
 }
 
 function evalTrackPads(pads: FramePads, track: DecorTrack, bw: number, bh: number): void {

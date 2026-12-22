@@ -242,7 +242,7 @@ function ZoneMap({
         type="button"
         className={css.allBtn}
         aria-pressed={whole}
-        title="Select whole garland"
+        title="Select whole contour"
         {...studio.partEvents("entire")}
         onClick={() => m.pick(undefined)}
       >
@@ -282,7 +282,7 @@ export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: b
       <ZoneMap item={item} studio={studio} model={m} highlighted={pinnedPoints} />
 
       {single !== undefined && <ZoneRangeSlider model={m} studio={studio} zoneIndex={single} />}
-      {style.kind === "lighting" && m.selected.length > 0 && (
+      {m.selected.length > 0 && (
         <div className={styles.styleHead}>
           <span>Style</span>
           <Button className={styles.styleReset} disabled={!m.hasCustom} onClick={m.resetStyle}>

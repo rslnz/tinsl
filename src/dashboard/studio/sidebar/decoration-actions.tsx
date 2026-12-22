@@ -7,7 +7,7 @@ import {
   requiresClosedShape,
   supportsZones,
 } from "../../../shared/scene/scene.js";
-import { lightSectionParams } from "../../../shared/widget/light-mounting.js";
+import { segmentEffect } from "../../../shared/zones/dividers.js";
 import {
   IconDuplicate,
   IconEdit,
@@ -57,14 +57,7 @@ function CopySection({
       icon={<IconPalette />}
       onClick={() => {
         const effect = {
-          ...style.effect,
-          ...lightSectionParams(style.effect, style.effect.segmentOverrides?.[index] ?? {}),
-          lighting: style.effect.lighting
-            ? {
-                ...style.effect.lighting,
-                ...style.effect.segmentOverrides?.[index]?.lighting,
-              }
-            : undefined,
+          ...segmentEffect(style.effect, style.effect.segmentOverrides?.[index]),
           segmentOverrides: undefined,
           visible: style.effect.visible,
         };

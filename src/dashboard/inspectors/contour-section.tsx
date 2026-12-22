@@ -6,20 +6,15 @@ import {
   lightSectionParams,
 } from "../../shared/index.js";
 import type { SectionScope } from "../frame-selection.js";
-import { Button } from "../ui/button.js";
-import { IconReset } from "../ui/icons.js";
-import { AnimationCard } from "./animation-card.js";
-import { GarlandAppearance } from "./garland-appearance.js";
-import styles from "./inspectors.module.css";
-import { MountingCard } from "./mounting-card.js";
+import { mixedFields } from "./effect-value.js";
+import { GarlandControls } from "./garland-inspector.js";
 import type { ShapeLimits } from "./param-limits.js";
-import { SagCard } from "./sag-card.js";
 import {
   type OverflowZones,
   resetSectionOverrides,
   SectionOverrideContext,
 } from "./section-override-note.js";
-import { WireCard } from "./wire-card.js";
+import { WinterControls } from "./winter-inspector.js";
 
 interface ContourAppearanceProps {
   effect: DecorEffect;
@@ -43,9 +38,7 @@ function ContourSectionControls({
     keyof EffectParams
   >;
   keys.delete("visible");
-  const mixed = [...keys].filter(
-    (key) => new Set(values.map((v) => JSON.stringify(v[key]))).size > 1,
-  );
+  const mixed = [...keys].filter(mixedFields(values));
   const switches = {
     sag: new Set(values.map((v) => (v.sag ?? 0) > 0)).size > 1,
     motion: new Set(values.map((v) => v.blinkMode !== "off")).size > 1,
@@ -65,43 +58,11 @@ function ContourSectionControls({
 
   return (
     <SectionOverrideContext.Provider value={{ update, indices }}>
-      <div className={styles.styleHead}>
-        <span>Style</span>
-        {keys.size > 0 && (
-          <Button
-            className={styles.styleReset}
-            onClick={() =>
-              update(
-                { segmentOverrides: resetSectionOverrides(overrides, indices, [...keys]) },
-                true,
-              )
-            }
-          >
-            <IconReset size={13} />
-            Reset
-          </Button>
-        )}
-      </div>
-      <GarlandAppearance
-        effect={scoped}
-        side={index}
-        limits={limits}
-        spacingControl="inherit"
-        onUpdate={change}
-        onResetSideKey={reset}
-      />
-
-      <MountingCard
-        effect={scoped}
-        side={index}
-        limits={limits}
-        closed={closed}
-        onUpdate={change}
-        onResetSideKey={reset}
-      />
-      <WireCard {...fields} />
-      <SagCard {...fields} />
-      <AnimationCard {...fields} />
+      {effect.type === "cap" || effect.type === "icicles" ? (
+        <WinterControls {...fields} />
+      ) : (
+        <GarlandControls {...fields} closed={closed} />
+      )}
     </SectionOverrideContext.Provider>
   );
 }

@@ -1,7 +1,7 @@
 import { type DecorationFormat, supportsDecorations } from "../decoration-format.js";
 import { type CutoutMask, validMasks } from "./cutouts.js";
 import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
-import { defaultNeon, isNeon, type Neon } from "./neon.js";
+import { defaultNeon, isNeon, isNeonSection, type Neon, type NeonSection } from "./neon.js";
 import { defaultTextures, isTextures, type Textures } from "./textures.js";
 
 export type { Lighting } from "./lighting.js";
@@ -80,7 +80,6 @@ export type BulbOrientation =
   | "mixed";
 
 export interface EffectParams {
-  neon?: Neon;
   textures?: Textures;
   waveOrigin?: "contour" | "zone";
   savedSag?: number;
@@ -130,10 +129,12 @@ export interface EffectParams {
 }
 
 export interface SegmentParams extends EffectParams {
+  neon?: NeonSection;
   lighting?: Partial<Lighting>;
 }
 
 export interface DecorEffect extends EffectParams {
+  neon?: Neon;
   lighting?: Lighting;
   id: string;
   type: EffectType;
@@ -357,7 +358,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function validLightingZones(value: unknown): boolean {
+function validZoneRuns(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
   return Object.values(value).every(
@@ -390,22 +391,26 @@ export function validLightOptions(value: Record<string, unknown>) {
   );
 }
 
+function validSections({ zoneRuns, segmentOverrides }: Record<string, unknown>) {
+  if (!validZoneRuns(zoneRuns)) return false;
+  if (segmentOverrides === undefined) return true;
+  return (
+    isRecord(segmentOverrides) &&
+    Object.values(segmentOverrides).every(
+      (part) =>
+        isRecord(part) &&
+        (part.visible === undefined || typeof part.visible === "boolean") &&
+        (part.lighting === undefined || isLightingPatch(part.lighting)) &&
+        (part.neon === undefined || isNeonSection(part.neon)),
+    )
+  );
+}
+
 export function validDecoration(value: unknown): boolean {
-  if (!isRecord(value) || !validLightOptions(value)) return false;
+  if (!isRecord(value) || !validLightOptions(value) || !validSections(value)) return false;
   switch (value.type) {
     case "lighting":
-      return (
-        isLighting(value.lighting) &&
-        validLightingZones(value.zoneRuns) &&
-        (value.segmentOverrides === undefined ||
-          (isRecord(value.segmentOverrides) &&
-            Object.values(value.segmentOverrides).every(
-              (section) =>
-                isRecord(section) &&
-                (section.visible === undefined || typeof section.visible === "boolean") &&
-                (section.lighting === undefined || isLightingPatch(section.lighting)),
-            )))
-      );
+      return isLighting(value.lighting);
     case "neon":
       return isNeon(value.neon);
     case "textures":

@@ -5,7 +5,7 @@ import {
   type DecorEffect,
   type DecorTrack,
   type PathPoint,
-  smoothPolyline,
+  trackPath,
 } from "../shared/index.js";
 import { drawCap } from "./decor/cap.js";
 import { drawIcicles } from "./decor/icicles.js";
@@ -24,7 +24,9 @@ export function drawModifiers(
   iw: number,
   ih: number,
 ): void {
-  const pts = trackCurve(track, pl, pt, iw, ih);
+  const pathData = trackPath(track, iw, ih, pl, pt);
+  const pts: SmoothCurve = pathData.points;
+  if (pathData.smooth) pts._smooth = true;
   if (!pts.length) return;
 
   const { ctx } = rc;
@@ -42,8 +44,8 @@ export function drawModifiers(
         points: c.points.map(([x, y]): [number, number] => [pl + x * iw, pt + y * ih]),
       }));
       drawTextures(rc, effect.textures, path, masks);
-    } else if (effect.type === "neon" && effect.neon)
-      drawNeon(rc, effect.neon, path, !!track.closed, effect.id, `${index}:${track.id}`);
+    } else if (effect.type === "neon")
+      drawNeon(rc, effect, path, !!track.closed, `${index}:${track.id}`);
     else drawLayer(rc, effect, path, ih, !!track.closed);
     ctx.restore();
   }
@@ -75,33 +77,6 @@ function drawEffect(rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, he
     const slots = Number.isInteger(count) && count > 0 ? Math.min(400, count) : 0;
     drawGarland(rc, effect, pts, seed, slots, height);
   }
-}
-
-function trackCurve(
-  track: DecorTrack,
-  pl: number,
-  pt: number,
-  iw: number,
-  ih: number,
-): SmoothCurve {
-  if (!track.points?.length) return [];
-
-  const pts: PathPoint[] = track.points.map(([nx, ny, sh]) =>
-    sh ? [pl + nx * iw, pt + ny * ih, sh] : [pl + nx * iw, pt + ny * ih],
-  );
-
-  if (track.smooth && pts.length >= 3) {
-    const curved: SmoothCurve = smoothPolyline(pts, !!track.closed);
-    curved._smooth = true;
-    return curved;
-  }
-
-  const out: SmoothCurve = pts.map(([x, y]) => [x, y]);
-  const first = out[0];
-
-  if (track.closed && out.length >= 3 && first) out.push(first);
-
-  return out;
 }
 
 export function drawContourLights(

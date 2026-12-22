@@ -175,11 +175,22 @@ function hasAnimatedOverride(
 }
 
 function hasNeonMotion(eff: DecorEffect, point: boolean) {
-  if (point && (eff.neon?.motion === "segment" || (eff.neon?.motion === "flow" && !eff.neon.depth)))
+  const base = eff.neon;
+  if (!base) return false;
+  if (neonAnimated(base, point)) return true;
+  return (
+    !point &&
+    Object.values(eff.segmentOverrides ?? {}).some(
+      (p) => p.visible !== false && p.neon && neonAnimated({ ...base, ...p.neon }, false),
+    )
+  );
+}
+
+function neonAnimated(value: NonNullable<DecorEffect["neon"]>, point: boolean) {
+  if (point && (value.motion === "segment" || (value.motion === "flow" && !value.depth)))
     return false;
 
-  const value = eff.neon;
-  if (!value || value.motion === "off") return false;
+  if (value.motion === "off") return false;
   const movingColors =
     value.motion === "flow" && value.colorMode !== "single" && value.colors.length > 1;
   if (value.motion !== "segment" && !movingColors && !value.depth) return false;

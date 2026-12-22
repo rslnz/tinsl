@@ -259,16 +259,13 @@ function validKind(
   effect: Record<string, unknown>,
   weather: Record<string, unknown>,
 ): boolean {
-  switch (kind) {
-    case "snow":
-      return validParticles(weather);
-    case "lighting":
-    case "neon":
-    case "textures":
-      return effect.type === kind && validDecoration(effect);
-    default:
-      return ["garland", "cap", "icicles", "tinsel"].some((type) => type === effect.type);
-  }
+  if (kind === "snow") return validParticles(weather);
+  if (!validDecoration(effect)) return false;
+  if (kind === "lights") return effect.type === "garland" && effect.kind !== "tinsel";
+  return (
+    effect.type === kind ||
+    (kind === "tinsel" && effect.type === "garland" && effect.kind === "tinsel")
+  );
 }
 
 function validStyle(value: unknown): boolean {

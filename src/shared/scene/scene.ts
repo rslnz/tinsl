@@ -122,8 +122,8 @@ export function requiresClosedShape(item: Placement, project: Project): boolean 
 
 export function supportsZones(
   style: Style | undefined,
-): style is Style & { kind: "lights" | "lighting" } {
-  return style?.kind === "lights" || style?.kind === "lighting";
+): style is Style & { kind: Exclude<Kind, "snow" | "textures"> } {
+  return !!style && style.kind !== "snow" && style.kind !== "textures";
 }
 
 export function isWeather(kind: Kind) {

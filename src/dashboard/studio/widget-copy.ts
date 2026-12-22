@@ -10,6 +10,7 @@ import {
   screen,
   sourceKey,
 } from "../../shared/scene/scene.js";
+import { neonSection } from "../../shared/widget/neon.js";
 
 export function withStyle(project: Project, item: Placement, source: Style): Project {
   const linked = project.items.some((p) => p.id !== item.id && p.style === item.style);
@@ -24,6 +25,7 @@ export function withStyle(project: Project, item: Placement, source: Style): Pro
   else delete next.dividers;
   const original = project.styles[item.style]?.effect;
   if (original?.segmentOverrides) next.effect.segmentOverrides = original.segmentOverrides;
+  else delete next.effect.segmentOverrides;
 
   return { items, styles: { ...project.styles, [key]: next } };
 }
@@ -95,13 +97,34 @@ export function appendCanvas(
   };
 }
 
+const localFields = {
+  tinsel: ["size", "fullness", "jitter", "colors", "colorMode", "sparkle"],
+  cap: ["size", "overhang", "jitter", "colors"],
+  icicles: ["size", "itemCount", "fullness", "sparkle", "jitter", "colors"],
+} as const;
+
+function sectionStyle({ effect, kind }: Style) {
+  if (kind === "neon" && effect.neon) return { neon: neonSection(effect.neon) };
+  if (kind === "lighting") return { lighting: effect.lighting };
+  if (kind === "tinsel" || kind === "cap" || kind === "icicles") {
+    return Object.fromEntries(
+      localFields[kind]
+        .filter((field) => effect[field] !== undefined)
+        .map((field) => [field, effect[field]]),
+    );
+  }
+
+  const { id, type, seed, visible, segmentOverrides, zoneRuns, curveGroups, ...fields } = effect;
+  return fields;
+}
+
 export function pasteZones(style: Style, source: Style, indices: number[]): Style {
-  const { id, type, seed, visible, segmentOverrides, zoneRuns, curveGroups, ...patch } =
-    source.effect;
+  const local = sectionStyle(source);
   const overrides = { ...style.effect.segmentOverrides };
   for (const index of indices) {
     const hidden = overrides[index]?.visible === false;
-    overrides[index] = { ...structuredClone(patch), ...(hidden ? { visible: false } : {}) };
+
+    overrides[index] = { ...structuredClone(local), ...(hidden ? { visible: false } : {}) };
   }
 
   return { ...style, effect: { ...style.effect, segmentOverrides: overrides } };

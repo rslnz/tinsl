@@ -19,11 +19,18 @@ const path: Placement = {
 };
 const lights = { ...styleFor("lights"), dividers: { closed: false, cuts: [0.5] } };
 
-it("offers contour editing for paths and styling zones for lights", () => {
-  assert.deepEqual(inspectorModes(path, lights), ["general", "contour", "zones"]);
-  assert.deepEqual(inspectorModes(source, lights), ["general", "zones"]);
-  assert.deepEqual(inspectorModes(path, styleFor("tinsel")), ["general", "contour"]);
-  assert.deepEqual(inspectorModes(source, styleFor("tinsel")), ["general"]);
+it("offers zones on contour decorations but not on points or area effects", () => {
+  for (const kind of ["lights", "lighting", "neon", "tinsel", "cap", "icicles"] as const) {
+    const style = styleFor(kind);
+    assert.deepEqual(inspectorModes(path, style), ["general", "contour", "zones"]);
+    assert.deepEqual(inspectorModes(source, style), ["general", "zones"]);
+    assert.deepEqual(inspectorModes({ ...source, pointShape: { x: 50, y: 50 } }, style), [
+      "general",
+    ]);
+  }
+
+  for (const kind of ["textures", "snow"] as const)
+    assert.deepEqual(inspectorModes(path, styleFor(kind)), ["general", "contour"]);
 });
 
 it("selects zones independently from editing one zone's boundaries", () => {
@@ -38,7 +45,7 @@ it("selects zones independently from editing one zone's boundaries", () => {
 it("drops a selection when its owner or editing tool is gone", () => {
   assert.equal(activeSelection(selectZones("b", [1]), path, lights), null);
   assert.equal(activeSelection(selectContour("a", [0]), source, lights), null);
-  assert.equal(activeSelection(selectZones("a"), path, styleFor("tinsel")), null);
+  assert.equal(activeSelection(selectZones("a"), path, styleFor("textures")), null);
 });
 
 it("keeps the tool but clears a selection containing a removed point or zone", () => {

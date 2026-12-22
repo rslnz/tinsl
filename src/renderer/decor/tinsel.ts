@@ -1,4 +1,8 @@
-import { buildWire, distribute, type EffectParams, type Point2D } from "../../shared/index.js";
+import { curveLength } from "../../shared/geometry/geometry.js";
+import { distribute, type EffectParams, type Point2D } from "../../shared/index.js";
+import type { DecorEffect } from "../../shared/widget/schema.js";
+import { tinselPath } from "../../shared/zones/contour-runs.js";
+import { slice } from "../../shared/zones/geometry.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
 import { lightIndex } from "../lights/indices.js";
 import {
@@ -117,16 +121,16 @@ function prepareUnderlayer(
 
 export function drawTinsel(
   rc: RenderContext,
-  layer: EffectParams,
+  layer: DecorEffect,
   pts: SmoothCurve,
   seed: number,
 ): void {
-  const key = `tinsel|${seed}|${pointsKey(pts)}|${Number(!!pts._smooth)}|${layer.size ?? ""}|${layer.fullness ?? ""}|${layer.jitter ?? ""}|${layer.sparkle ?? ""}|${layer.colorMode ?? ""}|${paletteOf(layer, "#8cc9a3").join(",")}|${layer.wireStyle ?? ""}|${layer.wireShape ?? ""}|${layer.interval ?? ""}|${layer.sag ?? ""}|${layer.spansCount ?? ""}`;
+  const key = `tinsel|${layer.id}|${seed}|${pointsKey(pts)}|${Number(!!pts._smooth)}|${layer.size ?? ""}|${layer.fullness ?? ""}|${layer.jitter ?? ""}|${layer.sparkle ?? ""}|${layer.colorMode ?? ""}|${paletteOf(layer, "#8cc9a3").join(",")}|${layer.wireStyle ?? ""}|${layer.wireShape ?? ""}|${layer.interval ?? ""}|${layer.sag ?? ""}|${layer.spansCount ?? ""}`;
 
   rc.cache.effects.draw(rc, key, (plan) => prepareTinsel(plan, layer, pts, seed));
 }
 
-function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, seed: number) {
+function strandStyle(layer: EffectParams) {
   const size = num(layer.size, 22, 6, 80);
   const radius = size * TINSEL_RADIUS_RATIO;
   const palette = paletteOf(layer, "#8cc9a3");
@@ -147,6 +151,11 @@ function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, 
     step: Math.max(1.3, (2.2 + size * 0.045) / fullness),
   };
 
+  return { st, radius, fullness };
+}
+
+function prepareTinsel(plan: EffectPlan, layer: DecorEffect, pts: SmoothCurve, seed: number) {
+  const { st, radius, fullness } = strandStyle(layer);
   if (pts.length === 1 && pts[0]) {
     const foil = pompomFoil(pts[0], seed, st, fullness);
     const [x, y] = pts[0];
@@ -165,33 +174,54 @@ function prepareTinsel(plan: EffectPlan, layer: EffectParams, pts: SmoothCurve, 
 
 function prepareStrands(
   plan: EffectPlan,
-  layer: EffectParams,
+  layer: DecorEffect,
   pts: SmoothCurve,
   seed: number,
   style: TinselRunStyle,
 ) {
   const radius = style.subRadius;
-  const rawCurve = buildWire(
-    pts,
-    num(layer.interval, 260, 10, 6000),
-    num(layer.sag, 0, 0, 100),
-    layer.spansCount,
-    !!pts._smooth,
-  );
+  const { curve: rawCurve, runs } = tinselPath(pts, layer, pts._smooth);
   const wShape = layer.wireShape || "straight";
   const baseCurve = shapeCurve(rawCurve, wShape, seed, Math.max(0.85, radius / 12));
   const curves = buildTinselCurves(baseCurve, layer.wireStyle || "single", radius, seed);
 
-  const st =
-    curves.length > 1 ? { ...style, subRadius: radius * TINSEL_MULTI_STRAND_SCALE } : style;
-  curves.forEach((curve, cRun) => {
-    const runSeed = seed + cRun * 97;
-    const foil = buildFoil(curve, cRun, runSeed, st);
+  curves.forEach((curve, index) => {
+    const runSeed = seed + index * 97;
+    if (!runs) {
+      prepareRun(plan, curve, index, runSeed, style, curves.length);
+      return;
+    }
 
-    plan.frame(({ ctx }) => strokeCurve(ctx, curve, st.coreDark, Math.max(2, st.subRadius * 0.42)));
-    prepareUnderlayer(plan, curve, runSeed, st);
-    plan.frame((rc) => drawFoil(rc, foil));
+    const section = slice(curve),
+      length = curveLength(curve);
+    for (const { start, end, patch } of runs) {
+      const local = patch ? strandStyle({ ...layer, ...patch }).st : style;
+      prepareRun(
+        plan,
+        section(start * length, end * length),
+        index,
+        runSeed + Math.round(start * 10000),
+        local,
+        curves.length,
+      );
+    }
   });
+}
+
+function prepareRun(
+  plan: EffectPlan,
+  curve: Point2D[],
+  index: number,
+  seed: number,
+  style: TinselRunStyle,
+  count: number,
+) {
+  const st =
+    count > 1 ? { ...style, subRadius: style.subRadius * TINSEL_MULTI_STRAND_SCALE } : style;
+  const foil = buildFoil(curve, index, seed, st);
+  plan.frame(({ ctx }) => strokeCurve(ctx, curve, st.coreDark, Math.max(2, st.subRadius * 0.42)));
+  prepareUnderlayer(plan, curve, seed, st);
+  plan.frame((rc) => drawFoil(rc, foil));
 }
 
 function findStrongestLight(

@@ -27,6 +27,36 @@ export interface Neon {
   depth: number;
 }
 
+const sectionFields = [
+  "width",
+  "glow",
+  "brightness",
+  "color",
+  "colors",
+  "lineColors",
+  "colorMode",
+  "sectionLength",
+  "transition",
+  "colorShift",
+] as const;
+export type NeonSection = Partial<Pick<Neon, (typeof sectionFields)[number]>>;
+
+export function neonSection(value: Neon): NeonSection {
+  return Object.fromEntries(
+    sectionFields.filter((key) => value[key] !== undefined).map((key) => [key, value[key]]),
+  );
+}
+
+export function isNeonSection(value: unknown): value is NeonSection {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).every((key) => sectionFields.some((field) => key === field)) &&
+    isNeon({ ...defaultNeon(), ...value })
+  );
+}
+
 export function defaultNeon(): Neon {
   return {
     gap: 4,
@@ -118,14 +148,18 @@ export function lineColor(value: Neon, index: number): string {
   );
 }
 
+export function lineColors(value: Neon) {
+  return Array.from({ length: value.strips }, (_, index) => lineColor(value, index));
+}
+
 export function lineOffset(value: Neon, index: number): number {
   return (index - (value.strips - 1) / 2) * (value.width + value.gap);
 }
 
-export function neonReach(value: Neon): number {
+export function neonReach(value: Neon, layout = value): number {
   // The capped bisector in parallelLine() extends at most sqrt(2 / 0.75) times the offset.
   return Math.ceil(
-    value.width / 2 + Math.abs(lineOffset(value, 0)) * Math.sqrt(2 / 0.75) + neonRadius(value),
+    value.width / 2 + Math.abs(lineOffset(layout, 0)) * Math.sqrt(2 / 0.75) + neonRadius(value),
   );
 }
 

@@ -1,11 +1,11 @@
 import { type Lighting, localTilt, MAX_BEAM_ANGLE } from "../../shared/widget/lighting.js";
 import { AccordionCard } from "../ui/accordion-card.js";
+import { ChoiceSelect } from "../ui/choice-select.js";
 import colorStyles from "../ui/color-editor.module.css";
 import { ColorPicker } from "../ui/color-picker.js";
 import { FieldRow } from "../ui/field-row.js";
 import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { Select } from "../ui/select.js";
 import { Switch } from "../ui/switch.js";
 import { AngleDial } from "./angle-dial.js";
 import styles from "./inspectors.module.css";
@@ -106,15 +106,13 @@ export function LightingControls({
           <>
             {closed ? (
               <>
-                <FieldRow label="Glow side">
-                  <Select<Lighting["side"] | "">
-                    label="Glow side"
-                    options={SIDES}
-                    placeholder="Mixed"
-                    value={mixed("side") ? "" : value.side}
-                    onChange={(side) => side && onUpdate({ side }, true)}
-                  />
-                </FieldRow>
+                <ChoiceSelect<Lighting["side"]>
+                  label="Glow side"
+                  options={SIDES}
+                  mixed={mixed("side")}
+                  value={value.side}
+                  onChange={(side) => onUpdate({ side }, true)}
+                />
                 {freeEnds && slider("tilt", "Tilt", -90, 90, "°")}
               </>
             ) : (
@@ -145,15 +143,13 @@ export function LightingControls({
           />
         }
       >
-        <FieldRow label="Animation">
-          <Select<Lighting["motion"] | "">
-            label="Animation"
-            options={MOTIONS}
-            placeholder="Mixed"
-            value={mixed("motion") ? "" : value.motion}
-            onChange={(motion) => motion && onUpdate({ motion }, true)}
-          />
-        </FieldRow>
+        <ChoiceSelect<Lighting["motion"]>
+          label="Animation"
+          options={MOTIONS}
+          mixed={mixed("motion")}
+          value={value.motion}
+          onChange={(motion) => onUpdate({ motion }, true)}
+        />
         <div className={styles.pairGrid}>
           {slider("speed", "Speed")}
           {slider("depth", "Depth")}

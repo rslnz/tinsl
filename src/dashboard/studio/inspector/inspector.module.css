@@ -122,6 +122,7 @@
   min-height: 32px;
   margin-top: 8px;
   border-radius: var(--radius-ctrl);
+  background: var(--card);
   color: var(--text);
   font-size: var(--font-md);
   --icon-button-size: 26px;

@@ -3,7 +3,6 @@ import styles from "./choice-select.module.css";
 import { FieldRow } from "./field-row.js";
 import { ICON_SIZE, IconCheck } from "./icons.js";
 import { Popover } from "./popover.js";
-import headerStyles from "./section-header.module.css";
 import { SelectItem } from "./select.js";
 
 interface ChoiceSelectProps<T extends string> {
@@ -31,11 +30,12 @@ export function ChoiceSelect<T extends string>({
       <Popover
         triggerQuiet
         triggerChevron
+        wrapClassName={styles.wrap}
         triggerClassName={styles.trigger}
         focusOptions
         triggerTitle={null}
         triggerLabel={`${label}: ${current}`}
-        trigger={current}
+        trigger={<span className={styles.value}>{current}</span>}
       >
         {(close) =>
           options.map((option) => {
@@ -47,7 +47,7 @@ export function ChoiceSelect<T extends string>({
                 choose={() => onChange(option.value)}
                 close={close}
               >
-                <span className={headerStyles.labelWithNote}>
+                <span className={styles.option}>
                   {option.icon}
                   {option.label}
                 </span>

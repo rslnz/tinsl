@@ -11,7 +11,7 @@
 
 .chevron {
   flex: none;
-  color: var(--text-2);
+  color: var(--chevron-color, var(--text-2));
 }
 
 [aria-expanded="true"] > .chevron {

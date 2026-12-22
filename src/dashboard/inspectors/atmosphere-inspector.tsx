@@ -11,6 +11,7 @@ import {
 import { SHARED_FLAKE_OPTIONS } from "../state/presets.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { Button } from "../ui/button.js";
+import { ChoiceSelect } from "../ui/choice-select.js";
 import { ColorEditor } from "../ui/color-editor.js";
 import colorStyles from "../ui/color-editor.module.css";
 import { ColorPicker } from "../ui/color-picker.js";
@@ -20,7 +21,6 @@ import { ICON_SIZE } from "../ui/icons.js";
 import { Popover } from "../ui/popover.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SeedControl } from "../ui/seed-control.js";
-import { Select } from "../ui/select.js";
 import { useShapePool } from "../ui/shape-pool-editor.js";
 import { Switch } from "../ui/switch.js";
 import { CutoutList, type CutoutListProps } from "./cutout-list.js";
@@ -104,17 +104,15 @@ function FogCard({ weather, onUpdate }: Controls) {
       summary={enabled ? undefined : "Off"}
       toggle={<Switch label="Toggle Fog" checked={enabled} onChange={toggle} />}
     >
-      <FieldRow label="Material">
-        <Select
-          label="Material"
-          value={weather.fogMode ?? "mist"}
-          options={[
-            { label: "Mist", value: "mist" },
-            { label: "Fog", value: "fog" },
-          ]}
-          onChange={(fogMode) => onUpdate({ fogMode }, true)}
-        />
-      </FieldRow>
+      <ChoiceSelect
+        label="Material"
+        value={weather.fogMode ?? "mist"}
+        options={[
+          { label: "Mist", value: "mist" },
+          { label: "Fog", value: "fog" },
+        ]}
+        onChange={(fogMode) => onUpdate({ fogMode }, true)}
+      />
       <ScrubBar
         label="Density"
         value={weather.haze ?? FOG_DEFAULTS.haze}

@@ -11,9 +11,7 @@ import {
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import { ColorEditor } from "../ui/color-editor.js";
-import { FieldRow } from "../ui/field-row.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { Select } from "../ui/select.js";
 import { Switch } from "../ui/switch.js";
 import styles from "./inspectors.module.css";
 
@@ -143,14 +141,12 @@ function Colors({ value, onUpdate, hover, slider, point }: CardProps) {
   return (
     <AccordionCard title="Color" preferenceKey="neon-color">
       {!segment && !point && (
-        <FieldRow label="Color mode">
-          <Select<Neon["colorMode"]>
-            label="Color mode"
-            options={modes}
-            value={value.colorMode}
-            onChange={(colorMode) => onUpdate({ colorMode }, true)}
-          />
-        </FieldRow>
+        <ChoiceSelect<Neon["colorMode"]>
+          label="Color mode"
+          options={modes}
+          value={value.colorMode}
+          onChange={(colorMode) => onUpdate({ colorMode }, true)}
+        />
       )}
       <NeonColors hover={hover} value={value} onUpdate={onUpdate} perLine={perLine} />
       {sections && (
@@ -184,16 +180,14 @@ function Motion({ value, onUpdate, closed, slider, point }: CardProps) {
         />
       }
     >
-      <FieldRow label="Animation">
-        <Select<Neon["motion"]>
-          label="Animation"
-          options={
-            point ? MOTIONS.filter((m) => m.value === "pulse" || m.value === "flicker") : MOTIONS
-          }
-          value={value.motion}
-          onChange={(motion) => onUpdate({ motion }, true)}
-        />
-      </FieldRow>
+      <ChoiceSelect<Neon["motion"]>
+        label="Animation"
+        options={
+          point ? MOTIONS.filter((m) => m.value === "pulse" || m.value === "flicker") : MOTIONS
+        }
+        value={value.motion}
+        onChange={(motion) => onUpdate({ motion }, true)}
+      />
       {directional && (
         <ChoiceSelect<"forward" | "reverse">
           label="Direction"

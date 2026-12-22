@@ -1,6 +1,34 @@
-.trigger {
-  composes: textTrigger from "./popover.module.css";
+.wrap {
+  min-width: 0;
+}
 
+.trigger {
+  max-width: 100%;
   --button-height: 28px;
   --button-padding: 0 4px;
+  --button-text: var(--text);
+  --button-hover: transparent;
+  --button-hover-text: var(--accent-text);
+}
+
+.trigger:is(:hover, [aria-expanded="true"]) {
+  --chevron-color: var(--accent-text);
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    --button-height: 40px;
+  }
+}
+
+.value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

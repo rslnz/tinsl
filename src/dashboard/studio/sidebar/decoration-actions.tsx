@@ -204,7 +204,7 @@ export function DecorationActions({
               onClick={() =>
                 run(() => {
                   if (studio.item?.id === item.id) studio.select(null);
-                  studio.patch(item, copyShape(other));
+                  studio.patch(item, { ...copyShape(other), contour: item.contour ?? item.id });
                 })
               }
             >

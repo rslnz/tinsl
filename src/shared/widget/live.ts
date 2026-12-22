@@ -25,6 +25,13 @@ export interface LiveWidgetSnapshot {
   images?: Record<string, string>;
 }
 
+export function validImages(value: unknown): value is Record<string, string> | undefined {
+  return (
+    value === undefined ||
+    (isRecord(value) && Object.values(value).every((image) => typeof image === "string"))
+  );
+}
+
 export function isLiveWidgetSnapshot(value: unknown): value is LiveWidgetSnapshot {
   if (!isRecord(value)) return false;
 
@@ -33,9 +40,7 @@ export function isLiveWidgetSnapshot(value: unknown): value is LiveWidgetSnapsho
     isNonemptyString(value.id) &&
     isIntegerInRange(value.revision, 0, Number.MAX_SAFE_INTEGER) &&
     isWidgetConfig(value.widget) &&
-    (value.images === undefined ||
-      (isRecord(value.images) &&
-        Object.values(value.images).every((image) => typeof image === "string")))
+    validImages(value.images)
   );
 }
 

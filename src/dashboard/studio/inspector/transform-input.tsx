@@ -18,6 +18,7 @@ interface Props {
 }
 
 interface Drag {
+  pointerId: number;
   x: number;
   start: number;
   last: number;
@@ -29,17 +30,24 @@ function useDrag({ min, max, update }: Props, value: number) {
   const drag = useRef<Drag | null>(null);
   const input = useRef<HTMLInputElement>(null);
   function start(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || !e.isPrimary || min >= max) return;
+    if (drag.current || !e.isPrimary || e.button !== 0 || min >= max) return;
     if (e.target === input.current && document.activeElement === input.current) return;
     e.preventDefault();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, start: value, last: value, moved: false, update };
+    drag.current = {
+      pointerId: e.pointerId,
+      x: e.clientX,
+      start: value,
+      last: value,
+      moved: false,
+      update,
+    };
   }
 
   function move(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId !== e.pointerId) return;
     const state = drag.current;
-    if (!state) return;
     const dx = e.clientX - state.x;
     if (!state.moved && Math.abs(dx) < 3) return;
     state.moved = true;
@@ -50,11 +58,13 @@ function useDrag({ min, max, update }: Props, value: number) {
   }
 
   function end(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId !== e.pointerId) return;
     const state = drag.current;
-    if (!state) return;
     drag.current = null;
-    if (state.moved) state.update(state.last, true);
-    else if (e.type === "pointerup") {
+    if (state.moved) {
+      if (e.type === "pointerup") state.update(state.last, true);
+      else state.update(state.start, false);
+    } else if (e.type === "pointerup") {
       input.current?.focus();
       input.current?.select();
     }
@@ -66,6 +76,7 @@ function useDrag({ min, max, update }: Props, value: number) {
       onPointerDown: start,
       onPointerMove: move,
       onPointerUp: end,
+      onPointerCancel: end,
       onLostPointerCapture: end,
     },
   };

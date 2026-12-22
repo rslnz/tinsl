@@ -26,7 +26,14 @@ function usePan(scroll: RefObject<HTMLDivElement | null>) {
 
   useEffect(() => {
     function down(event: KeyboardEvent) {
-      if (event.code !== "Space" || !canUseShortcut(event)) return;
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.code !== "Space" ||
+        !canUseShortcut(event)
+      )
+        return;
 
       if (
         event.target instanceof Element &&

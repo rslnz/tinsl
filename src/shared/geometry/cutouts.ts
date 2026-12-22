@@ -37,7 +37,13 @@ export function cutoutFrame(parent: Placement, size: Video) {
   const shape =
     (parent.points?.length ?? 0) >= 3
       ? parent
-      : { ...parent, points: outline(parent), closed: true };
+      : {
+          ...parent,
+          points: outline(parent),
+          closed: true,
+          curves: undefined,
+          rotation: undefined,
+        };
   const frame = orientedFrame(shape, size);
   const [x, y] = frame.local(frame.at([0, 0]));
   const world: Convert = ([u, v]) => frame.at([u / W, v / H]);
@@ -90,6 +96,7 @@ export function createCutout(
 
 export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
   const frame = cutoutFrame(item, size);
+  if (frame.width < 0.001 || frame.height < 0.001) return [];
   const aspect = (size.width * H) / (size.height * W);
   return (item.cutouts ?? [])
     .filter((c) => !c.hidden)
@@ -104,7 +111,8 @@ export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
         cut.curves,
       );
       return { points: points.map(([x, y]): Point2D => [x / W, y / H]), softness: cut.softness };
-    });
+    })
+    .filter((mask) => mask.points.length >= 3);
 }
 
 // Vertex edits change the parent's bounding box without moving its contents.
@@ -112,7 +120,8 @@ export function rebaseCutouts(before: Placement, after: Placement, size: Video):
   if (!before.cutouts?.length) return after;
   const from = cutoutFrame(before, size);
   const to = cutoutFrame(after, size);
-  if (to.width < 0.001 || to.height < 0.001) return after;
+  if (from.width < 0.001 || from.height < 0.001 || to.width < 0.001 || to.height < 0.001)
+    return after;
   return { ...after, cutouts: before.cutouts.map((c) => to.toLocal(from.toWorld(c))) };
 }
 

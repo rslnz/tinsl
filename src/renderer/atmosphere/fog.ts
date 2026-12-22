@@ -53,9 +53,9 @@ function paintFog(
     const nearby = field.filter((e) => Math.abs(py - e.y) < e.radius * 2.5);
     for (let col = 0; col < width; col++) {
       const px = (col * cfg.width) / width;
-      const flow = velocity(0, nearby, px, py);
-      const x = originX + (px - flow.vx * 0.22) * unit;
-      const v = y - flow.vy * 0.22 * unit * 1.65;
+      const flow = nearby.length ? velocity(0, nearby, px, py) : undefined;
+      const x = originX + (px - (flow?.vx ?? 0) * 0.22) * unit;
+      const v = y - (flow?.vy ?? 0) * 0.22 * unit * 1.65;
       // A pair of local rolls changes the shape inside each moving bank.
       const a = x * 0.058 + clock + 0.9 * Math.sin(0.038 * v + phase),
         d = v * 0.049 - clock * 0.73 + 0.85 * Math.sin(0.064 * x);

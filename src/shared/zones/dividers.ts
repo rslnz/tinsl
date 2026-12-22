@@ -1,6 +1,7 @@
 import type { Video } from "../geometry/obs-geometry.js";
 import { blank, closedPath, type Placement, type Project, type Style } from "../scene/scene.js";
 import { onLine } from "../widget/layout.js";
+import { lightSectionParams } from "../widget/light-mounting.js";
 import type { SegmentParams } from "../widget/schema.js";
 import { anchored, cornerStops } from "./anchors.js";
 import type { Zone } from "./zones.js";
@@ -67,7 +68,9 @@ export function removeDivider(style: Style, index: number): Style {
     const base = style.effect.lighting;
     const effect = {
       ...style.effect,
-      ...previous,
+      ...(style.kind === "lights" && previous
+        ? lightSectionParams(style.effect, previous)
+        : previous),
       lighting: base ? { ...base, ...previous?.lighting } : undefined,
     };
     delete effect.segmentOverrides;
@@ -135,7 +138,7 @@ function changeSeam(original: Style, existing: NonNullable<Style["dividers"]>, c
   const rows = intervals(existing);
   const same =
     JSON.stringify(patches?.[0] ?? {}) === JSON.stringify(patches?.[rows.length - 1] ?? {});
-  const join = closed && existing.splitSeam && same;
+  const join = closed && internal.length > 1 && existing.splitSeam && same;
   const next = repartition(original, closed, closed && !join ? [0, ...internal] : internal, rows);
   if (!next.dividers) return next;
 
@@ -168,20 +171,68 @@ function syncStyleDividers(item: Placement, original: Style, size: Video): Style
   return changeSeam(original, existing, closed);
 }
 
-export function syncProjectDividers(project: Project, size: Video): Project {
-  let styles = project.styles;
-  for (const item of project.items) {
-    const style = styles[item.style];
-    if (!style) continue;
+function styleId(styles: Project["styles"], id: string) {
+  let key = id;
+  while (Object.hasOwn(styles, key)) key += "-local";
+  return key;
+}
 
-    // A one-pixel widget keeps its original points for restoring the frame.
-    const path = item.scene === blank ? onLine(item, size) : item;
-    const next = syncStyleDividers(path, style, size);
-    if (next === style) continue;
-
-    if (styles === project.styles) styles = { ...styles };
-    styles[item.style] = next;
+function styleVariants(project: Project, resolve: (item: Placement, style: Style) => Style) {
+  const changes = new Map<string, Map<string, { style: Style; indices: number[] }>>();
+  for (const [i, item] of project.items.entries()) {
+    const original = project.styles[item.style];
+    if (!original) continue;
+    const style = resolve(item, original);
+    if (style === original) continue;
+    const key = JSON.stringify([style.dividers, style.effect.segmentOverrides]);
+    if (key === JSON.stringify([original.dividers, original.effect.segmentOverrides])) continue;
+    const variants =
+      changes.get(item.style) ?? new Map<string, { style: Style; indices: number[] }>();
+    const variant = variants.get(key) ?? { style, indices: [] };
+    variant.indices.push(i);
+    variants.set(key, variant);
+    changes.set(item.style, variants);
   }
 
-  return styles === project.styles ? project : { ...project, styles };
+  return changes;
+}
+
+// Keep links when all placements get the same remap. A different topology
+// needs its own segment indices and must not overwrite other scenes.
+export function mapContourStyles(
+  project: Project,
+  resolve: (item: Placement, style: Style) => Style,
+): Project {
+  const changes = styleVariants(project, resolve);
+  if (!changes.size) return project;
+  const styles = { ...project.styles };
+  const replacements = new Map<number, string>();
+  const counts = new Map<string, number>();
+  for (const item of project.items) counts.set(item.style, (counts.get(item.style) ?? 0) + 1);
+  for (const [id, variants] of changes) {
+    let remaining = counts.get(id) ?? 0;
+    for (const { style, indices } of variants.values()) {
+      remaining -= indices.length;
+      const key = remaining ? styleId(styles, id) : id;
+      styles[key] = style;
+      if (key !== id)
+        indices.forEach((index) => {
+          replacements.set(index, key);
+        });
+    }
+  }
+
+  const items = project.items.map((item, i) => {
+    const style = replacements.get(i);
+    return style ? { ...item, style } : item;
+  });
+  return { items, styles };
+}
+
+export function syncProjectDividers(project: Project, size: Video): Project {
+  return mapContourStyles(project, (item, style) => {
+    // A one-pixel widget keeps its original points for restoring the frame.
+    const path = item.scene === blank ? onLine(item, size) : item;
+    return syncStyleDividers(path, style, size);
+  });
 }

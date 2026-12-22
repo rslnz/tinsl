@@ -1,10 +1,10 @@
 import { contourSections } from "../geometry/geometry.js";
 import type { Video } from "../geometry/obs-geometry.js";
-import { fitWidget } from "../scene/output.js";
+import { fitWidget, sourcePads } from "../scene/output.js";
 import type { Box, Placement, Project } from "../scene/scene.js";
 import { exportItems, widget } from "../scene/widget.js";
 import { styledRuns } from "../zones/zones.js";
-import { autoFramePads } from "./frame-padding.js";
+
 import { resolveLightMounting } from "./light-mounting.js";
 import { type CanvasWidget, type FramePads, isDecorTrack } from "./schema.js";
 
@@ -88,8 +88,7 @@ export function standaloneFrame(
 
   const width = box?.[2] ?? size.width;
   const height = box?.[3] ?? size.height;
-  const tracks = config.layers.filter(isDecorTrack);
-  const pads = autoFramePads({ tracks }, width, height);
+  const pads = sourcePads(config, width, height, 1);
   const [top, right, bottom, left] = pads;
   const frame: StandaloneFrame = {
     pads,
@@ -105,14 +104,13 @@ function visiblePoints(layer: CanvasWidget["layers"][number]) {
   let points = isDecorTrack(layer) ? layer.points : layer.clipPath;
   if (isDecorTrack(layer) && layer.points) {
     const effect = layer.effects[0];
-    if (
-      effect?.zoneRuns &&
-      Object.values(effect.segmentOverrides ?? {}).some((p) => p.visible === false)
-    ) {
+    if (effect && Object.values(effect.segmentOverrides ?? {}).some((p) => p.visible === false)) {
       const runs = contourSections(layer.points, !!layer.closed, false);
-      points = styledRuns(runs, effect.zoneRuns, effect.segmentOverrides).flatMap((p) =>
-        p.override?.visible === false ? [] : p.curve,
-      );
+      points = effect.zoneRuns
+        ? styledRuns(runs, effect.zoneRuns, effect.segmentOverrides).flatMap((p) =>
+            p.override?.visible === false ? [] : p.curve,
+          )
+        : runs.flatMap((run, i) => (effect.segmentOverrides?.[i]?.visible === false ? [] : run));
     }
   }
 

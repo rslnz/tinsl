@@ -67,6 +67,7 @@ function downloadLabel(busy: boolean, error: boolean) {
 }
 
 export function Export({
+  video,
   standalone,
   onCrop,
   scene,
@@ -74,6 +75,7 @@ export function Export({
   styles,
   close,
 }: Project & {
+  video?: Video;
   standalone?: Standalone;
   onCrop?: (crop: boolean) => void;
   scene: number;
@@ -100,7 +102,7 @@ export function Export({
   const size =
     standalone && standaloneFrame(standalone.size, file, styles, standalone.crop, standalone.auto);
 
-  const config = framedWidget(file, styles, size);
+  const config = framedWidget(file, styles, size, video);
 
   async function save() {
     setBusy(true);
@@ -175,6 +177,7 @@ export function Export({
       )}
 
       <ExportPreview
+        video={video}
         items={file}
         styles={styles}
         size={size}
@@ -198,17 +201,20 @@ export function Export({
 }
 
 function ExportPreview({
+  video,
   items,
   styles,
   size,
   standalone,
   onCrop,
 }: Project & {
+  video?: Video;
   size?: StandaloneFrame;
   standalone?: Standalone;
   onCrop?: (crop: boolean) => void;
 }) {
-  const ratio = size && size.width / size.height;
+  const dimensions = size ?? video;
+  const ratio = dimensions && dimensions.width / dimensions.height;
   const fixed = standalone && !standalone.auto;
   const showCrop = Boolean(fixed && standalone.shape !== "line" && onCrop);
   const expanded = Boolean(fixed && !standalone.crop && size?.pads.some(Boolean));
@@ -219,7 +225,7 @@ function ExportPreview({
         className={s.preview}
         style={ratio ? ({ "--scene-ratio": ratio } as CSSProperties) : undefined}
       >
-        <Layers items={items} styles={styles} frame={size} />
+        <Layers items={items} styles={styles} frame={size} size={video} />
       </div>
 
       <div className={s.caption}>

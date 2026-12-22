@@ -75,6 +75,7 @@ export interface AtmoSim {
 
 export interface RenderCache {
   effects: EffectCache;
+  lighting: Map<string, import("./lighting.js").Glow>;
   textures: Map<string, HTMLCanvasElement>;
   composites: Map<string, HTMLCanvasElement>;
   measureFeather: ReturnType<typeof createFeatherMeasure>;
@@ -111,6 +112,7 @@ export interface PoolItem {
 export function createRenderCache(): RenderCache {
   return {
     effects: new EffectCache(),
+    lighting: new Map(),
     textures: new Map(),
     composites: new Map(),
     measureFeather: createFeatherMeasure(),
@@ -530,4 +532,10 @@ export function buildItemPool(
 // OBS already supplies the physical output resolution through its browser viewport.
 export function canvasPixelRatio(view: Window): number {
   return "obsstudio" in view ? 1 : Math.min(2, view.devicePixelRatio || 1);
+}
+
+export function disposeRenderCache(cache: RenderCache) {
+  cache.effects.clear();
+  cache.particleBuffer = undefined;
+  for (const entry of Object.values(cache)) if (entry instanceof Map) entry.clear();
 }

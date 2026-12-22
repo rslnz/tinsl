@@ -54,3 +54,16 @@ it("uses open dividers on a one-pixel widget without losing the closed path or i
   assert.deepEqual(restored.styles.a?.dividers?.pins, style.dividers?.pins);
   assert.deepEqual(restored.styles.a?.effect.segmentOverrides, style.effect.segmentOverrides);
 });
+
+it("preserves the seam when the only remaining divider would form an invalid loop", () => {
+  const item = place("lights", 0, screen, "a");
+  const style = styleFor("lights");
+  style.dividers = { cuts: [0.5], closed: false, splitSeam: true };
+  const project = syncProjectDividers(
+    { items: [item, { ...item, id: "other", scene: 1, edge: "Top" }], styles: { a: style } },
+    { width: 1280, height: 720 },
+  );
+  assert.deepEqual(project.styles[project.items[0]?.style ?? ""]?.dividers?.cuts, [0, 0.5]);
+  assert.equal(project.styles.a, style);
+  assert.equal(project.items[1]?.style, "a");
+});

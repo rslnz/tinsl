@@ -21,10 +21,12 @@ export function ScrubValue({
   commit: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const finished = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
 
   function finish(save: boolean) {
-    if (draft === null) return;
+    if (draft === null || finished.current) return;
+    finished.current = true;
 
     const number = durationScale ? parseDuration(draft) : Number(draft.trim().replace(",", "."));
 
@@ -54,6 +56,7 @@ export function ScrubValue({
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => finish(true)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key !== "Enter" && event.key !== "Escape") return;
 
           event.preventDefault();
@@ -71,15 +74,16 @@ export function ScrubValue({
       type="button"
       className={`${styles.val} ${styles.valueButton}`}
       aria-label={`Edit ${label} value: ${display}`}
-      onClick={() =>
+      onClick={() => {
+        finished.current = false;
         setDraft(
           durationScale && value >= 60 && value % 60
             ? `${Math.floor(value / 60)}m ${value % 60}s`
             : durationScale
               ? display
               : String(value),
-        )
-      }
+        );
+      }}
     >
       {display}
     </button>

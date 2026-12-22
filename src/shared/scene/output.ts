@@ -55,7 +55,7 @@ export function fitWidget(widget: CanvasWidget, box: Box, video: Video): void {
   }
 }
 
-function sourcePads(config: CanvasWidget, width: number, height: number, scale: number) {
+export function sourcePads(config: CanvasWidget, width: number, height: number, scale: number) {
   const tracks = config.layers.filter(isDecorTrack);
   const pads = autoFramePads({ tracks }, width / scale, height / scale).map((pad) =>
     Math.ceil(pad * scale),
@@ -65,10 +65,10 @@ function sourcePads(config: CanvasWidget, width: number, height: number, scale: 
   for (const layer of config.layers) {
     if (isDecorTrack(layer) || !layer.clipPath) continue;
     for (const [x, y] of layer.clipPath) {
-      pads[0] = Math.max(pads[0], Math.round(-y * height));
-      pads[1] = Math.max(pads[1], Math.round((x - 1) * width));
-      pads[2] = Math.max(pads[2], Math.round((y - 1) * height));
-      pads[3] = Math.max(pads[3], Math.round(-x * width));
+      pads[0] = Math.max(pads[0], Math.ceil(-y * height - 1e-7));
+      pads[1] = Math.max(pads[1], Math.ceil((x - 1) * width - 1e-7));
+      pads[2] = Math.max(pads[2], Math.ceil((y - 1) * height - 1e-7));
+      pads[3] = Math.max(pads[3], Math.ceil(-x * width - 1e-7));
     }
   }
 

@@ -1,6 +1,6 @@
 import { isPointShape } from "../geometry/point-shape.js";
 import { MAX_CUTOUTS } from "../widget/cutouts.js";
-import { isRecord, validDecoration } from "../widget/schema.js";
+import { isRecord, validDecoration, validParticles } from "../widget/schema.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
 
 function coordinates(value: unknown, length: number): boolean {
@@ -177,7 +177,9 @@ function validPlacement(value: unknown, styles: Record<string, unknown>): boolea
 
   return (
     value.points === undefined ||
-    (Array.isArray(value.points) && value.points.every((point) => coordinates(point, 2)))
+    (Array.isArray(value.points) &&
+      value.points.length >= 2 &&
+      value.points.every((point) => coordinates(point, 2)))
   );
 }
 
@@ -201,6 +203,14 @@ function validEffect(value: unknown): boolean {
     "wireColor",
     "hazeColor",
     "kind",
+    "mountDirection",
+    "fringeMix",
+    "fringeAlign",
+    "bulbOrientation",
+    "blinkDir",
+    "blinkTarget",
+    "savedMotion",
+    "waveOrigin",
     "mounting",
     "blinkMode",
     "wireStyle",
@@ -215,6 +225,8 @@ function validEffect(value: unknown): boolean {
     "seed",
     "size",
     "spacing",
+    "savedSag",
+    "mountHeight",
     "mountLength",
     "strandWidth",
     "overhang",
@@ -239,44 +251,6 @@ function validEffect(value: unknown): boolean {
   }
 
   return value.visible === undefined || typeof value.visible === "boolean";
-}
-
-function validParticles(weather: Record<string, unknown>) {
-  return (
-    weather.type === "snow" &&
-    [
-      "windLimit",
-      "windPeriod",
-      "windHold",
-      "windCalm",
-      "windStrong",
-      "gustMin",
-      "swirlMin",
-      "windScaleMin",
-      "gustDurationMin",
-      "gustDuration",
-      "gustIntervalMin",
-      "gustInterval",
-      "windScale",
-      "gusts",
-      "swirl",
-      "sway",
-      "spin",
-      "haze",
-      "fogScale",
-      "turbulence",
-      "drift",
-      "windStreaks",
-    ].every((key) => weather[key] === undefined || Number.isFinite(weather[key])) &&
-    [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
-      (v) => v === undefined || typeof v === "boolean",
-    ) &&
-    (weather.fogMode === undefined || weather.fogMode === "fog" || weather.fogMode === "mist") &&
-    Array.isArray(weather.colors) &&
-    [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
-      Number.isFinite,
-    )
-  );
 }
 
 function validKind(

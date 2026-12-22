@@ -148,7 +148,7 @@
 
 .scopeTrigger {
   width: 100%;
-  justify-content: space-between;
+  --button-justify: space-between;
   --button-height: 32px;
   --button-padding: 0 10px 0 12px;
   --button-font-size: var(--font-md);

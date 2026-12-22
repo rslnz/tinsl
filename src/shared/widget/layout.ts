@@ -28,6 +28,7 @@ export function onLine(item: Placement, size?: Video): Placement {
     ...item,
     target: screen,
     points: undefined,
+    pointShape: undefined,
     closed: undefined,
     edge,
     offset: 0,

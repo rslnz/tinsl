@@ -1,6 +1,6 @@
 import { catenaryMaxY, contourSections } from "../geometry/geometry.js";
 import { beamBounds, projectBeam } from "../geometry/lighting-geometry.js";
-import { strips } from "../geometry/lighting-strips.js";
+import { cornerAngles, strips } from "../geometry/lighting-strips.js";
 import { pointFootprint } from "../geometry/point-shape.js";
 import { zoneGeometry } from "../zones/geometry.js";
 import {
@@ -131,6 +131,7 @@ function expandLightingPads(
 
   const points: Point2D[] = (track.points ?? []).map(([x, y]) => [x * width, y * height]);
   if (points.length === 1 && points[0]) {
+    if (!light.intensity) return;
     const [x, y] = points[0];
     const radius = light.distance;
     pads[0] = Math.max(pads[0], padPixels(radius - y));
@@ -141,7 +142,21 @@ function expandLightingPads(
   }
 
   const closed = !!track.closed && points.length >= 3;
-  for (const part of strips(effect, light, points, closed)) {
+  const parts = strips(effect, light, points, closed);
+  expandStrips(pads, parts, closed, width, height);
+}
+
+function expandStrips(
+  pads: FramePads,
+  parts: ReturnType<typeof strips>,
+  closed: boolean,
+  width: number,
+  height: number,
+) {
+  for (const [index, part] of parts.entries()) {
+    if (!part.light.intensity) continue;
+    const next = parts[index + 1] ?? (closed ? parts[0] : undefined);
+    if (next) expandCorner(pads, part, next, width, height);
     const margin = part.closed && part.light.side !== "inside" ? part.light.distance : 0;
     const polygon = part.closed
       ? part.points
@@ -271,4 +286,45 @@ export function autoFramePads(
   }
 
   return pads;
+}
+
+// Match the outer polygon sampled by paintSector, including uneven distances.
+function expandSector(
+  pads: FramePads,
+  sector: NonNullable<ReturnType<typeof cornerAngles>>,
+  a: number,
+  b: number,
+  width: number,
+  height: number,
+) {
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24,
+      angle = sector.rotation + sector.turn * t * sector.arc;
+    const r = a * (1 - t) + b * t;
+    const x = sector.x + r * Math.cos(angle),
+      y = sector.y + r * Math.sin(angle);
+    pads[0] = Math.max(pads[0], padPixels(-y));
+    pads[1] = Math.max(pads[1], padPixels(x - width));
+    pads[2] = Math.max(pads[2], padPixels(y - height));
+    pads[3] = Math.max(pads[3], padPixels(-x));
+  }
+}
+
+function expandCorner(
+  pads: FramePads,
+  part: ReturnType<typeof strips>[number],
+  next: typeof part,
+  width: number,
+  height: number,
+) {
+  if (
+    next === part ||
+    !next.light.intensity ||
+    next.left !== part.left ||
+    part.light.spread < 0 ||
+    next.light.spread < 0
+  )
+    return;
+  const sector = cornerAngles(part, next, part.left);
+  if (sector) expandSector(pads, sector, part.light.distance, next.light.distance, width, height);
 }

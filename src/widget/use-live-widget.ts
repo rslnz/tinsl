@@ -36,35 +36,10 @@ export function useLiveWidget(
     const encodedKey = params.get("key");
     if (!id || !encodedKey) return;
 
-    let revision = -1;
     let active = true;
-    let assets: Record<string, string> = {};
-    let pending: LiveWidgetSnapshot | null = null;
-    const key = importLiveWidgetKey(encodedKey);
+    const key = importLiveWidgetKey(encodedKey).catch(() => null);
     const chunks = new LiveChunks();
-
-    const apply = (snapshot: LiveWidgetSnapshot) => {
-      if (!active || location.hash !== hash) return;
-
-      assets = { ...assets, ...snapshot.images };
-      if (snapshot.revision > revision && (!pending || snapshot.revision > pending.revision)) {
-        pending = snapshot;
-      }
-
-      if (!pending) return;
-
-      const images = selectAssets(pending.widget, assets);
-      if (!images) return;
-
-      assets = images;
-      revision = pending.revision;
-      const complete = { ...pending, images };
-      pending = null;
-
-      receive(complete.widget, images);
-      void saveLiveWidget(complete).catch(() => {});
-    };
-
+    const apply = snapshotReceiver(() => active && location.hash === hash, receive);
     const acceptChunk = (chunk: LiveWidgetChunk) => (chunk.id === id ? chunks.accept(chunk) : null);
 
     const onUpdate = (event: Event) => {
@@ -73,7 +48,7 @@ export function useLiveWidget(
       if (!isLiveWidgetEnvelope(envelope) || envelope.id !== id) return;
 
       void key
-        .then((value) => decryptLiveWidget(value, envelope))
+        .then((value) => (value ? decryptLiveWidget(value, envelope) : null))
         .then((snapshot) => {
           if (snapshot) apply(snapshot);
         })
@@ -93,4 +68,36 @@ export function useLiveWidget(
       window.removeEventListener(LIVE_WIDGET_EVENT, onUpdate);
     };
   }, [hash, receive]);
+}
+
+function snapshotReceiver(active: () => boolean, receive: Parameters<typeof useLiveWidget>[1]) {
+  let revision = -1;
+
+  let assets: Record<string, string> = {};
+  let pending: LiveWidgetSnapshot | null = null;
+
+  return (snapshot: LiveWidgetSnapshot) => {
+    if (!active()) return;
+
+    if (snapshot.revision <= revision) return;
+    // An older snapshot can supply missing images for a newer delta.
+    assets =
+      pending && snapshot.revision < pending.revision
+        ? { ...snapshot.images, ...assets }
+        : { ...assets, ...snapshot.images };
+    if (!pending || snapshot.revision > pending.revision) {
+      pending = snapshot;
+    }
+
+    const images = selectAssets(pending.widget, assets);
+    if (!images) return;
+
+    assets = images;
+    revision = pending.revision;
+    const complete = { ...pending, images };
+    pending = null;
+
+    receive(complete.widget, images);
+    void saveLiveWidget(complete).catch(() => {});
+  };
 }

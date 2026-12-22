@@ -53,9 +53,8 @@
   --button-hover: var(--control-hover);
   --button-text: var(--text-2);
   --button-hover-text: var(--text);
-  display: grid;
-  place-items: center;
-  padding: 0;
+  --button-height: 28px;
+  --button-padding: 0;
   border: 1px solid var(--surface-border);
 }
 .addSwatch:is(:hover, [aria-expanded="true"]) {
@@ -276,4 +275,16 @@
     0 0 2px black;
   font-size: var(--font-sm);
   font-weight: 650;
+}
+
+.channel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.plane:has(.channel:focus-visible) {
+  outline: 2px solid var(--accent-text);
 }

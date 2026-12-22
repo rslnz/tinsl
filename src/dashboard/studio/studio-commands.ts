@@ -31,7 +31,7 @@ import { aspectOf, preset } from "../../shared/widget/contour.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
 import { lineEdge } from "../../shared/widget/layout.js";
 import { cornerStops } from "../../shared/zones/anchors.js";
-import { splitCorners } from "../../shared/zones/dividers.js";
+import { mapContourStyles, splitCorners } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import type { useEditing } from "./use-editing.js";
 import type { DocumentState, useHistory } from "./use-history.js";
@@ -330,8 +330,11 @@ export function styleCommands(
         }
       }
 
-      const styles = nextStyle ? { ...project.styles, [p.style]: nextStyle } : project.styles;
-      update({ ...doc, project: { ...project, items, styles } }, record);
+      const changed = { ...project, items };
+      const next = nextStyle
+        ? mapContourStyles(changed, (entry, style) => (entry.id === p.id ? nextStyle : style))
+        : changed;
+      update({ ...doc, project: next }, record);
     },
     patchGroup(group: Placement[], delta: Partial<Placement>) {
       if (!group.length) return;

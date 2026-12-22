@@ -109,7 +109,7 @@ function useScrubDrag({
   const { deferClick, cancelPendingClick } = useScrubClick(commit);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (disabled || e.button !== 0) return;
+    if (dragRef.current || !e.isPrimary || disabled || e.button !== 0) return;
 
     if (e.detail >= 2 && hasReset) {
       cancelPendingClick();
@@ -174,7 +174,7 @@ function useScrubDrag({
       return;
     }
 
-    if (e.type === "pointercancel" || drag.clickedVal === value) return;
+    if (e.type !== "pointerup" || drag.clickedVal === value) return;
     if (hasReset) deferClick(e.currentTarget, drag.clickedVal);
     else commit(drag.clickedVal);
   };
@@ -316,7 +316,11 @@ export function ScrubBar(props: ScrubBarProps) {
             min={min}
             max={max}
             disabled={disabled || !editable}
-            commit={(next) => {
+            commit={(raw) => {
+              const next =
+                props.inverseLog || props.durationScale
+                  ? raw
+                  : clampAndStep(raw, min, max, props.step ?? 1);
               if (next === value) return;
 
               onChange(next);
@@ -339,6 +343,7 @@ export function ScrubBar(props: ScrubBarProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
           onKeyDown={handleKeyDown}
           onDoubleClick={() => {
             cancelPendingClick();

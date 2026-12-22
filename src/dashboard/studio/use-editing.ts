@@ -7,7 +7,7 @@ import {
   type Style,
   sourceKey,
 } from "../../shared/scene/scene.js";
-import type { Cutout } from "../../shared/widget/cutouts.js";
+
 import { activeSelection, type FrameSelection } from "../frame-selection.js";
 import { loadFrameSelection, saveFrameSelection } from "../state/ui-prefs.js";
 import { historyStep } from "./canvas/path-history.js";
@@ -84,7 +84,6 @@ function usePartHover() {
 type HistoryControls = ReturnType<typeof useHistory>;
 
 function useCutouts(item?: Placement, style?: Style) {
-  const [cutoutClipboard, copyCutout] = useState<Cutout>();
   const [cutoutOwner, setCutoutOwner] = useState<string>();
   const [mask, showCutout] = useState<CutoutFocus | null>(null);
   const cutout =
@@ -100,8 +99,7 @@ function useCutouts(item?: Placement, style?: Style) {
   return {
     cutout,
     showCutout,
-    cutoutClipboard,
-    copyCutout,
+
     cutoutOwner,
     setCutoutOwner,
   };

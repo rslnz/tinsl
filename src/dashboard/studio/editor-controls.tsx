@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { removeCutoutVertices } from "../../shared/geometry/cutouts.js";
+import { completeCutout, cutoutEditor } from "./cutout-editor.js";
 import type { CornersControl } from "./inspector/corner-tools.js";
 import j from "./journey.module.css";
 import type { Studio } from "./use-studio.js";
@@ -14,12 +16,52 @@ export function canUseShortcut(e: KeyboardEvent, scope: "canvas" | "history" = "
   return !document.querySelector(menu);
 }
 
+function cutoutKey(studio: Studio, e: KeyboardEvent) {
+  const focus = studio.cutout;
+  if (!focus) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    studio.setPreviewRotation(undefined);
+    studio.showCutout(focus.vertices ? { ...focus, vertices: undefined } : null);
+    return;
+  }
+
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Enter" && focus.draft) {
+    if (e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
+    e.preventDefault();
+    completeCutout(studio);
+    return;
+  }
+
+  if (!["Backspace", "Delete"].includes(e.key)) return;
+  e.preventDefault();
+  deleteCutoutPoints(studio);
+}
+
+function deleteCutoutPoints(studio: Studio) {
+  const focus = studio.cutout;
+  if (!focus) return;
+  if (focus.draft) {
+    studio.showCutout({ ...focus, draft: focus.draft.slice(0, -1) });
+    return;
+  }
+
+  const model = cutoutEditor(studio);
+  if (!model || !focus.vertices?.length) return;
+  const result = removeCutoutVertices(model.world, focus.vertices);
+  if (!result) return;
+  model.save(model.convert(result.cut));
+  studio.showCutout({ ...focus, vertices: [result.index] });
+}
+
 export function useDeleteKey(studio: Studio, corners: CornersControl) {
   const latest = useRef<(e: KeyboardEvent) => void>(undefined);
   latest.current = (e: KeyboardEvent) => {
-    if (studio.cutout?.editing) return;
-    if (e.key !== "Backspace" && e.key !== "Delete") return;
-    if (!studio.item || e.metaKey || e.ctrlKey || e.altKey || !canUseShortcut(e)) return;
+    if (!canUseShortcut(e)) return;
+    if (studio.cutout?.editing) return cutoutKey(studio, e);
+    if (!["Backspace", "Delete"].includes(e.key)) return;
+    if (!studio.item || e.metaKey || e.ctrlKey || e.altKey) return;
 
     if (studio.selection?.edit === "contour") {
       const index = corners.chosen[0];

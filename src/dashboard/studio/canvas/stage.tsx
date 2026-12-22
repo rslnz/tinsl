@@ -137,6 +137,7 @@ function pointerEvents(
   props: StageProps,
   picker: Picker,
   start: Point2D | null,
+  active: { current: number | null },
   drag: (p: Point2D | null) => void,
   move: (p: Point2D | null) => void,
   cursorRef: { current: Point2D | null },
@@ -161,7 +162,7 @@ function pointerEvents(
       return;
     }
 
-    if (e.button !== 0) return;
+    if (!e.isPrimary || active.current !== null || e.button !== 0) return;
 
     const pos = point(e);
     move(pos);
@@ -178,11 +179,14 @@ function pointerEvents(
       return;
     }
 
+    active.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag(pos);
   }
 
   function up(e: PointerEvent<HTMLDivElement>) {
+    if (active.current !== e.pointerId) return;
+    active.current = null;
     if (!start || e.button !== 0) return;
 
     const pos = point(e);
@@ -191,7 +195,7 @@ function pointerEvents(
   }
 
   function hover(e: PointerEvent<HTMLDivElement>) {
-    if (menu) return;
+    if (menu || (active.current !== null && active.current !== e.pointerId)) return;
 
     const pos = point(e);
     const entered = cursorRef.current === null;
@@ -202,7 +206,17 @@ function pointerEvents(
     if (start || entered) move(pos);
   }
 
-  return { down, up, hover };
+  return {
+    down,
+    up,
+    hover,
+    lost(e: PointerEvent) {
+      if (active.current === e.pointerId) {
+        active.current = null;
+        drag(null);
+      }
+    },
+  };
 }
 
 function usePointer(props: StageProps) {
@@ -227,7 +241,8 @@ function usePointer(props: StageProps) {
 
   const box = start && cursor ? area(start, cursor) : null;
 
-  const events = pointerEvents(props, picker, start, drag, move, cursorRef);
+  const active = useRef<number | null>(null);
+  const events = pointerEvents(props, picker, start, active, drag, move, cursorRef);
 
   return {
     editable,
@@ -235,6 +250,7 @@ function usePointer(props: StageProps) {
     cursorRef,
     menu,
     ...events,
+
     drag,
     start,
     move,
@@ -445,6 +461,8 @@ export function Stage(props: StageProps) {
       role="application"
       aria-label="Scene canvas"
       className={s.stage}
+      data-pending={!!props.studio.cutout?.draft}
+      onLostPointerCapture={pointer.lost}
       data-auto={!!auto}
       data-dragging={!!preview}
       data-line={line}

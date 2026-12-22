@@ -69,11 +69,7 @@ function fit(
     else high = t;
   }
 
-  return frame.resize(
-    frame.width + (width - frame.width) * low,
-    frame.height + (height - frame.height) * low,
-    anchor,
-  );
+  return candidate(low) ?? frame.resize(frame.width, frame.height, anchor);
 }
 
 export function resizeOriented(

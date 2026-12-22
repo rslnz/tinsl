@@ -178,3 +178,18 @@ test("cutout names reserve space for numbered copies", () => {
     `${stem} copy 2`,
   );
 });
+
+test("skips masks on a collapsed parent without dropping the saved cutout", () => {
+  const cut = createCutout(frame, size, "rectangle");
+  const item: Placement = {
+    ...frame,
+    points: [
+      [0, 0],
+      [100, 0],
+      [200, 0],
+    ],
+    cutouts: [cut],
+  };
+  assert.deepEqual(cutoutMasks(item, size), []);
+  assert.equal(rebaseCutouts(item, { ...frame, cutouts: [cut] }, size).cutouts?.[0], cut);
+});

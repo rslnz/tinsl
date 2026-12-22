@@ -50,7 +50,7 @@ export async function importProject(
   if (choices.length) await applyScenes(plan, output, studio, changes, current);
   else await commitImport(changes);
 
-  if (index >= 0) session.widgets.install(entries, index);
+  if (index >= 0) session.widgets.install(entries, index, !choices.length);
   studio.cancel();
   if (!choices.length && index >= 0 && session.screen === "obs") session.go("manual");
 }

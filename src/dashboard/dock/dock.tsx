@@ -130,11 +130,13 @@ function DockPanel({
   corners: ReturnType<typeof useCorners>;
 }) {
   const [editing, inspect] = useState(false);
-  useNavigationField("sidebar", editing ? "inspector" : "layers", (saved) => {
+  const inspecting = editing && !!studio.item && !!studio.style;
+  if (editing && !inspecting) inspect(false);
+  useNavigationField("sidebar", inspecting ? "inspector" : "layers", (saved) => {
     inspect(saved === "inspector" && !!studio.style);
   });
 
-  if (editing && studio.item && studio.style)
+  if (inspecting && studio.item)
     return (
       <Inspector
         key={studio.item.id}

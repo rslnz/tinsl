@@ -219,8 +219,17 @@ function Choices({ choices, select }: { choices: Choice[]; select: (choice: Choi
   });
 }
 
-function ImportMenu({ list, close }: { list: CutoutListProps; close: () => void }) {
-  const [active, setActive] = useState<string>();
+function ImportMenu({
+  list,
+  close,
+  active,
+  setActive,
+}: {
+  list: CutoutListProps;
+  close: () => void;
+  active?: string;
+  setActive: React.Dispatch<React.SetStateAction<string | undefined>>;
+}) {
   const { clipboard } = list;
   const groups = [
     { label: "From shape", Icon: IconTransform, choices: list.shapes() },
@@ -262,8 +271,12 @@ function ImportMenu({ list, close }: { list: CutoutListProps; close: () => void 
 }
 
 function AddCutout({ list, full }: { list: CutoutListProps; full: boolean }) {
+  const [active, setActive] = useState<string>();
+  const reset = () => setActive(undefined);
   return (
     <Popover
+      onBack={active ? reset : undefined}
+      onDismiss={reset}
       trigger={<IconPlus size={15} />}
       triggerIcon
       triggerQuiet
@@ -287,7 +300,7 @@ function AddCutout({ list, full }: { list: CutoutListProps; full: boolean }) {
               {label}
             </Action>
           ))}
-          <ImportMenu list={list} close={close} />
+          <ImportMenu active={active} setActive={setActive} list={list} close={close} />
         </>
       )}
     </Popover>

@@ -13,6 +13,7 @@ import {
   windChances,
   windSettings,
 } from "../shared/widget/atmosphere-presets.js";
+import { atmosphereArea } from "./atmosphere/area.js";
 import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
@@ -74,13 +75,14 @@ function drawAtmosphereLayer(
   } else ctx.rect(0, 0, width, height);
 
   ctx.clip();
-  // Particles use inner coordinates, but their clip can extend into the frame padding.
-  drawMaskedAtmosphere({ ...rc, width, height }, layer, visibleAtmospheres, [
-    -left,
-    -top,
-    rc.width,
-    rc.height,
-  ]);
+  const area = atmosphereArea(layer, left, top, width, height, rc.width, rc.height);
+  ctx.translate(area.x, area.y);
+  drawMaskedAtmosphere(
+    { ...rc, width: area.width, height: area.height },
+    area.layer,
+    visibleAtmospheres,
+    [-left - area.x, -top - area.y, rc.width, rc.height],
+  );
   ctx.restore();
 }
 
@@ -178,7 +180,10 @@ function hasAnimatedOverride(
   });
 }
 
-function hasNeonMotion(eff: DecorEffect) {
+function hasNeonMotion(eff: DecorEffect, point: boolean) {
+  if (point && (eff.neon?.motion === "segment" || (eff.neon?.motion === "flow" && !eff.neon.depth)))
+    return false;
+
   const value = eff.neon;
   if (!value || value.motion === "off") return false;
   const movingColors =
@@ -201,13 +206,13 @@ function hasLightingMotion(effect: DecorEffect): boolean {
   );
 }
 
-function isEffectAnimated(eff: DecorEffect, images: ImageMap): boolean {
+function isEffectAnimated(eff: DecorEffect, images: ImageMap, point: boolean): boolean {
   if (eff.visible === false) return false;
   switch (eff.type) {
     case "textures":
       return false;
     case "neon":
-      return hasNeonMotion(eff);
+      return hasNeonMotion(eff, point);
     case "lighting":
       return hasLightingMotion(eff);
   }
@@ -226,13 +231,15 @@ export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): b
     (layer) =>
       layer.visible !== false &&
       (isDecorTrack(layer)
-        ? layer.effects.some((effect) => isEffectAnimated(effect, images))
+        ? layer.effects.some((effect) =>
+            isEffectAnimated(effect, images, layer.points?.length === 1),
+          )
         : atmosphereAnimated(layer)),
   );
 }
 
 function atmosphereAnimated(layer: AtmosphereLayer) {
-  if (layer.particlesEnabled !== false) return true;
+  if (layer.particlesEnabled !== false && layer.density > 0) return true;
   const { gusts, swirl } = windSettings(layer);
   const base = layer.dynamicWind
     ? windChances(layer).calm < 100 && (layer.windLimit ?? DYNAMIC_DEFAULTS.windLimit)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useWidgetImages } from "../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../renderer/index.js";
-import { isWidgetConfig, type WidgetConfig } from "../shared/index.js";
+import { isRecord, isWidgetConfig, validImages, type WidgetConfig } from "../shared/index.js";
 import { useLiveWidget } from "./use-live-widget.js";
 
 export function WidgetPage() {
@@ -31,13 +31,16 @@ export function WidgetPage() {
     };
 
     const onMessage = (e: MessageEvent) => {
-      if (window.parent !== window && e.source !== window.parent) return;
-
-      const msg = e.data as {
-        type?: string;
-        payload?: { widget?: unknown; images?: Record<string, string> };
-      } | null;
-      if (msg?.type !== "tinsl:load" || !isWidgetConfig(msg.payload?.widget)) return;
+      if (window.parent === window || e.source !== window.parent) return;
+      const msg: unknown = e.data;
+      if (
+        !isRecord(msg) ||
+        msg.type !== "tinsl:load" ||
+        !isRecord(msg.payload) ||
+        !isWidgetConfig(msg.payload.widget) ||
+        !validImages(msg.payload.images)
+      )
+        return;
 
       apply(msg.payload.widget, msg.payload.images);
     };

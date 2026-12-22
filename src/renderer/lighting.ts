@@ -1,10 +1,5 @@
-import {
-  beamAngles,
-  beamBounds,
-  beamLevels,
-  projectBeam,
-} from "../shared/geometry/lighting-geometry.js";
-import { clockwise, type Strip, samePoint, strips } from "../shared/geometry/lighting-strips.js";
+import { beamBounds, beamLevels, projectBeam } from "../shared/geometry/lighting-geometry.js";
+import { clockwise, cornerAngles, type Strip, strips } from "../shared/geometry/lighting-strips.js";
 import type { DecorEffect, Lighting, Point2D } from "../shared/widget/schema.js";
 import { hash, hexToRgb, lruGet, lruSet, noise, type RenderContext } from "./math.js";
 
@@ -126,22 +121,6 @@ function paintStrip(
   ctx.fill(path, "evenodd");
 }
 
-function cornerAngles(a: Strip, b: Strip, left: boolean) {
-  const corner = a.points.at(-1),
-    prev = a.points.at(-2),
-    next = b.points[1];
-  if (!corner || !prev || !next || !samePoint(corner, b.points[0])) return;
-  const [x, y] = corner;
-  const turn = left ? 1 : -1;
-  const start = Math.atan2(y - prev[1], x - prev[0]) - (turn * Math.PI) / 2;
-  const end = Math.atan2(next[1] - y, next[0] - x) - (turn * Math.PI) / 2;
-  const tiltA = (beamAngles(a.light.tilt, a.light.spread).end * Math.PI) / 180;
-  const tiltB = (-beamAngles(b.light.tilt, b.light.spread).start * Math.PI) / 180;
-  const arc = turn * Math.atan2(Math.sin(end - start), Math.cos(end - start)) - tiltA - tiltB;
-  if (arc < 0.001) return;
-  return { x, y, turn, rotation: start + turn * tiltA, arc: Math.min(arc, 2 * Math.PI) };
-}
-
 function paintCorner(ctx: CanvasRenderingContext2D, a: Strip, b: Strip, left: boolean) {
   const angles = cornerAngles(a, b, left);
   if (!angles) return;
@@ -155,19 +134,12 @@ function paintCorner(ctx: CanvasRenderingContext2D, a: Strip, b: Strip, left: bo
   color.addColorStop(0, a.light.color);
   color.addColorStop(Math.min(1, (arc + 0.01) / (2 * Math.PI)), b.light.color);
 
-  paintSector(ctx, arc, a.light, b.light);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-atop";
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, Math.max(a.light.distance, b.light.distance), 0, arc);
-  ctx.fill();
+  paintSector(ctx, arc, a.light, b.light);
   ctx.restore();
 }
 
 function paintSector(ctx: CanvasRenderingContext2D, arc: number, a: Lighting, b: Lighting) {
-  ctx.fillStyle = "#fff";
   const reachA = a.distance;
   const reachB = b.distance;
   const power = 1 + (a.softness + b.softness) / 100;
@@ -190,7 +162,7 @@ function paintSector(ctx: CanvasRenderingContext2D, arc: number, a: Lighting, b:
   }
 }
 
-interface Glow {
+export interface Glow {
   canvas: HTMLCanvasElement;
   x: number;
   y: number;
@@ -198,13 +170,12 @@ interface Glow {
   height: number;
 }
 
-const cacheByCanvas = new WeakMap<HTMLCanvasElement, Map<string, Glow>>();
-
 function bake(rc: RenderContext, strip: Strip, left: boolean, next?: Strip): Glow | undefined {
   const { points, closed, light } = strip;
   const beam = closed ? undefined : projectBeam(points, left, light);
   const box = bounds(beam ? [...points, ...beamBounds(beam)] : points);
-  const margin = Math.ceil(Math.max(closed ? light.distance : 0, next?.light.distance ?? 0)) + 2;
+  const margin =
+    Math.ceil(Math.max(closed || next ? light.distance : 0, next?.light.distance ?? 0)) + 2;
   const x = Math.max(0, Math.floor(box.left) - margin);
   const y = Math.max(0, Math.floor(box.top) - margin);
   const width = Math.min(rc.width, Math.ceil(box.right) + margin) - x;
@@ -245,12 +216,7 @@ function drawStrip(rc: RenderContext, strip: Strip, left: boolean, next?: Strip)
     next?.points[1],
     next && paintKey(next.light),
   ]);
-  let cache = cacheByCanvas.get(ctx.canvas);
-  if (!cache) {
-    cache = new Map();
-    cacheByCanvas.set(ctx.canvas, cache);
-  }
-
+  const cache = rc.cache.lighting;
   let glow = lruGet(cache, key);
   if (!glow) {
     glow = bake(rc, strip, left, next);

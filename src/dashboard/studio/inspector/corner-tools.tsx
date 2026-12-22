@@ -42,10 +42,13 @@ export function useCorners(studio: Studio) {
   }
 
   const minimum = item && requiresClosedShape(item, studio.project) ? 3 : 2;
-  const canRemove = (points?.length ?? 0) > minimum;
+  const canRemove = (points?.length ?? 0) - Math.max(1, chosen.length) >= minimum;
 
   function remove(index: number) {
-    if (canRemove && points) studio.editPath(points.filter((_, i) => i !== index));
+    if (canRemove && points)
+      studio.editPath(
+        points.filter((_, i) => (chosen.length > 1 ? !chosen.includes(i) : i !== index)),
+      );
   }
 
   function toggle(index: number) {

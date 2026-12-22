@@ -78,8 +78,8 @@ function drawSpriteParticle(
     const sin = Math.sin(rot);
     ctx.setTransform(
       base.a * cos,
-      base.a * sin,
-      -base.d * sin * scaleY,
+      base.d * sin,
+      -base.a * sin * scaleY,
       base.d * cos * scaleY,
       base.a * p.x + base.e,
       base.d * p.y + base.f,
@@ -177,13 +177,22 @@ function resolveSpriteTable(
   return table;
 }
 
+const configs = new WeakMap<AtmosphereLayer, AtmoConfig>();
+function configFor(layer: AtmosphereLayer, width: number, height: number) {
+  const cached = configs.get(layer);
+  if (cached && cached.width === width && cached.height === height) return cached;
+  const config = buildAtmoConfig(layer, width, height);
+  configs.set(layer, config);
+  return config;
+}
+
 export function drawAtmosphere(
   rc: RenderContext,
   w: AtmosphereLayer,
   visibleAtmospheres = 1,
 ): void {
   const { ctx, width, height, seconds } = rc;
-  const cfg = buildAtmoConfig(w, width, height);
+  const cfg = configFor(w, width, height);
   const palette = paletteOf(w, "#ffffff");
   const field = windField(cfg.wind, seconds);
   const sim =

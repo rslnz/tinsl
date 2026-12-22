@@ -10,6 +10,7 @@ import {
   type Neon,
   neonRadius,
   neonRate,
+  neonReach,
   sectionBlend,
   wrapTurn,
 } from "../shared/widget/neon.js";
@@ -347,7 +348,7 @@ function prepareLines(
 
 function drawDot(rc: RenderContext, neon: Neon, at: Point2D, id: string) {
   const cycles = rc.cache.effects.cycles(id, rc.seconds, neonRate(neon));
-  const alpha = (level(neon, 0, cycles, false, 0) * neon.brightness) / 100;
+  const alpha = (rc.ctx.globalAlpha * (level(neon, 0, cycles, false, 0) * neon.brightness)) / 100;
   const { ctx } = rc;
   ctx.save();
   for (const layer of strokes(neon)) {
@@ -367,6 +368,7 @@ export function drawNeon(
   pts: Point2D[],
   closed: boolean,
   id: string,
+  slot: string,
 ): void {
   if (value.brightness === 0 || !pts.length) return;
   if (pts.length === 1 && pts[0]) {
@@ -374,10 +376,21 @@ export function drawNeon(
     return;
   }
 
-  rc.cache.effects.draw(rc, `neon:${id}:${rc.width}:${rc.height}`, (plan) => {
+  rc.cache.effects.draw(rc, `neon:${slot}:${rc.width}:${rc.height}`, (plan) => {
     const { curve, loop } = parallelPath(pts, closed);
     if (curve.length < 2) return;
     const { lines, cap } = prepareLines(rc.ctx, value, curve, loop);
+    if (value.motion === "off") {
+      plan.base(pts, neonReach(value) + 2, (ctx) => {
+        ctx.save();
+        ctx.lineCap = cap;
+        ctx.lineJoin = "round";
+        for (const line of lines) line(ctx, 0);
+        ctx.restore();
+      });
+      return;
+    }
+
     plan.frame((frame) => {
       const { ctx, cache, seconds } = frame;
       const cycles = cache.effects.cycles(id, seconds, neonRate(value));

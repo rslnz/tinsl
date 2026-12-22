@@ -1,6 +1,7 @@
 import { localTilt } from "../widget/lighting.js";
 import type { DecorEffect, Lighting, Point2D } from "../widget/schema.js";
 import { styledRuns } from "../zones/zones.js";
+import { beamAngles } from "./lighting-geometry.js";
 
 export interface Strip {
   points: Point2D[];
@@ -61,6 +62,8 @@ function groupsForPath(
     last = groups.at(-1);
   if (
     closed &&
+    runs[0]?.override?.visible !== false &&
+    runs.at(-1)?.override?.visible !== false &&
     first &&
     last &&
     samePoint(first.points[0], last.points.at(-1)) &&
@@ -96,4 +99,20 @@ export function strips(effect: DecorEffect, light: Lighting, points: Point2D[], 
     const local = localTilt(tilt);
     return { ...part, left, light: local === tilt ? part.light : { ...part.light, tilt: local } };
   });
+}
+
+export function cornerAngles(a: Strip, b: Strip, left: boolean) {
+  const corner = a.points.at(-1),
+    prev = a.points.at(-2),
+    next = b.points[1];
+  if (!corner || !prev || !next || !samePoint(corner, b.points[0])) return;
+  const [x, y] = corner;
+  const turn = left ? 1 : -1;
+  const start = Math.atan2(y - prev[1], x - prev[0]) - (turn * Math.PI) / 2;
+  const end = Math.atan2(next[1] - y, next[0] - x) - (turn * Math.PI) / 2;
+  const tiltA = (beamAngles(a.light.tilt, a.light.spread).end * Math.PI) / 180;
+  const tiltB = (-beamAngles(b.light.tilt, b.light.spread).start * Math.PI) / 180;
+  const arc = turn * Math.atan2(Math.sin(end - start), Math.cos(end - start)) - tiltA - tiltB;
+  if (arc < 0.001) return;
+  return { x, y, turn, rotation: start + turn * tiltA, arc: Math.min(arc, 2 * Math.PI) };
 }

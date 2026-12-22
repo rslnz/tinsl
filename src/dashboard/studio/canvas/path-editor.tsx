@@ -43,6 +43,7 @@ interface Props {
 }
 
 interface Drag {
+  pointerId: number;
   x: number;
   y: number;
   rect: DOMRect;
@@ -129,7 +130,7 @@ function useDrag({ points, curves, preview, commit, closed, control, studio }: P
 
   function start(event: PointerEvent, index: number, insert?: Point2D) {
     const node = root.current;
-    if (!node || event.button !== 0 || !event.isPrimary) return;
+    if (!node || drag.current || !event.isPrimary || event.button !== 0) return;
     if (multiSelect(event) && !insert) {
       event.stopPropagation();
       control.choose(index, true);
@@ -145,6 +146,7 @@ function useDrag({ points, curves, preview, commit, closed, control, studio }: P
     }
 
     drag.current = {
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       rect: node.getBoundingClientRect(),
@@ -159,6 +161,7 @@ function useDrag({ points, curves, preview, commit, closed, control, studio }: P
 
   function move(event: PointerEvent, finish = false) {
     event.stopPropagation();
+    if (drag.current?.pointerId !== event.pointerId) return;
     const state = drag.current;
     if (!state) return;
 
@@ -182,7 +185,8 @@ function useDrag({ points, curves, preview, commit, closed, control, studio }: P
     if (!joined) control.focus(state.index);
   }
 
-  function reset() {
+  function reset(event: PointerEvent) {
+    if (drag.current?.pointerId !== event.pointerId) return;
     if (!drag.current) return;
     drag.current = null;
     preview();
@@ -228,6 +232,7 @@ export function PathEditor(props: Props) {
       className={s.editor}
       onPointerMove={(event) => move(event)}
       onPointerUp={(event) => move(event, true)}
+      onPointerCancel={reset}
       onLostPointerCapture={reset}
     >
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">

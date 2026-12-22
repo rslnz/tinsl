@@ -7,7 +7,7 @@ import {
   loadDataUrlImage,
   loadExternalImage,
 } from "./images/animated-image.js";
-import { canvasPixelRatio, createRenderCache } from "./math.js";
+import { canvasPixelRatio, createRenderCache, disposeRenderCache } from "./math.js";
 
 interface StandalonePayload {
   widget: WidgetConfig;
@@ -71,7 +71,7 @@ function createSurface({ widget, referenceSize }: StandalonePayload, images: Ima
     drawWidget(ctx, widget, width / scale, height / scale, seconds, images, cache);
   };
 
-  return { resize, render };
+  return { resize, render, cache };
 }
 
 function mountStandalonePlayer(payload: StandalonePayload): void {
@@ -118,6 +118,7 @@ function mountStandalonePlayer(payload: StandalonePayload): void {
       return;
     }
 
+    disposeRenderCache(surface.cache);
     for (const image of Object.values(images)) disposeImage(image);
   };
 

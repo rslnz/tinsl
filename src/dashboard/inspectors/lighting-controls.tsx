@@ -134,7 +134,7 @@ export function LightingControls({
         title="Motion"
         preferenceKey="lighting-motion"
         defaultOpen={false}
-        enabled={motionEnabled}
+        enabled={mixedEnabled || motionEnabled}
         summary={mixed("motion") ? "Mixed" : (motionLabel ?? "Off")}
         toggle={
           <Switch

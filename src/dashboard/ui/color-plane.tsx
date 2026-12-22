@@ -46,6 +46,7 @@ export function ColorPlane({
 
   function point(e: PointerEvent<HTMLFieldSetElement>, record = false) {
     const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
     change(
@@ -65,7 +66,7 @@ export function ColorPlane({
         aria-label="Saturation and brightness"
         style={{ backgroundColor: `hsl(${color.h} 100% 50%)` }}
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
+          if (!e.isPrimary || e.button !== 0) return;
 
           e.currentTarget.setPointerCapture(e.pointerId);
           point(e);
@@ -78,6 +79,18 @@ export function ColorPlane({
           if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e);
         }}
       >
+        {(["s", "v"] as const).map((key) => (
+          <input
+            key={key}
+            type="range"
+            className={styles.channel}
+            aria-label={key === "s" ? "Saturation" : "Brightness"}
+            min={0}
+            max={100}
+            value={Math.round(color[key] * 100)}
+            onChange={(e) => change({ ...color, [key]: Number(e.target.value) / 100 }, true)}
+          />
+        ))}
         <span
           className={styles.marker}
           style={{
@@ -95,7 +108,12 @@ export function ColorPlane({
         min="0"
         max="359"
         value={Math.round(color.h)}
-        onPointerDown={() => {
+        onLostPointerCapture={() => {
+          sliding.current = false;
+        }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
           sliding.current = true;
         }}
         onPointerUp={(e) => {

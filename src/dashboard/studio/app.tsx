@@ -39,7 +39,7 @@ interface WorkspaceProps extends EditorProps {
 const small = "(max-width: 420px), (max-width: 619px) and (max-height: 519px)";
 
 function usePanels(studio: Studio) {
-  const { item, anchor, selection, navigation, historyRevision, scene } = studio;
+  const { item, selection, navigation, historyRevision, scene } = studio;
   const corners = useCorners(studio);
   const [layers, setLayers] = useState(true);
   const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
@@ -62,14 +62,17 @@ function usePanels(studio: Studio) {
   useLayoutEffect(() => {
     const last = previous.current;
     previous.current = { id, historyRevision, scene };
+    if (!id) {
+      setLayers(true);
+      return;
+    }
 
     // Undo and automatic selection after removal must not open a different inspector.
     if (last.historyRevision !== historyRevision) return;
     if (last.scene === scene && last.id && last.id !== id && !exists(last.id)) return;
 
-    if (!id && !anchor) setLayers(true);
-    else if (id !== last.id || anchor || selection) setLayers(false);
-  }, [id, anchor, selection, historyRevision, scene]);
+    if (id !== last.id || selection) setLayers(false);
+  }, [id, selection, historyRevision, scene]);
 
   const showLayers = layers || !studio.style;
   useNavigationField(
@@ -156,13 +159,14 @@ export function Editor({
           isolation={isolation}
         />
 
-        <Inspector
-          key={studio.item?.id}
-          studio={studio}
-          corners={panels.corners}
-          onBack={() => panels.setLayers(true)}
-        />
-
+        <ScreenActive.Provider value={!panels.layers}>
+          <Inspector
+            key={studio.item?.id}
+            studio={studio}
+            corners={panels.corners}
+            onBack={() => panels.setLayers(true)}
+          />
+        </ScreenActive.Provider>
         <Notices notice={session.notice}>{studio.message}</Notices>
         {session.transfer && !session.transfer.commit && (
           <CanvasTransfer name={session.transfer.name} session={session} />
@@ -279,6 +283,7 @@ function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
   if (modal === "export")
     return (
       <Export
+        video={studio.canvasSize}
         standalone={studio.layout && { ...studio.layout, name: session.widgets.name }}
         onCrop={
           studio.layout

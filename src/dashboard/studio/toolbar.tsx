@@ -28,16 +28,27 @@ interface ToolbarProps {
   onTogglePreview: () => void;
 }
 
-export function useUndo({ canUndo, canRedo, step }: Studio, output: ToolbarProps["output"]) {
+export function useUndo(
+  { canUndo, canRedo, step, cutout, showCutout }: Studio,
+  output: ToolbarProps["output"],
+) {
   const { session } = output;
+  const sceneName = (id: number) => session.scenes[id]?.name;
 
   function history(redo = false) {
-    if (redo ? !canRedo : !canUndo) return;
+    if (cutout?.draft) {
+      if (redo) return;
+      showCutout({ ...cutout, draft: cutout.draft.slice(0, -1) });
+      return;
+    }
+
+    const available = redo ? canRedo : canUndo;
+    if (!available) return;
 
     const next = step(redo);
 
     if (next !== undefined && next !== output.scene)
-      session.notify(`${redo ? "Redo" : "Undo"} · ${session.scenes[next]?.name}`);
+      session.notify(`${redo ? "Redo" : "Undo"} · ${sceneName(next)}`);
   }
 
   const latest = useRef(history);
@@ -74,12 +85,17 @@ function HistoryButtons({ studio, output }: Pick<ToolbarProps, "studio" | "outpu
         quiet
         title={undoTitle}
         aria-label="Undo"
-        disabled={!canUndo}
+        disabled={studio.cutout?.draft ? !studio.cutout.draft.length : !canUndo}
         onClick={() => history(false)}
       >
         <IconUndo />
       </IconButton>
-      <IconButton quiet title="Redo" disabled={!canRedo} onClick={() => history(true)}>
+      <IconButton
+        quiet
+        title="Redo"
+        disabled={!!studio.cutout?.draft || !canRedo}
+        onClick={() => history(true)}
+      >
         <IconRedo />
       </IconButton>
     </>

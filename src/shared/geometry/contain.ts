@@ -155,6 +155,7 @@ function contours(project: Project, perSource: boolean) {
   const groups = new Map<string | Placement, Placement[]>();
   for (const item of project.items) {
     if (perSource && !item.contain && !item.contour) continue;
+    if (usesParticleInsets(item, project.styles[item.style]?.kind)) continue;
     const key = contourKey(item);
     const group = groups.get(key);
     if (group) group.push(item);
@@ -197,8 +198,6 @@ function fitGroup(group: Placement[], styles: Project["styles"], size: Video, pe
   const first = group.find((item) => !item.hidden && item.style);
   if (!first || (!perSource && !first.points?.length && !first.pointShape)) return;
   if (first.pointShape) return fitPointGroup(first, group, styles, size, perSource);
-
-  if (usesParticleInsets(first, styles[first.style]?.kind)) return;
 
   const base = first.points?.length
     ? first

@@ -14,6 +14,7 @@ import {
   W,
 } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
+import { mapContourStyles } from "../../../shared/zones/dividers.js";
 import {
   activeSelection,
   type FrameSelection,
@@ -83,30 +84,22 @@ export function historyStep(
 }
 
 function pathStyles(doc: DocumentState, item: Placement, before: Point2D[], points: Point2D[]) {
-  if (points.length === before.length) return doc.project.styles;
-
-  const { project } = doc;
-  const styles = { ...project.styles };
-
-  for (const placement of project.items) {
-    if (placement.id !== doc.id && (!item.contour || placement.contour !== item.contour)) continue;
+  if (points.length === before.length) return doc.project;
+  return mapContourStyles(doc.project, (placement, style) => {
+    if (placement.id !== doc.id && (!item.contour || placement.contour !== item.contour))
+      return style;
     if (placement.scene !== doc.scene || sourceKey(placement.target) !== sourceKey(item.target))
-      continue;
-    const style = project.styles[placement.style];
-    const overrides = style?.effect.segmentOverrides;
-    if (style?.dividers?.pins) {
+      return style;
+    if (style.dividers?.pins) {
       const pins = remapPins(style.dividers.pins, before, points);
-      styles[placement.style] = { ...style, dividers: { ...style.dividers, pins } };
-      continue;
+      return { ...style, dividers: { ...style.dividers, pins } };
     }
 
-    if (!style || style.dividers || !overrides) continue;
-
+    const overrides = style.effect.segmentOverrides;
+    if (style.dividers || !overrides || !Object.keys(overrides).length) return style;
     const segmentOverrides = remapSections(overrides, before, points);
-    styles[placement.style] = { ...style, effect: { ...style.effect, segmentOverrides } };
-  }
-
-  return styles;
+    return { ...style, effect: { ...style.effect, segmentOverrides } };
+  });
 }
 
 export function editPath(
@@ -114,15 +107,16 @@ export function editPath(
   item: Placement | undefined,
   points: Point2D[],
   closed = item?.closed ?? (item ? closedPath(item) : undefined),
+  canvasSize?: { width: number; height: number },
 ): DocumentState {
   if (!item) return doc;
   const previousPoints = item.points ?? pathOf(item);
   const previousClosed = item.points ? !!item.closed : closedPath(item);
-  const { project } = doc;
+
   const loop = !!closed && points.length >= 3;
   const split = previousClosed && !loop && points.length === previousPoints.length + 1;
   const anchor = split ? "start" : joinAnchor(previousPoints, points, item.joinAnchor);
-  const styles = pathStyles(
+  const project = pathStyles(
     doc,
     item,
     pathVertices(previousPoints, previousClosed),
@@ -149,12 +143,12 @@ export function editPath(
     joinAnchor: loop ? undefined : anchor,
     corners,
   };
-  const size = doc.layout?.size ?? { width: W * (item.aspect ?? 1), height: H };
+  const size = canvasSize ?? doc.layout?.size ?? { width: W * (item.aspect ?? 1), height: H };
   const items = changePlacement(project.items, item, delta).map((next, i) => {
     const before = project.items[i];
     return before && before.points !== next.points ? rebaseCutouts(before, next, size) : next;
   });
-  return { ...doc, project: { styles, items } };
+  return { ...doc, project: { styles: project.styles, items } };
 }
 
 function remapPins(values: number[], before: Point2D[], points: Point2D[]) {

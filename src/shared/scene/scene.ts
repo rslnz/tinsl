@@ -314,6 +314,7 @@ export function pathOf(item: Placement): Point2D[] {
 
 export function hit(source: Source, [x, y]: Point2D): boolean {
   const [a, b, w, h] = source.box;
+  if (w <= 0 || h <= 0) return false;
   if (source.shape === "round") return ((x - a) / w - 0.5) ** 2 + ((y - b) / h - 0.5) ** 2 <= 0.25;
 
   const skew = source.shape === "cut" ? Math.min(28, w / 2) : 0;
@@ -404,8 +405,6 @@ export function changePlacement(
       return {
         ...applyContour(p, delta),
         target: delta.target,
-        points: delta.points,
-        joinAnchor: delta.joinAnchor,
       };
 
     return p;

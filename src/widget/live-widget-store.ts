@@ -13,41 +13,46 @@ function openStore(): Promise<IDBDatabase> {
 
 export async function loadLiveWidget(id: string): Promise<LiveWidgetSnapshot | null> {
   const db = await openStore();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("widgets", "readonly");
-    const request = tx.objectStore("widgets").get(id);
-    request.onsuccess = () => {
-      const value: unknown = request.result;
-      resolve(isLiveWidgetSnapshot(value) && value.id === id ? value : null);
-    };
+  try {
+    return await new Promise<LiveWidgetSnapshot | null>((resolve, reject) => {
+      const tx = db.transaction("widgets", "readonly");
+      const request = tx.objectStore("widgets").get(id);
+      tx.oncomplete = () => {
+        const value: unknown = request.result;
+        resolve(isLiveWidgetSnapshot(value) && value.id === id ? value : null);
+      };
 
-    request.onerror = () => reject(request.error);
-    tx.oncomplete = () => db.close();
-    tx.onabort = () => db.close();
-  });
+      request.onerror = () => reject(request.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export async function saveLiveWidget(snapshot: LiveWidgetSnapshot): Promise<void> {
   const db = await openStore();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("widgets", "readwrite");
-    const store = tx.objectStore("widgets");
-    const request = store.get(snapshot.id);
-    request.onsuccess = () => {
-      const previous: unknown = request.result;
-      if (!isLiveWidgetSnapshot(previous) || previous.revision < snapshot.revision) {
-        store.put(snapshot, snapshot.id);
-      }
-    };
+  try {
+    return await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("widgets", "readwrite");
+      const store = tx.objectStore("widgets");
+      const request = store.get(snapshot.id);
+      request.onsuccess = () => {
+        const previous: unknown = request.result;
+        if (!isLiveWidgetSnapshot(previous) || previous.revision < snapshot.revision) {
+          store.put(snapshot, snapshot.id);
+        }
+      };
 
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
+      tx.oncomplete = () => {
+        resolve();
+      };
 
-    tx.onabort = () => {
-      db.close();
-      reject(tx.error);
-    };
-  });
+      tx.onabort = () => {
+        reject(tx.error);
+      };
+    });
+  } finally {
+    db.close();
+  }
 }

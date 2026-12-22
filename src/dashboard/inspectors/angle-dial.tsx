@@ -37,7 +37,8 @@ export function AngleDial({ label, value, update, mixed, discard, disabled = fal
     mixed: boolean;
   } | null>(null);
 
-  function cancel() {
+  function cancel(event?: PointerEvent<HTMLDivElement>) {
+    if (event && start.current?.id !== event.pointerId) return;
     const active = start.current;
     start.current = null;
     if (active?.changed) discard();
@@ -107,7 +108,7 @@ export function AngleDial({ label, value, update, mixed, discard, disabled = fal
           min={min}
           max={max}
           disabled={disabled}
-          commit={(v) => update(v, true)}
+          commit={(v) => update(Math.round(v), true)}
         />
         <div
           role="slider"
@@ -125,7 +126,7 @@ export function AngleDial({ label, value, update, mixed, discard, disabled = fal
               : "Drag to rotate · Shift for 15° steps"
           }
           onPointerDown={(e) => {
-            if (disabled || e.button !== 0 || !e.isPrimary) return;
+            if (start.current || disabled || e.button !== 0 || !e.isPrimary) return;
             start.current = {
               id: e.pointerId,
               initial: value,

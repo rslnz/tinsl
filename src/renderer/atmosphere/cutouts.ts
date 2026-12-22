@@ -24,12 +24,16 @@ function softMask(
   bounds: Box,
 ) {
   const [x0, y0, width, height] = bounds;
-  const { a, d } = ctx.getTransform();
+  const { a, b, c, d } = ctx.getTransform();
   const scale = Math.min(
-    Math.max(Math.abs(a), Math.abs(d)),
+    Math.hypot(a, b) || 1,
+    Math.hypot(c, d) || 1,
     Math.sqrt(MAX_RASTER_PIXELS / (width * height)),
   );
-  const size = { width: Math.ceil(width * scale), height: Math.ceil(height * scale) };
+  const size = {
+    width: Math.max(1, Math.ceil(width * scale)),
+    height: Math.max(1, Math.ceil(height * scale)),
+  };
   const key = JSON.stringify(["particles", bounds, innerWidth, innerHeight, size, cutouts]);
   const masks = () =>
     cutouts.map(({ points, softness }) => ({

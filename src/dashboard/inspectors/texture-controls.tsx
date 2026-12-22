@@ -75,6 +75,7 @@ export function TextureControls({ value, onUpdate, cutouts }: TextureControlsPro
         <ColorEditor
           colors={[value.color]}
           maxColors={1}
+          fixedCount
           showOrderToggle={false}
           onChangeColors={([color], record = true) => {
             if (color) onUpdate({ color }, record);

@@ -47,7 +47,7 @@ function placementActions(
     const added = list.map((p) => {
       if (linked) return p;
 
-      styles[p.id] = style;
+      styles[p.id] = structuredClone(style);
       return { ...p, style: p.id };
     });
     const first = added[0];
@@ -249,6 +249,8 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
 
   return {
     ...editing,
+    cutoutClipboard: session.sidebar.cutoutClipboard,
+    copyCutout: session.sidebar.copyCutout,
     notify: session.notify,
     ...doc,
     navigation,
@@ -258,7 +260,7 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
     canvasSize,
     line: lineEdge(layout?.size),
     editPath(points: Point2D[], closed?: boolean, record = true) {
-      const next = editPath(doc, item, points, closed);
+      const next = editPath(doc, item, points, closed, canvasSize);
       if (next === doc) return;
 
       if (

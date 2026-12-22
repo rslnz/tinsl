@@ -174,7 +174,8 @@ export function ColorEditor({
     <div className={sectionStyles.stack}>
       <div className={sectionStyles.row}>
         <span className={`${sectionStyles.label} ${sectionStyles.labelWithNote}`}>
-          Colors{labelNote}
+          {maxColors === 1 ? "Color" : "Colors"}
+          {labelNote}
         </span>
         <div className={sectionStyles.actions}>
           {presets && <ColorPalettes presets={presets} onPick={onChangeColors} />}

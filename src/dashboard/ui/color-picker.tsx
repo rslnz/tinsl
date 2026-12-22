@@ -62,6 +62,7 @@ export function ColorPicker({
 
     const hex = `#${digits.toLowerCase()}`;
     setDraft(hex);
+    lastPicked.current = hex;
     setHsv(fromHex(hex, hsv.h));
 
     if (hex !== current) onPick(hex);
@@ -82,6 +83,14 @@ export function ColorPicker({
           onBlur={commitHex}
           aria-invalid={!!draft && !/^#?[0-9A-Fa-f]{6}$/.test(draft.trim())}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              e.preventDefault();
+              setDraft(toHex(hsv));
+              return;
+            }
+
             if (e.key === "Enter") e.currentTarget.blur();
           }}
         />

@@ -32,8 +32,9 @@ export function drawModifiers(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  for (const effect of track.effects ?? []) {
+  for (const [index, effect] of track.effects.entries()) {
     if (effect.visible === false) continue;
+    ctx.save();
     const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
     if (effect.type === "textures" && effect.textures) {
       const masks = effect.textures.cutouts?.map((c) => ({
@@ -41,7 +42,10 @@ export function drawModifiers(
         points: c.points.map(([x, y]): [number, number] => [pl + x * iw, pt + y * ih]),
       }));
       drawTextures(rc, effect.textures, path, masks);
-    } else drawLayer(rc, effect, path, ih, !!track.closed);
+    } else if (effect.type === "neon" && effect.neon)
+      drawNeon(rc, effect.neon, path, !!track.closed, effect.id, `${index}:${track.id}`);
+    else drawLayer(rc, effect, path, ih, !!track.closed);
+    ctx.restore();
   }
 
   ctx.restore();
@@ -54,8 +58,7 @@ function drawLayer(
   ih: number,
   closed: boolean,
 ) {
-  if (effect.type === "neon" && effect.neon) drawNeon(rc, effect.neon, pts, closed, effect.id);
-  else if (effect.type === "lighting") drawLighting(rc, effect, pts, closed);
+  if (effect.type === "lighting") drawLighting(rc, effect, pts, closed);
   else drawEffect(rc, effect, pts, ih);
 }
 

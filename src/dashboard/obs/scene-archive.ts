@@ -262,8 +262,6 @@ export async function discoverArchives(
 
 function shiftProjectItems(items: Placement[], dx: number, dy: number): Placement[] {
   return items.map((item) => {
-    const pts = (item.points ?? pathOf(item)).map(([x, y]): Point2D => [x + dx, y + dy]);
-    const closed = item.points ? item.closed : closedPath(item);
     const target = custom(item.target)
       ? {
           ...item.target,
@@ -276,6 +274,22 @@ function shiftProjectItems(items: Placement[], dx: number, dy: number): Placemen
         }
       : item.target;
 
+    if (item.pointShape) {
+      if (custom(item.target)) return { ...item, target };
+      const [, , width, height] = target.box;
+      const shift = (value: number, offset: number, span: number) =>
+        span > 0 ? Math.max(0, Math.min(100, value + (offset * 100) / span)) : value;
+      return {
+        ...item,
+        pointShape: {
+          x: shift(item.pointShape.x, dx, width),
+          y: shift(item.pointShape.y, dy, height),
+        },
+      };
+    }
+
+    const pts = (item.points ?? pathOf(item)).map(([x, y]): Point2D => [x + dx, y + dy]);
+    const closed = item.points ? item.closed : closedPath(item);
     return { ...item, points: pts, closed, target, rotationBase: undefined };
   });
 }

@@ -6,6 +6,7 @@ import { Card } from "../../ui/card.js";
 import { IconButton } from "../../ui/icon-button.js";
 import { IconChevronLeft, IconEye, IconEyeOff } from "../../ui/icons.js";
 import { ScrubBar } from "../../ui/scrub-bar.js";
+import { useSheet } from "../../ui/use-sheet.js";
 import { canCloseCutout, completeCutout, cutoutEditor } from "../cutout-editor.js";
 import s from "../studio.module.css";
 import type { Studio } from "../use-studio.js";
@@ -92,13 +93,14 @@ function Edit({ model }: { model: NonNullable<ReturnType<typeof cutoutEditor>> }
 
 export function CutoutPanel({ studio }: { studio: Studio }) {
   const model = cutoutEditor(studio);
+  const compact = useSheet();
   return (
-    <aside className={s.right} aria-label="Cutout inspector">
-      <div className={css.heading}>
+    <aside className={s.right} aria-label="Cutout inspector" data-view-scroll="inspector">
+      <div className={css.heading} data-compact={compact}>
         <h2>
           <button type="button" className={css.returnLink} onClick={() => studio.showCutout(null)}>
             <IconChevronLeft size={16} />
-            {studio.item ? decorationName(studio.item, studio.project) : "Back"}
+            <span>{studio.item ? decorationName(studio.item, studio.project) : "Back"}</span>
           </button>
         </h2>
       </div>

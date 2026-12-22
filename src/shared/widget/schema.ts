@@ -415,22 +415,94 @@ export function validDecoration(value: unknown): boolean {
     case "textures":
       return isTextures(value.textures);
     default:
-      return true;
+      return (
+        typeof value.type === "string" &&
+        ["garland", "tinsel", "cap", "icicles"].includes(value.type)
+      );
   }
+}
+
+export function validParticles(weather: Record<string, unknown>) {
+  return (
+    weather.type === "snow" &&
+    [
+      "windLimit",
+      "windPeriod",
+      "windHold",
+      "windCalm",
+      "windStrong",
+      "gustMin",
+      "swirlMin",
+      "windScaleMin",
+      "gustDurationMin",
+      "gustDuration",
+      "gustIntervalMin",
+      "gustInterval",
+      "windScale",
+      "gusts",
+      "swirl",
+      "sway",
+      "spin",
+      "haze",
+      "fogScale",
+      "turbulence",
+      "drift",
+      "windStreaks",
+    ].every((key) => weather[key] === undefined || Number.isFinite(weather[key])) &&
+    [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
+      (v) => v === undefined || typeof v === "boolean",
+    ) &&
+    (weather.fogMode === undefined || weather.fogMode === "fog" || weather.fogMode === "mist") &&
+    Array.isArray(weather.colors) &&
+    weather.colors.every((c) => typeof c === "string") &&
+    [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
+      Number.isFinite,
+    )
+  );
+}
+
+function coordinates(value: unknown, path = false) {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every(
+        (pt) =>
+          Array.isArray(pt) &&
+          (pt.length === 2 || (path && pt.length === 3)) &&
+          pt.every(Number.isFinite),
+      ))
+  );
+}
+
+function validFrame({ pads, referenceSize: size }: Record<string, unknown>) {
+  return (
+    (pads === undefined ||
+      (Array.isArray(pads) &&
+        pads.length === 4 &&
+        pads.every((n) => Number.isFinite(n) && n >= 0))) &&
+    (size === undefined ||
+      (isRecord(size) &&
+        [size.w, size.h].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)))
+  );
 }
 
 function isCanvasWidget(value: unknown): value is CanvasWidget {
   return (
     isRecord(value) &&
     value.type === "canvas" &&
+    validFrame(value) &&
     typeof value.id === "string" &&
     Array.isArray(value.layers) &&
     value.layers.every(
       (layer) =>
         isRecord(layer) &&
         typeof layer.id === "string" &&
-        ((layer.type === "snow" && validMasks(layer.cutouts)) ||
+        ((layer.type === "snow" &&
+          validParticles(layer) &&
+          coordinates(layer.clipPath) &&
+          validMasks(layer.cutouts)) ||
           (layer.type === undefined &&
+            coordinates(layer.points, true) &&
             Array.isArray(layer.effects) &&
             layer.effects.every(validDecoration))),
     ) &&

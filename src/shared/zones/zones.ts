@@ -80,8 +80,11 @@ export function zoneRuns(
     rows.forEach(({ visible }, id) => {
       for (const [x, y] of visible) {
         if (x >= b || y <= a) continue;
+        const start = Math.max(0, (x - a) / (b - a)),
+          end = Math.min(1, (y - a) / (b - a));
+        if (start >= end) continue;
         runs[i] ??= [];
-        runs[i].push([Math.max(0, (x - a) / (b - a)), Math.min(1, (y - a) / (b - a)), id]);
+        runs[i].push([start, end, id]);
       }
     });
   }

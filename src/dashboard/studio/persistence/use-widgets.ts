@@ -66,6 +66,8 @@ export function useWidgets(
   const [operation, open] = useState<"rename" | "delete">();
   const next = useRef(1);
   const active = list[index];
+  const latest = useRef({ list, index });
+  latest.current = { list, index };
 
   function select(index: number, entries = list) {
     setIndex(index);
@@ -94,7 +96,9 @@ export function useWidgets(
     if (!(await deleteWidget(active))) return "changed";
     onEdit();
     open(undefined);
-    const remaining = list.filter((entry) => entry.id !== active.id);
+    const current = latest.current;
+    const selected = current.list[current.index];
+    const remaining = current.list.filter((entry) => entry.id !== active.id);
 
     if (!remaining.length && !onEmpty()) {
       const fresh = [createWidget("Widget 1", defaultSize)];
@@ -104,7 +108,7 @@ export function useWidgets(
       return true;
     }
 
-    const nextIndex = Math.max(0, Math.min(index, remaining.length - 1));
+    const nextIndex = afterDelete(remaining, selected, current.index);
     setList(remaining);
     select(nextIndex, remaining);
 
@@ -116,8 +120,8 @@ export function useWidgets(
     setList(list.map((entry) => (entry === active ? { ...entry, name } : entry)));
   }
 
-  function install(entries: LocalWidget[], selected: number) {
-    onEdit();
+  function install(entries: LocalWidget[], selected: number, manual = true) {
+    if (manual) onEdit();
     open(undefined);
     setList(entries);
     setIndex(selected);
@@ -140,3 +144,8 @@ export function useWidgets(
 }
 
 export type Widgets = ReturnType<typeof useWidgets>;
+
+function afterDelete(remaining: LocalWidget[], selected: LocalWidget | undefined, index: number) {
+  const kept = remaining.findIndex((entry) => entry.id === selected?.id);
+  return kept >= 0 ? kept : Math.max(0, Math.min(index, remaining.length - 1));
+}

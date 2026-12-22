@@ -46,6 +46,7 @@ function decorateLogo(): void {
   caps.restore();
 }
 
+const cache = createRenderCache();
 function render(): void {
   cancelAnimationFrame(frame);
   const width = main.clientWidth;
@@ -54,7 +55,6 @@ function render(): void {
   fit(caps, width, height);
   decorateLogo();
   const widget = preview(theme, width, height);
-  const cache = createRenderCache();
   let last = 0;
 
   function tick(now: number): void {

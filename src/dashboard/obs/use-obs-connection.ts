@@ -215,6 +215,7 @@ function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
     onAir,
     sceneChange,
     collectionChanging,
+    setCollectionChanging,
     passwordRejected,
     setError,
     setStatus,
@@ -264,6 +265,7 @@ export function useObsConnection(resume = true) {
     onAir,
     sceneChange,
     collectionChanging,
+    setCollectionChanging,
     passwordRejected,
     setError,
     setStatus,
@@ -278,6 +280,7 @@ export function useObsConnection(resume = true) {
   }
 
   function disconnect(): void {
+    setCollectionChanging(false);
     stop();
     setRetry(undefined);
 

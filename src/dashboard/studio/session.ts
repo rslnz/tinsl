@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Project, Style } from "../../shared/scene/scene.js";
+import type { Cutout } from "../../shared/widget/cutouts.js";
 import { coordinate } from "../obs/coordination.js";
 import { resumeCredentials } from "../obs/preferences.js";
 import { useObsConnection } from "../obs/use-obs-connection.js";
@@ -248,6 +249,7 @@ function useSidebar() {
   const [scenesOpen, showScenes] = useState(true);
   const [widgetsOpen, showWidgets] = useState(true);
   const widgetScroll = useRef(0);
+  const [cutoutClipboard, copyCutout] = useState<Cutout>();
   const [clipboard, copyStyle] = useState<Style>();
   const requestedScene = useRef<string | undefined>(undefined);
 
@@ -268,6 +270,8 @@ function useSidebar() {
     resize,
     scenesOpen,
     showScenes,
+    cutoutClipboard,
+    copyCutout,
     clipboard,
     copyStyle,
     widgetScroll,
@@ -337,7 +341,7 @@ export function useSession(dock = false) {
 
   const list = useProgram(obs, current?.catalog, connected, notify);
 
-  const writable = useControl(obs, connected && nav.screen === "obs");
+  const writable = useControl(obs, connected);
 
   const widgets = useWidgets(
     () => (connected && list.scenes.length ? nav.go("obs") : false),

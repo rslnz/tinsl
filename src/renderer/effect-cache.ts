@@ -44,6 +44,14 @@ export class EffectCache {
   private clocks = new Map<string, { seconds: number; rate: number; cycles: number }>();
   private runs = new Map<string, Paint[]>();
 
+  clear() {
+    this.widget = undefined;
+    this.runs.clear();
+    this.contours.clear();
+    this.wires.clear();
+    this.clocks.clear();
+    this.stamps = new WeakMap();
+  }
   begin(widget: WidgetConfig, canvas: HTMLCanvasElement): void {
     if (this.widget === widget && this.width === canvas.width && this.height === canvas.height) {
       // Spread rasterization across frames and skip single-frame previews.

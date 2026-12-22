@@ -149,7 +149,7 @@ function useMenuDismissal(
     };
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== "Escape") return;
+      if (e.isComposing || e.defaultPrevented || e.key !== "Escape") return;
 
       if (onBack) {
         e.preventDefault();
@@ -165,13 +165,13 @@ function useMenuDismissal(
     };
 
     window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey);
 
     if (focusMenu) window.addEventListener("focusin", onDown);
 
     return () => {
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", onKey);
       window.removeEventListener("focusin", onDown);
     };
   }, [open, focusMenu, onBack, closeMenu, triggerRef, menuRef]);
@@ -180,6 +180,16 @@ function useMenuDismissal(
 function panelTitle(label: string | undefined, trigger: ReactNode) {
   if (label) return label.split(": ")[0] ?? label;
   return typeof trigger === "string" ? trigger : "Options";
+}
+
+function useMenuHost(floating: boolean, triggerRef: TriggerRef) {
+  const [host, setHost] = useState<Element | null>(null);
+
+  useLayoutEffect(() => {
+    setHost(floating ? (triggerRef.current?.closest("dialog") ?? document.body) : null);
+  }, [floating, triggerRef]);
+
+  return host;
 }
 
 export function Popover({
@@ -221,6 +231,7 @@ export function Popover({
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const host = useMenuHost(floating, triggerRef);
 
   const closeMenu = useCallback(() => {
     setOpen(false);
@@ -232,7 +243,7 @@ export function Popover({
     });
   }, []);
 
-  const menuStyle = useMenuPosition(floating, align, matchWidth, triggerRef, menuRef, closeMenu);
+  const menuStyle = useMenuPosition(!!host, align, matchWidth, triggerRef, menuRef, closeMenu);
 
   const menuVisible = sheet || menuStyle.visibility === "visible";
 
@@ -272,6 +283,7 @@ export function Popover({
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
+
           setOpen((value) => !value);
         }}
       >
@@ -285,7 +297,7 @@ export function Popover({
             {panel}
           </Screen>
         ) : (
-          createPortal(panel, triggerRef.current?.closest("dialog") ?? document.body)
+          host && createPortal(panel, host)
         ))}
     </div>
   );

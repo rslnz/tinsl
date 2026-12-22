@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import type { ImageMap } from "./images/animated-image.js";
-import { canvasPixelRatio, createRenderCache } from "./math.js";
+import { canvasPixelRatio, createRenderCache, disposeRenderCache } from "./math.js";
 
 interface WidgetCanvasProps {
   widget: WidgetConfig;
@@ -91,14 +91,16 @@ function player(ctx: CanvasRenderingContext2D) {
     active = next;
     if (measure) resize();
     scale = widgetScale(next.widget, width, height);
+    const running = animated;
     animated = isWidgetAnimated(next.widget, next.images);
     if (!animated && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
     }
 
-    last = performance.now();
-    render(last);
+    const now = performance.now();
+    if (!running) last = now;
+    render(now);
     if (animated && !frame) frame = requestAnimationFrame(tick);
   }
 
@@ -106,13 +108,7 @@ function player(ctx: CanvasRenderingContext2D) {
     sync,
     dispose() {
       stop();
-      cache.textures.clear();
-      cache.masks.clear();
-      cache.fog.clear();
-      cache.grain.clear();
-      cache.atmo.clear();
-      cache.particleBuffer = undefined;
-      cache.composites.clear();
+      disposeRenderCache(cache);
       cancelAnimationFrame(frame);
     },
   };

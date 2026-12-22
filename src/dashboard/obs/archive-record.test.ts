@@ -104,3 +104,16 @@ it("shifts decoration coordinates when a tinsl overlay is moved in OBS", () => {
   assert.deepEqual(moved.project.items[0]?.target.box, [200, 150, 400, 300]);
   assert.deepEqual(moved.project.items[0]?.points?.[0], [200, 150]);
 });
+
+it("moves an attached point without converting it to a path", () => {
+  const item = { ...place("lights", 0, screen, "a"), contour: "a", pointShape: { x: 20, y: 30 } };
+  const archive: Archive = {
+    ...record,
+    box: [0, 0, 100, 100],
+    project: { items: [item], styles: { a: style } },
+  };
+  const moved = applyOverlayPosition(archive, [128, 72], { width: 1280, height: 720 }).project
+    .items[0];
+  assert.deepEqual(moved?.pointShape, { x: 30, y: 40 });
+  assert.equal(moved?.points, undefined);
+});

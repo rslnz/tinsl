@@ -19,6 +19,7 @@ function pointerDistance(e: PointerEvent, rect: DOMRect, m: ZoneEditor) {
 }
 
 interface Drag {
+  pointerId: number;
   index: number;
   rect: DOMRect;
   at: number;
@@ -35,17 +36,34 @@ function useDivider(m: ZoneEditor) {
   function start(e: PointerEvent, index: number) {
     e.stopPropagation();
     const at = m.cuts[index];
-    if (!root.current || at === undefined || !m.metric.total || e.button !== 0) return;
+    if (
+      !root.current ||
+      at === undefined ||
+      !m.metric.total ||
+      drag.current ||
+      !e.isPrimary ||
+      e.button !== 0
+    )
+      return;
     const rect = root.current.getBoundingClientRect();
     const last = pointerDistance(e, rect, m);
-    drag.current = { index, rect, at, last, offset: 0, changed: false, model: m };
+    drag.current = {
+      pointerId: e.pointerId,
+      index,
+      rect,
+      at,
+      last,
+      offset: 0,
+      changed: false,
+      model: m,
+    };
     setMoving(index);
     root.current.setPointerCapture(e.pointerId);
   }
 
   function move(e: PointerEvent, finish = false) {
+    if (drag.current?.pointerId !== e.pointerId) return;
     const d = drag.current;
-    if (!d) return;
     e.stopPropagation();
     if (finish) {
       drag.current = null;
@@ -64,7 +82,8 @@ function useDivider(m: ZoneEditor) {
     model.move(d.index, d.at + d.offset, finish, e.altKey ? 0 : 6 * pixel, 12 * pixel);
   }
 
-  function cancel() {
+  function cancel(event: PointerEvent) {
+    if (drag.current?.pointerId !== event.pointerId) return;
     drag.current = null;
     setMoving(undefined);
   }
@@ -177,6 +196,7 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
       data-zones=""
       onPointerMove={(e) => move(e)}
       onPointerUp={(e) => move(e, true)}
+      onPointerCancel={cancel}
       onLostPointerCapture={cancel}
     >
       <svg aria-hidden="true" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">

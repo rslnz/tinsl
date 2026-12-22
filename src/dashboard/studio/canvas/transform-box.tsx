@@ -21,6 +21,7 @@ import { zoneAt } from "./zone-editor.js";
 
 type Grip = "move" | "rotate" | number | Point2D;
 interface Drag {
+  pointerId: number;
   grip: Grip;
   x: number;
   y: number;
@@ -132,9 +133,10 @@ function useTransform(props: Props) {
   }
 
   function start(event: PointerEvent, grip: Grip, onPath = false) {
-    if (!root.current || event.button !== 0) return;
+    if (!root.current || drag.current || !event.isPrimary || event.button !== 0) return;
     event.stopPropagation();
     drag.current = {
+      pointerId: event.pointerId,
       grip,
       onPath,
       rect: root.current.getBoundingClientRect(),
@@ -154,8 +156,8 @@ function useTransform(props: Props) {
   }
 
   function move(e: PointerEvent, finish = false) {
+    if (drag.current?.pointerId !== e.pointerId) return;
     const d = drag.current;
-    if (!d) return;
     e.stopPropagation();
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true;
 
@@ -173,7 +175,8 @@ function useTransform(props: Props) {
     else studio.patch(item, patch);
   }
 
-  function reset() {
+  function reset(event: PointerEvent) {
+    if (drag.current?.pointerId !== event.pointerId) return;
     if (drag.current) {
       drag.current = null;
       studio.setPreviewRotation(undefined);
@@ -245,6 +248,7 @@ export function TransformBox(props: Props) {
       ref={root}
       onPointerMove={(e) => move(e)}
       onPointerUp={(e) => move(e, true)}
+      onPointerCancel={reset}
       onLostPointerCapture={reset}
     >
       <svg aria-hidden="true" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">

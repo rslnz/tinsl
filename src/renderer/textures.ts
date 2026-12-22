@@ -29,7 +29,7 @@ function boundsOf(points: Point2D[]): Bounds {
 }
 
 function seedRandom(seed: number): () => number {
-  let state = seed + 1;
+  let state = (seed + 1) | 0 || 1;
   return () => {
     state ^= state << 13;
     state ^= state >>> 17;

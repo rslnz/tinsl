@@ -45,7 +45,7 @@ export async function downloadWidgetHtml(
 
   const link = document.createElement("a");
   link.href = blobUrl;
-  link.download = `tinsl-${name ?? "widget"}.html`;
+  link.download = `tinsl-${name || "widget"}.html`;
   link.click();
 
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);

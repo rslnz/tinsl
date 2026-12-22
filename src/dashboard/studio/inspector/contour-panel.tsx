@@ -32,7 +32,6 @@ export function PointsPanel({ studio, corners, item: explicit }: Props) {
   const canToggleClosed = points.length >= 3 && !requiresClosedShape(item, studio.project);
   const activeChosen = corners.chosen.length ? corners.chosen : [0];
   const activeCorners = corners.chosen.length ? corners : { ...corners, chosen: activeChosen };
-  const singleIndex = activeChosen.length === 1 ? activeChosen[0] : undefined;
 
   function insert() {
     const i = Math.min(activeChosen[0] ?? 0, points.length - (closed ? 1 : 2));
@@ -136,16 +135,16 @@ export function PointsPanel({ studio, corners, item: explicit }: Props) {
           )}
         </Popover>
 
-        {singleIndex !== undefined && corners.canRemove && (
+        {corners.canRemove && (
           <IconButton
             quiet
             danger
             className={s.pointHeadBtn}
-            title="Delete point"
+            title={activeChosen.length > 1 ? "Delete points" : "Delete point"}
             onClick={() => {
-              const nextIndex = Math.min(singleIndex, points.length - 2);
-              corners.remove(singleIndex);
-              if (nextIndex >= 0) corners.focus(nextIndex);
+              const first = Math.min(...activeChosen);
+              corners.remove(first);
+              corners.focus(Math.min(first, points.length - activeChosen.length - 1));
             }}
           >
             <IconTrash size={14} />

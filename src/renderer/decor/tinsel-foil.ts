@@ -101,7 +101,7 @@ export function buildFoil(
       phase: i * 0.48 + n2 * 6.28,
       width: st.strandW * (0.8 + n1 * 0.35),
       lightSide,
-      dark: mixRgb(rgb, [14, 18, 24], -lightSide),
+      dark: mixRgb(rgb, [14, 18, 24], Math.max(0, -lightSide)),
       n3,
       sr,
     });

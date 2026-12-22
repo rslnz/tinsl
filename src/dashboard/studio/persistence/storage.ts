@@ -64,8 +64,8 @@ async function openStorage() {
 export async function write(key: string, value: unknown): Promise<boolean> {
   try {
     const store = storage ?? (await openStorage());
-    cache(store, key, value);
     await persist(store.db, new Map([[key, value]]));
+    cache(store, key, value);
     unsaved.delete(key);
     return true;
   } catch {

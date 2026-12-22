@@ -161,12 +161,18 @@ function useDividerBounds() {
     const divider = ref.current;
     const panel = divider?.parentElement;
     const head = divider?.previousElementSibling;
-    if (!divider || !panel || !head) return;
+    if (!divider || !panel || !(head instanceof HTMLElement)) return;
 
     const observer = new ResizeObserver(() => {
       const style = getComputedStyle(panel);
       const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      const max = Math.floor((panel.clientHeight - padding) * 0.76);
+      const available = panel.clientHeight - padding;
+      // Keep the source heading and one row reachable below the divider.
+      const footer = panel.querySelector("footer")?.offsetHeight ?? 0;
+      const reserved =
+        divider.offsetHeight + footer + 2 * parseFloat(style.getPropertyValue("--row-height"));
+      const max = Math.max(32, Math.floor(Math.min(available * 0.76, available - reserved)));
+      head.style.setProperty("--nav-limit", `${max}px`);
       setBounds({ height: panelHeight(divider), max });
     });
     observer.observe(panel);

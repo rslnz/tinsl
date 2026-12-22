@@ -32,6 +32,9 @@
 }
 
 .left {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   --left-inset: calc(var(--panel-inset) - 4px);
   --group-gap: 12px;
   --heading-gap: 4px;
@@ -112,11 +115,6 @@
     border-left: 0;
     border-right: 1px solid var(--line);
     max-height: none;
-  }
-
-  .left {
-    display: flex;
-    flex-direction: column;
   }
 
   .middle {
@@ -244,6 +242,9 @@
 }
 
 .sidebarHead {
+  height: var(--nav-height, auto);
+  max-height: min(var(--nav-limit, 76%), var(--nav-height, 48%));
+  flex: none;
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -273,6 +274,7 @@
 }
 
 .sourceList {
+  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -303,45 +305,27 @@
   --button-hover: var(--hover-soft);
   text-decoration: none;
 }
-.divider {
-  display: none;
-}
 
-@media (min-width: 960px) {
-  .left {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .sidebarHead {
-    height: var(--nav-height, auto);
-    max-height: min(76%, var(--nav-height, 48%));
-    flex: none;
-  }
-  .sourceList {
-    flex: 1;
-  }
-  .divider {
-    display: block;
-    width: 100%;
-    flex: none;
-    appearance: none;
-    height: calc(2 * var(--group-gap));
-    margin: 0;
-    cursor: row-resize;
-    background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
-    touch-action: none;
-  }
-  .divider:hover,
-  .divider:focus-visible {
-    background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat;
-  }
-  .divider::-webkit-slider-thumb {
-    appearance: none;
-  }
-  .divider::-moz-range-thumb {
-    opacity: 0;
-  }
+.divider {
+  display: block;
+  width: 100%;
+  flex: none;
+  appearance: none;
+  height: calc(2 * var(--group-gap));
+  margin: 0;
+  cursor: row-resize;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  touch-action: none;
+}
+.divider:hover,
+.divider:focus-visible {
+  background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat;
+}
+.divider::-webkit-slider-thumb {
+  appearance: none;
+}
+.divider::-moz-range-thumb {
+  opacity: 0;
 }
 
 .back {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { defaultLighting } from "../shared/widget/lighting.js";
-import type { DecorEffect } from "../shared/widget/schema.js";
+import { createAtmosphereLayer, type DecorEffect } from "../shared/widget/schema.js";
 import { defaultTextures } from "../shared/widget/textures.js";
 import { isWidgetAnimated, resolvePads } from "./draw-widget.js";
 import { EffectCache } from "./effect-cache.js";
@@ -63,4 +63,59 @@ it("keeps texture-only widgets static", () => {
     }),
     false,
   );
+});
+
+it("stops still fog and resumes when an atmosphere component moves", () => {
+  const layer = {
+    ...createAtmosphereLayer("fog"),
+    particlesEnabled: false,
+    haze: 50,
+    turbulence: 0,
+  };
+  const active = () => isWidgetAnimated({ type: "canvas", id: "w", layers: [layer] });
+  assert.equal(active(), false);
+  layer.turbulence = 30;
+  assert.equal(active(), true);
+  layer.turbulence = 0;
+  layer.wind = 80;
+  assert.equal(active(), true);
+  layer.haze = 0;
+  assert.equal(active(), false);
+  layer.drift = 70;
+  assert.equal(active(), false);
+});
+
+it("never renders wind without particles or fog", () => {
+  const layer = {
+    ...createAtmosphereLayer("w"),
+    particlesEnabled: false,
+    drift: 80,
+    wind: 0,
+    gusts: 90,
+    swirl: 50,
+    variableWind: false,
+  };
+  const active = () => isWidgetAnimated({ type: "canvas", id: "wind", layers: [layer] });
+  assert.equal(active(), false);
+  layer.wind = -120;
+  layer.variableWind = true;
+  assert.equal(active(), false);
+});
+
+it("keeps fog static at full calm unless gusts are active", () => {
+  const layer = {
+    ...createAtmosphereLayer("fog"),
+    particlesEnabled: false,
+    haze: 40,
+    turbulence: 0,
+    dynamicWind: true,
+    windCalm: 100,
+    gusts: 0,
+  };
+  const active = () => isWidgetAnimated({ type: "canvas", id: "fog", layers: [layer] });
+  assert.equal(active(), false);
+  layer.gusts = 30;
+  assert.equal(active(), true);
+  layer.haze = 0;
+  assert.equal(active(), false);
 });

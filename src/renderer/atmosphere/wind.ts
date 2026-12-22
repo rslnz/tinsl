@@ -1,28 +1,38 @@
-import { hexToRgb, lruGet, lruSet, noise, type RenderCache, type Sprite } from "../math.js";
+import {
+  DYNAMIC_DEFAULTS,
+  GUST_RANGES,
+  gustRange,
+  MAX_SPEED,
+  windChances,
+  windSettings,
+} from "../../shared/widget/atmosphere-presets.js";
+import type { AtmosphereLayer } from "../../shared/widget/schema.js";
+import { noise, num } from "../math.js";
 
-interface Eddy {
-  x: number;
-  y: number;
-  rad: number;
-  dir: number;
-  pulse: number;
+export interface Wind {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  seed: number;
+  speed: number;
+  range?: { limit: number; period: number; hold: number; path: ReturnType<typeof windPath> };
+  gusts: number;
+  swirl: number;
+  ranges: ReturnType<typeof gustRanges>;
 }
 
 export interface AtmoConfig {
   width: number;
   height: number;
-  minDim: number;
   seed: number;
   count: number;
   size: number;
   speed: number;
-  baseWind: number;
-  windDir: number;
+  wind: Wind;
   jitter: number;
   sway: number;
   spin: number;
-  gusts: number;
-  swirl: number;
   glow: number;
   baseOpacity: number;
   margin: number;
@@ -30,376 +40,301 @@ export interface AtmoConfig {
   spanY: number;
 }
 
-interface WindSample {
-  gx: number;
-  gy: number;
-  gustEnergy: number;
-  eddyEnergy: number;
+export interface Current {
+  period: number;
+  x: number;
+  y: number;
+  radius: number;
+  reach: number;
+  lean: number;
+  bend: number;
+  push: number;
+  spin: number;
+  rolls: { x: number; y: number; radius: number; spin: number }[];
 }
 
-// Vortex eddy geometry & motion constants
-const EDDY_COUNT = 4;
-const EDDY_OVERSCAN_PX = 110;
-const EDDY_WIND_DRIFT_RATIO = 0.42;
-const EDDY_BASE_DRIFT_PX_S = 36;
-const EDDY_INDEX_DRIFT_STEP = 18;
-const EDDY_Y_SWAY_RATIO = 0.24;
-const EDDY_BASE_RADIUS_RATIO = 0.19;
-const EDDY_RADIUS_STEP_RATIO = 0.075;
-const EDDY_CORE_DEADZONE_RATIO = 0.22;
-const EDDY_MIN_SPEED = 55;
-const EDDY_MAX_SPEED = 420;
-const EDDY_FLOW_SPEED_SCALE = 1.35;
-
-// Gust wave & lift constants
-const GUST_FALLBACK_PUSH = 150;
-const GUST_WIND_PUSH_SCALE = 1.15;
-const GUST_MAX_LIFT_RATIO = 0.58;
-const GUST_MIN_LIFT = 24;
-
-// 2D streamfunction curl-noise constants (divergence-free turbulence)
-const CURL_SCALE_RATIO = 0.28;
-const CURL_MIN_AMP = 32;
-const CURL_MAX_AMP = 260;
-const CURL_FLOW_AMP_SCALE = 0.68;
-const CURL_OCTAVE2_WEIGHT = -0.65;
-const CURL_OCTAVE2_FREQ = 1.65;
-
-// Wind haze & streamline visual constants
-const PUFF_MIN_COUNT = 7;
-const PUFF_MAX_COUNT = 18;
-const PUFF_MIN_SPEED = 55;
-const STREAK_MIN_COUNT = 4;
-const STREAK_MAX_COUNT = 12;
-const STREAK_STEPS = 6;
-const STREAK_STEP_SEC = 0.05;
-const STREAK_MAX_SPEED = 480;
-const STREAK_MIN_SPEED = 90;
-const STREAK_VIS_REF_SPEED = 75;
-const STREAK_MIN_VISIBILITY = 0.08;
-
-export function wrapRange(value: number, span: number, offset: number): number {
+export function wrapRange(value: number, span: number, offset: number) {
   return (((value % span) + span) % span) - offset;
 }
 
-export function makeEddies(cfg: AtmoConfig, t: number): Eddy[] {
-  if (cfg.swirl <= 0.01) return [];
-
-  const eddies: Eddy[] = [];
-  const spanW = cfg.width + EDDY_OVERSCAN_PX * 2;
-
-  for (let e = 0; e < EDDY_COUNT; e++) {
-    const startX = noise(e * 7 + 1, cfg.seed + 501) * (cfg.width + 180);
-    const startY = noise(e * 7 + 2, cfg.seed + 501) * cfg.height;
-    const dir = e % 2 === 0 ? 1 : -1;
-    const driftVx =
-      cfg.baseWind * EDDY_WIND_DRIFT_RATIO +
-      (EDDY_BASE_DRIFT_PX_S + e * EDDY_INDEX_DRIFT_STEP) * cfg.windDir;
-
-    const x = wrapRange(startX + t * driftVx, spanW, EDDY_OVERSCAN_PX);
-    const y = startY + Math.sin(t * (0.45 + e * 0.21) + e * 1.9) * cfg.height * EDDY_Y_SWAY_RATIO;
-    const rad = cfg.minDim * (EDDY_BASE_RADIUS_RATIO + (e % 3) * EDDY_RADIUS_STEP_RATIO);
-    const pulse = 0.65 + 0.35 * Math.sin(t * (0.9 + e * 0.31) + e * 2.7);
-    eddies.push({ x, y, rad, dir, pulse });
+export function windOf(layer: AtmosphereLayer, width: number, height: number, seed: number): Wind {
+  const { gusts, swirl } = windSettings(layer);
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const [x, y] of layer.clipPath ?? []) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
   }
 
-  return eddies;
+  const clip = !!layer.clipPath?.length;
+  return {
+    left: clip ? left * width : 0,
+    top: clip ? top * height : 0,
+    width: clip ? Math.max(1, (right - left) * width) : width,
+    height: clip ? Math.max(1, (bottom - top) * height) : height,
+    seed,
+    speed: num(layer.wind, 0, -1200, 1200),
+    range: layer.dynamicWind
+      ? {
+          limit: num(layer.windLimit, DYNAMIC_DEFAULTS.windLimit, 0, MAX_SPEED),
+          period: num(layer.windPeriod, DYNAMIC_DEFAULTS.windPeriod, 1, 3600),
+          hold: num(layer.windHold, DYNAMIC_DEFAULTS.windHold, 0, 3600),
+          path: windPath(seed, windChances(layer)),
+        }
+      : undefined,
+    gusts: num(gusts, 0, 0, 100) / 100,
+    swirl: num(swirl, 0, 0, 100) / 100,
+    ranges: gustRanges(layer, seed),
+  };
 }
 
-function addGustVelocity(cfg: AtmoConfig, x: number, y: number, t: number, out: WindSample): void {
-  // Horizontal gust varies only with Y and vertical lift varies only with X,
-  // keeping d(gx)/dx + d(gy)/dy = 0 so particles never clump into bands.
-  const band = y / Math.max(140, cfg.height * 0.45);
-  const w1 = Math.sin(band * 1.9 - t * 1.35);
-  const w2 = Math.sin(t * 0.78 + 1.4);
-  const burst = Math.max(0, 0.55 + 0.45 * (w1 * 0.6 + w2 * 0.4));
-  const surge = burst * burst * cfg.gusts;
-
-  const push =
-    Math.abs(cfg.baseWind) > 10
-      ? cfg.baseWind * surge * GUST_WIND_PUSH_SCALE
-      : cfg.windDir * GUST_FALLBACK_PUSH * surge;
-
-  const maxLift = Math.max(GUST_MIN_LIFT, Math.abs(cfg.speed) * GUST_MAX_LIFT_RATIO);
-  const liftPhase = (x * cfg.windDir) / Math.max(160, cfg.width * 0.35) - t * 1.6;
-  const liftWave = 0.5 + 0.5 * Math.sin(liftPhase);
-  const liftAmp = Math.min(maxLift, 28 + Math.abs(cfg.baseWind) * 0.16 + cfg.swirl * 24);
-
-  out.gx += push;
-  out.gy -= surge * liftAmp * liftWave;
-  out.gustEnergy = surge;
-}
-
-function addCurlVelocity(
-  cfg: AtmoConfig,
-  x: number,
-  y: number,
-  t: number,
-  flowMag: number,
-  out: WindSample,
-): void {
-  const invScale = 1 / (cfg.minDim * CURL_SCALE_RATIO);
-  const sx = x * invScale;
-  const sy = y * invScale;
-  const amp =
-    cfg.swirl * Math.min(CURL_MAX_AMP, Math.max(CURL_MIN_AMP, flowMag * CURL_FLOW_AMP_SCALE));
-
-  // Octave 1 streamfunction derivatives: vx = +dPsi/dy, vy = -dPsi/dx
-  const ax1 = sx + t * 1.15;
-  const ay1 = sy - t * 0.9;
-  const dPsi1Dy = Math.sin(ax1) * Math.cos(ay1);
-  const dPsi1Dx = Math.cos(ax1) * Math.sin(ay1);
-
-  // Octave 2 streamfunction derivatives
-  const ax2 = sx * CURL_OCTAVE2_FREQ - t * 1.55;
-  const ay2 = sy * CURL_OCTAVE2_FREQ + t * 1.15;
-  const dPsi2Dy = CURL_OCTAVE2_WEIGHT * Math.cos(ax2) * Math.sin(ay2);
-  const dPsi2Dx = CURL_OCTAVE2_WEIGHT * Math.sin(ax2) * Math.cos(ay2);
-
-  out.gx += (dPsi1Dy + dPsi2Dy) * amp;
-  out.gy -= (dPsi1Dx + dPsi2Dx) * amp;
-}
-
-function addEddiesVelocity(
-  cfg: AtmoConfig,
-  x: number,
-  y: number,
-  eddies: readonly Eddy[],
-  flowMag: number,
-  out: WindSample,
-): void {
-  let energy = 0;
-  const speedCap = Math.min(
-    EDDY_MAX_SPEED,
-    Math.max(EDDY_MIN_SPEED, flowMag * EDDY_FLOW_SPEED_SCALE),
-  );
-
-  for (const ed of eddies) {
-    const dx = x - ed.x;
-    const dy = y - ed.y;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= ed.rad * ed.rad || d2 <= 16) continue;
-
-    const d = Math.sqrt(d2);
-    const falloff = 1 - d / ed.rad;
-    const coreRamp = Math.min(1, d / (ed.rad * EDDY_CORE_DEADZONE_RATIO));
-    const ring = falloff * coreRamp;
-    const str = ring * cfg.swirl * ed.pulse * speedCap;
-
-    out.gx += (-dy / d) * ed.dir * str;
-    out.gy += (dx / d) * ed.dir * str;
-    energy = Math.max(energy, ring * cfg.swirl);
-  }
-
-  out.eddyEnergy = energy;
-}
-
-const SHARED_WIND: WindSample = { gx: 0, gy: 0, gustEnergy: 0, eddyEnergy: 0 };
-
-export function sampleWindField(
-  cfg: AtmoConfig,
-  x: number,
-  y: number,
-  t: number,
-  eddies: readonly Eddy[],
-  out: WindSample = SHARED_WIND,
-): WindSample {
-  out.gx = cfg.baseWind;
-  out.gy = cfg.speed;
-  out.gustEnergy = 0;
-  out.eddyEnergy = 0;
-
-  if (cfg.gusts > 0.01) addGustVelocity(cfg, x, y, t, out);
-
-  if (cfg.swirl > 0.01) {
-    const flowMag = Math.hypot(cfg.baseWind, cfg.speed);
-    addCurlVelocity(cfg, x, y, t, flowMag, out);
-    addEddiesVelocity(cfg, x, y, eddies, flowMag, out);
-  }
-
-  return out;
-}
-
-function puffSprite(cache: RenderCache | undefined, rgbStr: string): HTMLCanvasElement {
-  const key = `puff|${rgbStr}`;
-  const cached = cache && lruGet(cache.flakes, key);
-  if (cached) return cached.canvas;
-
-  const dim = 64;
-  const r = dim / 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = dim;
-  canvas.height = dim;
-  const c = canvas.getContext("2d");
-  if (c) {
-    const cg = c.createRadialGradient(r, r, r * 0.05, r, r, r);
-    cg.addColorStop(0, `rgba(${rgbStr},1)`);
-    cg.addColorStop(0.48, `rgba(${rgbStr},0.45)`);
-    cg.addColorStop(1, `rgba(${rgbStr},0)`);
-    c.fillStyle = cg;
-    c.fillRect(0, 0, dim, dim);
-  }
-
-  if (cache) {
-    const entry: Sprite = { canvas, x: -r, y: -r, w: dim, h: dim };
-    lruSet(cache.flakes, key, entry, 512);
-  }
-
-  return canvas;
-}
-
-function drawWindPuffs(
-  ctx: CanvasRenderingContext2D,
-  cfg: AtmoConfig,
-  rgbStr: string,
-  seconds: number,
-  intensity: number,
-  cache?: RenderCache,
-): void {
-  const puffCount = Math.max(
-    PUFF_MIN_COUNT,
-    Math.min(PUFF_MAX_COUNT, Math.round(8 + Math.abs(cfg.baseWind) / 55 + cfg.swirl * 4)),
-  );
-  const puffSpd = Math.max(PUFF_MIN_SPEED * 0.45, Math.abs(cfg.baseWind) * 0.72 + cfg.gusts * 75);
-  const meanTilt = Math.atan2(cfg.speed * 0.35, Math.abs(cfg.baseWind) + 120) * cfg.windDir;
-  const lowBias = cfg.speed <= 0;
-  const puff = puffSprite(cache, rgbStr);
-
-  for (let k = 0; k < puffCount; k++) {
-    const rx = cfg.minDim * (0.28 + noise(k * 7 + 1, cfg.seed + 851) * 0.34);
-    const ry = rx * (0.26 + noise(k * 7 + 2, cfg.seed + 851) * 0.22);
-    const spanW = cfg.width + rx * 2.4;
-    const startX = noise(k * 7 + 3, cfg.seed + 851) * spanW;
-    const speedScale = 0.65 + noise(k * 7 + 4, cfg.seed + 851) * 0.6;
-    const px = wrapRange(startX + seconds * puffSpd * cfg.windDir * speedScale, spanW, rx * 1.2);
-
-    const yRand = noise(k * 7 + 5, cfg.seed + 851);
-    const pyBase = lowBias ? cfg.height * (0.22 + yRand ** 0.65 * 0.85) : yRand * cfg.height;
-    const bobFreq = 0.6 + noise(k * 7 + 6, cfg.seed + 851) * 0.6;
-    const py = pyBase + Math.sin(seconds * bobFreq + k * 1.9) * (16 + cfg.swirl * 24);
-    const pulse = 0.55 + 0.45 * Math.sin(seconds * (0.7 + k * 0.23) + k * 2.7);
-    const alpha = (0.04 + 0.1 * pulse) * intensity * cfg.baseOpacity;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(px, py);
-    if (meanTilt) ctx.rotate(meanTilt);
-    ctx.drawImage(puff, -rx, -ry, rx * 2, ry * 2);
-    ctx.restore();
+function shuffle(values: number[], seed: number) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(noise(i, seed) * (i + 1));
+    const a = values[i],
+      b = values[j];
+    if (a !== undefined && b !== undefined) {
+      values[i] = b;
+      values[j] = a;
+    }
   }
 }
 
-function traceWindStreak(
-  cfg: AtmoConfig,
-  eddies: readonly Eddy[],
-  startX: number,
-  startY: number,
-  seconds: number,
-): { ptsLine: Array<[number, number]>; avgMag: number } {
-  let sx = startX;
-  let sy = startY;
-  const ptsLine: Array<[number, number]> = [[sx, sy]];
-  let avgMag = 0;
-
-  for (let st = 0; st < STREAK_STEPS; st++) {
-    const f = sampleWindField(cfg, sx, sy, seconds, eddies);
-    const vLen = Math.hypot(f.gx, f.gy);
-    avgMag += vLen;
-    if (vLen < 1) break;
-    const scaleV = vLen > STREAK_MAX_SPEED ? STREAK_MAX_SPEED / vLen : 1;
-    sx += f.gx * scaleV * STREAK_STEP_SEC;
-    sy += f.gy * scaleV * STREAK_STEP_SEC;
-    ptsLine.push([sx, sy]);
+// Two slots per percentage point allow even a 1% zone to be mirrored.
+function windPath(seed: number, { calm, strong }: ReturnType<typeof windChances>) {
+  const levels = Array.from({ length: 100 - calm }, (_, i) => {
+    const v = noise(i, seed + 39);
+    return i < strong ? 0.5 + 0.5 * v : 0.1 + 0.4 * v;
+  });
+  shuffle(levels, seed + 41);
+  const shift = 1 + Math.floor(noise(0, seed + 42) * (levels.length - 1));
+  const moving: number[] = [];
+  for (const [i, right] of levels.entries()) {
+    const left = -(levels[(i + shift) % levels.length] ?? right);
+    if (noise(i, seed + 43) < 0.5) moving.push(right, left);
+    else moving.push(left, right);
   }
 
-  return { ptsLine, avgMag };
+  // Insert calm without breaking the ordering of opposite-direction pairs.
+  const speeds: number[] = Array.from({ length: 200 }, (_, i) => (i < 2 * calm ? 0 : 1));
+  shuffle(speeds, seed + 44);
+  let next = 0;
+  for (const [i, slot] of speeds.entries()) if (slot) speeds[i] = moving[next++] ?? 0;
+  let sum = 0;
+  const stops = speeds.map((speed) => {
+    const start = sum;
+    sum += speed;
+    return { speed, start };
+  });
+  return { stops, sum };
 }
 
-function drawWindStreaks(
-  ctx: CanvasRenderingContext2D,
-  cfg: AtmoConfig,
-  eddies: readonly Eddy[],
-  rgbStr: string,
-  seconds: number,
-  intensity: number,
-): void {
-  const streakCount = Math.max(
-    STREAK_MIN_COUNT,
-    Math.min(STREAK_MAX_COUNT, Math.round(4 + Math.abs(cfg.baseWind) / 70)),
-  );
-  const spd = Math.max(STREAK_MIN_SPEED, Math.abs(cfg.baseWind) * 1.45 + cfg.gusts * 110);
-  const spanW = cfg.width + EDDY_OVERSCAN_PX * 2;
-  ctx.lineCap = "round";
+export function background(w: Wind, t: number) {
+  if (!w.range) return { speed: w.speed, offset: w.speed * t };
+  const { period, limit, hold, path } = w.range;
+  const duration = period + hold;
+  const step = Math.floor(t / duration);
+  const n = path.stops.length;
+  const loops = Math.floor(step / n);
+  const i = step - loops * n;
+  const a = path.stops[i],
+    b = path.stops[(i + 1) % n],
+    first = path.stops[0];
+  if (!a || !b || !first) return { speed: 0, offset: 0 };
+  const elapsed = t - step * duration;
+  const u = Math.min(1, elapsed / period);
+  const diff = b.speed - a.speed;
+  const speed = u === 1 ? b.speed : a.speed + diff * u * u * (3 - 2 * u);
+  // Integral of smoothstep over a full transition is 1/2.
+  const before =
+    (loops * path.sum + a.start) * duration + (a.speed - first.speed) * (0.5 * period + hold);
+  const during =
+    period * (a.speed * u + diff * u ** 3 * (1 - 0.5 * u)) +
+    b.speed * Math.max(0, elapsed - period);
+  return { speed: speed * limit, offset: (before + during) * limit };
+}
 
-  for (let k = 0; k < streakCount; k++) {
-    const startX = noise(k * 5 + 1, cfg.seed + 801) * spanW;
-    const speedScale = 0.7 + noise(k * 5 + 2, cfg.seed + 801) * 0.55;
-    const sx = wrapRange(
-      startX + seconds * spd * cfg.windDir * speedScale,
-      spanW,
-      EDDY_OVERSCAN_PX,
-    );
-    const sy =
-      noise(k * 5 + 3, cfg.seed + 801) * cfg.height + Math.sin(seconds * 0.9 + k * 1.7) * 24;
+type Range = { lower: number; upper: number };
+function sample(r: Range, v: number) {
+  return r.lower + (r.upper - r.lower) * v;
+}
 
-    const { ptsLine, avgMag } = traceWindStreak(cfg, eddies, sx, sy, seconds);
-    const flowVis = Math.min(1, avgMag / (STREAK_STEPS * STREAK_VIS_REF_SPEED));
-    const first = ptsLine[0];
-    const last = ptsLine[ptsLine.length - 1];
-    if (ptsLine.length < 3 || flowVis < STREAK_MIN_VISIBILITY || !first || !last) continue;
+function gustRanges(layer: AtmosphereLayer, seed: number) {
+  const [strength, swirl, scale, duration, interval] = GUST_RANGES;
+  const gap = gustRange(layer, interval);
+  let cycle = 0;
+  const starts = Array.from({ length: 128 }, (_, i) => {
+    const start = cycle;
+    cycle += sample(gap, noise(i, seed + 541));
+    return start;
+  });
+  return {
+    strength: gustRange(layer, strength),
+    swirl: gustRange(layer, swirl),
+    scale: gustRange(layer, scale),
+    duration: gustRange(layer, duration),
+    starts,
+    cycle,
+  };
+}
 
-    const pulse = 0.5 + 0.5 * Math.sin(seconds * (1.3 + k * 0.41) + k * 2.3);
-    const windStrength = Math.max(
-      cfg.gusts,
-      cfg.swirl * 0.8,
-      Math.min(1, Math.abs(cfg.baseWind) / 280),
-    );
-    const alpha = (0.05 + 0.12 * pulse * windStrength) * flowVis * intensity * cfg.baseOpacity;
+function gustRolls({
+  x,
+  y,
+  radius,
+  reach,
+  spin,
+  age,
+  direction,
+  side,
+  kind,
+}: Pick<Current, "x" | "y" | "radius" | "reach" | "spin"> & {
+  age: number;
+  direction: number;
+  side: number;
+  kind: number;
+}) {
+  const rolls: Current["rolls"] = [];
 
-    const g = ctx.createLinearGradient(first[0], first[1], last[0], last[1]);
-    g.addColorStop(0, `rgba(${rgbStr},0)`);
-    g.addColorStop(0.5, `rgba(${rgbStr},${alpha.toFixed(3)})`);
-    g.addColorStop(1, `rgba(${rgbStr},0)`);
+  if (spin && kind > 0.18) {
+    const release = kind > 0.78 ? Math.max(0, age - 0.45) ** 2 * 3 : 0;
+    const front = x + direction * reach * (0.46 - release);
+    rolls.push({ x: front, y: y + side * radius * (0.5 + release), radius: radius * 0.82, spin });
+    if (kind > 0.45 && kind <= 0.78) {
+      rolls.push({
+        x: front - direction * 0.12 * reach,
+        y: y - side * radius * 0.5,
+        radius: radius * 0.72,
+        spin: -spin * 0.88,
+      });
+    }
+  }
 
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 0.85 + noise(k * 5 + 4, cfg.seed + 801) * 0.9;
-    ctx.beginPath();
-    ctx.moveTo(first[0], first[1]);
-    for (let st = 1; st < ptsLine.length - 1; st++) {
-      const a = ptsLine[st];
-      const b = ptsLine[st + 1];
-      if (a && b) ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
+  return rolls;
+}
+
+export function currentAt(w: Wind, t: number, i: number) {
+  const size = Math.max(24, Math.min(w.width, w.height));
+  const { starts, cycle, duration } = w.ranges;
+  const round = Math.floor(i / starts.length);
+  const start = round * cycle + (starts[i - round * starts.length] ?? 0);
+  const id = w.seed + i * 137;
+  const vary = (k: number) => noise(k, id);
+  const period = sample(duration, vary(1));
+  const age = Math.min(1, Math.max(0, (t - start) / period));
+
+  const speed = background(w, start).speed;
+  const direction = speed < 0 ? -1 : 1;
+  const radius = (size * 0.23 * sample(w.ranges.scale, vary(8))) / 100;
+  const strength = sample(w.ranges.strength, vary(9)) / 100;
+  const swirl = sample(w.ranges.swirl, vary(11)) / 100;
+  const phase = vary(12) * Math.PI * 2;
+  const pulse = Math.sin(Math.PI * age) ** 2;
+
+  const drift = direction * (age - 0.5) * Math.min(w.width * 1.35, period * (170 + 140 * vary(3)));
+  const x = w.left + (direction < 0 ? 1 - vary(4) : vary(4)) * w.width + drift;
+  const y =
+    w.top + w.height * (0.12 + 0.76 * vary(5)) + radius * 0.25 * Math.sin(phase + age * 3.5);
+  const reach = radius * (1.55 + 0.8 * vary(10) + 0.18 * Math.sin(phase + age * 5));
+  const lean = direction * 0.32 * Math.sin(phase + age * 4);
+  const bend = 0.3 * Math.cos(phase + age * 4.5);
+  const side = vary(6) > 0.5 ? 1 : -1;
+  const push = direction * 300 * strength * pulse;
+  const spin = direction * side * swirl * pulse * Math.min(520, radius * 2.3);
+
+  const rolls = gustRolls({ x, y, radius, reach, spin, age, direction, side, kind: vary(13) });
+  return {
+    x,
+    y,
+    radius,
+    reach,
+    lean,
+    bend,
+    push,
+    spin: rolls.length ? spin * 0.15 : spin * 0.3,
+    rolls,
+    start,
+    age,
+    period,
+  };
+}
+
+export function windField(w: Wind, t: number) {
+  const currents: Current[] = [];
+  if (!w.gusts && !w.swirl) return currents;
+  // Seek directly to the latest start, then scan only potentially live gusts.
+  const { starts, cycle, duration } = w.ranges;
+  const round = Math.floor(t / cycle);
+  const local = t - round * cycle;
+  const next = starts.findIndex((s) => s > local);
+  const last = round * starts.length + (next < 0 ? starts.length : next) - 1;
+  for (let i = last; i >= last - Math.ceil(duration.upper); i--) {
+    const gust = currentAt(w, t, i);
+    if (t - gust.start >= duration.upper) break;
+    if (gust.age > 0 && gust.age < 1) currents.push(gust);
+  }
+
+  return currents;
+}
+
+// All layers sample the air velocity in scene coordinates. Gravity and
+// particle inertia are applied afterwards and never influence the field.
+export function velocity(speed: number, currents: readonly Current[], x: number, y: number) {
+  let vx = speed,
+    vy = 0,
+    energy = 0;
+  for (const c of currents) {
+    const dx = (x - c.x) / c.reach;
+    if (Math.abs(dx) >= 2.5) continue;
+    const across = (y - c.y) / c.radius;
+    for (const roll of c.rolls) {
+      const u = (x - roll.x) / roll.radius,
+        v = (y - roll.y) / roll.radius;
+      const falloff = 1 - u * u - v * v;
+      if (falloff <= 0) continue;
+      const rotation = roll.spin * falloff * falloff * 2.5;
+      vx -= v * rotation;
+      vy += u * rotation;
+      energy = Math.max(energy, Math.min(1, Math.abs(rotation) / 500));
     }
 
-    ctx.lineTo(last[0], last[1]);
-    ctx.stroke();
+    const outer = 1 - 0.16 * (dx * dx + across * across);
+    if (outer <= 0) continue;
+
+    // Blend the outer circulation into the prevailing wind between gusts.
+    const outerPush = 0.19 * c.push;
+    const wideSpin = 0.22 * c.spin * outer ** 3 + 4 * 0.16 * outerPush * across * outer;
+    vx += outerPush * outer ** 2 - across * wideSpin;
+    vy += (dx * wideSpin * c.radius) / c.reach;
+    if (Math.abs(dx) >= 1) continue;
+    const dy = across - dx * (c.lean + c.bend * dx);
+    const d = dx * dx + dy * dy;
+    if (d >= 1) continue;
+    // The stream function has a broad return flow and a tighter rotating core.
+    // Map velocity back through the curved coordinates to preserve area.
+    const falloff = 1 - d;
+    const spin = c.spin * falloff ** 3 * 3.6;
+    const shear = spin + 4 * c.push * dy * falloff;
+    const along = c.push * falloff ** 2 - dy * shear;
+    vx += along;
+    vy += ((dx * shear + along * (c.lean + 2 * c.bend * dx)) * c.radius) / c.reach;
+    energy = Math.max(energy, Math.min(1, (Math.abs(spin) + Math.abs(along)) / 240));
   }
+
+  return { vx, vy, energy };
 }
 
-export function drawWindHazeAndStreaks(
-  ctx: CanvasRenderingContext2D,
-  cfg: AtmoConfig,
-  palette: readonly string[],
-  seconds: number,
-  haze: number,
-  streaks: number,
-  eddies: readonly Eddy[] = makeEddies(cfg, seconds),
-  hazeColor?: string,
-  cache?: RenderCache,
-): void {
-  const rgb = hazeColor
-    ? hexToRgb(hazeColor, [235, 246, 255])
-    : (() => {
-        const c1 = hexToRgb(palette[0], [235, 246, 255]);
-        const c2 = hexToRgb(palette[Math.min(1, palette.length - 1)], c1);
-        return [
-          Math.round(c1[0] * 0.65 + c2[0] * 0.35),
-          Math.round(c1[1] * 0.65 + c2[1] * 0.35),
-          Math.round(c1[2] * 0.65 + c2[2] * 0.35),
-        ] as const;
-      })();
-  const rgbStr = `${rgb[0]},${rgb[1]},${rgb[2]}`;
-
-  if (haze > 0.01) drawWindPuffs(ctx, cfg, rgbStr, seconds, haze, cache);
-  if (streaks > 0.01) drawWindStreaks(ctx, cfg, eddies, rgbStr, seconds, streaks);
+export function midpointVelocity(
+  speed: number,
+  field: readonly Current[],
+  x: number,
+  y: number,
+  dt: number,
+) {
+  const a = velocity(speed, field, x, y);
+  return velocity(speed, field, x + (a.vx * dt) / 2, y + (a.vy * dt) / 2);
 }

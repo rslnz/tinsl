@@ -233,12 +233,6 @@ function validEffect(value: unknown): boolean {
     "blinkSmooth",
     "blinkDuty",
     "blinkAngle",
-    "gusts",
-    "swirl",
-    "sway",
-    "spin",
-    "haze",
-    "windStreaks",
     "opacity",
   ]) {
     if (value[key] !== undefined && !Number.isFinite(value[key])) return false;
@@ -250,6 +244,34 @@ function validEffect(value: unknown): boolean {
 function validParticles(weather: Record<string, unknown>) {
   return (
     weather.type === "snow" &&
+    [
+      "windLimit",
+      "windPeriod",
+      "windHold",
+      "windCalm",
+      "windStrong",
+      "gustMin",
+      "swirlMin",
+      "windScaleMin",
+      "gustDurationMin",
+      "gustDuration",
+      "gustIntervalMin",
+      "gustInterval",
+      "windScale",
+      "gusts",
+      "swirl",
+      "sway",
+      "spin",
+      "haze",
+      "fogScale",
+      "turbulence",
+      "drift",
+      "windStreaks",
+    ].every((key) => weather[key] === undefined || Number.isFinite(weather[key])) &&
+    [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
+      (v) => v === undefined || typeof v === "boolean",
+    ) &&
+    (weather.fogMode === undefined || weather.fogMode === "fog" || weather.fogMode === "mist") &&
     Array.isArray(weather.colors) &&
     [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
       Number.isFinite,

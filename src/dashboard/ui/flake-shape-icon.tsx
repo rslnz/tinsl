@@ -9,6 +9,7 @@ const FLAKE_PATHS: Record<string, ReactNode> = {
       <path d="M8.5 4.5L12 8l3.5-3.5M8.5 19.5L12 16l3.5 3.5M4.5 8.5L8 12l-3.5 3.5M19.5 8.5L16 12l3.5 3.5" />
     </>
   ),
+  fog: <path d="M3 6h13M7 10h14M3 14h15M8 18h13" />,
   blizzard: (
     <>
       <path d="M3 8h10.5a2.5 2.5 0 1 0 0-5M3 14h14.5a2.5 2.5 0 1 1 0 5" />

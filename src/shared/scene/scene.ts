@@ -1,5 +1,6 @@
 import { roundedPath } from "../geometry/contour.js";
 import { type PointShape, pointPosition } from "../geometry/point-shape.js";
+import { SNOW_DEFAULTS } from "../widget/atmosphere-presets.js";
 import type { Cutout } from "../widget/cutouts.js";
 import {
   type AtmosphereLayer,
@@ -19,7 +20,7 @@ export const kinds = {
   tinsel: "Tinsel",
   cap: "Snow cap",
   icicles: "Icicles",
-  snow: "Particles",
+  snow: "Atmosphere",
   lighting: "Lighting",
   textures: "Textures",
 };
@@ -138,19 +139,9 @@ export function styleFor(kind: Kind): Style {
 
   const weather = {
     ...createAtmosphereLayer("particles"),
-    flakeShapes: ["dot", "snowflake"],
-    size: 11,
-    density: 140,
-    speed: 38,
-    wind: 12,
-    gusts: 15,
-    swirl: 12,
-    sway: 65,
-    spin: 22,
-    glow: 20,
-    opacity: 85,
-    jitter: 72,
-    colors: ["#ffffff", "#e8f2fc", "#cfe2f5"],
+    ...SNOW_DEFAULTS,
+    colors: [...SNOW_DEFAULTS.colors],
+    flakeShapes: [...SNOW_DEFAULTS.flakeShapes],
   };
 
   if (kind === "lights")

@@ -1,5 +1,71 @@
 import type { AtmosphereLayer } from "./schema.js";
 
+export const MAX_SPEED = 450;
+export const FOG_DEFAULTS = { haze: 60, fogScale: 100, turbulence: 30 };
+
+function finite(value: number | undefined, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+export function particleDrift(layer: AtmosphereLayer) {
+  return Math.min(100, Math.max(0, finite(layer.drift, finite(layer.windStreaks, 0))));
+}
+
+export const DEFAULT_FOG_COLOR = "#e6f0fa";
+export const WIND_DEFAULTS = {
+  gustMin: undefined,
+  swirlMin: undefined,
+  windScaleMin: 80,
+  windScale: 120,
+  gustDurationMin: 4,
+  gustDuration: 8,
+  gustIntervalMin: 2,
+  gustInterval: 6,
+};
+
+export const GUST_RANGES = [
+  ["Strength", "gustMin", "gusts", 0, 100, "%"],
+  ["Swirl", "swirlMin", "swirl", 0, 100, "%"],
+  ["Scale", "windScaleMin", "windScale", 25, 250, "%"],
+  ["Duration", "gustDurationMin", "gustDuration", 1, 20, "s"],
+  ["Interval", "gustIntervalMin", "gustInterval", 1, 60, "s"],
+] as const;
+
+const rangeDefaults = { ...WIND_DEFAULTS, gusts: 0, swirl: 0 };
+
+export function gustRange(w: AtmosphereLayer, spec: (typeof GUST_RANGES)[number]) {
+  const [, low, high, min, max] = spec;
+  const upper = Math.max(min, Math.min(max, finite(w[high], rangeDefaults[high])));
+  const lower = Math.max(
+    min,
+    Math.min(upper, finite(w[low], rangeDefaults[low] ?? Math.round(upper * 0.6))),
+  );
+  return { lower, upper };
+}
+
+export const DYNAMIC_DEFAULTS = {
+  windLimit: 180,
+  windPeriod: 6,
+  windHold: 3,
+  windCalm: 30,
+  windStrong: 20,
+};
+
+export function windChances(layer: AtmosphereLayer) {
+  const percent = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+  const calm = percent(finite(layer.windCalm, DYNAMIC_DEFAULTS.windCalm));
+  const strong = Math.min(
+    100 - calm,
+    percent(finite(layer.windStrong, DYNAMIC_DEFAULTS.windStrong)),
+  );
+  return { calm, strong, weak: 100 - calm - strong };
+}
+
+export function windSettings(w: AtmosphereLayer) {
+  const enabled = w.variableWind !== false;
+  return { gusts: enabled ? (w.gusts ?? 0) : 0, swirl: enabled ? (w.swirl ?? 0) : 0 };
+}
+
 interface AtmoPreset {
   id: string;
   label: string;
@@ -7,28 +73,30 @@ interface AtmoPreset {
   patch: Partial<AtmosphereLayer>;
 }
 
+export const SNOW_DEFAULTS = {
+  flakeShapes: ["dot", "snowflake"],
+  density: 140,
+  size: 11,
+  speed: 38,
+  wind: 12,
+  gusts: 45,
+  swirl: 35,
+  sway: 65,
+  spin: 22,
+  haze: 0,
+  drift: 0,
+  glow: 20,
+  opacity: 85,
+  jitter: 72,
+  colors: ["#ffffff", "#e8f2fc", "#cfe2f5"],
+};
+
 export const ATMO_PRESETS: readonly AtmoPreset[] = [
   {
     id: "snow",
     label: "Snow",
     shapeIcon: "snowflake",
-    patch: {
-      flakeShapes: ["dot", "snowflake"],
-      density: 140,
-      size: 11,
-      speed: 38,
-      wind: 12,
-      gusts: 15,
-      swirl: 12,
-      sway: 65,
-      spin: 22,
-      haze: 0,
-      windStreaks: 0,
-      glow: 20,
-      opacity: 85,
-      jitter: 72,
-      colors: ["#ffffff", "#e8f2fc", "#cfe2f5"],
-    },
+    patch: SNOW_DEFAULTS,
   },
   {
     id: "sparkles",
@@ -45,7 +113,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 60,
       spin: 30,
       haze: 0,
-      windStreaks: 0,
+      drift: 0,
       glow: 80,
       opacity: 88,
       jitter: 70,
@@ -67,7 +135,8 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 40,
       spin: 65,
       haze: 55,
-      windStreaks: 65,
+      hazeColor: "#ffffff",
+      drift: 65,
       glow: 20,
       opacity: 72,
       jitter: 80,
@@ -89,11 +158,30 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 0,
       spin: 0,
       haze: 20,
-      windStreaks: 0,
+      hazeColor: "#e6eef5",
+      drift: 0,
       glow: 0,
       opacity: 48,
       jitter: 65,
       colors: ["#e6eef5", "#cfdce8", "#b5c7d9"],
+    },
+  },
+  {
+    id: "fog",
+    label: "Fog",
+    shapeIcon: "fog",
+    patch: {
+      particlesEnabled: false,
+      fogEnabled: true,
+      fogMode: "fog",
+      haze: 38,
+      hazeColor: "#cbd6e2",
+      wind: 22,
+      gusts: 0,
+      swirl: 0,
+      drift: 0,
+      turbulence: 35,
+      opacity: 85,
     },
   },
   {
@@ -111,7 +199,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 85,
       spin: 90,
       haze: 0,
-      windStreaks: 0,
+      drift: 0,
       glow: 0,
       opacity: 92,
       jitter: 55,
@@ -133,7 +221,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 85,
       spin: 55,
       haze: 0,
-      windStreaks: 0,
+      drift: 0,
       glow: 0,
       opacity: 85,
       jitter: 65,
@@ -155,7 +243,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 55,
       spin: 0,
       haze: 30,
-      windStreaks: 0,
+      drift: 0,
       hazeColor: "#7a7d85",
       glow: 100,
       opacity: 90,
@@ -178,7 +266,8 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 45,
       spin: 0,
       haze: 25,
-      windStreaks: 0,
+      hazeColor: "#fff7e0",
+      drift: 0,
       glow: 20,
       opacity: 45,
       jitter: 80,
@@ -200,7 +289,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 90,
       spin: 65,
       haze: 0,
-      windStreaks: 0,
+      drift: 0,
       glow: 0,
       opacity: 88,
       jitter: 60,
@@ -222,7 +311,8 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
       sway: 30,
       spin: 0,
       haze: 75,
-      windStreaks: 45,
+      hazeColor: "#e3c598",
+      drift: 45,
       glow: 0,
       opacity: 58,
       jitter: 85,
@@ -230,3 +320,7 @@ export const ATMO_PRESETS: readonly AtmoPreset[] = [
     },
   },
 ];
+
+export function fogOn(layer: AtmosphereLayer) {
+  return layer.fogEnabled ?? (layer.haze ?? 0) > 0;
+}

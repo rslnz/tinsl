@@ -6,6 +6,13 @@ import {
   isDecorTrack,
   type WidgetConfig,
 } from "../shared/index.js";
+import {
+  DYNAMIC_DEFAULTS,
+  FOG_DEFAULTS,
+  fogOn,
+  windChances,
+  windSettings,
+} from "../shared/widget/atmosphere-presets.js";
 import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
@@ -218,6 +225,22 @@ export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): b
   return widget.layers.some(
     (layer) =>
       layer.visible !== false &&
-      (!isDecorTrack(layer) || layer.effects.some((effect) => isEffectAnimated(effect, images))),
+      (isDecorTrack(layer)
+        ? layer.effects.some((effect) => isEffectAnimated(effect, images))
+        : atmosphereAnimated(layer)),
+  );
+}
+
+function atmosphereAnimated(layer: AtmosphereLayer) {
+  if (layer.particlesEnabled !== false) return true;
+  const { gusts, swirl } = windSettings(layer);
+  const base = layer.dynamicWind
+    ? windChances(layer).calm < 100 && (layer.windLimit ?? DYNAMIC_DEFAULTS.windLimit)
+    : layer.wind;
+  const wind = !!(base || gusts || swirl);
+  return (
+    fogOn(layer) &&
+    (layer.haze ?? FOG_DEFAULTS.haze) > 0 &&
+    !!(wind || (layer.turbulence ?? FOG_DEFAULTS.turbulence))
   );
 }

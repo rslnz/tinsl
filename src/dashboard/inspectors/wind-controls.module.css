@@ -1,0 +1,116 @@
+.distribution {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --calm: var(--text-3);
+  --light: color-mix(in srgb, var(--accent) 45%, var(--text));
+  --strong: var(--accent);
+}
+.entry {
+  display: contents;
+  text-align: center;
+  font-size: var(--font-md);
+  color: var(--text-2);
+}
+.entry:first-child {
+  text-align: left;
+  color: var(--calm);
+}
+.entry:nth-child(2) {
+  color: var(--light);
+}
+.entry:nth-child(3) {
+  text-align: right;
+  color: var(--strong);
+}
+.entry > :is(button, input) {
+  grid-row: 3;
+  justify-self: center;
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  text-align: inherit;
+}
+.entry:first-child > :is(button, input) {
+  justify-self: start;
+}
+.entry:nth-child(3) > :is(button, input) {
+  justify-self: end;
+}
+.track {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding: 9px 5px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.bar {
+  display: flex;
+  position: relative;
+  height: 4px;
+}
+.bar > span:first-child {
+  background: var(--calm);
+}
+.bar > span:nth-child(2) {
+  background: var(--light);
+}
+.bar > span:nth-child(3) {
+  background: var(--strong);
+}
+.handle {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: var(--text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--control);
+}
+.handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.chances {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.chances > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+.range .track {
+  padding: 7px 5px;
+}
+.rangeBar {
+  display: flex;
+  position: relative;
+  height: 3px;
+  background: var(--control-hover);
+}
+.rangeBar > span:nth-child(2) {
+  background: var(--accent);
+}
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--font-md);
+  color: var(--text-2);
+}
+.heading > span:first-child {
+  margin-right: auto;
+}
+.heading > :is(button, input) {
+  margin: 0;
+  padding: 0;
+  max-width: 7ch;
+}

@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 import { FieldRow } from "../ui/field-row.js";
-import { ScrubValue } from "../ui/scrub-bar.js";
+import { ScrubValue } from "../ui/scrub-value.js";
 import styles from "./inspectors.module.css";
 
 interface Props {

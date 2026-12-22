@@ -53,6 +53,9 @@ export interface ImageSprite extends Sprite {
 }
 
 export interface AtmoParticle {
+  lift: number;
+  calmX: number;
+  calmY: number;
   x: number;
   y: number;
   vx: number;
@@ -66,6 +69,7 @@ export interface AtmoParticle {
 
 export interface AtmoSim {
   particles: AtmoParticle[];
+  powder?: import("./atmosphere/powder.js").Powder;
   lastT: number;
 }
 
@@ -78,7 +82,9 @@ export interface RenderCache {
   masks: Map<string, HTMLCanvasElement>;
   bulbs: Map<string, Sprite>;
   flakes: Map<string, Sprite>;
+  fog: Map<string, { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; pixels: ImageData }>;
   imgBulbs: Map<string, ImageSprite>;
+  grain: Map<string, HTMLCanvasElement>;
   atmo: Map<string, AtmoSim>;
 }
 
@@ -112,6 +118,8 @@ export function createRenderCache(): RenderCache {
     bulbs: new Map(),
     flakes: new Map(),
     imgBulbs: new Map(),
+    fog: new Map(),
+    grain: new Map(),
     atmo: new Map(),
   };
 }

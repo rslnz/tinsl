@@ -10,13 +10,13 @@ import {
 } from "../../../shared/scene/scene.js";
 import { type Lighting, toggleLightingMotion } from "../../../shared/widget/lighting.js";
 import { type SectionScope, selectZones, zoneCount } from "../../frame-selection.js";
+import { AtmosphereControls } from "../../inspectors/atmosphere-inspector.js";
 import { ContourInspector } from "../../inspectors/contour-section.js";
 import type { CutoutListProps } from "../../inspectors/cutout-list.js";
 import { GarlandControls } from "../../inspectors/garland-inspector.js";
 import { LightingControls } from "../../inspectors/lighting-controls.js";
 import { NeonControls } from "../../inspectors/neon-controls.js";
 import { DEFAULT_LIMITS, shapeLimits } from "../../inspectors/param-limits.js";
-import { ParticlesControls } from "../../inspectors/particles-inspector.js";
 import { TextureControls } from "../../inspectors/texture-controls.js";
 import { WinterControls } from "../../inspectors/winter-inspector.js";
 import { overflowZonesOf } from "../canvas/zone-editor.js";
@@ -60,7 +60,7 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
   );
   if (isWeather(kind))
     return (
-      <ParticlesControls
+      <AtmosphereControls
         key={item.id}
         cutouts={props.cutouts}
         weather={style.weather}

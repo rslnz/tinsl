@@ -1,6 +1,7 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
-import { durationAt, speedPosition } from "./log-scale.js";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from "react";
+import { durationAt, speedPosition, timeAt, timePosition } from "./log-scale.js";
 import styles from "./scrub-bar.module.css";
+import { ScrubValue } from "./scrub-value.js";
 import { SharedButton } from "./shared-button.js";
 import { useScrubClick } from "./use-scrub-click.js";
 
@@ -13,6 +14,7 @@ interface ScrubBarProps {
   max: number;
   step?: number;
   inverseLog?: boolean;
+  durationScale?: boolean;
   unit?: string;
   defaultValue?: number;
   disabled?: boolean;
@@ -69,81 +71,6 @@ function valueFromClientX(
 ): number {
   const ratio = Math.max(0, Math.min(1, (clientX - left) / Math.max(1, width)));
   return clampAndStep(min + ratio * (max - min), min, max, step);
-}
-
-export function ScrubValue({
-  label,
-  value,
-  display,
-  min,
-  max,
-  disabled,
-  commit,
-}: {
-  label: string;
-  value: number;
-  display: string;
-  min: number;
-  max: number;
-  disabled: boolean;
-  commit: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  function finish(save: boolean) {
-    if (draft === null) return;
-
-    const number = Number(draft.trim().replace(",", "."));
-
-    if (save && draft.trim() && Number.isFinite(number)) {
-      commit(Math.min(max, Math.max(min, number)));
-    }
-
-    setDraft(null);
-  }
-
-  if (disabled) return <span className={styles.val}>{display}</span>;
-
-  if (draft !== null) {
-    return (
-      <input
-        ref={(input) => {
-          if (input && input !== document.activeElement) {
-            input.focus();
-            input.select();
-          }
-        }}
-        type="text"
-        inputMode="decimal"
-        aria-label={`Set ${label} value`}
-        className={`${styles.val} ${styles.valueInput}`}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => finish(true)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" && event.key !== "Escape") return;
-
-          event.preventDefault();
-          event.stopPropagation();
-          finish(event.key === "Enter");
-          requestAnimationFrame(() => button.current?.focus());
-        }}
-      />
-    );
-  }
-
-  return (
-    <button
-      ref={button}
-      type="button"
-      className={`${styles.val} ${styles.valueButton}`}
-      aria-label={`Edit ${label} value: ${display}`}
-      onClick={() => setDraft(String(value))}
-    >
-      {display}
-    </button>
-  );
 }
 
 const DRAG_THRESHOLD_PX = 3;
@@ -312,6 +239,19 @@ function scrubActions({
 
 function trackProps(props: ScrubBarProps): ScrubBarProps {
   const { inverseLog, min, max, value, onChange, onCommit, defaultValue } = props;
+  if (props.durationScale && min >= 0 && max > min) {
+    return {
+      ...props,
+      min: timePosition(min),
+      max: timePosition(max),
+      step: 1,
+      value: timePosition(value),
+      defaultValue: defaultValue === undefined ? undefined : timePosition(defaultValue),
+      onChange: (v) => onChange(timeAt(v)),
+      onCommit: (v) => onCommit?.(timeAt(v)),
+    };
+  }
+
   if (!inverseLog || min <= 0 || max <= min) return props;
   return {
     ...props,
@@ -372,6 +312,7 @@ export function ScrubBar(props: ScrubBarProps) {
             label={label}
             value={value}
             display={display}
+            durationScale={props.durationScale}
             min={min}
             max={max}
             disabled={disabled || !editable}

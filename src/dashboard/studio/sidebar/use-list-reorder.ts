@@ -57,9 +57,17 @@ export function useLayerDrag(order: LayerOrder, renaming = false) {
   return { ...drag, "data-drop": drop };
 }
 
+function dropEdge(from: number, index: number, element: Element, y: number): Drop["edge"] {
+  if (index === from + 1) return "after";
+  if (index === from - 1) return "before";
+  const { top, height } = element.getBoundingClientRect();
+  return y >= top + height / 2 ? "after" : "before";
+}
+
 function pointerDrop(
   { source, target, position }: Operation,
   point = position.current,
+  candidates: Iterable<NonNullable<Operation["target"]>> = target ? [target] : [],
 ): Drop | undefined {
   if (!source) return;
   const { group, index: from, count } = source.data.current;
@@ -72,15 +80,18 @@ function pointerDrop(
     if (last && y >= last.bottom) return { group, index: count - 1, edge: "after" };
   }
 
-  if (!target?.element?.contains(hit) || source.id === target.id) return;
-  const { index, group: targetGroup } = target.data.current;
-  if (targetGroup !== group) return;
-  const { top, height } = target.element.getBoundingClientRect();
-  const after = index === from + 1 || (index !== from - 1 && y >= top + height / 2);
-  return { group, index, edge: after ? "after" : "before" };
+  for (const row of candidates) {
+    if (row.id === source.id || !row.element?.contains(hit)) continue;
+    const { index, group: targetGroup } = row.data.current;
+    if (targetGroup !== group) continue;
+    return { group, index, edge: dropEdge(from, index, row.element, y) };
+  }
 }
 
-function commitDrop({ operation, canceled, nativeEvent }: Parameters<Events["onDragEnd"]>[0]) {
+function commitDrop(
+  { operation, canceled, nativeEvent }: Parameters<Events["onDragEnd"]>[0],
+  manager: Parameters<Events["onDragEnd"]>[1],
+) {
   const { source, activatorEvent } = operation;
   if (canceled || !source) return;
   if (activatorEvent instanceof KeyboardEvent) {
@@ -92,7 +103,8 @@ function commitDrop({ operation, canceled, nativeEvent }: Parameters<Events["onD
     nativeEvent instanceof PointerEvent
       ? { x: nativeEvent.clientX, y: nativeEvent.clientY }
       : undefined;
-  const next = pointerDrop(operation, point);
+  // The last pointer move can still be queued when the button is released.
+  const next = pointerDrop(operation, point, manager.registry.droppables);
   if (next)
     source.data.current.move(
       next.index + Number(next.edge === "after") - Number(source.data.current.index < next.index),
@@ -120,9 +132,9 @@ export function useListReorder() {
       event.preventDefault();
       show(pointerDrop(event.operation));
     },
-    onDragEnd(event) {
+    onDragEnd(event, manager) {
       setDrop(undefined);
-      commitDrop(event);
+      commitDrop(event, manager);
     },
   };
 

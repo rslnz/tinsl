@@ -144,17 +144,19 @@ function paintFog(
   const nearby: Current[] = [];
 
   function pixelAlpha(px: number, py: number, y: number, rowWave: number) {
-    const flow = nearby.length ? velocity(0, nearby, px, py) : undefined;
+    const flow = nearby.length ? velocity(0, nearby, px, py, "fog") : undefined;
     const x = originX + (px - (flow?.vx ?? 0) * 0.22) * unit;
     const v = flow ? y - flow.vy * 0.22 * unit * 1.65 : y;
     let u = x;
     let z = v;
     if (billow > 0) {
-      // A pair of local rolls changes the shape inside each moving bank.
+      // Sum and difference yield both roll components with two sine calls per pixel.
       const a = x * 0.058 + clock + (flow ? 0.9 * Math.sin(0.038 * v + phase) : rowWave),
         d = v * 0.049 - clock * 0.73 + 0.85 * Math.sin(0.064 * x);
-      u = x + billow * 23 * Math.sin(a) * Math.cos(d);
-      z = v - billow * 29 * Math.cos(a) * Math.sin(d);
+      const sum = Math.sin(a + d);
+      const difference = Math.sin(a - d);
+      u = x + billow * 11.5 * (sum + difference);
+      z = v - billow * 14.5 * (sum - difference);
     }
 
     const coarse = sampleTexel(alpha, u, z);

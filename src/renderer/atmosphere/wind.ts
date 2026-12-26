@@ -249,9 +249,20 @@ export function windField(w: Wind, t: number) {
   return currents;
 }
 
-// All layers sample the air velocity in scene coordinates. Gravity and
-// particle inertia are applied afterwards and never influence the field.
-export function velocity(speed: number, currents: readonly Current[], x: number, y: number) {
+// Fog is sampled afresh at every pixel. Particles integrate the field over time,
+// so preserve the original rounding of their powers to avoid cumulative drift.
+function cube(x: number, raster: boolean) {
+  return raster ? x * x * x : x ** 3;
+}
+
+export function velocity(
+  speed: number,
+  currents: readonly Current[],
+  x: number,
+  y: number,
+  sample: "particle" | "fog" = "particle",
+) {
+  const raster = sample === "fog";
   let vx = speed,
     vy = 0,
     energy = 0;
@@ -275,7 +286,7 @@ export function velocity(speed: number, currents: readonly Current[], x: number,
 
     // Blend the outer circulation into the prevailing wind between gusts.
     const outerPush = 0.19 * c.push;
-    const wideSpin = 0.22 * c.spin * outer ** 3 + 4 * 0.16 * outerPush * across * outer;
+    const wideSpin = 0.22 * c.spin * cube(outer, raster) + 4 * 0.16 * outerPush * across * outer;
     vx += outerPush * outer ** 2 - across * wideSpin;
     vy += (dx * wideSpin * c.radius) / c.reach;
     if (Math.abs(dx) >= 1) continue;
@@ -285,7 +296,7 @@ export function velocity(speed: number, currents: readonly Current[], x: number,
     // The stream function has a broad return flow and a tighter rotating core.
     // Map velocity back through the curved coordinates to preserve area.
     const falloff = 1 - d;
-    const spin = c.spin * falloff ** 3 * 3.6;
+    const spin = c.spin * cube(falloff, raster) * 3.6;
     const shear = spin + 4 * c.push * dy * falloff;
     const along = c.push * falloff ** 2 - dy * shear;
     vx += along;

@@ -1,10 +1,11 @@
+import * as v from "valibot";
 import { supportsDecorations } from "../decoration-format.js";
-import { validMasks } from "./cutouts.js";
+import { masks } from "./cutouts.js";
 import { validEffectFields, validParticles } from "./effect-fields.js";
-import { isRecord } from "./guards.js";
+import { isRecord, pointList, positiveNumber, record } from "./guards.js";
 import { isLighting, isLightingPatch } from "./lighting.js";
 import { isNeon, isNeonSection } from "./neon.js";
-import type { DecorEffect, WidgetConfig } from "./schema.js";
+import type { CanvasLayer, DecorEffect, FramePads, PathPoint, WidgetConfig } from "./schema.js";
 import { isTextures } from "./textures.js";
 
 export { isRecord, validEffectFields, validParticles };
@@ -73,56 +74,68 @@ export function validDecoration(value: unknown): boolean {
   );
 }
 
-function validPoints(value: unknown, path = false): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (pt) =>
-          Array.isArray(pt) &&
-          (pt.length === 2 || (path && pt.length === 3)) &&
-          pt.every(Number.isFinite),
-      ))
-  );
+const flag = v.optional(v.boolean());
+const track = record({
+  id: v.string(),
+  kind: v.optional(v.literal("path")),
+  visible: flag,
+  editableContour: flag,
+  closed: flag,
+  smooth: flag,
+  points: v.optional(
+    v.custom<PathPoint[]>(
+      (value) =>
+        Array.isArray(value) &&
+        value.every(
+          (p) => Array.isArray(p) && (p.length === 2 || p.length === 3) && p.every(Number.isFinite),
+        ),
+    ),
+  ),
+  effects: v.array(v.custom<DecorEffect>(validDecoration)),
+});
+
+const snow = record({
+  id: v.string(),
+  clipPath: v.optional(pointList(0)),
+  cutouts: masks,
+});
+
+function validLayer(value: unknown): value is CanvasLayer {
+  if (!isRecord(value)) return false;
+  if (value.type === "snow") return v.is(snow, value) && validParticles(value);
+  return value.type === undefined && v.is(track, value);
 }
 
-function validFrame({ pads, referenceSize: size }: Record<string, unknown>): boolean {
-  return (
-    (pads === undefined ||
-      (Array.isArray(pads) &&
-        pads.length === 4 &&
-        pads.every((n) => Number.isFinite(n) && n >= 0))) &&
-    (size === undefined ||
-      (isRecord(size) &&
-        [size.w, size.h].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)))
-  );
+function validLayers(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  for (const layer of value) {
+    if (!validLayer(layer) || ids.has(layer.id)) return false;
+    ids.add(layer.id);
+  }
+
+  return true;
 }
+
+const widget = record({
+  type: v.literal("canvas"),
+  id: v.string(),
+  pads: v.optional(
+    v.custom<FramePads>(
+      (value) =>
+        Array.isArray(value) &&
+        value.length === 4 &&
+        value.every((n) => Number.isFinite(n) && n >= 0),
+    ),
+  ),
+  referenceSize: v.optional(record({ w: positiveNumber, h: positiveNumber })),
+  layers: v.custom<CanvasLayer[]>(validLayers),
+});
+
+export type TrackFields = v.InferOutput<typeof track>;
+export type SnowFields = v.InferOutput<typeof snow>;
+export type CanvasFields = v.InferOutput<typeof widget>;
 
 export function isWidgetConfig(value: unknown): value is WidgetConfig {
-  return (
-    supportsDecorations(value) &&
-    isRecord(value) &&
-    value.type === "canvas" &&
-    validFrame(value) &&
-    typeof value.id === "string" &&
-    Array.isArray(value.layers) &&
-    value.layers.every(
-      (layer) =>
-        isRecord(layer) &&
-        typeof layer.id === "string" &&
-        ((layer.type === "snow" &&
-          validParticles(layer) &&
-          validPoints(layer.clipPath) &&
-          validMasks(layer.cutouts)) ||
-          (layer.type === undefined &&
-            (layer.kind === undefined || layer.kind === "path") &&
-            [layer.visible, layer.editableContour, layer.closed, layer.smooth].every(
-              (field) => field === undefined || typeof field === "boolean",
-            ) &&
-            validPoints(layer.points, true) &&
-            Array.isArray(layer.effects) &&
-            layer.effects.every(validDecoration))),
-    ) &&
-    new Set(value.layers.map((layer) => layer.id)).size === value.layers.length
-  );
+  return supportsDecorations(value) && v.is(widget, value);
 }

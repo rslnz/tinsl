@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { Curves } from "../geometry/bezier.js";
 import type { Corners } from "../geometry/corners.js";
 import type { RotationBase } from "../geometry/transform-path.js";
-import { bounded, isRecord, isTuple } from "./guards.js";
+import { bounded, pointList, record } from "./guards.js";
 import type { Point2D } from "./schema.js";
 
 export const MAX_CUTOUTS = 16;
@@ -21,11 +21,8 @@ export interface Cutout {
   softness: number;
 }
 
-const mask = v.object({
-  points: v.custom<Point2D[]>(
-    (value) =>
-      Array.isArray(value) && value.length >= 3 && value.every((point) => isTuple(point, 2)),
-  ),
+const mask = record({
+  points: pointList(3),
   softness: bounded(0, 100),
 });
 
@@ -36,7 +33,7 @@ export const masks = v.optional(
     (value) =>
       Array.isArray(value) &&
       value.length <= MAX_CUTOUTS &&
-      value.every((item) => isRecord(item) && v.is(mask, item)),
+      value.every((item) => v.is(mask, item)),
   ),
 );
 

@@ -1,14 +1,33 @@
+import * as v from "valibot";
 import {
   checkDecorations,
   supportsDecorations,
   UnsupportedDecorations,
 } from "../decoration-format.js";
-import { isPointShape } from "../geometry/point-shape.js";
-import { MAX_CUTOUTS } from "../widget/cutouts.js";
-import { inRange, isRecord, isTuple } from "../widget/guards.js";
+import { isPointShape, type PointShape } from "../geometry/point-shape.js";
+import { type Cutout, MAX_CUTOUTS } from "../widget/cutouts.js";
+import {
+  bounded,
+  finiteNumber,
+  isRecord,
+  isTuple,
+  pointList,
+  positiveNumber,
+  record,
+} from "../widget/guards.js";
+import type { Point2D } from "../widget/schema.js";
 import { TEXTURE_PROFILES } from "../widget/textures.js";
 import { validDecoration, validEffectFields, validParticles } from "../widget/validation.js";
-import { kinds, type Project, type Source, sides } from "./scene.js";
+import {
+  type Box,
+  type Insets,
+  kinds,
+  type Placement,
+  type Project,
+  type Source,
+  type Style,
+  sides,
+} from "./scene.js";
 import { isValidHiddenSource } from "./visibility.js";
 
 export function checkProjectFormat(project: unknown) {
@@ -25,190 +44,144 @@ export function checkProjectFormat(project: unknown) {
   }
 }
 
-function isSource(value: unknown): value is Source {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    isTuple(value.box, 4) &&
-    Number.isFinite(value.z) &&
-    (value.uid === undefined || typeof value.uid === "string") &&
-    (value.input === undefined || typeof value.input === "string")
+const flag = v.optional(v.boolean());
+const text = v.optional(v.string());
+const percent = bounded(0, 100);
+
+const source = record({
+  id: v.string(),
+  name: v.string(),
+  box: v.custom<Box>((value) => isTuple(value, 4)),
+  z: finiteNumber,
+  uid: text,
+  input: text,
+});
+
+function indexed<T>(entry: v.GenericSchema<unknown, T>) {
+  return v.custom<Record<number, T>>(
+    (value) =>
+      isRecord(value) &&
+      Object.entries(value).every(([key, item]) => /^\d+$/.test(key) && v.is(entry, item)),
   );
 }
 
-function validCorners(value: unknown) {
-  return (
-    value === undefined ||
-    (isRecord(value) &&
-      Object.entries(value).every(([key, n]) => /^\d+$/.test(key) && inRange(n, 0, 100)))
-  );
+const handle = v.optional(v.custom<Point2D>((value) => isTuple(value, 2)));
+const curves = v.optional(
+  indexed(
+    record({
+      tension: v.optional(finiteNumber),
+      smooth: flag,
+      linked: flag,
+      incoming: handle,
+      outgoing: handle,
+    }),
+  ),
+);
+
+const contour = {
+  rotation: v.optional(finiteNumber),
+  lockRatio: flag,
+  rotationBase: v.optional(record({ angle: finiteNumber, curves, points: pointList(2) })),
+  curves,
+  corners: v.optional(indexed(percent)),
+  contour: text,
+  rounding: v.optional(percent),
+  aspect: v.optional(positiveNumber),
+};
+
+const cutout = record({
+  ...contour,
+  id: v.string(),
+  name: v.string(),
+  hidden: flag,
+  softness: percent,
+  points: pointList(3),
+});
+
+function validCutouts(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length > MAX_CUTOUTS) return false;
+  const ids = new Set<string>();
+  for (const item of value) {
+    if (!v.is(cutout, item) || !item.id || ids.has(item.id)) return false;
+    ids.add(item.id);
+  }
+
+  return true;
 }
 
-function validCurves(value: unknown) {
-  return (
-    value === undefined ||
-    (isRecord(value) &&
-      Object.entries(value).every(
-        ([key, h]) =>
-          /^\d+$/.test(key) &&
-          isRecord(h) &&
-          (h.tension === undefined || Number.isFinite(h.tension)) &&
-          (h.smooth === undefined || typeof h.smooth === "boolean") &&
-          (h.linked === undefined || typeof h.linked === "boolean") &&
-          [h.incoming, h.outgoing].every((v) => v === undefined || isTuple(v, 2)),
-      ))
-  );
+const placement = record({
+  ...contour,
+  id: v.string(),
+  name: text,
+  style: v.string(),
+  scene: v.custom<number>(Number.isSafeInteger),
+  target: v.custom<Source>((value) => v.is(source, value)),
+  edge: v.picklist(["Around", ...sides]),
+  level: finiteNumber,
+  layerAnchor: text,
+  contain: flag,
+  hidden: flag,
+  // A missing scene can return through OBS undo, even after a reload.
+  missingScene: text,
+  missingVisibility: v.optional(record({ scene: v.boolean(), source: v.boolean() })),
+  suspended: flag,
+  closed: flag,
+  savedClosed: flag,
+  joinAnchor: v.optional(v.picklist(["start", "end"])),
+  offset: finiteNumber,
+  insets: v.optional(
+    v.custom<Partial<Insets>>(
+      (value) => isRecord(value) && Object.values(value).every(Number.isFinite),
+    ),
+  ),
+  pointShape: v.optional(v.custom<PointShape>(isPointShape)),
+  points: v.optional(pointList(2)),
+  cutouts: v.optional(v.custom<Cutout[]>(validCutouts)),
+});
+
+export type SourceFields = v.InferOutput<typeof source>;
+export type PlacementFields = v.InferOutput<typeof placement>;
+
+function validPlacement(item: Placement, styles: Project["styles"]): boolean {
+  if (item.missingScene === undefined && item.missingVisibility !== undefined) return false;
+  if (item.pointShape && (item.points || !item.contour)) return false;
+  if (!item.style) return !!item.contour;
+  if (!Object.hasOwn(styles, item.style)) return false;
+  const style = styles[item.style];
+  if (!style || (style.kind === "snow" && item.points && item.points.length < 3)) return false;
+  return !item.pointShape || (style.kind !== "snow" && style.kind !== "textures");
 }
+
+const dividers = record({
+  cuts: v.array(finiteNumber),
+  closed: v.boolean(),
+  percent: flag,
+  splitSeam: flag,
+  pinnedStart: flag,
+  pins: v.optional(v.array(v.custom<number>(Number.isInteger))),
+});
 
 function validDividers(value: unknown) {
-  if (value === undefined) return true;
-  if (!isRecord(value) || typeof value.closed !== "boolean" || !Array.isArray(value.cuts))
-    return false;
-  const flags = [value.percent, value.splitSeam, value.pinnedStart];
-  if (flags.some((flag) => flag !== undefined && typeof flag !== "boolean")) return false;
-  if (
-    value.pins !== undefined &&
-    (!Array.isArray(value.pins) ||
-      value.pins.length !== value.cuts.length ||
-      !value.pins.every(Number.isInteger))
-  )
-    return false;
-  return orderedCuts(value.cuts, value.closed);
+  return (
+    value === undefined ||
+    (v.is(dividers, value) &&
+      (!value.pins || value.pins.length === value.cuts.length) &&
+      orderedCuts(value.cuts, value.closed))
+  );
 }
 
 function orderedCuts(cuts: number[], closed: boolean) {
-  if (cuts.length < (closed ? 2 : 1) || new Set(cuts).size !== cuts.length) return false;
+  if (cuts.length < (closed ? 2 : 1)) return false;
   const origin = closed ? (cuts[0] ?? 0) : 0;
   let previous = -1;
   for (const n of cuts) {
-    if (!Number.isFinite(n) || n < 0 || n >= 1 || (!closed && !n)) return false;
+    if (n < 0 || n >= 1 || (!closed && !n)) return false;
     const offset = n - origin + Number(n < origin);
     if (offset <= previous) return false;
     previous = offset;
   }
 
   return true;
-}
-
-function validTransform({ rotation, rotationBase: base, lockRatio }: Record<string, unknown>) {
-  if (rotation !== undefined && !Number.isFinite(rotation)) return false;
-  if (lockRatio !== undefined && typeof lockRatio !== "boolean") return false;
-  return (
-    base === undefined ||
-    (isRecord(base) &&
-      Number.isFinite(base.angle) &&
-      validCurves(base.curves) &&
-      Array.isArray(base.points) &&
-      base.points.length >= 2 &&
-      base.points.every((p) => isTuple(p, 2)))
-  );
-}
-
-function validContour(value: Record<string, unknown>) {
-  return (
-    validTransform(value) &&
-    validCurves(value.curves) &&
-    validCorners(value.corners) &&
-    (value.contour === undefined || typeof value.contour === "string") &&
-    (value.rounding === undefined || inRange(value.rounding, 0, 100)) &&
-    (value.aspect === undefined ||
-      (typeof value.aspect === "number" && Number.isFinite(value.aspect) && value.aspect > 0))
-  );
-}
-
-function validMissingScene({ missingScene, missingVisibility }: Record<string, unknown>): boolean {
-  if (missingScene === undefined) return missingVisibility === undefined;
-  return (
-    typeof missingScene === "string" &&
-    (missingVisibility === undefined ||
-      (isRecord(missingVisibility) &&
-        typeof missingVisibility.scene === "boolean" &&
-        typeof missingVisibility.source === "boolean"))
-  );
-}
-
-function validFields(value: Record<string, unknown>): boolean {
-  return (
-    (value.name === undefined || typeof value.name === "string") &&
-    (value.joinAnchor === undefined ||
-      value.joinAnchor === "start" ||
-      value.joinAnchor === "end") &&
-    (value.closed === undefined || typeof value.closed === "boolean") &&
-    (value.savedClosed === undefined || typeof value.savedClosed === "boolean") &&
-    (value.layerAnchor === undefined || typeof value.layerAnchor === "string") &&
-    (value.contain === undefined || typeof value.contain === "boolean") &&
-    validMissingScene(value) &&
-    (value.hidden === undefined || typeof value.hidden === "boolean") &&
-    (value.suspended === undefined || typeof value.suspended === "boolean") &&
-    Number.isSafeInteger(value.scene) &&
-    Number.isFinite(value.level) &&
-    Number.isFinite(value.offset)
-  );
-}
-
-function validPlacementStyle(value: Record<string, unknown>, styles: Record<string, unknown>) {
-  if (typeof value.style !== "string") return false;
-  if (
-    value.pointShape !== undefined &&
-    (!isPointShape(value.pointShape) || value.points !== undefined || !value.contour)
-  )
-    return false;
-  if (value.style === "") return typeof value.contour === "string" && value.contour.length > 0;
-  if (!Object.hasOwn(styles, value.style)) return false;
-  const style = styles[value.style];
-  if (
-    isRecord(style) &&
-    style.kind === "snow" &&
-    Array.isArray(value.points) &&
-    value.points.length < 3
-  )
-    return false;
-  return (
-    !value.pointShape || (isRecord(style) && style.kind !== "snow" && style.kind !== "textures")
-  );
-}
-
-function validCutouts(value: unknown) {
-  if (value === undefined) return true;
-  if (!Array.isArray(value) || value.length > MAX_CUTOUTS) return false;
-  const seen = new Set<string>();
-  return value.every((c) => {
-    if (!isRecord(c) || typeof c.id !== "string" || !c.id || seen.has(c.id)) return false;
-    seen.add(c.id);
-    return (
-      typeof c.name === "string" &&
-      (c.hidden === undefined || typeof c.hidden === "boolean") &&
-      inRange(c.softness, 0, 100) &&
-      validContour(c) &&
-      Array.isArray(c.points) &&
-      c.points.length >= 3 &&
-      c.points.every((p) => isTuple(p, 2))
-    );
-  });
-}
-
-function validPlacement(value: unknown, styles: Record<string, unknown>): boolean {
-  if (!isRecord(value) || typeof value.id !== "string") return false;
-
-  if (!validPlacementStyle(value, styles) || !isSource(value.target)) return false;
-
-  if (!validFields(value) || !validContour(value) || !validCutouts(value.cutouts)) return false;
-
-  if (value.edge !== "Around" && !sides.some((side) => side === value.edge)) return false;
-
-  if (
-    value.insets !== undefined &&
-    (!isRecord(value.insets) || !Object.values(value.insets).every(Number.isFinite))
-  )
-    return false;
-
-  return (
-    value.points === undefined ||
-    (Array.isArray(value.points) &&
-      value.points.length >= 2 &&
-      value.points.every((point) => isTuple(point, 2)))
-  );
 }
 
 function validKind(
@@ -251,36 +224,32 @@ function validStyle(value: unknown): boolean {
   return validKind(value.kind, effect, weather) && validDividers(value.dividers);
 }
 
+// Check every own key, including names a generic record parser can filter out.
+function validStyles(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([key, style]) => !!key && !Object.hasOwn(Object.prototype, key) && validStyle(style),
+    )
+  );
+}
+
+const project = record({
+  styles: v.custom<Record<string, Style>>(validStyles),
+  items: v.array(placement),
+  hiddenScenes: v.optional(
+    v.array(v.custom<number>((s) => typeof s === "number" && Number.isSafeInteger(s) && s >= 0)),
+  ),
+  hiddenSources: v.optional(v.array(v.custom<string>(isValidHiddenSource))),
+});
+
+export type ProjectFields = v.InferOutput<typeof project>;
+
 export function isSceneProject(value: unknown): value is Project {
-  if (!isRecord(value) || !supportsDecorations(value) || !Array.isArray(value.items)) return false;
-
-  if (
-    value.hiddenScenes !== undefined &&
-    (!Array.isArray(value.hiddenScenes) ||
-      !value.hiddenScenes.every((s) => typeof s === "number" && Number.isSafeInteger(s) && s >= 0))
-  )
-    return false;
-
-  if (
-    value.hiddenSources !== undefined &&
-    (!Array.isArray(value.hiddenSources) || !value.hiddenSources.every(isValidHiddenSource))
-  )
-    return false;
-
-  const { styles } = value;
-  if (!isRecord(styles) || !Object.values(styles).every(validStyle)) return false;
-
-  if (Object.keys(styles).some((key) => !key || Object.hasOwn(Object.prototype, key))) return false;
+  if (!supportsDecorations(value) || !v.is(project, value)) return false;
   const ids = new Set<string>();
   for (const item of value.items) {
-    if (
-      !isRecord(item) ||
-      typeof item.id !== "string" ||
-      !item.id ||
-      ids.has(item.id) ||
-      !validPlacement(item, styles)
-    )
-      return false;
+    if (!item.id || ids.has(item.id) || !validPlacement(item, value.styles)) return false;
     ids.add(item.id);
   }
 

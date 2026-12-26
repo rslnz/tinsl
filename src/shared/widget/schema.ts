@@ -1,10 +1,10 @@
 import type { DecorationFormat } from "../decoration-format.js";
 import type { ZoneRuns } from "../zones/zones.js";
-import type { CutoutMask } from "./cutouts.js";
 import type { EffectFields, WeatherFields } from "./effect-fields.js";
 import { defaultLighting, type Lighting } from "./lighting.js";
 import { defaultNeon, type Neon, type NeonSection } from "./neon.js";
 import { defaultTextures, type Textures } from "./textures.js";
+import type { CanvasFields, SnowFields, TrackFields } from "./validation.js";
 
 export type { Lighting } from "./lighting.js";
 
@@ -17,8 +17,6 @@ export type Point2D = [number, number];
 export type PathPoint = [number, number] | [number, number, number];
 
 export type FramePads = [number, number, number, number];
-
-type TrackKind = "path";
 
 export type OrnamentType = "garland" | "cap" | "icicles" | "tinsel";
 type EffectType = OrnamentType | "neon" | "textures" | "lighting";
@@ -123,47 +121,26 @@ export interface DecorEffect extends EffectParams {
   segmentOverrides?: Record<string, SegmentParams>;
 }
 
-export interface DecorTrack {
-  id: string;
-  kind: TrackKind;
+export interface DecorTrack extends TrackFields {
+  kind: "path";
   name?: string;
-  visible?: boolean;
-  editableContour?: boolean;
-  closed?: boolean;
-  smooth?: boolean;
-  points?: PathPoint[];
-  effects: DecorEffect[];
 }
 
-export interface AtmosphereLayer extends WeatherFields {
-  id: string;
+export interface AtmosphereLayer extends WeatherFields, SnowFields {
   shapeMode?: ColorOrderMode;
   colorMode?: ColorOrderMode;
-  clipPath?: Point2D[];
-  cutouts?: CutoutMask[];
   name?: string;
 }
 
 export type CanvasLayer = DecorTrack | AtmosphereLayer;
 
-export interface CanvasWidget extends DecorationFormat {
-  referenceSize?: StageSize;
-  id: string;
-  type: "canvas";
-  layers: CanvasLayer[];
-  pads?: FramePads;
-}
+export interface CanvasWidget extends DecorationFormat, CanvasFields {}
 
 export function isDecorTrack(layer: CanvasLayer): layer is DecorTrack {
   return !("type" in layer) || layer.type === undefined;
 }
 
 export type WidgetConfig = CanvasWidget;
-
-interface StageSize {
-  w: number;
-  h: number;
-}
 
 export type ColorPreset = readonly [string, readonly string[]];
 

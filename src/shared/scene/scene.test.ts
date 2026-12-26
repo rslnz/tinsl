@@ -189,3 +189,42 @@ it("tracks scene and source visibility flags without leaving empty arrays", () =
   assert.equal(hiddenSourceScene("-1:screen"), undefined);
   assert.equal(hiddenSourceScene("bad"), undefined);
 });
+
+it("validates every style key without filtering out unusual own properties", () => {
+  const style = styleFor("lights");
+  const project = (key: string) => ({
+    items: [place("lights", 1, screen, "a", key)],
+    styles: { [key]: style },
+  });
+  assert.ok(isSceneProject(project("prototype")));
+  assert.ok(!isSceneProject(project("__proto__")));
+  assert.ok(!isSceneProject(project("toString")));
+});
+
+it("checks handles inside the saved rotation base as records", () => {
+  const item = place("lights", 1, screen, "a");
+  const base = {
+    points: [
+      [0, 0],
+      [1, 1],
+    ],
+    angle: 5,
+  };
+  const project = (handle: unknown) => ({
+    items: [{ ...item, rotationBase: { ...base, curves: { 0: handle } } }],
+    styles: { a: styleFor("lights") },
+  });
+  assert.ok(isSceneProject(project({ incoming: [1, 2], extra: "setting" })));
+  assert.ok(!isSceneProject(project([])));
+  assert.ok(!isSceneProject(project({ incoming: [1, 2, 3] })));
+});
+
+it("requires strictly ordered section cuts across a closed contour seam", () => {
+  const project = (cuts: number[]) => ({
+    items: [place("lights", 1, screen, "a")],
+    styles: { a: { ...styleFor("lights"), dividers: { closed: true, cuts } } },
+  });
+  assert.ok(isSceneProject(project([0.8, 0.1, 0.4])));
+  assert.ok(!isSceneProject(project([0.8, 0.1, 0.8])));
+  assert.ok(!isSceneProject(project([0.8, NaN])));
+});

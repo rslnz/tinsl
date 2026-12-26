@@ -57,3 +57,13 @@ it("accepts legacy string settings and rejects non-finite values on the same eff
   Object.assign(effect, { size: Infinity });
   assert.ok(!isWidgetConfig(canvas));
 });
+
+it("allows a third coordinate only on path points and shares IDs across layer types", () => {
+  const points = [[1, 2, 3]];
+  const track = { id: "a", points, effects: [] };
+  const snow = createAtmosphereLayer("b");
+  const canvas = { type: "canvas", id: "w", layers: [track, snow] };
+  assert.ok(isWidgetConfig(canvas));
+  assert.ok(!isWidgetConfig({ ...canvas, layers: [{ ...snow, clipPath: points }] }));
+  assert.ok(!isWidgetConfig({ ...canvas, layers: [track, { ...snow, id: track.id }] }));
+});

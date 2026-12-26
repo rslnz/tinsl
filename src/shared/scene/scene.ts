@@ -1,13 +1,10 @@
 import type { DecorationFormat } from "../decoration-format.js";
-import type { Curves } from "../geometry/bezier.js";
-import type { Corners } from "../geometry/corners.js";
-import type { PointShape } from "../geometry/point-shape.js";
-import type { RotationBase } from "../geometry/transform-path.js";
-import type { Cutout } from "../widget/cutouts.js";
-import type { AtmosphereLayer, DecorEffect, Point2D } from "../widget/schema.js";
+import type { AtmosphereLayer, DecorEffect } from "../widget/schema.js";
 import type { Dividers } from "../zones/dividers.js";
 import { blank, H, screen, W } from "./geometry.js";
 import { type Kind, kinds, needsArea, placementDefaults } from "./kinds.js";
+
+import type { PlacementFields, ProjectFields, SourceFields } from "./validation.js";
 
 export { isWeather, type Kind, kinds, needsArea, styleFor, supportsZones } from "./kinds.js";
 export { blank, H, screen, W };
@@ -18,14 +15,8 @@ export type Edge = "Around" | (typeof sides)[number];
 
 export type Box = [number, number, number, number];
 
-export type Source = {
-  uid?: string;
-  id: string;
-  name: string;
-  box: Box;
-  z: number;
+export type Source = SourceFields & {
   shape?: "round" | "cut";
-  input?: string;
   kind?: string;
 };
 
@@ -33,38 +24,7 @@ export type Scene = { key: string; name: string; sources: Source[]; disabled?: s
 
 export type Insets = Record<Exclude<Edge, "Around">, number>;
 
-export type Placement = {
-  cutouts?: Cutout[];
-  pointShape?: PointShape;
-  id: string;
-  name?: string;
-  style: string;
-  scene: number;
-  target: Source;
-  edge: Edge;
-  level: number;
-  layerAnchor?: string;
-  contain?: boolean;
-  hidden?: boolean;
-  // A missing scene can return through OBS undo, even after a reload.
-  missingScene?: string;
-  missingVisibility?: { scene: boolean; source: boolean };
-  suspended?: boolean;
-  points?: Point2D[];
-  rotation?: number;
-  rotationBase?: RotationBase;
-  lockRatio?: boolean;
-  curves?: Curves;
-  contour?: string;
-  rounding?: number;
-  corners?: Corners;
-  aspect?: number;
-  closed?: boolean;
-  joinAnchor?: "start" | "end";
-  savedClosed?: boolean;
-  offset: number;
-  insets?: Partial<Insets>;
-};
+export type Placement = PlacementFields;
 
 export type Style = {
   dividers?: Dividers;
@@ -73,12 +33,7 @@ export type Style = {
   weather: AtmosphereLayer;
 };
 
-export type Project = DecorationFormat & {
-  items: Placement[];
-  styles: Record<string, Style>;
-  hiddenScenes?: number[];
-  hiddenSources?: string[];
-};
+export type Project = DecorationFormat & ProjectFields;
 
 export {
   hiddenFields,

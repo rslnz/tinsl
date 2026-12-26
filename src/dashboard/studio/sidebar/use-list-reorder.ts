@@ -22,7 +22,8 @@ const plugins = defaultPreset.plugins.map((plugin) =>
     ? Feedback.configure({
         feedback: (_, manager) =>
           manager.dragOperation.activatorEvent instanceof KeyboardEvent ? "default" : "clone",
-        dropAnimation: null,
+        // A null animation skips dnd-kit’s keyboard focus restoration.
+        dropAnimation: { duration: 0 },
       })
     : plugin,
 );

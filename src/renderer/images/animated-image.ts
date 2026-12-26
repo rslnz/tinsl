@@ -1,3 +1,4 @@
+import { apngDelays } from "./apng-time.js";
 import { frameIndex, frameTimeline, type TimedFrame } from "./frame-time.js";
 import { decodeGifJs } from "./gif-decoder.js";
 
@@ -50,10 +51,15 @@ interface ImageDecoderLike {
 
 type ImageDecoderCtor = new (init: { data: ArrayBuffer; type: string }) => ImageDecoderLike;
 
-function detectAnimMime(buf: ArrayBuffer): string {
+interface Animation {
+  mime: string;
+  delays?: number[];
+}
+
+function detectAnimation(buf: ArrayBuffer): Animation | undefined {
   const b = new Uint8Array(buf);
   if (b.length >= 4 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
-    return "image/gif";
+    return { mime: "image/gif" };
   }
 
   if (
@@ -67,20 +73,16 @@ function detectAnimMime(buf: ArrayBuffer): string {
     b[10] === 0x42 &&
     b[11] === 0x50
   ) {
-    return "image/webp";
+    return { mime: "image/webp" };
   }
 
   if (b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
     const hdr = String.fromCharCode(...b.subarray(8, Math.min(b.length, 48)));
-    if (hdr.includes("avif") || hdr.includes("avis")) return "image/avif";
+    if (hdr.includes("avif") || hdr.includes("avis")) return { mime: "image/avif" };
   }
 
-  if (b.length >= 40 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
-    const hdr = String.fromCharCode(...b.subarray(8, Math.min(b.length, 96)));
-    if (hdr.includes("acTL")) return "image/png";
-  }
-
-  return "";
+  const delays = apngDelays(buf);
+  if (delays) return { mime: "image/png", delays };
 }
 
 function closeFrames(frames: AnimFrame[]): void {
@@ -106,6 +108,7 @@ function frameBitmap(frame: ImageDecoderFrame): Promise<ImageBitmap> {
 async function decodeFrames(
   decoder: ImageDecoderLike,
   count: number,
+  delays?: number[],
 ): Promise<AnimatedFrames | null> {
   const timeline = frameTimeline<ImageBitmap>(count, 64);
   try {
@@ -114,7 +117,7 @@ async function decodeFrames(
       const { image } = await decoder.decode({ frameIndex: index });
       try {
         const bitmap = timeline.retain(index) ? await frameBitmap(image) : null;
-        timeline.append(bitmap, image.duration);
+        timeline.append(bitmap, delays?.[index] ?? image.duration);
       } finally {
         image.close();
       }
@@ -129,7 +132,7 @@ async function decodeFrames(
 
 async function decodeWithImageDecoder(
   buf: ArrayBuffer,
-  cleanType: string,
+  { mime, delays }: Animation,
 ): Promise<AnimatedFrames | null> {
   const g = globalThis as { ImageDecoder?: ImageDecoderCtor };
   if (typeof g.ImageDecoder !== "function") return null;
@@ -137,13 +140,13 @@ async function decodeWithImageDecoder(
   let dec: InstanceType<ImageDecoderCtor> | null = null;
 
   try {
-    dec = new g.ImageDecoder({ data: buf.slice(0), type: cleanType });
+    dec = new g.ImageDecoder({ data: buf.slice(0), type: mime });
     await dec.tracks.ready;
     await dec.completed;
     const count = dec.tracks.selectedTrack?.frameCount ?? 0;
     if (count <= 1) return null;
 
-    return await decodeFrames(dec, count);
+    return await decodeFrames(dec, count, delays?.length === count ? delays : undefined);
   } catch {
     return null;
   } finally {
@@ -155,15 +158,15 @@ export async function decodeAnimatedImage(
   buf: ArrayBuffer,
   type?: string,
 ): Promise<AnimatedFrames | null> {
-  const cleanType = detectAnimMime(buf) || (type ?? "").split(";")[0]?.trim().toLowerCase() || "";
-  if (!["image/gif", "image/webp", "image/avif", "image/png"].includes(cleanType)) {
-    return null;
-  }
+  const animation = detectAnimation(buf) ?? {
+    mime: type?.split(";")[0]?.trim().toLowerCase() ?? "",
+  };
+  if (!["image/gif", "image/webp", "image/avif", "image/png"].includes(animation.mime)) return null;
 
-  const decoded = await decodeWithImageDecoder(buf, cleanType);
+  const decoded = await decodeWithImageDecoder(buf, animation);
   if (decoded) return decoded;
 
-  if (cleanType === "image/gif") {
+  if (animation.mime === "image/gif") {
     try {
       return decodeGifJs(buf);
     } catch {
@@ -200,9 +203,7 @@ export async function loadExternalImage(
       const res = await fetch(url);
       if (!res.ok) return;
       const buf = await res.arrayBuffer();
-      const animMime = detectAnimMime(buf);
-      if (!animMime) return;
-      img._gif = await decodeAnimatedImage(buf, animMime);
+      img._gif = await decodeAnimatedImage(buf);
       if (img._gif && onAnimReady) onAnimReady(img);
     } catch {
       // Static image fallback when CORS fetch is blocked

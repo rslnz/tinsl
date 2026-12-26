@@ -1,5 +1,6 @@
 import { isRecord } from "../../shared/index.js";
 import { type NetworkIssue, requestObsNetworkAccess } from "./network.js";
+import type { ObsArgs, ObsListener, ObsReply, ObsRequest } from "./protocol.js";
 
 const OBS_EVENTS = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 19); // Include scene item transforms.
 
@@ -16,6 +17,7 @@ export class ObsPasswordError extends Error {
 }
 
 type ObsObject = Record<string, unknown>;
+type RawListener = (type: string, data: ObsObject) => void;
 
 interface PendingRequest {
   resolve: (value: ObsObject) => void;
@@ -70,7 +72,7 @@ export class ObsClient {
     address: string,
     password: string,
     onDisconnect: () => void,
-    onEvent: (type: string, data: ObsObject) => void = () => {},
+    onEvent: ObsListener = () => {},
   ): Promise<void> {
     const url = parseAddress(address);
     this.close();
@@ -124,7 +126,8 @@ export class ObsClient {
     });
   }
 
-  request(type: string, data: ObsObject = {}): Promise<ObsObject> {
+  request<T extends ObsRequest>(type: T, ...args: ObsArgs<T>): ObsReply<T>;
+  request(type: string, data: ObsObject = {}): Promise<unknown> {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(new Error("OBS is disconnected"));
@@ -185,11 +188,7 @@ export class ObsClient {
     return false;
   }
 
-  private receiveMessage(
-    socket: WebSocket,
-    raw: string,
-    onEvent: (type: string, data: ObsObject) => void,
-  ): void {
+  private receiveMessage(socket: WebSocket, raw: string, onEvent: ObsListener): void {
     try {
       const message = asObject(JSON.parse(raw));
       if (this.socket !== socket) return;
@@ -200,7 +199,8 @@ export class ObsClient {
         const event = asObject(data.eventData);
         if (data.eventType === "CustomEvent") this.onCustom?.(event.tinsl);
         this.trackInputEvent(data.eventType, event);
-        onEvent(data.eventType, event);
+        // Newer hosts can send unfamiliar events. Leave payload validation to the consumers.
+        (onEvent as RawListener)(data.eventType, event);
       }
     } catch {
       socket.close();

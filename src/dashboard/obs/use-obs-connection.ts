@@ -10,6 +10,7 @@ import {
   savePassword,
   saveTabSession,
 } from "./preferences.js";
+import type { ObsEventName, ObsListener } from "./protocol.js";
 
 type ConnectionError = string | ObsNetworkError;
 type ConnectionStatus = "idle" | "connecting" | "connected" | "reconnecting" | "failed";
@@ -25,7 +26,7 @@ export interface ObsSession {
   client: ObsClient;
 }
 
-const SOURCE_EVENTS = new Set([
+const SOURCE_EVENTS = new Set<ObsEventName>([
   "CurrentSceneCollectionChanged",
   "InputCreated",
   "InputRemoved",
@@ -49,7 +50,7 @@ interface Retry {
 
 interface ConnectionEvents {
   setRetry: (next?: Retry) => void;
-  onEvent: (type: string, data: Record<string, unknown>) => void;
+  onEvent: ObsListener;
   setSession: (session: ObsSession | null) => void;
   setStatus: (status: ConnectionStatus) => void;
   setError: (error: ConnectionError) => void;
@@ -153,8 +154,8 @@ function useObsEvents(
   setSourceVersion: (update: (version: number) => number) => void,
   sceneChange: RefObject<((name?: string) => void) | null>,
 ) {
-  return useCallback(
-    (type: string, data: Record<string, unknown>) => {
+  return useCallback<ObsListener>(
+    (type, data) => {
       if (type === "CurrentSceneCollectionChanging") setCollectionChanging(true);
       if (type === "CurrentSceneCollectionChanged") setCollectionChanging(false);
       if (type === "StreamStateChanged") setOnAir(data.outputActive === true);

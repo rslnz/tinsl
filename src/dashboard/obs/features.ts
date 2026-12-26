@@ -1,8 +1,11 @@
 import type { ObsClient } from "./client.js";
+import type { ObsRequest } from "./protocol.js";
 
-const versions = new WeakMap<ObsClient, Promise<Set<string>>>();
+type Capabilities = Pick<ReadonlySet<ObsRequest>, "has">;
 
-export function requests(client: ObsClient): Promise<Set<string>> {
+const versions = new WeakMap<ObsClient, Promise<Capabilities>>();
+
+export function requests(client: ObsClient): Promise<Capabilities> {
   const known = versions.get(client);
   if (known) return known;
 
@@ -22,10 +25,10 @@ export function requests(client: ObsClient): Promise<Set<string>> {
   return result;
 }
 
-export function supportsArchive(names: Set<string>): boolean {
+export function supportsArchive(names: Capabilities): boolean {
   return names.has("GetSourcePrivateSettings") && names.has("SetSourcePrivateSettings");
 }
 
-export function supportsPersistentData(names: Set<string>): boolean {
+export function supportsPersistentData(names: Capabilities): boolean {
   return names.has("GetPersistentData") && names.has("SetPersistentData");
 }

@@ -19,7 +19,7 @@ import type { ObsSession } from "./use-obs-connection.js";
 
 async function emitEnvelope(
   client: ObsClient,
-  envelope: LiveWidgetEnvelope,
+  envelope: Readonly<LiveWidgetEnvelope>,
   active: () => boolean,
 ): Promise<void> {
   const total = Math.ceil(envelope.ciphertext.length / LIVE_CHUNK_SIZE);

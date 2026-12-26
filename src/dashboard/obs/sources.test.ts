@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ObsClient } from "./client.js";
+import type { ObsRequest } from "./protocol.js";
 import { attachSource, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
 
-function fakeClient(impl: Pick<ObsClient, "inputWasRemoved" | "request">): ObsClient {
+function fakeClient(impl: {
+  inputWasRemoved: ObsClient["inputWasRemoved"];
+  request: (type: ObsRequest, data?: Record<string, unknown>) => Promise<unknown>;
+}): ObsClient {
   return impl as ObsClient;
 }
 

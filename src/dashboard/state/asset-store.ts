@@ -1,59 +1,41 @@
+import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { decodeAnimatedImage, type LoadedImage } from "../../renderer/index.js";
+import { writeStore } from "../../shared/write-store.js";
 
-const DB_NAME = "obs-widgets-img";
-const STORE_NAME = "images";
+interface AssetDB extends DBSchema {
+  images: { key: string; value: Blob };
+}
 
-let dbPromise: Promise<IDBDatabase | null> | null = null;
+let dbPromise: Promise<IDBPDatabase<AssetDB> | null> | undefined;
 
-async function openAssetDb(): Promise<IDBDatabase | null> {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve) => {
-    try {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE_NAME)) {
-          req.result.createObjectStore(STORE_NAME);
-        }
-      };
-
-      req.onsuccess = () => {
-        const db = req.result;
-        db.onclose = () => {
-          dbPromise = null;
-        };
-
-        db.onversionchange = () => {
-          db.close();
-          dbPromise = null;
-        };
-
-        resolve(db);
-      };
-
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
+async function connect() {
+  const db = await openDB<AssetDB>("obs-widgets-img", 1, {
+    upgrade(db) {
+      db.createObjectStore("images");
+    },
+    blocking() {
+      db.close();
+      dbPromise = undefined;
+    },
+    terminated() {
+      dbPromise = undefined;
+    },
   });
-
-  const db = await dbPromise;
-  if (!db) dbPromise = null;
-
   return db;
+}
+
+function openAssetDb() {
+  dbPromise ??= connect().catch(() => {
+    dbPromise = undefined;
+    return null;
+  });
+  return dbPromise;
 }
 
 export async function getAssetBlob(id: string): Promise<Blob | null> {
   const db = await openAssetDb();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    try {
-      const req = db.transaction(STORE_NAME).objectStore(STORE_NAME).get(id);
-      req.onsuccess = () => resolve(req.result instanceof Blob ? req.result : null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  const value = await db?.get("images", id).catch(() => null);
+  return value instanceof Blob ? value : null;
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {
@@ -89,31 +71,17 @@ export async function decodeBlobToImage(blob: Blob): Promise<LoadedImage> {
   }
 }
 
-async function writeAssets(required: boolean, run: (store: IDBObjectStore) => void): Promise<void> {
-  const db = await openAssetDb();
-  if (!db) {
-    if (required) throw new Error("Unable to open project image storage");
-    return;
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    tx.onerror = () => reject(tx.error);
-    run(tx.objectStore(STORE_NAME));
-  });
-}
-
 export async function restoreAssetBlobs(blobs: Map<string, Blob>): Promise<void> {
   if (!blobs.size) return;
-  await writeAssets(true, (store) => {
-    for (const [id, blob] of blobs) store.put(blob, id);
+  const db = await openAssetDb();
+  if (!db) throw new Error("Unable to open project image storage");
+
+  await writeStore(db, "images", async (store) => {
+    await Promise.all(Array.from(blobs, async ([id, blob]) => store.put(blob, id)));
   });
 }
 
 export async function deleteAssetBlob(id: string): Promise<void> {
-  await writeAssets(false, (store) => {
-    store.delete(id);
-  });
+  const db = await openAssetDb();
+  await db?.delete("images", id);
 }

@@ -24,15 +24,17 @@ import.meta.hot?.dispose((data) => {
 export function prepareStorage(): Promise<void> {
   loading ??= openProjects()
     .then((result) => {
-      result.db.onclose = () => {
+      const reset = () => {
         if (storage?.db === result.db) {
           storage = undefined;
           loading = undefined;
         }
       };
 
+      result.db.onclose = reset;
       result.db.onversionchange = () => {
         result.db.close();
+        reset();
       };
 
       storage = result;

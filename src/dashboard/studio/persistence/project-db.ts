@@ -1,20 +1,27 @@
+import { type DBSchema, type IDBPDatabase, type IDBPObjectStore, openDB } from "idb";
 import { isRecord } from "../../../shared/index.js";
 import { checkProjectFormat } from "../../../shared/scene/validation.js";
+import { writeStore } from "../../../shared/write-store.js";
 
-const store = "projects";
+type Change = { key: string; value: unknown };
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("tinsl-studio", 1);
-
-    request.onupgradeneeded = () => request.result.createObjectStore(store, { keyPath: "key" });
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
-  });
+interface ProjectDB extends DBSchema {
+  projects: { key: string; value: Change };
 }
 
-export async function openProjects() {
-  const db = await openDatabase();
+type Database = IDBPDatabase<ProjectDB>;
+type Records = IDBPObjectStore<ProjectDB, ["projects"], "projects", "readwrite">;
+type Projects = { db: Database; projects: Map<string, unknown> };
+
+export type Edit = (key: string, expected: unknown, stored: unknown) => Change | undefined;
+export type RowEdit = (rows: ReadonlyMap<string, unknown>) => ReadonlyMap<string, unknown>;
+
+export async function openProjects(): Promise<Projects> {
+  const db = await openDB<ProjectDB>("tinsl-studio", 1, {
+    upgrade(db) {
+      db.createObjectStore("projects", { keyPath: "key" });
+    },
+  });
 
   try {
     const projects = await editRows(db);
@@ -25,32 +32,8 @@ export async function openProjects() {
   }
 }
 
-type Projects = Awaited<ReturnType<typeof openProjects>>;
-type Change = { key: string; value: unknown };
-export type Edit = (key: string, expected: unknown, stored: unknown) => Change | undefined;
-
-function transaction(
-  db: IDBDatabase,
-  start: (records: IDBObjectStore) => void,
-  mode: IDBTransactionMode = "readwrite",
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    try {
-      start(tx.objectStore(store));
-    } catch (error) {
-      // Synchronous failures do not automatically roll back earlier requests.
-      tx.abort();
-      reject(error);
-    }
-  });
-}
-
-function put(records: IDBObjectStore, key: string, value: unknown) {
-  if (value === null) records.delete(key);
-  else records.put({ key, value });
+function put(records: Records, key: string, value: unknown) {
+  return value === null ? records.delete(key) : records.put({ key, value });
 }
 
 export function checkReplacement(previous: unknown) {
@@ -59,102 +42,58 @@ export function checkReplacement(previous: unknown) {
   checkProjectFormat(project);
 }
 
-export async function persist(db: IDBDatabase, changes: ReadonlyMap<string, unknown>) {
-  let failure: unknown;
-  try {
-    await transaction(db, (records) => {
-      // Another tab may have written a newer format since the editor loaded.
-      let pending = 0;
-      for (const [key, value] of changes) {
-        if (!/^(?:widget:|project-|dock-project-|output-)/.test(key)) {
-          put(records, key, value);
-          continue;
-        }
-
-        pending++;
-        const request = records.get(key);
-        request.onsuccess = () => {
-          const previous: unknown = request.result?.value;
-          try {
-            checkReplacement(previous);
-            put(records, key, value);
-            if (--pending === 0) records.transaction.commit?.();
-          } catch (error) {
-            failure ??= error;
-            records.transaction.abort();
-          }
-        };
-      }
-
-      if (!pending) records.transaction.commit?.();
-    });
-  } catch (error) {
-    throw failure ?? error;
-  }
+export async function persist(db: Database, changes: ReadonlyMap<string, unknown>): Promise<void> {
+  await writeStore(db, "projects", async (records) => {
+    // Another tab may have written a newer format since the editor loaded.
+    await Promise.all(
+      Array.from(changes, async ([key, value]) => {
+        if (/^(?:widget:|project-|dock-project-|output-)/.test(key))
+          checkReplacement((await records.get(key))?.value);
+        await put(records, key, value);
+      }),
+    );
+  });
 }
 
 // Compare against the last committed value inside the same write transaction.
-export async function editProject({ db, projects }: Projects, file: { key: string }, edit: Edit) {
-  let change: Change | undefined;
-  let stored: unknown;
-  await transaction(db, (records) => {
-    function compare(key: string) {
-      const request = records.get(key);
-      request.onsuccess = () => {
-        // A queued edit may have switched this editor to a conflict copy.
-        if (file.key !== key) return compare(file.key);
-        stored = request.result?.value;
-        change = edit(key, projects.get(key), stored);
-        if (change) put(records, change.key, change.value);
-        records.transaction.commit?.();
-      };
-    }
+export function editProject({ db, projects }: Projects, file: { key: string }, edit: Edit) {
+  return writeStore(db, "projects", async (records) => {
+    // A queued edit may have switched this editor to a conflict copy.
+    let key: string;
+    let stored: unknown;
+    do {
+      key = file.key;
+      stored = (await records.get(key))?.value;
+    } while (key !== file.key);
 
-    compare(file.key);
+    const change = edit(key, projects.get(key), stored);
+    if (!change) return;
+    await put(records, change.key, change.value);
+    return { ...change, stored };
   });
-
-  return change && { ...change, stored };
 }
 
-export type RowEdit = (rows: ReadonlyMap<string, unknown>) => ReadonlyMap<string, unknown>;
-
-function applyChanges(records: IDBObjectStore, rows: Map<string, unknown>, edit: RowEdit) {
-  for (const [key, value] of edit(rows)) {
-    put(records, key, value);
-    if (value === null) rows.delete(key);
-    else rows.set(key, value);
-  }
-}
-
-export async function editRows(db: IDBDatabase, range?: IDBKeyRange, edit?: RowEdit) {
+function rowsByKey(values: Change[]): Map<string, unknown> {
   const rows = new Map<string, unknown>();
-  let failure: unknown;
-  try {
-    await transaction(
-      db,
-      (records) => {
-        const request = range ? records.getAll(range) : records.getAll();
-        request.onsuccess = () => {
-          try {
-            for (const row of request.result) {
-              if (isRecord(row) && typeof row.key === "string") rows.set(row.key, row.value);
-            }
-
-            if (edit) {
-              applyChanges(records, rows, edit);
-              records.transaction.commit?.();
-            }
-          } catch (error) {
-            failure = error;
-            records.transaction.abort();
-          }
-        };
-      },
-      edit ? "readwrite" : "readonly",
-    );
-  } catch (error) {
-    throw failure ?? error;
+  for (const row of values) {
+    if (isRecord(row) && typeof row.key === "string") rows.set(row.key, row.value);
   }
 
   return rows;
+}
+
+export async function editRows(db: Database, range?: IDBKeyRange, edit?: RowEdit) {
+  if (!edit) return rowsByKey(await db.getAll("projects", range));
+
+  return writeStore(db, "projects", async (records) => {
+    const rows = rowsByKey(await records.getAll(range));
+    await Promise.all(
+      Array.from(edit(rows), async ([key, value]) => {
+        await put(records, key, value);
+        if (value === null) rows.delete(key);
+        else rows.set(key, value);
+      }),
+    );
+    return rows;
+  });
 }

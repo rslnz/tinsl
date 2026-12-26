@@ -24,7 +24,7 @@ import { DecorationRow } from "./decoration-row.js";
 import { layerEntries, reorderEntries, reorderWithinShape } from "./layer-order.js";
 import { DecorationPicker, ShapeGroup, shapeMeta } from "./shape-group.js";
 import s from "./source-tree.module.css";
-import { type LayerOrder, useListReorder } from "./use-list-reorder.js";
+import { useListReorder } from "./use-list-reorder.js";
 
 interface WidgetTreeProps {
   studio: Studio;
@@ -69,7 +69,7 @@ function DecorationEntries({
   }
 
   return (
-    <DragDropProvider<LayerOrder> {...provider}>
+    <DragDropProvider {...provider}>
       <ul className={s.treeList}>
         {entries.map((entry, entryIndex) => {
           const topOrder = order(entry.id, entryIndex, entries.length, (to) =>

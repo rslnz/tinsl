@@ -1,8 +1,8 @@
 import { defaultPreset, Feedback, PointerActivationConstraints } from "@dnd-kit/dom";
 import { type DragDropEventHandlers, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
-import { useState } from "react";
-import { sortableItem } from "../../ui/sortable-item.js";
+import { isSortable } from "@dnd-kit/react/sortable";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { useSortableItem } from "../../ui/sortable-item.js";
 
 type Drop = { group: string; index: number; edge: "before" | "after" };
 export interface LayerOrder {
@@ -14,7 +14,7 @@ export interface LayerOrder {
   drop?: Drop["edge"];
 }
 
-type Events = DragDropEventHandlers<LayerOrder>;
+type Events = DragDropEventHandlers<RefObject<LayerOrder>>;
 type Operation = Parameters<Events["onDragEnd"]>[0]["operation"];
 
 const plugins = defaultPreset.plugins.map((plugin) =>
@@ -45,18 +45,16 @@ const sensors = [
 
 export function useLayerDrag(order: LayerOrder, renaming = false) {
   const { id, index, group, count, drop } = order;
-  const disabled = count < 2 || renaming;
-  const { ref } = useSortable({
-    id,
-    index,
-    group,
-    type: group,
-    accept: group,
-    data: order,
-    disabled,
-  });
+  const enabled = count > 1 && !renaming;
 
-  return { ...sortableItem(ref, !disabled), "data-drop": drop };
+  // Keep the current project callback without re-registering the layer on every edit.
+  const data = useRef(order);
+  useLayoutEffect(() => {
+    data.current = order;
+  });
+  const drag = useSortableItem({ id, index, group, data, enabled });
+
+  return { ...drag, "data-drop": drop };
 }
 
 function pointerDrop(
@@ -64,7 +62,7 @@ function pointerDrop(
   point = position.current,
 ): Drop | undefined {
   if (!source) return;
-  const { group, index: from, count } = source.data;
+  const { group, index: from, count } = source.data.current;
   const { x, y } = point;
   const hit = document.elementFromPoint(x, y);
   const list = source.element?.parentElement;
@@ -74,9 +72,9 @@ function pointerDrop(
     if (last && y >= last.bottom) return { group, index: count - 1, edge: "after" };
   }
 
-  if (!target?.element?.contains(hit) || source.id === target.id || target.data.group !== group)
-    return;
-  const { index } = target.data;
+  if (!target?.element?.contains(hit) || source.id === target.id) return;
+  const { index, group: targetGroup } = target.data.current;
+  if (targetGroup !== group) return;
   const { top, height } = target.element.getBoundingClientRect();
   const after = index === from + 1 || (index !== from - 1 && y >= top + height / 2);
   return { group, index, edge: after ? "after" : "before" };
@@ -86,7 +84,7 @@ function commitDrop({ operation, canceled, nativeEvent }: Parameters<Events["onD
   const { source, activatorEvent } = operation;
   if (canceled || !source) return;
   if (activatorEvent instanceof KeyboardEvent) {
-    if (isSortable(source)) source.data.move(source.index);
+    if (isSortable(source)) source.data.current.move(source.index);
     return;
   }
 
@@ -96,8 +94,8 @@ function commitDrop({ operation, canceled, nativeEvent }: Parameters<Events["onD
       : undefined;
   const next = pointerDrop(operation, point);
   if (next)
-    source.data.move(
-      next.index + Number(next.edge === "after") - Number(source.data.index < next.index),
+    source.data.current.move(
+      next.index + Number(next.edge === "after") - Number(source.data.current.index < next.index),
     );
 }
 

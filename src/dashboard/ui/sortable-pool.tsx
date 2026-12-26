@@ -1,10 +1,11 @@
 import { PointerActivationConstraints } from "@dnd-kit/dom";
 import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { isSortable } from "@dnd-kit/react/sortable";
 import { type ComponentPropsWithoutRef, type ReactNode, useId, useRef } from "react";
 import styles from "./color-editor.module.css";
-import { sortableItem } from "./sortable-item.js";
+import { useSortableItem } from "./sortable-item.js";
 
+const transition = { duration: 100, easing: "ease-out" };
 const sensors = [
   KeyboardSensor,
   PointerSensor.configure({
@@ -83,17 +84,12 @@ interface PoolSlotProps extends ComponentPropsWithoutRef<"li"> {
 }
 
 export function PoolSlot({ index, enabled, ...props }: PoolSlotProps) {
-  const { ref } = useSortable({
-    id: useId(),
-    index,
-    disabled: !enabled,
-    transition: { duration: 100, easing: "ease-out" },
-  });
+  const drag = useSortableItem({ id: useId(), index, enabled, transition });
 
   return (
     <li
       {...props}
-      {...sortableItem(ref, enabled)}
+      {...drag}
       data-move={enabled ? index : undefined}
       className={styles.swatchSlot}
     />

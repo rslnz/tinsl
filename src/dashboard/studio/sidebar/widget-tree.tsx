@@ -40,7 +40,7 @@ function DecorationEntries({
   session,
   inspect,
 }: Pick<WidgetTreeProps, "studio" | "session" | "inspect"> & { list: Placement[] }) {
-  const { order, provider } = useListReorder();
+  const { order, revision, provider } = useListReorder();
   const entries = layerEntries(list);
 
   function commitOrder(next: Placement[] | null) {
@@ -70,7 +70,7 @@ function DecorationEntries({
 
   return (
     <DragDropProvider {...provider}>
-      <ul className={s.treeList}>
+      <ul key={revision} data-sortable-list className={s.treeList}>
         {entries.map((entry, entryIndex) => {
           const topOrder = order(entry.id, entryIndex, entries.length, (to) =>
             commitOrder(reorderEntries(studio.project.items, entries, entry.id, to)),

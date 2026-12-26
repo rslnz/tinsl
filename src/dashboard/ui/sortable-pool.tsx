@@ -4,7 +4,7 @@ import { isSortable } from "@dnd-kit/react/sortable";
 import { type ComponentPropsWithoutRef, type ReactNode, useId, useReducer, useRef } from "react";
 import styles from "./color-editor.module.css";
 import { type PoolGrid, poolDestination } from "./pool-position.js";
-import { useSortableItem } from "./sortable-item.js";
+import { cancelOnEdit, useSortableItem } from "./sortable-item.js";
 
 const transition = { duration: 100, easing: "ease-out" };
 const sensors = [
@@ -37,6 +37,7 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
   return (
     <DragDropProvider
       sensors={sensors}
+      onDragStart={cancelOnEdit}
       onBeforeDragStart={({ operation: { source } }) => {
         const list = source?.element?.parentElement;
         grid.current = list ? measurePool(list) : null;
@@ -56,6 +57,7 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
       onDragEnd={({ operation: { source }, nativeEvent, canceled }) => {
         const layout = grid.current;
         grid.current = null;
+        if (canceled && !nativeEvent) resetPreview();
         if (canceled || !layout || !isSortable(source)) return;
 
         // Pointer moves are batched. Release can reach a different cell before the next frame.
@@ -69,7 +71,7 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
         if (from !== to) onMove(from, to);
       }}
     >
-      <ul key={revision} className={styles.swatches} aria-label={label}>
+      <ul key={revision} data-sortable-list className={styles.swatches} aria-label={label}>
         {children}
       </ul>
     </DragDropProvider>

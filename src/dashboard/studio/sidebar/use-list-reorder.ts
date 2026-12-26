@@ -1,8 +1,8 @@
 import { defaultPreset, Feedback, PointerActivationConstraints } from "@dnd-kit/dom";
 import { type DragDropEventHandlers, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { useSortableItem } from "../../ui/sortable-item.js";
+import { type RefObject, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { cancelOnEdit, useSortableItem } from "../../ui/sortable-item.js";
 
 type Drop = { group: string; index: number; edge: "before" | "after" };
 export interface LayerOrder {
@@ -113,6 +113,7 @@ function commitDrop(
 
 export function useListReorder() {
   const [drop, setDrop] = useState<Drop>();
+  const [revision, resetPreview] = useReducer((value: number) => value + 1, 0);
 
   function show(next?: Drop) {
     setDrop((prev) =>
@@ -134,6 +135,7 @@ export function useListReorder() {
     },
     onDragEnd(event, manager) {
       setDrop(undefined);
+      if (event.canceled && !event.nativeEvent) resetPreview();
       commitDrop(event, manager);
     },
   };
@@ -157,5 +159,5 @@ export function useListReorder() {
     };
   }
 
-  return { order, provider: { sensors, plugins, ...events } };
+  return { order, revision, provider: { sensors, plugins, onDragStart: cancelOnEdit, ...events } };
 }

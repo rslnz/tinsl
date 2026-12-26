@@ -6,7 +6,7 @@ import { checkReplacement } from "./project-db.js";
 it("allows an unmarked project but protects newer widget data", () => {
   checkReplacement({ project: { schemaVersion: undefined } });
   assert.throws(
-    () => checkReplacement({ document: { project: { schemaVersion: 2 } } }),
+    () => checkReplacement({ document: { project: { schemaVersion: 3 } } }),
     UnsupportedDecorations,
   );
 });

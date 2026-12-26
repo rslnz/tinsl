@@ -1,13 +1,20 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
+import { curveLength } from "../../../shared/geometry/geometry.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { bounds, closedPath, H, type Placement, pathOf, W } from "../../../shared/scene/scene.js";
+import { closedPath, type Placement, pathOf } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { multiSelect } from "../../frame-selection.js";
+import { loadCardOpen, saveCardOpen } from "../../state/ui-prefs.js";
+import { IconChevronRight } from "../../ui/icons.js";
+import { useSheet } from "../../ui/use-sheet.js";
 import s from "./contour-map.module.css";
+import css from "./inspector.module.css";
+import { mapGeometry, polylineD } from "./mini-contour.js";
 
 interface ZoneSegment {
   pieces: Point2D[][];
   active: boolean;
+  hovered?: boolean;
   hidden?: boolean;
   label: string;
   onSelect?: (shift: boolean) => void;
@@ -71,63 +78,113 @@ function outwardOffset([x, y]: Point2D, cx: number, cy: number, distance: number
   return { ox: (dx / len) * distance, oy: (dy / len) * distance };
 }
 
-function polylineD(pts: Point2D[], closed = false) {
+function pieceLength(pieces: Point2D[][]) {
+  return pieces.reduce((sum, points) => sum + curveLength(points), 0);
+}
+
+function MapPoints({
+  points,
+  toPx,
+  pct,
+  cx,
+  cy,
+}: {
+  points: NonNullable<Props["points"]>;
+  toPx: (pt: Point2D) => Point2D;
+  pct: (pt: Point2D) => { left: string; top: string };
+  cx: number;
+  cy: number;
+}) {
+  const compact = points.coords.length > 8;
+  const selected = new Set(points.selected);
+  const highlighted = new Set(points.highlighted);
+  return Array.from(points.coords.entries(), ([i, pt]) => {
+    const px = toPx(pt);
+    const pos = pct(px);
+    const active = selected.has(i);
+    const isHovered = points.hovered === i;
+
+    if (!points.onSelect) {
+      const isPinned = highlighted.has(i);
+      if (compact && !isHovered && !isPinned) return null;
+      const { ox, oy } = outwardOffset(px, cx, cy, 13);
+      return (
+        <span
+          key={i}
+          className={s.pointLabel}
+          data-pinned={isPinned}
+          data-hovered={isHovered}
+          style={{
+            ...pos,
+            transform: `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px))`,
+          }}
+        >
+          {i + 1}
+        </span>
+      );
+    }
+
+    return (
+      <button
+        key={i}
+        type="button"
+        className={s.point}
+        data-active={active}
+        data-hovered={isHovered}
+        data-compact={compact}
+        style={pos}
+        aria-label={`Select point ${i + 1}`}
+        aria-pressed={active}
+        title={`Point ${i + 1}`}
+        onClick={(e) => points.onSelect?.(i, multiSelect(e))}
+      >
+        <span>{i + 1}</span>
+      </button>
+    );
+  });
+}
+
+export function CollapsibleMap({
+  storageKey,
+  action,
+  children,
+}: {
+  storageKey: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const compact = useSheet();
+  const [open, setOpen] = useState(() => loadCardOpen(storageKey, compact));
+
   return (
-    pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ") +
-    (closed ? " Z" : "")
+    <>
+      <div className={css.mapRow}>
+        <button
+          type="button"
+          className={css.mapToggle}
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((prev) => {
+              const next = !prev;
+              saveCardOpen(storageKey, next);
+              return next;
+            });
+          }}
+        >
+          <IconChevronRight size={13} />
+          <span>Map</span>
+        </button>
+        {open && action}
+      </div>
+      {open && <div className={css.mapBox}>{children}</div>}
+    </>
   );
 }
 
-function pieceLength(pieces: Point2D[][]) {
-  let len = 0;
-  for (const pts of pieces) {
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      if (a && b) len += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
-  }
-
-  return len;
-}
-
-function mapGeometry(item: Placement, size: Video) {
-  const path = pathOf(item);
-  if (!path.length) return null;
-
-  const closed = closedPath(item);
-  const scaleX = size.width / W;
-  const scaleY = size.height / H;
-  const toPx = ([x, y]: Point2D): Point2D => [x * scaleX, y * scaleY];
-  const pxPath = path.map(toPx);
-  const [bx, by, bw, bh] = bounds(pxPath);
-  const boxW = Math.max(bw, 1);
-  const boxH = Math.max(bh, 1);
-  const vbX = bw > 0 ? bx : bx - 0.5;
-  const vbY = bh > 0 ? by : by - 0.5;
-  const ratio = Math.max(0.5, Math.min(4, boxW / boxH));
-  const sx = (ratio * boxH) / boxW;
-  return {
-    toPx,
-    bx,
-    by,
-    vbX,
-    vbY,
-    bw,
-    bh,
-    boxW,
-    boxH,
-    cx: bx + bw / 2,
-    cy: by + bh / 2,
-    ratio,
-    sx,
-    d: polylineD(pxPath, closed),
-  };
-}
-
 export function ContourMap({ item, size, points, zones, dividers, showDirection = true }: Props) {
-  const [hoveredZone, setHoveredZone] = useState<number | null>(null);
-  const geometry = useMemo(() => mapGeometry(item, size), [item, size]);
+  const [hovered, setHovered] = useState<{ itemId: string; zone: number } | null>(null);
+  const hoveredZone = hovered?.itemId === item.id ? hovered.zone : null;
+  const geometry = useMemo(() => mapGeometry(pathOf(item), closedPath(item), size), [item, size]);
 
   const sortedZones = useMemo(() => {
     if (!zones || !geometry) return null;
@@ -149,8 +206,6 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
   if (!geometry) return null;
 
   const { toPx, bx, by, vbX, vbY, bw, bh, boxW, boxH, cx, cy, ratio, sx, d } = geometry;
-  const compact = (points?.coords.length ?? 0) > 8;
-
   const activeZone = showDirection ? zones?.find((z) => z.active) : undefined;
   const activePxPieces = activeZone?.pieces.map((p) => p.map(toPx));
   const direction =
@@ -162,6 +217,8 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
     left: `${bw > 0 ? ((x - bx) / boxW) * 100 : 50}%`,
     top: `${bh > 0 ? ((y - by) / boxH) * 100 : 50}%`,
   });
+
+  const hoveredEntry = sortedZones?.find(({ i, z }) => z.hovered || hoveredZone === i);
 
   return (
     <div className={s.wrap}>
@@ -179,7 +236,7 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
                 d={segD}
                 className={s.zonePath}
                 data-active={z.active}
-                data-hovered={hoveredZone === i}
+                data-hovered={z.hovered || hoveredZone === i}
                 data-hidden={z.hidden}
               />
               {z.onSelect && (
@@ -187,8 +244,8 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
                   d={segD}
                   className={s.zoneHitPath}
                   data-short={isShort}
-                  onPointerEnter={() => setHoveredZone(i)}
-                  onPointerLeave={() => setHoveredZone(null)}
+                  onPointerEnter={() => setHovered({ itemId: item.id, zone: i })}
+                  onPointerLeave={() => setHovered(null)}
                   onPointerDown={(e) => {
                     if (e.button === 0) z.onSelect?.(multiSelect(e));
                   }}
@@ -198,6 +255,16 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
               )}
             </g>
           ))}
+          {hoveredEntry && (
+            <path
+              d={hoveredEntry.segD}
+              className={s.zonePath}
+              data-active={hoveredEntry.z.active}
+              data-hovered="true"
+              data-hidden={hoveredEntry.z.hidden}
+              style={{ pointerEvents: "none" }}
+            />
+          )}
         </svg>
 
         {direction && (
@@ -227,52 +294,7 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
           />
         ))}
 
-        {points &&
-          Array.from(points.coords.entries(), ([i, pt]) => {
-            const px = toPx(pt);
-            const pos = pct(px);
-            const active = points.selected?.includes(i) ?? false;
-
-            if (!points.onSelect) {
-              const isHovered = points.hovered === i;
-              const isPinned = points.highlighted?.includes(i) ?? false;
-              if (compact && !isHovered && !isPinned) return null;
-              const { ox, oy } = outwardOffset(px, cx, cy, 13);
-              return (
-                <span
-                  key={i}
-                  className={s.pointLabel}
-                  data-pinned={isPinned}
-                  data-hovered={isHovered}
-                  style={{
-                    ...pos,
-                    transform: `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px))`,
-                  }}
-                >
-                  {i + 1}
-                </span>
-              );
-            }
-
-            const isHovered = points.hovered === i;
-            return (
-              <button
-                key={i}
-                type="button"
-                className={s.point}
-                data-active={active}
-                data-hovered={isHovered}
-                data-compact={compact}
-                style={pos}
-                aria-label={`Select point ${i + 1}`}
-                aria-pressed={active}
-                title={`Point ${i + 1}`}
-                onClick={(e) => points.onSelect?.(i, multiSelect(e))}
-              >
-                <span>{i + 1}</span>
-              </button>
-            );
-          })}
+        {points && <MapPoints points={points} toPx={toPx} pct={pct} cx={cx} cy={cy} />}
       </div>
     </div>
   );

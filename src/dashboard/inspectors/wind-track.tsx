@@ -1,4 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { sliderKeyTarget } from "../ui/slider-math.js";
+import { useEditDrag } from "../ui/use-edit-drag.js";
 import styles from "./wind-controls.module.css";
 
 type Limits = { lower: number; upper: number };
@@ -6,6 +8,7 @@ type Edge = "left" | "right";
 interface Drag {
   start: Limits;
   pointer: number;
+  box: DOMRect;
   edge?: Edge;
   last?: Limits;
 }
@@ -29,8 +32,7 @@ export function WindTrack(props: TrackProps) {
 
   const start = { lower, upper };
   const span = ceiling - floor;
-  function position(e: PointerEvent<HTMLDivElement>) {
-    const box = e.currentTarget.getBoundingClientRect();
+  function position(e: PointerEvent<HTMLDivElement>, box: DOMRect) {
     const ratio = Math.max(
       0,
       Math.min(1, (e.clientX - box.left - 5) / Math.max(1, box.width - 10)),
@@ -38,13 +40,14 @@ export function WindTrack(props: TrackProps) {
     return floor + Math.round(span * ratio);
   }
 
-  const drag = useRef<Drag | null>(null);
-  const left = useRef<HTMLDivElement>(null),
-    right = useRef<HTMLDivElement>(null);
+  const edit = useEditDrag<Drag>();
+  const drag = edit.active;
+  const left = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLDivElement>(null);
   function change(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointer) return;
-    const x = position(e);
+    const x = position(e, d.box);
     // A shared handle separates in the direction of the first movement.
     if (!d.edge && x === d.start.lower) return;
     if (!d.edge) {
@@ -60,24 +63,20 @@ export function WindTrack(props: TrackProps) {
   }
 
   function begin(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || drag.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const x = position(e);
+    if (!e.isPrimary || e.button !== 0 || drag.current) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = position(e, box);
     const shared = lower === upper && Math.abs(x - lower) < span * 0.04;
     const edge = shared ? undefined : x <= (lower + upper) / 2 ? "left" : "right";
-    drag.current = { pointer: e.pointerId, start, edge };
+    edit.begin(e, { pointer: e.pointerId, start, box, edge });
     if (edge) change(e);
   }
 
   function finish(e: PointerEvent<HTMLDivElement>) {
-    const d = drag.current;
-    if (!d || d.pointer !== e.pointerId) return;
-    drag.current = null;
-    if (!d.last) return;
-    const cancel =
-      e.type === "pointercancel" ||
-      (d.last.lower === d.start.lower && d.last.upper === d.start.upper);
-    onUpdate(cancel ? d.start : d.last, !cancel);
+    const d = edit.take(e);
+    if (!d?.last) return;
+    if (d.last.lower === d.start.lower && d.last.upper === d.start.upper) edit.discard?.();
+    else onUpdate(d.last, true);
   }
 
   const handle = (edge: Edge) => renderHandle(edge, props, edge === "left" ? left : right);
@@ -87,8 +86,8 @@ export function WindTrack(props: TrackProps) {
       onPointerDown={begin}
       onPointerMove={change}
       onPointerUp={finish}
-      onPointerCancel={finish}
-      onLostPointerCapture={finish}
+      onPointerCancel={edit.cancel}
+      onLostPointerCapture={edit.cancel}
     >
       <div className={zones ? styles.bar : styles.rangeBar}>
         <span style={{ width: `${(100 * (lower - floor)) / span}%` }} />
@@ -113,16 +112,7 @@ function renderHandle(
   const min = first ? floor : lower,
     max = first ? upper : ceiling;
   function keyDown(e: KeyboardEvent) {
-    const step = e.shiftKey ? 10 : 1;
-    const keys: Record<string, number> = {
-      ArrowLeft: x - step,
-      ArrowDown: x - step,
-      ArrowRight: x + step,
-      ArrowUp: x + step,
-      Home: min,
-      End: max,
-    };
-    const target = keys[e.key];
+    const target = sliderKeyTarget(e.key, x, min, max, 1, e.shiftKey);
     if (target === undefined) return;
     e.preventDefault();
     const next = move(floor, ceiling, start, edge, target);

@@ -7,16 +7,8 @@ import {
   joinedRuns,
 } from "../../shared/zones/contour-runs.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
-import {
-  hexToRgb,
-  mixRgb,
-  noise,
-  num,
-  paletteOf,
-  type RenderContext,
-  smooth1D,
-  smoothstep,
-} from "../math.js";
+import { hexToRgb, mixRgb, noise, num, paletteOf, smooth1D, smoothstep } from "../math.js";
+import type { RenderContext } from "../render-cache.js";
 
 interface CapSample {
   px: number;
@@ -181,9 +173,9 @@ function smoothNumberArray(values: readonly number[], rad: number, wrap: boolean
   return smoothPass(smoothPass(values, rad, wrap), rad, wrap);
 }
 
-function smoothCapProp(
-  samples: CapSample[],
-  key: "hold" | "nx" | "ny",
+function smoothCapProp<T extends Record<K, number>, K extends keyof T>(
+  samples: T[],
+  key: K,
   rad: number,
   isClosed: boolean,
 ): void {
@@ -194,7 +186,7 @@ function smoothCapProp(
   );
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
-    if (s) s[key] = smoothed[i] ?? s[key];
+    if (s) s[key] = (smoothed[i] ?? s[key]) as T[K];
   }
 }
 
@@ -328,24 +320,18 @@ function buildCapPatchSamples(
     return { ...sm, crest, hang };
   });
 
-  const crests = smoothNumberArray(
-    samples.map((s) => s.crest),
+  smoothCapProp(
+    samples,
+    "crest",
     Math.max(1, Math.min(5, Math.round((st.h * 0.35) / st.step))),
     false,
   );
-  const hangs = smoothNumberArray(
-    samples.map((s) => s.hang),
+  smoothCapProp(
+    samples,
+    "hang",
     Math.max(1, Math.min(3, Math.round((st.h * 0.2) / st.step))),
     false,
   );
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    if (s) {
-      s.crest = crests[i] ?? s.crest;
-      s.hang = hangs[i] ?? s.hang;
-    }
-  }
-
   return samples;
 }
 

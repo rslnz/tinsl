@@ -1,6 +1,4 @@
 import { UnsupportedDecorations } from "../../../shared/decoration-format.js";
-import { isRecord } from "../../../shared/index.js";
-import { normalizeWidgetUrl } from "../../../shared/routes.js";
 import {
   batchesFor,
   type OutputBatch,
@@ -8,12 +6,12 @@ import {
   translatedBox,
 } from "../../../shared/scene/output.js";
 import { type Box, type Scene, sourceName } from "../../../shared/scene/scene.js";
-import { refreshBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
+import { refreshBindings, saveBinding } from "../../obs/bindings.js";
 import { checkpoint } from "../../obs/checkpoint.js";
 import { commitVersion, readVersion } from "../../obs/coordination.js";
 import { requests } from "../../obs/features.js";
 import { prefixFor, saveArchive, verifyItem } from "../../obs/scene-archive.js";
-import { attachSource } from "../../obs/sources.js";
+import { attachSource, itemsIn, verifyInput } from "../../obs/sources.js";
 import type { ObsSession } from "../../obs/use-obs-connection.js";
 import { WidgetPublisher } from "../../obs/widget-publisher.js";
 import {
@@ -26,15 +24,7 @@ import {
 } from "./channels.js";
 import { canAlign, positionFrame, positionLayer } from "./frame-position.js";
 import { type BatchChange, planPublication } from "./publication.js";
-import {
-  type Catalog,
-  collection,
-  itemsIn,
-  readVideo,
-  sameSources,
-  sceneKey,
-  sourcesIn,
-} from "./scenes.js";
+import { type Catalog, collection, readVideo, sameSources, sceneKey, sourcesIn } from "./scenes.js";
 import type { Output, SyncMode } from "./use-output.js";
 
 export class StudioOutput {
@@ -84,6 +74,14 @@ export class StudioOutput {
 
   private check() {
     if (this.closed) throw Error("The OBS connection changed.");
+  }
+
+  private prefix(scene: Scene) {
+    return prefixFor(this.catalog.scope, scene);
+  }
+
+  private async canTransform() {
+    return (await requests(this.session.client)).has("SetSceneItemTransform");
   }
 
   private async verify(scene: Scene) {
@@ -137,14 +135,7 @@ export class StudioOutput {
     if (matches.length !== 1 || typeof row?.sceneItemId !== "number")
       throw Error("OBS source changed. Refresh scenes first.");
 
-    const { inputSettings } = await client.request("GetInputSettings", { inputName: name });
-
-    if (
-      !isRecord(inputSettings) ||
-      normalizeWidgetUrl(inputSettings.url) !== widgetUrl(channel.binding)
-    )
-      throw Error("OBS source changed. Refresh scenes first.");
-
+    await verifyInput(client, name, channel.binding);
     await verifyItem(client, scene.name, row.sceneItemId, channel.binding.id);
     this.check();
     return { row, rows, sceneName: scene.name, sceneItemId: row.sceneItemId };
@@ -185,7 +176,7 @@ export class StudioOutput {
   }
 
   async restore(): Promise<void> {
-    const crop = (await requests(this.session.client)).has("SetSceneItemTransform");
+    const crop = await this.canTransform();
 
     for (const [name, { binding, archive }] of this.catalog.archives) {
       const scene = this.catalog.entries.find((entry) => entry.key === archive.scene);
@@ -194,7 +185,7 @@ export class StudioOutput {
       const batch = batchesFor(archive.project).values().next().value;
       if (!batch) continue;
 
-      const key = prefixFor(this.catalog.scope, scene) + batch.key;
+      const key = this.prefix(scene) + batch.key;
       this.check();
       try {
         if (!(await this.target(scene, { key, binding }))) continue;
@@ -209,10 +200,10 @@ export class StudioOutput {
 
   async align(scene: Scene, unchanged?: Set<string>) {
     const project = this.catalog.published.get(scene.key);
-    if (!project || !(await requests(this.session.client)).has("SetSceneItemTransform")) return;
+    if (!project || !(await this.canTransform())) return;
 
     const channels = channelList(this.session.address, this.catalog.scope, scene);
-    const prefix = prefixFor(this.catalog.scope, scene);
+    const prefix = this.prefix(scene);
 
     for (const batch of batchesFor(project).values()) {
       if (unchanged?.has(batch.key) === false) continue;
@@ -240,7 +231,7 @@ export class StudioOutput {
     { batch, before, enabled, move }: BatchChange,
   ) {
     const { binding } = channel;
-    const crop = (await requests(this.session.client)).has("SetSceneItemTransform");
+    const crop = await this.canTransform();
     const frame = outputFrame(batch, this.catalog, crop);
 
     this.check();
@@ -271,7 +262,7 @@ export class StudioOutput {
 
   private async publish(scene: Scene, change: BatchChange, resume: boolean) {
     const { batch } = change;
-    const prefix = prefixFor(this.catalog.scope, scene);
+    const prefix = this.prefix(scene);
     const key = prefix + batch.key;
     const channel = change.channel ?? (await createChannel(this.session.address, key));
     const { binding } = channel;
@@ -348,13 +339,13 @@ export class StudioOutput {
   async sync(scene: Scene, output?: Output, previous?: Output, mode: SyncMode = "edit") {
     if (!output && mode !== "edit") return;
     await this.verify(scene);
-    await refreshBindings(this.session.address, prefixFor(this.catalog.scope, scene));
+    const prefix = this.prefix(scene);
+    await refreshBindings(this.session.address, prefix);
     const present = this.catalog.outputItems.get(scene.name);
     const channels = channelList(this.session.address, this.catalog.scope, scene).filter(
       ({ binding }) => !binding.inputName || present?.has(binding.inputName),
     );
 
-    const prefix = prefixFor(this.catalog.scope, scene);
     const plan = planPublication(prefix, channels, output, previous);
     if (mode !== "edit") requireExisting(channels, prefix, plan.batches);
     this.checkPlan(scene, channels, plan);

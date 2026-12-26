@@ -1,5 +1,6 @@
 import type { EffectParams, Point2D } from "../../shared/index.js";
-import { noise, num, sampleCurve, shadeHex, strokeCurve } from "../math.js";
+import { sampleCurve, strokeCurve } from "../canvas.js";
+import { noise, num, shadeHex } from "../math.js";
 
 function drawDoubleWire(
   ctx: CanvasRenderingContext2D,
@@ -59,11 +60,10 @@ export function drawWire(
   if (wAlpha <= 0.01) return;
 
   const col = layer.wireColor || "#314339";
+  const pts = style === "double" || style === "braid" ? sampleCurve(curve, 3) : [];
 
   ctx.save();
   ctx.globalAlpha = wAlpha;
-
-  const pts = style === "double" || style === "braid" ? sampleCurve(curve, 3) : [];
 
   if (style === "double" && pts.length >= 2) drawDoubleWire(ctx, pts, col, seed);
   else if (style === "braid" && pts.length >= 2) drawBraidWire(ctx, pts, col, seed);

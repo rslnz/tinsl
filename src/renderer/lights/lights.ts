@@ -10,18 +10,10 @@ import {
   resolveLightMounting,
   strandDirection,
 } from "../../shared/index.js";
+import { shapeCurve } from "../canvas.js";
 import { pointsKey } from "../effect-cache.js";
-import {
-  noise,
-  num,
-  type PickStates,
-  type PoolItem,
-  paletteOf,
-  pickIndex,
-  type RenderContext,
-  type SmoothCurve,
-  shapeCurve,
-} from "../math.js";
+import { noise, num, paletteOf, pickIndex } from "../math.js";
+import type { PickStates, PoolItem, RenderContext, SmoothCurve } from "../render-cache.js";
 import { drawLight } from "./bulb-sprites.js";
 import { garlandBulbLayout } from "./frame-runs.js";
 import { blinkAlpha } from "./motion.js";
@@ -286,7 +278,6 @@ export function drawZonedLights(
   const length = lightMountLength(layer, mounting, size, refH);
   const fc = garlandContext(rc, layer, plan.curve, plan.curve, seed, mounting, length, size);
   const sections = buildFrameBulbRuns(fc, plan.parts, refH);
-
   const paint = bulbPainter(fc, newPickStates(), length > 0.5);
   plan.slots.forEach(({ part, phase, x, y, dx, dy }, i) => {
     const side = sections[part];

@@ -1,4 +1,4 @@
-import { H, outline, type Placement, W } from "../scene/scene.js";
+import { aspectOf, H, outline, type Placement, W } from "../scene/scene.js";
 import type { Cutout, CutoutMask } from "../widget/cutouts.js";
 import type { Point2D } from "../widget/schema.js";
 import { ellipse, mapHandles, refreshSmoothCurves, remapCurves } from "./bezier.js";
@@ -97,7 +97,7 @@ export function createCutout(
 export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
   const frame = cutoutFrame(item, size);
   if (frame.width < 0.001 || frame.height < 0.001) return [];
-  const aspect = (size.width * H) / (size.height * W);
+  const aspect = aspectOf(size);
   return (item.cutouts ?? [])
     .filter((c) => !c.hidden)
     .map((value) => {

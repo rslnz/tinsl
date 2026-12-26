@@ -101,3 +101,70 @@ it("adopts a recovered OBS layer during a local edit of a different layer", () =
   const result = mergePublished(local, [scene], previous, { ...list, published });
   assert.deepEqual(result.project.items, [incoming, restored]);
 });
+
+it("detects hiddenScenes changes in sameProject and preserves unaffected scene visibility in mergePublished", () => {
+  const hidden = { ...project, hiddenScenes: [0] };
+  assert.equal(sameProject(project, hidden), false);
+
+  const other = { ...original, id: "other", scene: 1 };
+  const local = {
+    ...doc,
+    project: { ...project, items: [original, other], hiddenScenes: [1], hiddenSources: ["1:cam"] },
+  };
+  const published = new Map([[scene.key, hidden]]);
+  const result = mergePublished(local, [scene, { key: "other" }], previous, {
+    ...list,
+    published,
+  });
+  assert.deepEqual(result.project.hiddenScenes, [1, 0]);
+  assert.deepEqual(result.project.hiddenSources, ["1:cam"]);
+});
+
+it("preserves hiddenScenes on unpublished hidden overlays without mutating item.hidden", () => {
+  const hiddenLocal = { ...project, hiddenScenes: [0] };
+  const prev = new Map([[scene.key, hiddenLocal]]);
+  const emptyPublished = {
+    ...list,
+    published: new Map([[scene.key, { items: [], styles: {} }]]),
+    complete: new Set([scene.key]),
+  };
+
+  const next = mergePublished({ ...doc, project: hiddenLocal }, [scene], prev, emptyPublished);
+  assert.deepEqual(next.project.hiddenScenes, [0]);
+  assert.equal(next.project.items.length, 1);
+  assert.equal(next.project.items[0]?.hidden, undefined);
+});
+
+it("treats hiddenScenes and hiddenSources order as irrelevant in sameProject", () => {
+  const first = { ...project, hiddenScenes: [1, 0], hiddenSources: ["0:b", "0:a"] };
+  const reordered = { ...project, hiddenScenes: [0, 1], hiddenSources: ["0:a", "0:b"] };
+  assert.equal(sameProject(first, reordered), true);
+});
+
+it("marks recovered layers from a hidden scene as item-hidden without hiding visible local drafts", () => {
+  const local = { ...doc, project: { ...project, items: [incoming] } };
+  const restored = { ...original, id: "restored", target: { ...screen, id: "area", uid: "b" } };
+  const published = new Map([
+    [scene.key, { ...project, items: [original, restored], hiddenScenes: [0] }],
+  ]);
+
+  const result = mergePublished(local, [scene], previous, { ...list, published });
+  assert.equal(result.project.hiddenScenes, undefined);
+  assert.equal(result.project.items.find((p) => p.id === original.id)?.hidden, undefined);
+  assert.equal(result.project.items.find((p) => p.id === "restored")?.hidden, true);
+});
+
+it("a recovered layer cannot undo a local show for the same source", () => {
+  const target = { ...screen, id: "camera", z: 2 };
+  const upper = { ...original, target, level: 3 };
+  const lower = { ...upper, id: "other", level: 1 };
+  const local = { ...project, items: [upper] };
+  const hidden = { ...local, hiddenSources: ["0:camera"] };
+  const next = mergePublished({ ...doc, project: local }, [scene], new Map([[scene.key, hidden]]), {
+    ...list,
+    published: new Map([[scene.key, { ...hidden, items: [upper, lower] }]]),
+  });
+  assert.equal(next.project.hiddenSources, undefined);
+  assert.equal(next.project.items.find((i) => i.id === upper.id)?.hidden, undefined);
+  assert.equal(next.project.items.find((i) => i.id === lower.id)?.hidden, true);
+});

@@ -1,24 +1,39 @@
 import type { AtmosphereLayer } from "../../shared/index.js";
+import { hash, noise, num } from "../math.js";
 import {
   type AtmoParticle,
   type AtmoSim,
-  hash,
   lruGet,
   lruSet,
-  noise,
-  num,
   type RenderContext,
-} from "../math.js";
+} from "../render-cache.js";
 import { advancePowder, response } from "./powder.js";
 import {
-  type AtmoConfig,
   background,
   type Current,
   midpointVelocity,
+  type Wind,
   windField,
   windOf,
-  wrapRange,
 } from "./wind.js";
+
+export interface AtmoConfig {
+  width: number;
+  height: number;
+  seed: number;
+  count: number;
+  size: number;
+  speed: number;
+  wind: Wind;
+  jitter: number;
+  sway: number;
+  spin: number;
+  glow: number;
+  baseOpacity: number;
+  margin: number;
+  spanX: number;
+  spanY: number;
+}
 
 const REFERENCE_AREA_PX = 1_000_000; // 1 MP reference area so density scales evenly across sizes
 const MIN_AREA_FACTOR = 0.08;
@@ -26,6 +41,10 @@ const MAX_PARTICLES = 5000;
 const WARMUP_FRAMES = 24;
 const MAX_STEP_DT = 1 / 30;
 const DEPTH_JITTER_SPAN = 0.72;
+
+function wrapRange(value: number, span: number, offset: number) {
+  return (((value % span) + span) % span) - offset;
+}
 
 export function depthOf(jitter: number, nDepth: number): number {
   return 1 - jitter * DEPTH_JITTER_SPAN + jitter * DEPTH_JITTER_SPAN * nDepth;
@@ -65,7 +84,6 @@ function recycle(
   i: number,
   t: number,
 ) {
-  const wrapSeed = Math.floor(t * 7);
   const outside = p.x < -cfg.margin || p.x > cfg.width + cfg.margin;
   if (outside && Math.abs(fall) > 1 && base === 0) {
     // Horizontal wrap piles falling flakes against the opposite edge in a lull.
@@ -83,9 +101,9 @@ function recycle(
     p.vx = base;
     p.vy = fall;
     resetLift(p);
-  } else if ((p.y < -cfg.margin && p.vy < 0) || (p.y > cfg.height + cfg.margin && p.vy > 0)) {
+  } else if ((p.y < -cfg.margin && p.vy <= 0) || (p.y > cfg.height + cfg.margin && p.vy >= 0)) {
     p.y = wrapRange(p.y + cfg.margin, cfg.spanY, cfg.margin);
-    p.x = noise(i * 13 + wrapSeed + 3, cfg.seed + 919) * cfg.spanX - cfg.margin;
+    p.x = noise(i * 13 + Math.floor(t * 7) + 3, cfg.seed + 919) * cfg.spanX - cfg.margin;
     resetLift(p);
   }
 }
@@ -137,6 +155,33 @@ function syncParticleCount(sim: AtmoSim, cfg: AtmoConfig, time: number) {
   if (sim.particles.length > cfg.count) sim.particles.length = cfg.count;
 }
 
+function resizeParticles(sim: AtmoSim, cfg: AtmoConfig): boolean {
+  const { width, height } = sim;
+  if (!width || !height) return false;
+  if (width === cfg.width && height === cfg.height) return true;
+  const sx = cfg.width / width,
+    sy = cfg.height / height;
+  if (Math.max(sx, sy, 1 / sx, 1 / sy, sx / sy, sy / sx) >= 2) return false;
+
+  // Leave sub-pixel crop adjustments alone, but accumulate them against
+  // the last resampled size so a slow resize cannot expose an empty strip.
+  if (Math.abs(cfg.width - width) < 3 && Math.abs(cfg.height - height) < 3) return true;
+  const { margin, spanX, spanY } = cfg;
+  for (const p of sim.particles) {
+    p.x = ((p.x + margin) * spanX) / (width + 2 * margin) - margin;
+    p.y = ((p.y + margin) * spanY) / (height + 2 * margin) - margin;
+  }
+
+  for (const p of sim.powder?.drops ?? []) {
+    p.x *= sx;
+    p.y *= sy;
+  }
+
+  sim.width = cfg.width;
+  sim.height = cfg.height;
+  return true;
+}
+
 export function advanceAtmoSim(
   rc: Pick<RenderContext, "cache" | "seconds">,
   cfg: AtmoConfig,
@@ -145,10 +190,10 @@ export function advanceAtmoSim(
   currents: readonly Current[],
 ): AtmoSim {
   const { cache, seconds } = rc;
-  const simKey = `${layer.id}:${cfg.seed}:${cfg.width}x${cfg.height}`;
+  const simKey = `${layer.id}:${cfg.seed}`;
   let sim = lruGet(cache.atmo, simKey);
-  if (!sim) {
-    sim = { particles: [], lastT: seconds };
+  if (!sim || !resizeParticles(sim, cfg)) {
+    sim = { particles: [], lastT: seconds, width: cfg.width, height: cfg.height };
     const warmDt = 1 / 30;
     syncParticleCount(sim, cfg, seconds - WARMUP_FRAMES * warmDt);
     for (let k = WARMUP_FRAMES; k >= 1; k--) stepSim(cfg, sim, warmDt, seconds - k * warmDt);
@@ -179,7 +224,6 @@ export function advanceAtmoSim(
 
 export function buildAtmoConfig(w: AtmosphereLayer, width: number, height: number): AtmoConfig {
   const seed = hash(`${w.id || ""}:${w.seed || 0}`);
-  // Scale count proportionally to a 1 MP reference area so visual density is size-independent
   const areaFactor = Math.max(MIN_AREA_FACTOR, (width * height) / REFERENCE_AREA_PX);
   const size = num(w.size, 7, 1, 200);
   const margin = Math.max(24, size * 1.8);

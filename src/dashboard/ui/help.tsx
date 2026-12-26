@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import s from "./help.module.css";
 import { IconHelp, IconWarning } from "./icons.js";
+import { useOutsideDismiss } from "./use-outside-dismiss.js";
 
 function positionHint(node: HTMLElement, rect: DOMRect) {
   const margin = 8;
@@ -27,7 +28,6 @@ export function Help({
 }) {
   const tip = useRef<HTMLSpanElement>(null);
   const id = useId();
-
   const root = useRef<HTMLSpanElement>(null);
   const [mode, set] = useState<"hover" | "focus" | "pinned" | null>(null);
 
@@ -59,29 +59,7 @@ export function Help({
     };
   }, [warning, mode]);
 
-  useEffect(() => {
-    if (!mode) return;
-
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) set(null);
-    }
-
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      set(null);
-    }
-
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", closeOnEscape, true);
-
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", closeOnEscape, true);
-    };
-  }, [mode]);
+  useOutsideDismiss(Boolean(mode), [root], () => set(null), { captureEscape: true });
 
   return (
     <span

@@ -1,7 +1,17 @@
 import type { Video } from "../geometry/obs-geometry.js";
-import { autoFramePads } from "../widget/frame-padding.js";
-import { type CanvasWidget, isDecorTrack } from "../widget/schema.js";
-import { type Box, custom, H, type Placement, type Project, sourceKey, W } from "./scene.js";
+import { autoFramePads, expandPads } from "../widget/frame-padding.js";
+import { type CanvasWidget, type FramePads, isDecorTrack } from "../widget/schema.js";
+import {
+  type Box,
+  custom,
+  H,
+  hiddenSourceKey,
+  isItemHidden,
+  type Placement,
+  type Project,
+  sourceKey,
+  W,
+} from "./scene.js";
 import { widget } from "./widget.js";
 
 export interface OutputBatch extends Project {
@@ -33,6 +43,11 @@ export function batchesFor(project: Project): Map<string, OutputBatch> {
     };
     group.items.push(item);
     group.styles[item.style] = style;
+    if (project.hiddenScenes?.includes(item.scene) && !group.hiddenScenes?.includes(item.scene))
+      group.hiddenScenes = [...(group.hiddenScenes ?? []), item.scene];
+    const srcKey = hiddenSourceKey(item.scene, item.target);
+    if (project.hiddenSources?.includes(srcKey) && !group.hiddenSources?.includes(srcKey))
+      group.hiddenSources = [...(group.hiddenSources ?? []), srcKey];
     batches.set(key, group);
   }
 
@@ -55,20 +70,22 @@ export function fitWidget(widget: CanvasWidget, box: Box, video: Video): void {
   }
 }
 
-export function sourcePads(config: CanvasWidget, width: number, height: number, scale: number) {
+export function sourcePads(
+  config: Pick<CanvasWidget, "layers">,
+  width: number,
+  height: number,
+  scale: number,
+): FramePads {
   const tracks = config.layers.filter(isDecorTrack);
   const pads = autoFramePads({ tracks }, width / scale, height / scale).map((pad) =>
     Math.ceil(pad * scale),
-  ) as Box;
+  ) as FramePads;
 
   // A negative particle inset extends the clip beyond the OBS source, even without a track.
   for (const layer of config.layers) {
     if (isDecorTrack(layer) || !layer.clipPath) continue;
     for (const [x, y] of layer.clipPath) {
-      pads[0] = Math.max(pads[0], Math.ceil(-y * height - 1e-7));
-      pads[1] = Math.max(pads[1], Math.ceil((x - 1) * width - 1e-7));
-      pads[2] = Math.max(pads[2], Math.ceil((y - 1) * height - 1e-7));
-      pads[3] = Math.max(pads[3], Math.ceil(-x * width - 1e-7));
+      expandPads(pads, x * width, y * height, x * width, y * height, width, height);
     }
   }
 
@@ -78,7 +95,7 @@ export function sourcePads(config: CanvasWidget, width: number, height: number, 
 export function outputFrame(batch: OutputBatch, video: Video, crop: boolean) {
   const target = batch.items[0]?.target;
   const config = widget(
-    batch.items.filter((item) => !item.hidden),
+    batch.items.filter((item) => !isItemHidden(item, batch)),
     batch.styles,
     video,
   );

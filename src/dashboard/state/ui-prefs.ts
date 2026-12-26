@@ -1,13 +1,16 @@
+import { isRecord } from "../../shared/index.js";
 import type { FrameSelection } from "../frame-selection.js";
 
 const PREFS_KEY = "tinsl-ui-prefs-v1";
 
 export type InspectorTab = "style" | "shape";
+export type CanvasBg = "checker" | "dark" | "light" | "image";
 
 interface UiPrefs {
   collapsedCards?: Record<string, boolean>;
   inspectorTab?: InspectorTab;
   frameSelection?: FrameSelection | null;
+  canvasBg?: CanvasBg;
 }
 
 function readPrefs(): UiPrefs {
@@ -15,15 +18,16 @@ function readPrefs(): UiPrefs {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as UiPrefs) : {};
+    return isRecord(parsed) ? (parsed as UiPrefs) : {};
   } catch {
     return {};
   }
 }
 
-function writePrefs(patch: Partial<UiPrefs>): void {
+function writePrefs(update: Partial<UiPrefs> | ((prev: UiPrefs) => UiPrefs)): void {
   try {
-    const next = { ...readPrefs(), ...patch };
+    const prev = readPrefs();
+    const next = typeof update === "function" ? update(prev) : { ...prev, ...update };
     localStorage.setItem(PREFS_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage errors
@@ -36,8 +40,7 @@ export function loadCardOpen(title: string, defaultOpen: boolean): boolean {
 }
 
 export function saveCardOpen(title: string, open: boolean): void {
-  const prev = readPrefs().collapsedCards ?? {};
-  writePrefs({ collapsedCards: { ...prev, [title]: !open } });
+  writePrefs((prev) => ({ ...prev, collapsedCards: { ...prev.collapsedCards, [title]: !open } }));
 }
 
 function isIndexList(value: unknown): value is number[] {
@@ -48,18 +51,18 @@ function isIndexList(value: unknown): value is number[] {
 }
 
 function isFrameSelection(value: unknown): value is FrameSelection {
-  if (!value || typeof value !== "object") return false;
-  const raw = value as Record<string, unknown>;
-  if (typeof raw.trackId !== "string" || !raw.trackId) return false;
+  if (!isRecord(value)) return false;
+  if (typeof value.trackId !== "string" || !value.trackId) return false;
 
-  if (raw.edit === "contour") {
+  if (value.edit === "contour") {
     return (
-      isIndexList(raw.vertices) && (raw.points === undefined || typeof raw.points === "boolean")
+      isIndexList(value.vertices) &&
+      (value.points === undefined || typeof value.points === "boolean")
     );
   }
 
-  if (raw.edit === "zones") {
-    return isIndexList(raw.zones) && typeof raw.boundaries === "boolean";
+  if (value.edit === "zones") {
+    return isIndexList(value.zones) && typeof value.boundaries === "boolean";
   }
 
   return false;
@@ -71,6 +74,15 @@ export function loadInspectorTab(): InspectorTab {
 
 export function saveInspectorTab(inspectorTab: InspectorTab): void {
   writePrefs({ inspectorTab });
+}
+
+export function loadCanvasBg(): CanvasBg {
+  const saved = readPrefs().canvasBg;
+  return saved === "dark" || saved === "light" || saved === "image" ? saved : "checker";
+}
+
+export function saveCanvasBg(canvasBg: CanvasBg): void {
+  writePrefs({ canvasBg });
 }
 
 export function loadFrameSelection(): FrameSelection | null {

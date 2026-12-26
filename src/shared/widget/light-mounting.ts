@@ -72,10 +72,6 @@ export function lightSectionParams(base: EffectParams, section: EffectParams): E
   };
 }
 
-export function editLightSection(current: EffectParams, patch: EffectParams): EffectParams {
-  return { ...current, ...patch };
-}
-
 export function mountLengthPercent(effect: EffectParams): number {
   return Math.max(1, Math.min(100, effect.mountLength ?? 25));
 }

@@ -15,22 +15,21 @@ main.dock {
 main.dock {
   display: flex;
   flex-direction: column;
-  max-width: 520px;
-  margin-inline: auto;
+  width: 100%;
   overflow: hidden;
   background: var(--rail);
-  --row-height: 28px;
+  --row-height: var(--ctrl-sm);
   --card-padding: 5px 8px;
   --card-gap: 4px;
   --card-body-gap: 6px;
   --inspector-gap: 5px;
   --map-height: 80px;
   --map-padding: 14px 18px;
-  --panel-inset: 10px;
-  --group-gap: 8px;
-  --heading-gap: 4px;
-  --icon-size: 26px;
-  --icon-button-size: 26px;
+  --panel-inset: var(--space-3);
+  --group-gap: var(--space-2);
+  --heading-gap: var(--space-1);
+  --icon-size: var(--ctrl-xs);
+  --icon-button-size: var(--ctrl-xs);
 }
 
 .bar {
@@ -62,9 +61,24 @@ main.dock {
 
 .bar .scene > button {
   --button-background: transparent;
-  --button-height: 28px;
+  --button-height: var(--ctrl-sm);
   --button-padding: 0 4px;
   border: none;
+}
+
+.sceneList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sceneList .sceneOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 5px 8px;
+  border-radius: var(--radius-ctrl);
 }
 
 .layers {
@@ -72,28 +86,23 @@ main.dock {
 }
 
 .source {
-  display: grid;
-  grid-template-columns: minmax(108px, 1fr) auto;
-  gap: 6px;
+  display: flex;
   align-items: center;
+  gap: 2px;
   padding-bottom: 5px;
   margin-bottom: 3px;
   border-bottom: 1px solid var(--line);
 }
 
+.source > div {
+  flex: 1;
+  min-width: 0;
+}
+
 .layers .source > div > button {
   --button-padding: 0 4px;
   --button-gap: 2px;
-  --button-height: 28px;
-}
-
-.source label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  line-height: 1.15;
-  cursor: pointer;
-  color: var(--text-2);
+  --button-height: var(--ctrl-sm);
 }
 
 .dock > aside {
@@ -111,7 +120,7 @@ main.dock {
   flex: none;
   padding: 5px 7px;
   border-top: 1px solid var(--line);
-  --button-height: 28px;
+  --button-height: var(--ctrl-sm);
 }
 
 .pending span {

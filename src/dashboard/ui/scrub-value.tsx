@@ -1,16 +1,19 @@
-import { useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { parseDuration } from "./log-scale.js";
 import styles from "./scrub-bar.module.css";
-export function ScrubValue({
-  label,
-  value,
-  display,
-  min,
-  max,
-  disabled,
-  durationScale,
-  commit,
-}: {
+
+function splitDisplay(display: string, durationScale?: boolean) {
+  if (durationScale) return { prefix: "", text: display, unit: "" };
+  const match = /^([^\d-]*)(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(display.trim());
+  if (!match) return { prefix: "", text: display, unit: "" };
+  return {
+    prefix: match[1] ?? "",
+    text: match[2] ?? display,
+    unit: match[3] ?? "",
+  };
+}
+
+interface Props {
   label: string;
   value: number;
   display: string;
@@ -18,74 +21,156 @@ export function ScrubValue({
   max: number;
   disabled: boolean;
   durationScale?: boolean;
+  parse?: (raw: string) => number;
   commit: (value: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
+}
+
+function useInputSelection() {
+  const selectOnMouseUp = useRef(false);
+  const selectRaf = useRef(0);
+
+  const cancel = () => {
+    window.cancelAnimationFrame(selectRaf.current);
+    selectRaf.current = 0;
+    selectOnMouseUp.current = false;
+  };
+
+  useEffect(() => () => window.cancelAnimationFrame(selectRaf.current), []);
+
+  return {
+    cancel,
+    select(target: HTMLInputElement, defer: boolean) {
+      if (!defer) return target.select();
+      window.cancelAnimationFrame(selectRaf.current);
+      selectRaf.current = window.requestAnimationFrame(() => {
+        selectRaf.current = 0;
+        if (document.activeElement === target) target.select();
+      });
+    },
+    down(event: MouseEvent<HTMLInputElement>) {
+      selectOnMouseUp.current =
+        event.button === 0 && document.activeElement !== event.currentTarget;
+    },
+    up(event: MouseEvent<HTMLInputElement>) {
+      if (!selectOnMouseUp.current) return;
+      selectOnMouseUp.current = false;
+      event.preventDefault();
+    },
+  };
+}
+
+function useValueDraft({
+  value,
+  display,
+  min,
+  max,
+  durationScale,
+  disabled,
+  parse,
+  commit,
+}: Props) {
+  const sourceKey = `${value}|${display}`;
+  const [draftState, setDraftState] = useState<{
+    text: string;
+    key: string;
+    dirty: boolean;
+  } | null>(null);
   const finished = useRef(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const activeDraft =
+    disabled || !draftState || (!draftState.dirty && draftState.key !== sourceKey)
+      ? null
+      : draftState;
+  const draft = activeDraft?.text ?? null;
 
   function finish(save: boolean) {
     if (draft === null || finished.current) return;
     finished.current = true;
 
-    const number = durationScale ? parseDuration(draft) : Number(draft.trim().replace(",", "."));
+    const raw = draft.trim();
+    const number = durationScale
+      ? parseDuration(raw)
+      : parse
+        ? parse(raw)
+        : Number(raw.replace(",", "."));
 
-    if (save && draft.trim() && Number.isFinite(number)) {
-      commit(Math.min(max, Math.max(min, number)));
+    if (save && activeDraft?.dirty && raw && Number.isFinite(number)) {
+      const hi = Math.max(min, max);
+      commit(Math.min(hi, Math.max(min, number)));
     }
 
-    setDraft(null);
+    setDraftState(null);
   }
 
-  if (disabled) return <span className={styles.val}>{display}</span>;
+  function begin(text: string) {
+    finished.current = false;
+    const next =
+      durationScale && value >= 60 && value % 60
+        ? `${Math.floor(value / 60)}m ${value % 60}s`
+        : text;
+    setDraftState({ text: next, key: sourceKey, dirty: false });
+    return next;
+  }
 
-  if (draft !== null) {
+  return {
+    draft,
+    begin,
+    finish,
+    change: (text: string) => setDraftState({ text, key: sourceKey, dirty: true }),
+  };
+}
+
+export function ScrubValue(props: Props) {
+  const { label, display, durationScale, disabled } = props;
+  const { draft, begin, finish, change } = useValueDraft(props);
+  const selection = useInputSelection();
+  const { prefix, text, unit } = splitDisplay(display, durationScale);
+
+  if (disabled) {
     return (
-      <input
-        ref={(input) => {
-          if (input && input !== document.activeElement) {
-            input.focus();
-            input.select();
-          }
-        }}
-        type="text"
-        inputMode={durationScale ? "text" : "decimal"}
-        aria-label={`Set ${label} value`}
-        className={`${styles.val} ${styles.valueInput}`}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => finish(true)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key !== "Enter" && event.key !== "Escape") return;
-
-          event.preventDefault();
-          event.stopPropagation();
-          finish(event.key === "Enter");
-          requestAnimationFrame(() => button.current?.focus());
-        }}
-      />
+      <span className={styles.valInline} data-disabled="true">
+        {prefix && <span className={styles.valUnit}>{prefix}</span>}
+        <span className={styles.valText}>{text}</span>
+        {unit && <span className={styles.valUnit}>{unit}</span>}
+      </span>
     );
   }
 
+  const shown = draft ?? text;
+
   return (
-    <button
-      ref={button}
-      type="button"
-      className={`${styles.val} ${styles.valueButton}`}
-      aria-label={`Edit ${label} value: ${display}`}
-      onClick={() => {
-        finished.current = false;
-        setDraft(
-          durationScale && value >= 60 && value % 60
-            ? `${Math.floor(value / 60)}m ${value % 60}s`
-            : durationScale
-              ? display
-              : String(value),
-        );
-      }}
-    >
-      {display}
-    </button>
+    <label className={styles.valInline}>
+      {prefix && <span className={styles.valUnit}>{prefix}</span>}
+      <span className={styles.valSizer}>
+        <span className={styles.valGhost} aria-hidden="true">
+          {shown || "0"}
+        </span>
+        <input
+          type="text"
+          size={1}
+          inputMode={durationScale ? "text" : "decimal"}
+          aria-label={`Set ${label} value`}
+          className={styles.valInput}
+          value={shown}
+          onMouseDown={selection.down}
+          onMouseUp={selection.up}
+          onFocus={(event) => selection.select(event.currentTarget, begin(text) !== shown)}
+          onChange={(event) => change(event.target.value)}
+          onBlur={() => {
+            selection.cancel();
+            finish(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            finish(event.key === "Enter");
+            event.currentTarget.blur();
+          }}
+        />
+      </span>
+      {unit && <span className={styles.valUnit}>{unit}</span>}
+    </label>
   );
 }

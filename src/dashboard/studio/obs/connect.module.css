@@ -33,7 +33,7 @@
 
 .line {
   position: relative;
-  min-height: 24px;
+  min-height: var(--ctrl-xs);
   gap: 3px;
   margin-bottom: 4px;
   font-weight: 500;
@@ -58,18 +58,15 @@
 .field input {
   width: 100%;
   min-width: 0;
-  height: 40px;
+  height: var(--ctrl-lg);
   padding: 0 11px;
   font-size: var(--font-md);
   background: var(--input-bg);
   border-radius: var(--radius-ctrl);
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
-}
-
-.field input[aria-invalid="true"] {
-  border-color: var(--danger);
-  outline-color: var(--danger);
+  outline: none;
+  transition: border-color var(--control-transition) ease;
 }
 
 .field input[autocomplete="current-password"] {
@@ -83,12 +80,12 @@
 .reveal {
   position: absolute;
   right: 3px;
-  --icon-button-size: 34px;
+  --icon-button-size: var(--ctrl-md);
 }
 
 .remember {
   gap: 8px;
-  min-height: 24px;
+  min-height: var(--ctrl-xs);
   width: fit-content;
   color: var(--text-2);
   cursor: pointer;
@@ -101,6 +98,18 @@
   accent-color: var(--cta);
 }
 
+.field input:hover {
+  border-color: var(--surface-border);
+}
+
+.field input:focus-visible {
+  border-color: var(--accent);
+}
+
+.field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .notice {
   display: grid;
   gap: 4px;
@@ -110,10 +119,10 @@
 
 .cta {
   width: 100%;
-  --button-height: 44px;
+  --button-height: var(--ctrl-touch);
   --button-gap: 8px;
-  margin-top: 4px;
-  border-radius: var(--radius-card);
+  margin-top: 8px;
+  border-radius: var(--radius-ctrl);
 }
 
 .cta:disabled {
@@ -130,7 +139,7 @@
 }
 
 .connection[data-compact="true"] .heading {
-  min-height: 32px;
+  min-height: var(--ctrl-md);
   margin: 0 0 6px;
 }
 
@@ -139,11 +148,11 @@
 }
 
 .connection[data-compact="true"] .field input {
-  height: 34px;
+  height: var(--ctrl-md);
 }
 
 .connection[data-compact="true"] .cta {
-  --button-height: 36px;
+  --button-height: var(--ctrl-lg);
 }
 
 .connection[data-compact="true"] .line [role="tooltip"] {

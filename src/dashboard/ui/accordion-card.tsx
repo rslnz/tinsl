@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useScreenNavigation } from "../state/navigation.js";
 import { loadCardOpen, saveCardOpen } from "../state/ui-prefs.js";
-import { Card } from "./card.js";
 import styles from "./card.module.css";
-import { IconChevronRight } from "./icons.js";
+import { DisclosureChevron, IconChevronRight } from "./icons.js";
 import { Screen } from "./screen.js";
 import { useSheet } from "./use-sheet.js";
 
@@ -16,6 +15,7 @@ interface AccordionCardProps {
   summary?: ReactNode;
   actions?: ReactNode;
   toggle?: ReactNode;
+  titleNote?: ReactNode;
   collapsedNote?: ReactNode;
   onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
@@ -33,6 +33,7 @@ function SettingRow({
   summary,
   actions,
   toggle: quickToggle,
+  titleNote,
   collapsedNote,
   children,
   onOpenChange,
@@ -67,7 +68,7 @@ function SettingRow({
         <span className={styles.summary}>{summary}</span>
         {enabled && <IconChevronRight size={14} />}
       </button>
-      {collapsedNote}
+      {titleNote ?? collapsedNote}
       {quickToggle}
       {open && enabled && (
         <Screen trigger={trigger} title={title} close={() => change(false)} actions={actions}>
@@ -87,6 +88,7 @@ function InlineCard({
   summary,
   actions,
   toggle: quickToggle,
+  titleNote,
   collapsedNote,
   onOpenChange,
   children,
@@ -124,15 +126,36 @@ function InlineCard({
       (actions ?? quickToggle)
     );
 
+  const expanded = enabled && open;
+  const note = titleNote ?? (expanded ? undefined : collapsedNote);
+  const titleControl = enabled ? (
+    <button type="button" className={styles.titleBtn} aria-expanded={expanded} onClick={toggle}>
+      <DisclosureChevron open={expanded} />
+      <span>{title}</span>
+    </button>
+  ) : (
+    <h3 className={styles.title} data-inactive={true}>
+      <span className={styles.inactiveChevron} aria-hidden="true">
+        <DisclosureChevron open={false} />
+      </span>
+      <span>{title}</span>
+    </h3>
+  );
+
   return (
-    <Card
-      title={title}
-      titleNote={enabled && open ? undefined : collapsedNote}
-      actions={headerActions}
-      expanded={open}
-      onToggle={enabled ? toggle : undefined}
-    >
-      {enabled && open ? children : null}
-    </Card>
+    <section className={styles.card}>
+      <div className={styles.header}>
+        {note ? (
+          <div className={styles.titleWithNote}>
+            {titleControl}
+            {note}
+          </div>
+        ) : (
+          titleControl
+        )}
+        {headerActions && <div className={styles.actions}>{headerActions}</div>}
+      </div>
+      {expanded && children && <div className={styles.body}>{children}</div>}
+    </section>
   );
 }

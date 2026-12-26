@@ -1,29 +1,10 @@
 import { beamBounds, beamLevels, projectBeam } from "../shared/geometry/lighting-geometry.js";
 import { clockwise, cornerAngles, type Strip, strips } from "../shared/geometry/lighting-strips.js";
+import { pointBounds } from "../shared/geometry/points.js";
 import type { DecorEffect, Lighting, Point2D } from "../shared/widget/schema.js";
-import { hash, hexToRgb, lruGet, lruSet, noise, type RenderContext } from "./math.js";
-
-function contour(pts: Point2D[], closed: boolean): Path2D {
-  const path = new Path2D();
-  for (const [x, y] of pts) path.lineTo(x, y);
-  if (closed) path.closePath();
-  return path;
-}
-
-function bounds(pts: Point2D[]) {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const [x, y] of pts) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
-  }
-
-  return { left, top, right, bottom };
-}
+import { createCanvas, shiftPoints, tracePath2D } from "./canvas.js";
+import { hash, hexToRgb, noise, rgba } from "./math.js";
+import { lruGet, lruSet, type RenderContext, type Sprite } from "./render-cache.js";
 
 function opacity(lighting: Lighting, rc: RenderContext, id: string): number {
   const strength = lighting.intensity / 100;
@@ -53,12 +34,11 @@ function flicker(time: number, seed: number): number {
 }
 
 function falloff(gradient: CanvasGradient, lighting: Lighting): void {
-  const [r, g, b] = hexToRgb(lighting.color, [255, 255, 255]);
+  const rgb = hexToRgb(lighting.color, [255, 255, 255]);
   const exponent = 1 + lighting.softness / 50;
   for (let i = 0; i <= 8; i++) {
     const distance = i / 8;
-    const strength = (1 - distance) ** exponent;
-    gradient.addColorStop(distance, `rgba(${r}, ${g}, ${b}, ${strength})`);
+    gradient.addColorStop(distance, rgba(rgb, (1 - distance) ** exponent));
   }
 }
 
@@ -97,7 +77,7 @@ function paintStrip(
 ) {
   const { points, closed, light } = strip;
   ctx.fillStyle = ctx.strokeStyle = light.color;
-  const path = contour(points, closed);
+  const path = tracePath2D(points, closed);
   ctx.lineJoin = "round";
   const exponent = 1 + light.softness / 50;
   let previous = 0;
@@ -162,40 +142,36 @@ function paintSector(ctx: CanvasRenderingContext2D, arc: number, a: Lighting, b:
   }
 }
 
-export interface Glow {
-  canvas: HTMLCanvasElement;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+function quantizePoints(points: Point2D[]): [number, number][] {
+  return points.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]);
 }
 
-function bake(rc: RenderContext, strip: Strip, left: boolean, next?: Strip): Glow | undefined {
+function bake(strip: Strip, left: boolean, next?: Strip): Sprite | undefined {
   const { points, closed, light } = strip;
   const beam = closed ? undefined : projectBeam(points, left, light);
-  const box = bounds(beam ? [...points, ...beamBounds(beam)] : points);
-  const margin =
-    Math.ceil(Math.max(closed || next ? light.distance : 0, next?.light.distance ?? 0)) + 2;
-  const x = Math.max(0, Math.floor(box.left) - margin);
-  const y = Math.max(0, Math.floor(box.top) - margin);
-  const width = Math.min(rc.width, Math.ceil(box.right) + margin) - x;
-  const height = Math.min(rc.height, Math.ceil(box.bottom) + margin) - y;
-  if (width <= 0 || height <= 0) return;
+  const box = pointBounds(beam ? [...points, ...beamBounds(beam)] : points);
+  const inwardOnly = closed && !next && left !== clockwise(points);
+  const margin = inwardOnly
+    ? 2
+    : Math.ceil(Math.max(closed || next ? light.distance : 0, next?.light.distance ?? 0)) + 2;
+  const x = Math.floor(box.left) - margin;
+  const y = Math.floor(box.top) - margin;
+  const w = Math.ceil(box.right) + margin - x;
+  const h = Math.ceil(box.bottom) + margin - y;
+  if (w <= 0 || h <= 0) return;
 
-  const scale = Math.min(1, Math.sqrt(524288 / (width * height)), 2048 / Math.max(width, height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(width * scale);
-  canvas.height = Math.ceil(height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  const scale = Math.min(1, Math.sqrt(524288 / (w * h)), 2048 / Math.max(w, h));
+  const surface = createCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+  if (!surface) return;
+  const { canvas, ctx } = surface;
 
-  ctx.scale(canvas.width / width, canvas.height / height);
+  ctx.scale(canvas.width / w, canvas.height / h);
   ctx.translate(-x, -y);
   paintStrip(ctx, strip, left, beam);
   if (next && strip.light.spread >= 0 && next.light.spread >= 0)
     paintCorner(ctx, strip, next, left);
 
-  return { canvas, x, y, width, height };
+  return { canvas, x, y, w, h };
 }
 
 function paintKey({ color, distance, softness, spread, tilt }: Lighting) {
@@ -204,27 +180,32 @@ function paintKey({ color, distance, softness, spread, tilt }: Lighting) {
 
 function drawStrip(rc: RenderContext, strip: Strip, left: boolean, next?: Strip) {
   const { ctx } = rc;
+  const origin = pointBounds(strip.points);
+  const localStrip: Strip = {
+    ...strip,
+    points: shiftPoints(strip.points, -origin.left, -origin.top),
+  };
+  const localNext = next
+    ? { ...next, points: shiftPoints(next.points, -origin.left, -origin.top) }
+    : undefined;
 
   const key = JSON.stringify([
-    rc.width,
-    rc.height,
-    strip.points,
+    quantizePoints(localStrip.points),
     strip.closed,
     left,
     paintKey(strip.light),
-    next?.points[0],
-    next?.points[1],
-    next && paintKey(next.light),
+    localNext && quantizePoints(localNext.points.slice(0, 2)),
+    localNext && paintKey(localNext.light),
   ]);
   const cache = rc.cache.lighting;
   let glow = lruGet(cache, key);
   if (!glow) {
-    glow = bake(rc, strip, left, next);
+    glow = bake(localStrip, left, localNext);
     if (!glow) return;
     lruSet(cache, key, glow, 24);
   }
 
-  ctx.drawImage(glow.canvas, glow.x, glow.y, glow.width, glow.height);
+  ctx.drawImage(glow.canvas, origin.left + glow.x, origin.top + glow.y, glow.w, glow.h);
 }
 
 export function drawLighting(

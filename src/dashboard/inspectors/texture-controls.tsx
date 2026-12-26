@@ -3,22 +3,17 @@ import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import { ColorEditor } from "../ui/color-editor.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { SeedControl } from "../ui/seed-control.js";
-import { CutoutList, type CutoutListProps } from "./cutout-list.js";
+import { SeedCard } from "../ui/seed-control.js";
+import { bindSlider, type NumericKey } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 interface TextureControlsProps {
   value: Textures;
-  cutouts: CutoutListProps;
   onUpdate: (patch: Partial<Textures>, record?: boolean) => void;
 }
 
-type NumericField = {
-  [K in keyof Textures]-?: Textures[K] extends number ? K : never;
-}[keyof Textures];
-
-export function TextureControls({ value, onUpdate, cutouts }: TextureControlsProps) {
-  function slider(field: NumericField, label: string, min = 0, max = 100, unit = "%") {
+export function TextureControls({ value, onUpdate }: TextureControlsProps) {
+  function slider(field: NumericKey<Textures>, label: string, min = 0, max = 100, unit = "%") {
     return (
       <ScrubBar
         label={label}
@@ -26,8 +21,7 @@ export function TextureControls({ value, onUpdate, cutouts }: TextureControlsPro
         max={max}
         unit={unit}
         value={value[field]}
-        onChange={(next) => onUpdate({ [field]: next }, false)}
-        onCommit={(next) => onUpdate({ [field]: next }, true)}
+        {...bindSlider(onUpdate, field)}
       />
     );
   }
@@ -71,20 +65,12 @@ export function TextureControls({ value, onUpdate, cutouts }: TextureControlsPro
           colors={[value.color]}
           maxColors={1}
           fixedCount
-          showOrderToggle={false}
           onChangeColors={([color], record = true) => {
             if (color) onUpdate({ color }, record);
           }}
         />
       </AccordionCard>
-      <CutoutList {...cutouts} />
-      <AccordionCard
-        title="Advanced"
-        defaultOpen={false}
-        summary={value.seed ? `Seed ${value.seed}` : undefined}
-      >
-        <SeedControl value={value.seed} onCommit={(seed) => onUpdate({ seed }, true)} />
-      </AccordionCard>
+      <SeedCard seed={value.seed} onCommit={(seed) => onUpdate({ seed }, true)} />
     </>
   );
 }

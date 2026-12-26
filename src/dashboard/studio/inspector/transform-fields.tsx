@@ -14,6 +14,8 @@ interface Props {
   change: (delta: Partial<Placement>, record?: boolean) => void;
 }
 
+const MAX_EXTENT = 16384;
+
 function dimensionMax(
   size: Video,
   boxWidth: number,
@@ -24,7 +26,15 @@ function dimensionMax(
   linked: boolean,
   contain: boolean,
 ) {
-  if (!contain) return { width: size.width * 2, height: size.height * 2 };
+  if (!contain) {
+    if (!linked) return { width: MAX_EXTENT, height: MAX_EXTENT };
+    const max = Math.min(MAX_EXTENT / (width || 1), MAX_EXTENT / (height || 1));
+    return {
+      width: Math.min(MAX_EXTENT, width * max) || 1,
+      height: Math.min(MAX_EXTENT, height * max) || 1,
+    };
+  }
+
   const max = linked ? Math.min(size.width / boxWidth, size.height / boxHeight) : Infinity;
   return {
     width: Math.min(limits.width, width * max) || 1,
@@ -67,12 +77,7 @@ export function TransformFields({ item, size, contain = true, change }: Props) {
     if (line)
       return <div className={s.lineLength}>{field("Length", line.length, 1, line.max)}</div>;
     if (item.target.shape === "round")
-      return field(
-        "Diameter",
-        width,
-        1,
-        contain ? Math.min(size.width, size.height) : Math.max(size.width, size.height) * 3,
-      );
+      return field("Diameter", width, 1, contain ? Math.min(size.width, size.height) : MAX_EXTENT);
     const linked = !!item.lockRatio;
     const max = dimensionMax(size, boxWidth, boxHeight, width, height, limits, linked, contain);
 
@@ -94,18 +99,8 @@ export function TransformFields({ item, size, contain = true, change }: Props) {
   return (
     <>
       <div className={line || item.target.shape === "round" ? s.grid : s.transformGrid}>
-        {field(
-          "X",
-          x,
-          contain ? 0 : -Math.round(size.width / 2),
-          contain ? size.width - boxWidth : Math.round(size.width * 1.5 - boxWidth),
-        )}
-        {field(
-          "Y",
-          y,
-          contain ? 0 : -Math.round(size.height / 2),
-          contain ? size.height - boxHeight : Math.round(size.height * 1.5 - boxHeight),
-        )}
+        {field("X", x, contain ? 0 : -MAX_EXTENT, contain ? size.width - boxWidth : MAX_EXTENT)}
+        {field("Y", y, contain ? 0 : -MAX_EXTENT, contain ? size.height - boxHeight : MAX_EXTENT)}
         {dimensions()}
       </div>
       {line && (

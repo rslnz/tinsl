@@ -13,7 +13,7 @@
 
 .heading {
   display: flex;
-  min-height: 24px;
+  min-height: var(--ctrl-xs);
   align-items: center;
   justify-content: space-between;
   gap: 4px;
@@ -32,10 +32,10 @@
   position: absolute;
   inset-inline: 0;
   top: 50%;
-  height: 3px;
-  border-radius: 2px;
+  height: 4px;
+  border-radius: 999px;
   transform: translateY(-50%);
-  background: var(--control-hover);
+  background: var(--control);
 }
 
 .disabled {
@@ -46,11 +46,16 @@
 .fill {
   position: absolute;
   top: 50%;
-  height: 3px;
-  border-radius: 2px;
+  height: 4px;
+  border-radius: 999px;
   transform: translateY(-50%);
-  background: var(--accent);
+  background: var(--text-2);
+  transition: background var(--control-transition) ease;
   pointer-events: none;
+}
+
+.control:is(:hover, :focus-within, :active) .fill {
+  background: var(--accent);
 }
 
 .zero {
@@ -76,49 +81,97 @@
   text-overflow: ellipsis;
 }
 
-.label > span {
-  align-self: baseline;
-}
-
-.val {
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  margin-left: auto;
-  padding: 0 0 0 4px;
-  font-size: var(--font-md);
-  font-weight: 500;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .thumb {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--text);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-.valueButton {
-  cursor: text;
-  border-radius: var(--radius-ctrl);
-}
-.valueButton:hover {
-  background: var(--control);
+.valInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  margin-left: auto;
+  height: var(--ctrl-xs);
+  padding: 0 6px;
+  margin-right: -6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background var(--control-transition) ease,
+    box-shadow var(--control-transition) ease;
 }
 
-.valueInput {
-  width: 7ch;
-  max-width: 50%;
-  border-radius: var(--radius-ctrl);
+.valInline:hover {
+  background: var(--hover-soft);
+}
+
+.valInline[data-disabled="true"] {
+  cursor: default;
+}
+
+.valInline[data-disabled="true"]:hover {
+  background: transparent;
+}
+
+.valInline:focus-within {
   background: var(--control);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.valSizer {
+  display: inline-grid;
+  align-items: center;
+}
+
+.valGhost,
+.valInput,
+.valText {
+  font-family: var(--font-sans);
+  font-size: var(--font-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ctrl-xs);
+  color: var(--text);
+}
+
+.valGhost,
+.valInput {
+  grid-area: 1 / 1;
+}
+
+.valGhost {
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.valInput {
+  width: 0;
+  min-width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
   text-align: right;
+  cursor: pointer;
+}
+
+.valInput:focus {
+  cursor: text;
+}
+
+.valUnit {
+  font-size: var(--font-sm);
+  color: var(--text-3);
+  pointer-events: none;
+  white-space: nowrap;
 }
 .label:has([data-path-reset]) {
   overflow: visible;

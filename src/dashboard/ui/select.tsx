@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { Popover, popoverStyles } from "./popover.js";
+import { Button } from "./button.js";
+import { Popover, PopoverChevron, popoverStyles } from "./popover.js";
 import styles from "./select.module.css";
 
 interface SelectOption<T extends string = string> {
@@ -63,6 +64,49 @@ export function SelectItem({
   );
 }
 
+export function SelectPopover({
+  label,
+  title = label,
+  className = "",
+  disabled,
+  invalid,
+  trigger,
+  children,
+}: {
+  label: string;
+  title?: string;
+  className?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  trigger: ReactNode;
+  children: (close: () => void) => ReactNode;
+}) {
+  return (
+    <Popover
+      matchWidth
+      focusOptions
+      align="left"
+      disabled={disabled}
+      title={title}
+      className={`${styles.wrap} ${className}`}
+      trigger={(props) => (
+        <Button
+          {...props}
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-label={label}
+          className={styles.trigger}
+        >
+          {trigger}
+          <PopoverChevron />
+        </Button>
+      )}
+    >
+      {children}
+    </Popover>
+  );
+}
+
 export function Select<T extends string = string>({
   label,
   options,
@@ -78,17 +122,12 @@ export function Select<T extends string = string>({
   const isPlaceholder = !selected && Boolean(placeholder);
 
   return (
-    <Popover
-      triggerChevron
-      matchWidth
-      focusOptions
-      align="left"
+    <SelectPopover
+      title={label}
+      label={`${label}: ${current}`}
+      className={className}
       disabled={disabled}
       invalid={invalid}
-      wrapClassName={`${styles.wrap} ${className ?? ""}`}
-      triggerClassName={styles.trigger}
-      triggerTitle={null}
-      triggerLabel={`${label}: ${current}`}
       trigger={
         <span className={`${styles.value} ${isPlaceholder ? styles.placeholder : ""}`}>
           {selected?.shortLabel ?? current}
@@ -108,6 +147,6 @@ export function Select<T extends string = string>({
           </SelectItem>
         ))
       }
-    </Popover>
+    </SelectPopover>
   );
 }

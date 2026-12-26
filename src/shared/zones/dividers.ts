@@ -2,8 +2,8 @@ import type { Video } from "../geometry/obs-geometry.js";
 import { blank, closedPath, type Placement, type Project, type Style } from "../scene/scene.js";
 import { onLine } from "../widget/layout.js";
 import { lightSectionParams } from "../widget/light-mounting.js";
-import type { DecorEffect, SegmentParams } from "../widget/schema.js";
-import { anchored, cornerStops } from "./anchors.js";
+import { type DecorEffect, isLightsEffect, type SegmentParams } from "../widget/schema.js";
+import { anchored, cornerStops, wrapUnit } from "./anchors.js";
 import type { Zone } from "./zones.js";
 
 export interface Dividers {
@@ -15,8 +15,6 @@ export interface Dividers {
   percent?: boolean;
 }
 
-const wrap = (n: number) => n - Math.floor(n);
-
 export function intervals({ cuts, closed }: Dividers): Zone[] {
   if (!cuts.length) return [];
   const starts = closed ? cuts : [0, ...cuts];
@@ -27,7 +25,7 @@ export function intervals({ cuts, closed }: Dividers): Zone[] {
 }
 
 export function sideOf(rows: Zone[], at: number) {
-  return rows.findIndex(({ start, length }) => wrap(at - start) < length - 1e-10);
+  return rows.findIndex(({ start, length }) => wrapUnit(at - start) < length - 1e-10);
 }
 
 function assign(style: Style, dividers: Dividers, owners: number[]): Style {
@@ -49,7 +47,7 @@ export function splitZone(style: Style, closed: boolean, selected?: number) {
   const zone = rows[i];
   if (!zone || zone.length < 0.000002) return style;
   const cuts = current.cuts.slice();
-  cuts.splice(i + Number(closed), 0, wrap(zone.start + zone.length / 2));
+  cuts.splice(i + Number(closed), 0, wrapUnit(zone.start + zone.length / 2));
   const owners = rows.map((_, index) => index);
   owners.splice(i, 0, i);
   const pins = current.pins?.slice();
@@ -59,10 +57,7 @@ export function splitZone(style: Style, closed: boolean, selected?: number) {
 
 export function segmentEffect(effect: DecorEffect, patch?: SegmentParams): DecorEffect {
   if (!patch) return { ...effect };
-  const fields =
-    effect.type === "garland" && effect.kind !== "tinsel"
-      ? lightSectionParams(effect, patch)
-      : patch;
+  const fields = isLightsEffect(effect) ? lightSectionParams(effect, patch) : patch;
   return {
     ...effect,
     ...fields,
@@ -71,12 +66,25 @@ export function segmentEffect(effect: DecorEffect, patch?: SegmentParams): Decor
   };
 }
 
+export function removeZone(style: Style, zone: number): Style {
+  const d = style.dividers;
+  if (!d || !Number.isInteger(zone) || zone < 0 || zone >= d.cuts.length + Number(!d.closed))
+    return style;
+  // The first open zone has no starting divider. Drop its end while
+  // inheriting the following zone, including that zone's visibility.
+  const cut = d.closed ? zone : Math.max(0, zone - 1);
+  return mergeAt(style, cut, zone);
+}
+
 export function removeDivider(style: Style, index: number): Style {
+  return mergeAt(style, index, index + Number(!style.dividers?.closed));
+}
+
+function mergeAt(style: Style, index: number, discarded: number): Style {
   const d = style.dividers;
   if (!d || d.cuts[index] === undefined) return style;
   const owners = intervals(d).map((_, i) => i);
-  // A divider starts the following zone. Removing it keeps the preceding style.
-  owners.splice(index + Number(!d.closed), 1);
+  owners.splice(discarded, 1);
   if (owners.length === 1) {
     const previous = style.effect.segmentOverrides?.[owners[0] ?? 0];
     const effect = segmentEffect(style.effect, previous);
@@ -115,7 +123,7 @@ export function moveDivider(d: Dividers, index: number, value: number, minimum =
   return {
     ...d,
     pins: d.pins?.map((n, i) => (i === index ? -1 : n)),
-    cuts: cuts.map((n, i) => (i === index ? wrap(next) : n)),
+    cuts: cuts.map((n, i) => (i === index ? wrapUnit(next) : n)),
   };
 }
 
@@ -134,7 +142,7 @@ export function splitCorners(style: Style, closed: boolean, stops: number[]) {
 function repartition(style: Style, closed: boolean, cuts: number[], rows: Zone[]) {
   const dividers = { closed, cuts, percent: style.dividers?.percent };
   const owners = intervals(dividers).map((zone) =>
-    sideOf(rows, wrap(zone.start + zone.length / 2)),
+    sideOf(rows, wrapUnit(zone.start + zone.length / 2)),
   );
   return assign(style, dividers, owners);
 }
@@ -233,7 +241,7 @@ export function mapContourStyles(
     const style = replacements.get(i);
     return style ? { ...item, style } : item;
   });
-  return { items, styles };
+  return { ...project, items, styles };
 }
 
 export function syncProjectDividers(project: Project, size: Video): Project {

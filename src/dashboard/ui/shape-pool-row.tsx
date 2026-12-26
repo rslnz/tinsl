@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { emojiGlyph, isUrlRef } from "../../shared/index.js";
-import { projectImages } from "../state/image-library.js";
+import { getAssetBlob } from "../state/asset-store.js";
 import { BULB_SHAPE_OPTIONS, FLAKE_SHAPE_OPTIONS } from "../state/presets.js";
 import { BulbShapeIcon } from "./bulb-shape-icon.js";
+import { Button } from "./button.js";
 import palette from "./color-editor.module.css";
 import { FlakeShapeIcon } from "./flake-shape-icon.js";
 import { ICON_SIZE } from "./icons.js";
@@ -65,7 +66,7 @@ function usePreview(id?: string) {
     let active = true;
     let preview: string | undefined;
 
-    void projectImages.read(id).then((blob) => {
+    void getAssetBlob(id).then((blob) => {
       if (!active || !blob) return;
 
       preview = URL.createObjectURL(blob);
@@ -99,24 +100,30 @@ export function ShapePoolRow({
       {arrow}
 
       <Popover
-        triggerIcon
-        triggerClassName={`${palette.addSwatch} ${draggable ? palette.swatchDraggable : ""}`}
         screenKey={`image:${kind}:${index}`}
-        triggerLabel={name}
-        trigger={
-          isAsset && previewUrl ? (
-            <img
-              draggable={false}
-              src={previewUrl}
-              alt=""
-              className={styles.poolThumb}
-              width={18}
-              height={18}
-            />
-          ) : (
-            <ShapeIcon shape={id} kind={kind} size={ICON_SIZE.sm} />
-          )
-        }
+        title={name}
+        trigger={(trigger) => (
+          <Button
+            {...trigger}
+            iconOnly
+            className={`${palette.shapeSwatch} ${draggable ? palette.swatchDraggable : ""}`}
+            aria-label={name}
+            title={name}
+          >
+            {isAsset && previewUrl ? (
+              <img
+                draggable={false}
+                src={previewUrl}
+                alt=""
+                className={styles.poolThumb}
+                width={18}
+                height={18}
+              />
+            ) : (
+              <ShapeIcon shape={id} kind={kind} size={ICON_SIZE.sm} />
+            )}
+          </Button>
+        )}
       >
         {children}
       </Popover>

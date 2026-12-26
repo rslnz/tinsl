@@ -1,7 +1,15 @@
-import { type CSSProperties, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { batchKey } from "../../shared/scene/output.js";
+import {
+  type CSSProperties,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { Video } from "../../shared/geometry/obs-geometry.js";
 import type { Placement, Source } from "../../shared/scene/scene.js";
-import { NavigationContext, useNavigationField } from "../state/navigation.js";
+import { prepareStandalone } from "../../shared/widget/standalone-frame.js";
+import { useNavigationField } from "../state/navigation.js";
 import { Button } from "../ui/button.js";
 import { IconTrash } from "../ui/icons.js";
 import { Actions, Modal } from "../ui/modal.js";
@@ -9,15 +17,15 @@ import { ScreenActive } from "../ui/screen.js";
 import { Hints, useHints } from "./canvas/first-run.js";
 import { Stage } from "./canvas/stage.js";
 import type { WidgetView } from "./canvas/zoom.js";
-import { Notices, useDeleteKey } from "./editor-controls.js";
+import { EditorScope, Notices, useDeleteKey } from "./editor-controls.js";
 import { useCorners } from "./inspector/corner-tools.js";
 import { Inspector } from "./inspector/inspector.js";
 import { Transfer } from "./inspector/panels.js";
 import { useOutput } from "./obs/use-output.js";
 import { BackupDialog } from "./persistence/backup-dialog.js";
 import { Export } from "./persistence/export.js";
-import { empty } from "./persistence/storage.js";
 import type { Session, Workspace } from "./session.js";
+import { shapeEditor } from "./shape-editor.js";
 import { CanvasTransfer, useCommitTransfer } from "./sidebar/canvas-transfer.js";
 import { ActiveWidgetSize, DeleteWidget } from "./sidebar/widget-picker.js";
 import { SourcePanel } from "./sidebar/workspace.js";
@@ -36,23 +44,54 @@ interface WorkspaceProps extends EditorProps {
   output: ReturnType<typeof useOutput>;
 }
 
-const small = "(max-width: 420px), (max-width: 619px) and (max-height: 519px)";
+const small = "(max-width: 420px), (max-width: 639px) and (max-height: 519px)";
 
-function usePanels(studio: Studio) {
-  const { item, selection, navigation, historyRevision, scene } = studio;
-  const corners = useCorners(studio);
-  const [layers, setLayers] = useState(true);
+function useStandalone(studio: Pick<Studio, "layout" | "items" | "styles">) {
+  const [previewSize, setOutputSize] = useState<Video>();
+  const { layout, items, styles } = studio;
+  const prepare = useMemo(() => layout && prepareStandalone(layout), [layout]);
+  const standalone = useMemo(() => {
+    if (!prepare) return;
+    const preview = (draft: Placement[]) => prepare(draft, styles);
+    return { ...preview(items), preview };
+  }, [prepare, items, styles]);
+
+  return { standalone, outputSize: previewSize ?? standalone?.frame, setOutputSize };
+}
+
+function usePreviewVisibility(navigation: Studio["navigation"]) {
   const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
-  const previous = useRef({ id: item?.id, historyRevision, scene });
-  const [outputSize, setOutputSize] =
-    useState<import("../../shared/geometry/obs-geometry.js").Video>();
-
   useLayoutEffect(() => {
     const media = window.matchMedia(small);
     const sync = () => setShowPreview(!media.matches);
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
+  useNavigationField(
+    "preview",
+    String(showPreview),
+    (saved) => {
+      setShowPreview(saved === "true");
+    },
+    navigation,
+  );
+
+  return { showPreview, setShowPreview };
+}
+
+function usePanels(studio: Studio) {
+  const {
+    item,
+    selection,
+    navigation,
+    history: { revision: historyRevision },
+    scene,
+  } = studio;
+  const corners = useCorners(shapeEditor(studio));
+  const [layers, setLayers] = useState(true);
+  const previous = useRef({ id: item?.id, historyRevision, scene });
+  const output = useStandalone(studio);
+  const preview = usePreviewVisibility(navigation);
 
   const id = item?.id;
   const exists = useEffectEvent((key: string) =>
@@ -83,23 +122,12 @@ function usePanels(studio: Studio) {
     },
     navigation,
   );
-  useNavigationField(
-    "preview",
-    String(showPreview),
-    (saved) => {
-      setShowPreview(saved === "true");
-    },
-    navigation,
-  );
-
   return {
     layers: showLayers,
     setLayers,
-    showPreview,
-    setShowPreview,
+    ...preview,
     corners,
-    outputSize,
-    setOutputSize,
+    ...output,
   };
 }
 
@@ -110,7 +138,7 @@ export function Editor({
 }: EditorProps & { history: WorkspaceHistory }) {
   const studio = useStudio(session, history);
 
-  const output = useOutput(studio.scene, studio.project, studio.edited, session);
+  const output = useOutput(studio.scene, studio.project, studio.history.edited, session);
 
   const panels = usePanels(studio);
   const isolation = useIsolation(studio.layout, studio.item, studio.anchor, studio.scene);
@@ -120,12 +148,13 @@ export function Editor({
 
   function interactWithWidget(event: { target: EventTarget }) {
     if (workspace !== "manual" || !(event.target instanceof Element)) return;
-    if (event.target.closest(`.${s.sourceList}, .${s.right}, .${s.middle}, [data-screen]`))
+    if (event.target.closest("[data-sidebar-tabs]")) return;
+    if (event.target.closest(`.${s.left}, .${s.right}, .${s.middle}, [data-screen]`))
       session.cancelResume();
   }
 
   return (
-    <NavigationContext.Provider value={studio.navigation}>
+    <EditorScope studio={studio}>
       <main
         style={
           { "--scene-ratio": size ? size.width / size.height : session.ratio } as CSSProperties
@@ -139,7 +168,6 @@ export function Editor({
       >
         <Toolbar
           studio={studio}
-          workspace={workspace}
           output={output}
           preview={panels.showPreview}
           onTogglePreview={() => panels.setShowPreview((v) => !v)}
@@ -147,7 +175,12 @@ export function Editor({
 
         <ActiveWidgetSize.Provider value={panels.outputSize}>
           <ScreenActive.Provider value={panels.layers}>
-            <SourcePanel output={output} studio={studio} inspect={() => panels.setLayers(false)} />
+            <SourcePanel
+              standalone={panels.standalone}
+              output={output}
+              studio={studio}
+              inspect={() => panels.setLayers(false)}
+            />
           </ScreenActive.Provider>
         </ActiveWidgetSize.Provider>
         <Canvas
@@ -167,29 +200,18 @@ export function Editor({
             onBack={() => panels.setLayers(true)}
           />
         </ScreenActive.Provider>
-        <Notices session={session}>{studio.message}</Notices>
+        <Notices alerts={session.alerts}>{studio.message}</Notices>
         {session.transfer && !session.transfer.commit && (
           <CanvasTransfer name={session.transfer.name} session={session} />
         )}
         {session.widgets.operation === "delete" && <DeleteWidget widgets={session.widgets} />}
         <EditorDialog studio={studio} session={session} workspace={workspace} output={output} />
       </main>
-    </NavigationContext.Provider>
+    </EditorScope>
   );
 }
 
 type Panels = ReturnType<typeof usePanels>;
-
-function publishedPreview(output: ReturnType<typeof useOutput>) {
-  const { applied } = output;
-  if (!applied || applied.hidden) return empty;
-  if (!applied.muted) return applied.project;
-
-  return {
-    ...applied.project,
-    items: applied.project.items.filter((item) => !applied.muted?.includes(batchKey(item))),
-  };
-}
 
 function useIsolation(
   layout: Studio["layout"],
@@ -216,44 +238,42 @@ function Canvas({
   output,
   panels,
   isolation,
-}: WorkspaceProps & { panels: Panels; isolation: ReturnType<typeof useIsolation> }) {
-  const { cancel, anchor, item, items, scene, styles, modal } = studio;
-
-  const { layout } = studio;
-  const size = layout?.size ?? studio.canvasSize;
+}: WorkspaceProps & {
+  panels: Panels;
+  isolation: ReturnType<typeof useIsolation>;
+}) {
   const tips = useHints();
+  const { scene, modal, layout } = studio;
   const obsView = useRef<WidgetView>({ zoom: "fit", x: 0, y: 0 });
+  const prevObsScene = useRef<{ scene: number; isolated: boolean }>({
+    scene,
+    isolated: Boolean(isolation.isolatedSource),
+  });
+  if (prevObsScene.current.scene !== scene) {
+    if (prevObsScene.current.isolated && !isolation.isolatedSource) {
+      obsView.current = { zoom: "fit", x: 0, y: 0 };
+    }
 
-  const [comparing, compare] = useState(false);
+    prevObsScene.current = { scene, isolated: Boolean(isolation.isolatedSource) };
+  } else {
+    prevObsScene.current.isolated = Boolean(isolation.isolatedSource);
+  }
+
   const blocking = Boolean(modal || session.dialog || session.transfer);
-  const canCompare = output.connected && !output.auto && output.changes.includes(scene);
 
   return (
     <section className={s.middle}>
       <Stage
         studio={studio}
         key={scene}
-        comparison={canCompare && comparing ? publishedPreview(output) : undefined}
-        editPath={studio.editPath}
         corners={panels.corners}
+        standalone={panels.standalone}
         onOutputSize={panels.setOutputSize}
-        onSelect={studio.focus}
-        scene={scene}
-        size={size}
-        layout={layout}
-        crop={layout?.crop}
-        view={layout ? session.widgets.current?.view : obsView.current}
-        compare={canCompare ? compare : undefined}
+        view={layout ? (session.widgets.current?.view ?? obsView.current) : obsView.current}
         isolatedSource={isolation.isolatedSource}
         canIsolate={isolation.canIsolate}
         onToggleIsolate={isolation.toggle}
         replay={tips.replay}
-        cancel={cancel}
-        items={items}
-        styles={styles}
-        selected={item}
-        anchor={anchor}
-        onPick={studio.pick}
       />
 
       {tips.show && !blocking && (
@@ -266,6 +286,7 @@ function Canvas({
 function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
   const { modal, open, scene, items, styles, item, style } = studio;
   const close = () => open(null);
+
   if (!modal) return null;
 
   if (typeof modal === "object")
@@ -275,7 +296,6 @@ function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
         backup={modal.backup}
         studio={studio}
         session={session}
-        workspace={workspace}
         close={close}
       />
     );
@@ -284,15 +304,11 @@ function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
     return (
       <Export
         video={studio.canvasSize}
-        standalone={studio.layout && { ...studio.layout, name: session.widgets.name }}
-        onCrop={
-          studio.layout
-            ? (crop) => studio.layout && studio.configure({ ...studio.layout, crop })
-            : undefined
-        }
         scene={scene}
         items={items}
         styles={styles}
+        hiddenScenes={studio.project.hiddenScenes}
+        hiddenSources={studio.project.hiddenSources}
         close={close}
       />
     );

@@ -9,8 +9,16 @@
 
 .scene {
   inset: 0;
-  background: repeating-conic-gradient(var(--card) 0 25%, var(--rail) 0 50%) 0 0 / 20px 20px;
+  background: var(--checker-pattern) 0 0 / 20px 20px;
   isolation: isolate;
+}
+
+.scene[data-bg="dark"] {
+  background: var(--canvas-dark);
+}
+
+.scene[data-bg="light"] {
+  background: var(--canvas-light);
 }
 
 .scene[data-anchored="true"] {

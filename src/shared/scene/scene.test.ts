@@ -4,11 +4,15 @@ import {
   changeInset,
   defaultTarget,
   type Edge,
+  hiddenSourceScene,
+  isItemHidden,
   pathOf,
   place,
   placementBox,
   placementInsets,
   screen,
+  setSceneHidden,
+  setSourceHidden,
   sourceOutline,
   styleFor,
 } from "./scene.js";
@@ -165,4 +169,23 @@ it("rejects non-string flake shapes in particle settings", () => {
     }),
     false,
   );
+});
+
+it("tracks scene and source visibility flags without leaving empty arrays", () => {
+  const item = place("lights", 1, { ...screen, id: "cam:main" }, "a");
+  const base = { items: [item], styles: { a: styleFor("lights") } };
+
+  const byScene = setSceneHidden(setSceneHidden(base, 1, true), 1, true);
+  assert.deepEqual(byScene.hiddenScenes, [1]);
+  assert.equal(isItemHidden(item, byScene), true);
+  assert.equal(setSceneHidden(byScene, 1, false).hiddenScenes, undefined);
+
+  const bySource = setSourceHidden(base, 1, item.target, true);
+  assert.deepEqual(bySource.hiddenSources, ["1:cam:main"]);
+  assert.equal(isItemHidden(item, bySource), true);
+  assert.equal(setSourceHidden(bySource, 1, item.target, false).hiddenSources, undefined);
+
+  assert.equal(hiddenSourceScene("1:cam:main"), 1);
+  assert.equal(hiddenSourceScene("-1:screen"), undefined);
+  assert.equal(hiddenSourceScene("bad"), undefined);
 });

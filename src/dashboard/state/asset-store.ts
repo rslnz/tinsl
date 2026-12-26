@@ -65,45 +65,55 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export async function decodeBlobToImage(
-  blob: Blob,
-  id: string,
-): Promise<{ image: LoadedImage; previewUrl: string }> {
+export async function decodeBlobToImage(blob: Blob): Promise<LoadedImage> {
   const previewUrl = URL.createObjectURL(blob);
-  const image = await new Promise<LoadedImage>((resolve, reject) => {
-    const img = new Image() as LoadedImage;
-    img._id = id;
-    img.onload = () => resolve(img);
-    img.onerror = () => {
-      URL.revokeObjectURL(previewUrl);
-      reject(Error("Could not decode image"));
-    };
-
-    img.src = previewUrl;
-  });
-
   try {
-    const buf = await blob.arrayBuffer();
-    const anim = await decodeAnimatedImage(buf, blob.type);
-    if (anim) image._gif = anim;
-  } catch {
-    // Static image fallback
-  }
+    const image = await new Promise<LoadedImage>((resolve, reject) => {
+      const img = new Image() as LoadedImage;
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(Error("Could not decode image"));
+      img.src = previewUrl;
+    });
 
-  return { image, previewUrl };
+    try {
+      const buf = await blob.arrayBuffer();
+      const anim = await decodeAnimatedImage(buf, blob.type);
+      if (anim) image._gif = anim;
+    } catch {
+      // Static image fallback
+    }
+
+    return image;
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+  }
 }
 
-export async function restoreAssetBlobs(blobs: Map<string, Blob>): Promise<void> {
-  if (!blobs.size) return;
-
+async function writeAssets(required: boolean, run: (store: IDBObjectStore) => void): Promise<void> {
   const db = await openAssetDb();
-  if (!db) throw new Error("Unable to open project image storage");
+  if (!db) {
+    if (required) throw new Error("Unable to open project image storage");
+    return;
+  }
 
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error);
+    run(tx.objectStore(STORE_NAME));
+  });
+}
 
-    for (const [id, blob] of blobs) tx.objectStore(STORE_NAME).put(blob, id);
+export async function restoreAssetBlobs(blobs: Map<string, Blob>): Promise<void> {
+  if (!blobs.size) return;
+  await writeAssets(true, (store) => {
+    for (const [id, blob] of blobs) store.put(blob, id);
+  });
+}
+
+export async function deleteAssetBlob(id: string): Promise<void> {
+  await writeAssets(false, (store) => {
+    store.delete(id);
   });
 }

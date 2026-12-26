@@ -1,12 +1,14 @@
 import { type ReactNode, type SyntheticEvent, useEffect } from "react";
 import type { ColorOrderMode, ColorPreset } from "../../shared/index.js";
+import { Button } from "./button.js";
 import styles from "./color-editor.module.css";
 import { ColorPicker } from "./color-picker.js";
+import { toHex } from "./color-plane.js";
 import { ICON_SIZE, IconDice, IconPlus } from "./icons.js";
 import { OrderToggle, SequenceArrow } from "./order-toggle.js";
-import { Popover, popoverStyles } from "./popover.js";
+import { Popover, PopoverChevron, popoverStyles } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
-import { usePoolReorder } from "./use-pool-reorder.js";
+import { reorderArray, usePoolReorder } from "./use-pool-reorder.js";
 
 interface ColorEditorProps {
   colors: readonly string[];
@@ -16,27 +18,8 @@ interface ColorEditorProps {
   fixedCount?: boolean;
   onLineHover?: (index: number | null) => void;
   labelNote?: ReactNode;
-  orderNote?: ReactNode;
-  showOrderToggle?: boolean;
   onChangeColors: (colors: string[], record?: boolean) => void;
   onChangeMode?: (mode: ColorOrderMode) => void;
-}
-
-function hslToHex(h: number, s: number, l: number): string {
-  const sn = s / 100;
-  const ln = l / 100;
-  const a = sn * Math.min(ln, 1 - ln);
-
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const c = ln - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-
-    return Math.round(255 * c)
-      .toString(16)
-      .padStart(2, "0");
-  };
-
-  return `#${f(0)}${f(8)}${f(4)}`;
 }
 
 function randomHarmoniousPalette(): string[] {
@@ -44,34 +27,50 @@ function randomHarmoniousPalette(): string[] {
   const count = 3 + Math.floor(Math.random() * 2);
   const step = 30 + Math.floor(Math.random() * 45);
 
-  return Array.from({ length: count }, (_, i) => {
-    const h = (baseHue + i * step) % 360;
-    const s = 65 + Math.floor(Math.random() * 25);
-    const l = 58 + Math.floor(Math.random() * 18);
-
-    return hslToHex(h, s, l);
-  });
+  return Array.from({ length: count }, (_, i) =>
+    toHex({
+      h: (baseHue + i * step) % 360,
+      s: 0.45 + Math.random() * 0.25,
+      v: 0.85 + Math.random() * 0.14,
+    }),
+  );
 }
 
 function ColorPalettes({
+  label,
+  colors,
   presets,
   onPick,
 }: {
+  label: string;
+  colors: readonly string[];
   presets: readonly ColorPreset[];
   onPick: (colors: string[]) => void;
 }) {
   return (
     <Popover
-      trigger="Palettes"
-      triggerQuiet
-      triggerChevron
-      triggerClassName={styles.paletteTrigger}
+      align="left"
+      title="Color palettes"
+      focusOptions
+      trigger={(trigger) => (
+        <Button
+          {...trigger}
+          quiet
+          className={styles.paletteTrigger}
+          aria-label="Color palettes"
+          title="Color palettes"
+        >
+          {label}
+          <PopoverChevron />
+        </Button>
+      )}
     >
       {(close) => (
         <PaletteItems
+          colors={colors}
           presets={presets}
-          onPick={(colors) => {
-            onPick(colors);
+          onPick={(next) => {
+            onPick(next);
             close();
           }}
         />
@@ -80,10 +79,16 @@ function ColorPalettes({
   );
 }
 
+function samePalette(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((c, i) => c.toLowerCase() === b[i]?.toLowerCase());
+}
+
 function PaletteItems({
+  colors,
   presets,
   onPick,
 }: {
+  colors: readonly string[];
   presets: readonly ColorPreset[];
   onPick: (colors: string[]) => void;
 }) {
@@ -94,6 +99,7 @@ function PaletteItems({
           key={name}
           type="button"
           className={popoverStyles.item}
+          aria-pressed={samePalette(cols, colors)}
           onClick={() => {
             onPick([...cols]);
           }}
@@ -106,6 +112,7 @@ function PaletteItems({
           </span>
         </button>
       ))}
+      <div className={popoverStyles.divider} />
       <button
         type="button"
         className={popoverStyles.item}
@@ -128,26 +135,15 @@ export function ColorEditor({
   fixedCount = false,
   onLineHover,
   labelNote,
-  orderNote,
-  showOrderToggle = true,
   onChangeColors,
   onChangeMode,
 }: ColorEditorProps) {
   useEffect(() => () => onLineHover?.(null), [onLineHover]);
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
 
-  const reorderColor = (fromIdx: number, toIdx: number) => {
-    if (fromIdx === toIdx) return;
-
-    const next = [...safeColors];
-    const [moved] = next.splice(fromIdx, 1);
-    if (!moved) return;
-
-    next.splice(toIdx, 0, moved);
-    onChangeColors(next);
-  };
-
-  const reorder = usePoolReorder(colorMode === "seq" && safeColors.length > 1, reorderColor);
+  const reorder = usePoolReorder(colorMode === "seq" && safeColors.length > 1, (from, to) => {
+    onChangeColors(reorderArray(safeColors, from, to));
+  });
 
   const updateColorAt = (idx: number, hex: string, record?: boolean) => {
     const next = [...safeColors];
@@ -170,30 +166,36 @@ export function ColorEditor({
     hex: safeColors[index],
   }));
 
+  const label = maxColors === 1 ? "Color" : "Colors";
+
   return (
     <div className={sectionStyles.stack}>
       <div className={sectionStyles.row}>
-        <span className={`${sectionStyles.label} ${sectionStyles.labelWithNote}`}>
-          {maxColors === 1 ? "Color" : "Colors"}
-          {labelNote}
-        </span>
-        <div className={sectionStyles.actions}>
-          {presets && <ColorPalettes presets={presets} onPick={onChangeColors} />}
-          {showOrderToggle && onChangeMode && safeColors.length > 1 && (
-            <OrderToggle
-              value={colorMode}
-              label="Color order"
-              note={orderNote}
-              onChange={onChangeMode}
+        <div className={`${sectionStyles.label} ${sectionStyles.labelWithNote}`}>
+          {presets ? (
+            <ColorPalettes
+              label={label}
+              colors={safeColors}
+              presets={presets}
+              onPick={onChangeColors}
             />
+          ) : (
+            label
           )}
+          {labelNote}
         </div>
+        {onChangeMode && safeColors.length > 1 && (
+          <div className={sectionStyles.actions}>
+            <OrderToggle value={colorMode} title="Shuffle colors" onChange={onChangeMode} />
+          </div>
+        )}
       </div>
 
       <div className={styles.poolStack}>
         <ul className={styles.swatches} {...reorder}>
           {slots.map(({ hex, index: idx, key }) => {
             const canReorder = !!hex && safeColors.length > 1 && colorMode === "seq";
+            const meta = colorLabels(onLineHover, hex, idx);
 
             return (
               <li
@@ -205,22 +207,29 @@ export function ColorEditor({
                 {!onLineHover && colorMode === "seq" && idx % 7 !== 0 && <SequenceArrow />}
 
                 <Popover
-                  triggerIcon
-                  triggerClassName={
-                    hex
-                      ? `${styles.swatch} ${canReorder ? styles.swatchDraggable : ""}`
-                      : styles.addSwatch
-                  }
-                  trigger={
-                    hex ? (
-                      <span className={styles.tileColor} style={{ background: hex }}>
-                        {onLineHover && <span className={styles.lineNumber}>{idx + 1}</span>}
-                      </span>
-                    ) : (
-                      <IconPlus size={ICON_SIZE.sm} />
-                    )
-                  }
-                  {...colorLabels(onLineHover, hex, idx)}
+                  title={meta.screenTitle}
+                  onDismiss={meta.onDismiss}
+                  trigger={(trigger) => (
+                    <Button
+                      {...trigger}
+                      iconOnly
+                      className={
+                        hex
+                          ? `${styles.swatch} ${canReorder ? styles.swatchDraggable : ""}`
+                          : styles.addSwatch
+                      }
+                      aria-label={meta.label}
+                      title={meta.title}
+                    >
+                      {hex ? (
+                        <span className={styles.tileColor} style={{ background: hex }}>
+                          {onLineHover && <span className={styles.lineNumber}>{idx + 1}</span>}
+                        </span>
+                      ) : (
+                        <IconPlus size={ICON_SIZE.sm} />
+                      )}
+                    </Button>
+                  )}
                 >
                   {(close) => (
                     <ColorPicker
@@ -275,12 +284,14 @@ function colorLabels(
 ) {
   if (hover && hex)
     return {
-      triggerLabel: `Line ${index + 1}: ${hex}`,
-      triggerTitle: `Line ${index + 1} · ${hex}`,
+      screenTitle: `Line ${index + 1}`,
+      label: `Line ${index + 1}: ${hex}`,
+      title: `Line ${index + 1} · ${hex}`,
       onDismiss: () => hover(null),
     };
   return {
-    triggerTitle: hex ?? "Add color",
-    triggerLabel: hex ? `Color ${index + 1}: ${hex}` : "Add color",
+    screenTitle: hex ? `Color ${index + 1}` : "Add color",
+    title: hex ?? "Add color",
+    label: hex ? `Color ${index + 1}: ${hex}` : "Add color",
   };
 }

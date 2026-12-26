@@ -5,8 +5,7 @@
   gap: 8px;
 }
 
-:where(.bar) > :where(button:not([role="switch"])),
-:where(.footer) > :where(button) {
+:where(.bar) > :where(button:not([role="switch"])) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -18,12 +17,7 @@
   font-weight: 500;
 }
 
-:where(.bar, .footer) > :where(button:hover:enabled:not([role="switch"])) {
+:where(.bar) > :where(button:hover:enabled:not([role="switch"])) {
   background: var(--hover-soft);
   color: var(--text);
-}
-
-:where(.footer) > :where(button[aria-pressed="true"]) {
-  color: var(--accent-text);
-  background: var(--accent-soft);
 }

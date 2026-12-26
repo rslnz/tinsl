@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconClose } from "./icons.js";
+import { IconReset } from "./icons.js";
 import styles from "./section-header.module.css";
 
 export const ResetScope = createContext<"path" | "frame" | "inset">("path");
@@ -54,7 +54,7 @@ export function SharedButton({ label, onClick }: { label: string; onClick: () =>
           onClick();
         }}
       >
-        <IconClose size={12} />
+        <IconReset size={11} />
       </button>
       {anchor &&
         createPortal(

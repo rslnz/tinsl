@@ -29,6 +29,7 @@
 
 .sheet {
   flex: none;
+  contain: layout style;
 }
 
 .sheet > [role="application"] {
@@ -52,53 +53,68 @@
   cursor: grabbing;
 }
 
-.tools {
+.topTools {
   position: absolute;
-  bottom: 12px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
-.details {
-  display: flex;
+.bottomBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  z-index: 3;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  padding-inline: 12px;
+  pointer-events: none;
 }
 
-.dimensions {
-  font-size: var(--font-sm);
-  font-variant-numeric: tabular-nums;
-  text-wrap: balance;
+.leftControls,
+.controls,
+.rightControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-ctrl);
+  background: var(--rail);
+  box-shadow: var(--menu-shadow);
+  pointer-events: auto;
+  --icon-button-size: var(--ctrl-sm);
+}
+
+.leftControls {
+  grid-area: 1 / 1;
+  justify-self: start;
 }
 
 .controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   grid-area: 1 / 2;
-  --icon-button-size: 30px;
+  justify-self: center;
+}
+
+.rightControls {
+  grid-area: 1 / 3;
+  justify-self: end;
 }
 
 .controls .percent {
-  min-width: 56px;
-  --button-height: 30px;
-  --button-padding: 0 8px;
+  min-width: 52px;
+  --button-height: var(--ctrl-sm);
+  --button-padding: 0 6px;
   --button-font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
-}
-
-@container (width < 580px) {
-  .details {
-    gap: 2px;
-  }
-
-  .details > button {
-    --button-padding: 0 6px;
-  }
-
-  .details > button span {
-    display: none;
-  }
 }
 
 @container (width < 330px) {
@@ -108,7 +124,7 @@
   }
 
   .controls .percent {
-    min-width: 48px;
+    min-width: 46px;
     --button-padding: 0 2px;
   }
 }

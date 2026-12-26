@@ -4,9 +4,11 @@ import {
   custom,
   foreground,
   type Placement,
+  remapHidden,
   type Scene,
   sourceKey,
 } from "../../../shared/scene/scene.js";
+import { missingPlacement, restoreMissing } from "../../../shared/scene/visibility.js";
 import { syncProjectDividers } from "../../../shared/zones/dividers.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
@@ -81,23 +83,28 @@ export function reconcileDocument(
     if (!key) return [];
 
     const index = ids.get(key);
-    if (index === undefined) return [{ ...item, scene: -1, missingScene: key }];
+    if (index === undefined) return [missingPlacement(item, key, doc.project)];
 
     const scene = scenes[index];
     if (!scene) return [];
 
     const old = previous[item.scene];
     const next = reattach(item, scene, typeof old === "string" ? undefined : old);
-    const restored = { ...next, scene: index };
-    delete restored.missingScene;
-
-    return [restored];
+    return [{ ...next, scene: index }];
   });
 
   const scene = ids.get(keys[doc.scene] ?? "") ?? program;
   const id = items.some((item) => item.scene === scene && item.id === doc.id) ? doc.id : "";
 
-  return { scene, id, project: { items, styles: doc.project.styles } };
+  return {
+    scene,
+    id,
+    project: restoreMissing({
+      items,
+      styles: doc.project.styles,
+      ...remapHidden(doc.project, (oldIndex) => ids.get(keys[oldIndex] ?? "")),
+    }),
+  };
 }
 
 export function followOutput(output: Output, scene: Scene, old?: Scene, video?: Video): Output {

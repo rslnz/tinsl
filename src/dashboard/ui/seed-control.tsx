@@ -1,18 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { AccordionCard } from "./accordion-card.js";
 import { IconButton } from "./icon-button.js";
 import { ICON_SIZE, IconChevronLeft, IconChevronRight, IconDice } from "./icons.js";
 import styles from "./seed-control.module.css";
-import { SharedButton } from "./shared-button.js";
 
 interface SeedControlProps {
   value: number;
-  overridden?: boolean;
   onCommit: (value: number) => void;
-  onResetOverride?: () => void;
 }
 
 const MIN_SEED = 0;
-
 const MAX_SEED = 99999;
 
 function clampSeed(raw: string, fallback: number): number {
@@ -20,38 +17,26 @@ function clampSeed(raw: string, fallback: number): number {
   return Number.isFinite(n) ? Math.max(MIN_SEED, Math.min(MAX_SEED, n)) : fallback;
 }
 
-export function SeedControl({
-  value,
-  overridden = false,
-  onCommit,
-  onResetOverride,
-}: SeedControlProps) {
-  const [draft, setDraft] = useState(String(value));
-
-  useEffect(() => {
-    setDraft(String(value));
-  }, [value]);
+function SeedControl({ value, onCommit }: SeedControlProps) {
+  const [draft, setDraft] = useState<string | null>(null);
 
   const step = (delta: number) => {
     const next = Math.max(MIN_SEED, Math.min(MAX_SEED, value + delta));
-    setDraft(String(next));
-
+    setDraft(null);
     if (next !== value) onCommit(next);
   };
 
   const commitDraft = () => {
-    const next = draft.trim() ? clampSeed(draft, value) : value;
-    setDraft(String(next));
-
+    const raw = draft;
+    setDraft(null);
+    if (raw === null) return;
+    const next = raw.trim() ? clampSeed(raw, value) : value;
     if (next !== value) onCommit(next);
   };
 
   return (
     <div className={styles.row}>
-      <span className={styles.seedLabel} data-custom={overridden}>
-        Seed
-        {overridden && onResetOverride && <SharedButton label="seed" onClick={onResetOverride} />}
-      </span>
+      <span className={styles.seedLabel}>Seed</span>
       <div className={styles.stepper}>
         <IconButton
           title="Previous seed"
@@ -69,26 +54,25 @@ export function SeedControl({
           name="seed"
           autoComplete="off"
           className={styles.input}
-          value={draft}
+          value={draft ?? String(value)}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commitDraft}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "Escape") {
               e.preventDefault();
               e.stopPropagation();
-              setDraft(String(value));
+              setDraft(null);
               e.currentTarget.select();
               return;
             }
 
-            if (e.key === "Enter") e.currentTarget.blur();
-
-            if (e.code === "ArrowUp") {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "ArrowUp") {
               e.preventDefault();
               step(1);
-            }
-
-            if (e.code === "ArrowDown") {
+            } else if (e.key === "ArrowDown") {
               e.preventDefault();
               step(-1);
             }
@@ -101,15 +85,36 @@ export function SeedControl({
       </div>
 
       <IconButton
+        quiet
         title="Randomize seed"
         onClick={() => {
-          const next = 1 + Math.floor(Math.random() * 999);
-          setDraft(String(next));
-          onCommit(next);
+          setDraft(null);
+          onCommit(1 + Math.floor(Math.random() * 999));
         }}
       >
         <IconDice size={ICON_SIZE.sm} />
       </IconButton>
     </div>
+  );
+}
+
+export function SeedCard({
+  seed,
+  preferenceKey,
+  onCommit,
+}: {
+  seed?: number;
+  preferenceKey?: string;
+  onCommit: (seed: number) => void;
+}) {
+  return (
+    <AccordionCard
+      title="Advanced"
+      preferenceKey={preferenceKey}
+      defaultOpen={false}
+      summary={seed ? `Seed ${seed}` : undefined}
+    >
+      <SeedControl value={seed ?? 0} onCommit={onCommit} />
+    </AccordionCard>
   );
 }

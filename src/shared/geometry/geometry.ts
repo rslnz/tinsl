@@ -1,4 +1,5 @@
 import type { DecorTrack, PathPoint, Point2D } from "../widget/schema.js";
+import { cubic, ellipseHandle } from "./bezier.js";
 
 export function curveLength(points: readonly Point2D[]): number {
   let total = 0;
@@ -15,6 +16,18 @@ export function curveLength(points: readonly Point2D[]): number {
   return total;
 }
 
+function segmentAt(points: readonly Point2D[], i: number) {
+  const prev = points[i - 1];
+  const curr = points[i];
+  if (!prev || !curr) return;
+
+  const dx = curr[0] - prev[0];
+  const dy = curr[1] - prev[1];
+  const length = Math.hypot(dx, dy);
+  if (length < 0.0001) return;
+  return { prev, dx, dy, length };
+}
+
 export function distribute(
   points: readonly Point2D[],
   gap: number,
@@ -25,14 +38,9 @@ export function distribute(
   let index = 0;
 
   for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    if (!prev || !curr) continue;
-
-    const dx = curr[0] - prev[0];
-    const dy = curr[1] - prev[1];
-    const length = Math.hypot(dx, dy);
-    if (length < 0.0001) continue;
+    const segment = segmentAt(points, i);
+    if (!segment) continue;
+    const { prev, dx, dy, length } = segment;
 
     while (remaining < length && index < 12000) {
       const f = remaining / length;
@@ -64,6 +72,18 @@ function solveCatenaryU(target: number, iterations: number): number {
   return (lo + hi) * 0.5;
 }
 
+function solveCatenarySpan(dx: number, dy: number, wireLen: number, iterations: number) {
+  const absDx = Math.abs(dx);
+  const target = Math.sqrt(Math.max(0, wireLen * wireLen - dy * dy)) / absDx;
+  if (!(target > 1.00001)) return undefined;
+
+  const u = solveCatenaryU(target, iterations);
+  const a = absDx / (2 * u);
+  const x0 = absDx / 2 - a * Math.asinh(-dy / (2 * a * Math.sinh(u)));
+  const c0 = Math.cosh(-x0 / a);
+  return { absDx, a, x0, c0 };
+}
+
 function catenarySpan(
   ax: number,
   ay: number,
@@ -75,25 +95,19 @@ function catenarySpan(
   const dx = bx - ax;
   const dy = by - ay;
   const dist = Math.hypot(dx, dy);
-  const absDx = Math.abs(dx);
 
-  if (absDx < 1 || wireLen <= dist * 1.00002) {
+  if (Math.abs(dx) < 1 || wireLen <= dist * 1.00002) {
     out.push([bx, by]);
     return;
   }
 
-  const target = Math.sqrt(Math.max(0, wireLen * wireLen - dy * dy)) / absDx;
-
-  if (!(target > 1.00001)) {
+  const solved = solveCatenarySpan(dx, dy, wireLen, 16);
+  if (!solved) {
     out.push([bx, by]);
     return;
   }
 
-  const u = solveCatenaryU(target, 16);
-  const a = absDx / (2 * u);
-  const x0 = absDx / 2 - a * Math.asinh(-dy / (2 * a * Math.sinh(u)));
-  const c0 = Math.cosh(-x0 / a);
-
+  const { absDx, a, x0, c0 } = solved;
   const dir = dx >= 0 ? 1 : -1;
   const steps = Math.min(28, Math.max(10, Math.round(wireLen / 18)));
 
@@ -104,12 +118,36 @@ function catenarySpan(
   }
 }
 
-// Half of the cubic Bezier circle constant kappa = (4/3)*(sqrt(2) - 1)
-// Yields an exact SVG/Figma circle (<0.02% error) and exact affine ellipses under non-uniform scaling
-const BEZIER_TANGENT_K = (2 / 3) * (Math.SQRT2 - 1);
+// Half of the cubic Bezier circle constant yields an exact circle/ellipse on 4-point loops.
+const BEZIER_TANGENT_K = ellipseHandle / 2;
 
 function vertexRoundness(pt: readonly number[]): number {
   return Math.max(0, Math.min(1, 1 - (pt[2] ?? 0)));
+}
+
+function segmentHandle(
+  anchor: PathPoint,
+  other: PathPoint,
+  outer: PathPoint | undefined,
+  reflected: PathPoint | undefined,
+  roundness: number,
+  otherRoundness: number,
+): Point2D {
+  if (outer) {
+    const s = roundness * BEZIER_TANGENT_K;
+    return [anchor[0] + s * (other[0] - outer[0]), anchor[1] + s * (other[1] - outer[1])];
+  }
+
+  if (reflected) {
+    // Open endpoint: reflect across the neighbor so a 3-point arch traces a true half-ellipse.
+    const s = otherRoundness * BEZIER_TANGENT_K;
+    return [
+      anchor[0] + s * (2 * other[0] - anchor[0] - reflected[0]),
+      anchor[1] + s * (2 * other[1] - anchor[1] - reflected[1]),
+    ];
+  }
+
+  return [anchor[0], anchor[1]];
 }
 
 function resolveSegmentHandles(
@@ -118,61 +156,21 @@ function resolveSegmentHandles(
   closed: boolean,
 ): [Point2D, Point2D] {
   const n = pts.length;
-  const p1 = pts[i] as PathPoint;
-  const p2 = pts[(i + 1) % n] as PathPoint;
+  const p1 = pts[i];
+  const p2 = pts[(i + 1) % n];
+  if (!p1 || !p2)
+    return [
+      [0, 0],
+      [0, 0],
+    ];
 
   const r1 = vertexRoundness(p1);
   const r2 = vertexRoundness(p2);
-
-  let c1: Point2D = [p1[0], p1[1]];
-
-  if (closed || i > 0) {
-    const prev = pts[(i - 1 + n) % n] as PathPoint;
-    const s = r1 * BEZIER_TANGENT_K;
-    c1 = [p1[0] + s * (p2[0] - prev[0]), p1[1] + s * (p2[1] - prev[1])];
-  } else if (n >= 3) {
-    // Open start endpoint: reflect across p2 so a 3-point arch traces a true semicircle/half-ellipse
-    const next = pts[2] as PathPoint;
-    const s = r2 * BEZIER_TANGENT_K;
-    c1 = [p1[0] + s * (2 * p2[0] - p1[0] - next[0]), p1[1] + s * (2 * p2[1] - p1[1] - next[1])];
-  }
-
-  let c2: Point2D = [p2[0], p2[1]];
-
-  if (closed || i + 2 < n) {
-    const next = pts[(i + 2) % n] as PathPoint;
-    const s = r2 * BEZIER_TANGENT_K;
-    c2 = [p2[0] - s * (next[0] - p1[0]), p2[1] - s * (next[1] - p1[1])];
-  } else if (n >= 3) {
-    // Open end endpoint: mirror of open start endpoint
-    const prev = pts[i - 1] as PathPoint;
-    const s = r1 * BEZIER_TANGENT_K;
-    c2 = [p2[0] + s * (2 * p1[0] - p2[0] - prev[0]), p2[1] + s * (2 * p1[1] - p2[1] - prev[1])];
-  }
-
+  const prev = closed || i > 0 ? pts[(i - 1 + n) % n] : undefined;
+  const next = closed || i + 2 < n ? pts[(i + 2) % n] : undefined;
+  const c1 = segmentHandle(p1, p2, prev, n >= 3 ? pts[2] : undefined, r1, r2);
+  const c2 = segmentHandle(p2, p1, next, n >= 3 ? pts[i - 1] : undefined, r2, r1);
   return [c1, c2];
-}
-
-function sampleCubicBezier(
-  p1: readonly number[],
-  c1: Point2D,
-  c2: Point2D,
-  p2: readonly number[],
-  t: number,
-): Point2D {
-  const inv = 1 - t;
-  const inv2 = inv * inv;
-  const t2 = t * t;
-
-  const b0 = inv2 * inv;
-  const b1 = 3 * inv2 * t;
-  const b2 = 3 * inv * t2;
-  const b3 = t2 * t;
-
-  return [
-    b0 * (p1[0] ?? 0) + b1 * c1[0] + b2 * c2[0] + b3 * (p2[0] ?? 0),
-    b0 * (p1[1] ?? 0) + b1 * c1[1] + b2 * c2[1] + b3 * (p2[1] ?? 0),
-  ];
 }
 
 function smoothPolylineSections(pts: readonly PathPoint[], closed: boolean): Point2D[][] {
@@ -186,23 +184,26 @@ function smoothPolylineSections(pts: readonly PathPoint[], closed: boolean): Poi
   const sections: Point2D[][] = [];
 
   for (let i = 0; i < segCount; i++) {
-    const p1 = pts[i] as PathPoint;
-    const p2 = pts[(i + 1) % n] as PathPoint;
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    if (!p1 || !p2) continue;
 
-    const out: Point2D[] = [[p1[0], p1[1]]];
+    const a: Point2D = [p1[0], p1[1]];
+    const b: Point2D = [p2[0], p2[1]];
+    const out: Point2D[] = [a];
     sections.push(out);
 
     if (vertexRoundness(p1) === 0 && vertexRoundness(p2) === 0) {
-      out.push([p2[0], p2[1]]);
+      out.push(b);
       continue;
     }
 
     const [c1, c2] = resolveSegmentHandles(pts, i, closed);
-    const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const steps = Math.max(10, Math.min(40, Math.ceil(d / 10)));
 
     for (let k = 1; k <= steps; k++) {
-      out.push(sampleCubicBezier(p1, c1, c2, p2, k / steps));
+      out.push(cubic(a, b, c1, c2, k / steps));
     }
   }
 
@@ -248,11 +249,16 @@ export function contourSections(
 }
 
 function resolveSpanCount(len: number, interval: number, spansCount?: number): number {
-  if (Number.isInteger(spansCount) && (spansCount ?? 0) >= 1) {
-    return Math.min(48, spansCount as number);
+  if (typeof spansCount === "number" && Number.isInteger(spansCount) && spansCount >= 1) {
+    return Math.min(48, spansCount);
   }
 
   return Math.min(1024, Math.max(1, Math.round(len / Math.max(10, interval))));
+}
+
+function spanWireLen(sdx: number, slen: number, s: number): number {
+  const horiz = Math.abs(sdx) / slen;
+  return s > 0.0005 && horiz > 0.05 ? slen * (1 + (8 / 3) * s * s * horiz * horiz) : 0;
 }
 
 function buildSmoothWire(
@@ -279,8 +285,9 @@ function buildSmoothWire(
   let walked = 0;
 
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1] as Point2D;
-    const b = points[i] as Point2D;
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) continue;
     const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
     walked += segLen;
 
@@ -311,19 +318,14 @@ export function buildWire(
   const result: Point2D[] = [[first[0], first[1]]];
 
   for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1] as Point2D;
-    const curr = points[i] as Point2D;
-    const dx = curr[0] - prev[0];
-    const dy = curr[1] - prev[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 0.0001) continue;
+    const segment = segmentAt(points, i);
+    if (!segment) continue;
+    const { prev, dx, dy, length: len } = segment;
 
     const spans = resolveSpanCount(len, interval, spansCount);
     const sdx = dx / spans;
     const sdy = dy / spans;
-    const slen = len / spans;
-    const horiz = Math.abs(sdx) / slen;
-    const wireLen = s > 0.0005 && horiz > 0.05 ? slen * (1 + (8 / 3) * s * s * horiz * horiz) : 0;
+    const wireLen = spanWireLen(sdx, len / spans, s);
 
     for (let span = 0; span < spans; span++) {
       const ax = prev[0] + sdx * span;
@@ -338,20 +340,14 @@ export function buildWire(
 }
 
 function segmentCatenaryDip(sdx: number, sdy: number, slen: number, s: number): number {
-  const absDx = Math.abs(sdx);
-  const horiz = absDx / slen;
-  if (horiz <= 0.05) return 0;
+  const wireLen = spanWireLen(sdx, slen, s);
+  if (!wireLen) return 0;
 
-  const wireLen = slen * (1 + (8 / 3) * s * s * horiz * horiz);
-  const target = Math.sqrt(Math.max(0, wireLen * wireLen - sdy * sdy)) / absDx;
-  if (!(target > 1.00001)) return 0;
+  const solved = solveCatenarySpan(sdx, sdy, wireLen, 14);
+  if (!solved) return 0;
 
-  const u = solveCatenaryU(target, 14);
-  const a = absDx / (2 * u);
-  const x0 = absDx / 2 - a * Math.asinh(-sdy / (2 * a * Math.sinh(u)));
-  const c0 = Math.cosh(-x0 / a);
+  const { absDx, a, x0, c0 } = solved;
   const lxBest = Math.max(0, Math.min(absDx, x0));
-
   return a * (c0 - Math.cosh((lxBest - x0) / a));
 }
 
@@ -366,12 +362,9 @@ export function catenaryMaxY(
   if (s <= 0.0005) return maxY;
 
   for (let i = 1; i < pts.length; i++) {
-    const prev = pts[i - 1] as Point2D;
-    const curr = pts[i] as Point2D;
-    const dx = curr[0] - prev[0];
-    const dy = curr[1] - prev[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 0.0001) continue;
+    const segment = segmentAt(pts, i);
+    if (!segment) continue;
+    const { prev, dx, dy, length: len } = segment;
 
     const spans = resolveSpanCount(len, interval, spansCount);
     const sdy = dy / spans;

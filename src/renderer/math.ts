@@ -1,148 +1,10 @@
-import { createFeatherMeasure } from "../shared/geometry/feather.js";
-import type { Point2D } from "../shared/index.js";
-import { EffectCache } from "./effect-cache.js";
-import { type ImageMap, type LoadedImage, resolveImageFrame } from "./images/animated-image.js";
-
-export type Rgb = readonly [number, number, number];
-
-interface PickState {
-  prev: number;
-  prev2?: number;
-  bag?: number[];
-  bagNo?: number;
-}
-
-export interface PickStates {
-  color: PickState;
-  pool: PickState;
-}
-
-export interface SceneLight {
-  x: number;
-  y: number;
-  rgb: Rgb;
-  a: number;
-  rad: number;
-}
-
-export interface TinselReflection {
-  x: number;
-  y: number;
-  midX: number;
-  midY: number;
-  endX: number;
-  endY: number;
-  w: number;
-  baseRgb: Rgb;
-  sparkle: number;
-  shimmerWave: number;
-  n3: number;
-  sr: number;
-}
-
-export interface Sprite {
-  canvas: HTMLCanvasElement;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface ImageSprite extends Sprite {
-  image: CanvasImageSource;
-}
-
-export interface AtmoParticle {
-  lift: number;
-  calmX: number;
-  calmY: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  nDepth: number;
-  rot: number;
-  rotSign: number;
-  flip: number;
-  phase: number;
-}
-
-export interface AtmoSim {
-  particles: AtmoParticle[];
-  powder?: import("./atmosphere/powder.js").Powder;
-  lastT: number;
-}
-
-export interface RenderCache {
-  effects: EffectCache;
-  lighting: Map<string, import("./lighting.js").Glow>;
-  textures: Map<string, HTMLCanvasElement>;
-  composites: Map<string, HTMLCanvasElement>;
-  measureFeather: ReturnType<typeof createFeatherMeasure>;
-  particleBuffer?: HTMLCanvasElement;
-  masks: Map<string, HTMLCanvasElement>;
-  bulbs: Map<string, Sprite>;
-  flakes: Map<string, Sprite>;
-  fog: Map<string, { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; pixels: ImageData }>;
-  imgBulbs: Map<string, ImageSprite>;
-  grain: Map<string, HTMLCanvasElement>;
-  atmo: Map<string, AtmoSim>;
-}
-
-export interface RenderContext {
-  ctx: CanvasRenderingContext2D;
-  width: number;
-  height: number;
-  seconds: number;
-  images: ImageMap;
-  cache: RenderCache;
-  sceneLights: SceneLight[];
-  tinselReflections: TinselReflection[];
-}
-
-export interface SmoothCurve extends Array<Point2D> {
-  _smooth?: boolean;
-}
-
-export interface PoolItem {
-  shape: string;
-  image: LoadedImage | null;
-}
-
-export function createRenderCache(): RenderCache {
-  return {
-    effects: new EffectCache(),
-    lighting: new Map(),
-    textures: new Map(),
-    composites: new Map(),
-    measureFeather: createFeatherMeasure(),
-    masks: new Map(),
-    bulbs: new Map(),
-    flakes: new Map(),
-    imgBulbs: new Map(),
-    fog: new Map(),
-    grain: new Map(),
-    atmo: new Map(),
-  };
-}
-
-export function lruGet<K, V>(map: Map<K, V>, key: K): V | undefined {
-  const value = map.get(key);
-  if (value === undefined) return undefined;
-  map.delete(key);
-  map.set(key, value);
-  return value;
-}
-
-export function lruSet<K, V>(map: Map<K, V>, key: K, value: V, limit: number): void {
-  if (map.has(key)) map.delete(key);
-  else if (map.size >= limit) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-
-  map.set(key, value);
-}
+import {
+  frameSize,
+  type ImageMap,
+  type LoadedImage,
+  resolveImageFrame,
+} from "./images/animated-image.js";
+import type { PickState, PoolItem, Rgb } from "./render-cache.js";
 
 export function hash(text: string): number {
   let seed = 2166136261;
@@ -288,6 +150,10 @@ export function hexToRgb(hex: string | undefined, fallback: Rgb = [34, 92, 71]):
   ];
 }
 
+export function rgba(rgb: Rgb, a: number): string {
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+}
+
 export function mixRgb(rgb: Rgb, target: Rgb, t: number): string {
   const r = Math.round(rgb[0] + (target[0] - rgb[0]) * t);
   const g = Math.round(rgb[1] + (target[1] - rgb[1]) * t);
@@ -296,13 +162,13 @@ export function mixRgb(rgb: Rgb, target: Rgb, t: number): string {
 }
 
 export function shadeHex(hex: string | undefined, amt: number): string {
-  const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex ?? "");
-  if (!m) return hex || "#314339";
-  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const r = clamp(Number.parseInt(m[1] ?? "31", 16) + amt);
-  const g = clamp(Number.parseInt(m[2] ?? "43", 16) + amt);
-  const b = clamp(Number.parseInt(m[3] ?? "39", 16) + amt);
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return hex || "#314339";
+  const rgb = hexToRgb(hex, [49, 67, 57]);
+  const toHex = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v + amt)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`;
 }
 
 export function smooth1D(x: number, s: number): number {
@@ -324,17 +190,6 @@ function getImage(images: ImageMap, id: string | undefined): LoadedImage | null 
   return image?.naturalWidth && image.naturalHeight ? image : null;
 }
 
-export function assetsOf(images: ImageMap, layer: { assets?: string[] }): LoadedImage[] {
-  const raw = layer.assets ?? [];
-  const out: LoadedImage[] = [];
-  for (const id of raw) {
-    const im = getImage(images, id);
-    if (im) out.push(im);
-  }
-
-  return out;
-}
-
 export function drawAsset(
   ctx: CanvasRenderingContext2D,
   image: LoadedImage,
@@ -345,106 +200,9 @@ export function drawAsset(
   seconds: number,
 ): void {
   const { img } = resolveImageFrame(image, seconds);
-  const frame = img as {
-    naturalWidth?: number;
-    naturalHeight?: number;
-    width?: number;
-    height?: number;
-  };
-  const iw = frame.naturalWidth || frame.width || 1;
-  const ih = frame.naturalHeight || frame.height || 1;
-  const w = (h * iw) / ih;
+  const { width, height } = frameSize(img);
+  const w = (h * width) / height;
   ctx.drawImage(img, x - w / 2, y - h * anchor, w, h);
-}
-
-export function strokeCurve(
-  ctx: CanvasRenderingContext2D,
-  points: readonly Point2D[],
-  color: string,
-  weight: number,
-): void {
-  const first = points[0];
-  if (!first) return;
-  ctx.beginPath();
-  ctx.moveTo(first[0], first[1]);
-  for (let i = 1; i < points.length; i++) {
-    const pt = points[i];
-    if (pt) ctx.lineTo(pt[0], pt[1]);
-  }
-
-  ctx.strokeStyle = color;
-  ctx.lineWidth = weight;
-  ctx.stroke();
-}
-
-type SampledPoint = readonly [number, number, number, number, number];
-
-export function sampleCurve(curve: readonly Point2D[], step = 3): SampledPoint[] {
-  const out: SampledPoint[] = [];
-  let acc = 0;
-
-  for (let i = 1; i < curve.length; i++) {
-    const prev = curve[i - 1];
-    const curr = curve[i];
-    if (!prev || !curr) continue;
-    const dx = curr[0] - prev[0];
-    const dy = curr[1] - prev[1];
-    const seg = Math.hypot(dx, dy);
-    if (seg < 0.001) continue;
-    const nx = -dy / seg;
-    const ny = dx / seg;
-    const n = Math.max(1, Math.ceil(seg / step));
-    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
-      const t = k / n;
-      out.push([prev[0] + dx * t, prev[1] + dy * t, nx, ny, acc + seg * t]);
-    }
-
-    acc += seg;
-  }
-
-  return out;
-}
-
-export function shapeCurve(
-  curve: readonly Point2D[],
-  shape: string | undefined,
-  seed = 0,
-  ampScale = 1,
-): Point2D[] {
-  if (!shape || shape === "straight") return [...curve];
-  const pts = sampleCurve(curve, 3);
-  if (pts.length < 2) return [...curve];
-  const totalD = pts[pts.length - 1]?.[4] || 1;
-  const ph1 = noise(13, seed) * Math.PI * 2;
-  const ph2 = noise(29, seed) * Math.PI * 2;
-
-  if (shape === "wave") {
-    const f1 = 0.026 + noise(19, seed) * 0.018;
-    const f2 = f1 * (1.7 + noise(23, seed) * 0.5);
-    const amp = (5 + noise(31, seed) * 3.5) * ampScale;
-    return pts.map(([x, y, nx, ny, d]) => {
-      const env = Math.min(1, d / 22, (totalD - d) / 22);
-      const wv = Math.sin(d * f1 + ph1) * 0.72 + Math.sin(d * f2 + ph2) * 0.28;
-      const off = wv * amp * env;
-      return [x + nx * off, y + ny * off];
-    });
-  }
-
-  if (shape === "zigzag") {
-    const period = 36 + noise(41, seed) * 26;
-    const offset0 = noise(53, seed) * period;
-    const amp = (5.5 + noise(59, seed) * 3.5) * ampScale;
-    return pts.map(([x, y, nx, ny, d]) => {
-      const env = Math.min(1, d / 20, (totalD - d) / 20);
-      const u = ((((d + offset0) / period) % 1) + 1) % 1;
-      const tri = 1 - 4 * Math.abs(u - 0.5);
-      const soft = Math.tanh(tri * 1.4) / Math.tanh(1.4);
-      const off = soft * amp * env;
-      return [x + nx * off, y + ny * off];
-    });
-  }
-
-  return [...curve];
 }
 
 function appendPoolToken(
@@ -521,10 +279,4 @@ export function buildItemPool(
 // OBS already supplies the physical output resolution through its browser viewport.
 export function canvasPixelRatio(view: Window): number {
   return "obsstudio" in view ? 1 : Math.min(2, view.devicePixelRatio || 1);
-}
-
-export function disposeRenderCache(cache: RenderCache) {
-  cache.effects.clear();
-  cache.particleBuffer = undefined;
-  for (const entry of Object.values(cache)) if (entry instanceof Map) entry.clear();
 }

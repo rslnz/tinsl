@@ -1,13 +1,14 @@
 import "./tokens.css";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import start from "./studio/canvas/first-run.module.css";
+import { PreviewContext } from "./studio/canvas/sources.js";
 import { prepareStorage } from "./studio/persistence/storage.js";
 import { SceneContext } from "./studio/scene-context.js";
 import type { Session } from "./studio/session.js";
 import { Button } from "./ui/button.js";
-import { Modal } from "./ui/modal.js";
+import { SheetContext } from "./ui/use-sheet.js";
 
-export function ProjectStorage({ children }: { children: React.ReactNode }) {
+export function ProjectStorage({ sheet, children }: { sheet: boolean; children: React.ReactNode }) {
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
@@ -19,7 +20,9 @@ export function ProjectStorage({ children }: { children: React.ReactNode }) {
     );
   }, [status]);
 
-  if (status === "ready") return children;
+  if (status === "ready") {
+    return <SheetContext.Provider value={sheet}>{children}</SheetContext.Provider>;
+  }
 
   return (
     <main className={start.start}>
@@ -46,13 +49,7 @@ export function Scenes({ session, children }: { session: Session; children: Reac
 
   return (
     <SceneContext.Provider value={sceneContext}>
-      {children}
-      {session.importFailure && (
-        <Modal title="Import saved locally" close={() => session.reportImportFailure("")}>
-          <p role="alert">{session.importFailure}</p>
-          <p>Review pending changes before applying. Apply includes your drafts.</p>
-        </Modal>
-      )}
+      <PreviewContext.Provider value={session.feed}>{children}</PreviewContext.Provider>
     </SceneContext.Provider>
   );
 }

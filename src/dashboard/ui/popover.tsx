@@ -1,8 +1,11 @@
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,30 +13,38 @@ import {
 import { createPortal } from "react-dom";
 import { useScreenNavigation } from "../state/navigation.js";
 import { Button } from "./button.js";
-import { ICON_SIZE, IconChevronDown } from "./icons.js";
+import { ICON_SIZE, IconChevronDown, IconMore } from "./icons.js";
 import styles from "./popover.module.css";
 import { Screen } from "./screen.js";
+import { restoreFocus, useOutsideDismiss } from "./use-outside-dismiss.js";
 import { useSheet } from "./use-sheet.js";
 
-export interface PopoverProps {
-  trigger: ReactNode;
-  wrapClassName?: string;
-  triggerClassName?: string;
-  triggerIcon?: boolean;
-  triggerQuiet?: boolean;
-  triggerChevron?: boolean;
-  triggerLabel?: string;
-  screenKey?: string;
-  triggerTitle?: string | null;
-  focusOptions?: boolean;
-  disabled?: boolean;
-  invalid?: boolean;
+interface PopoverTriggerProps {
+  ref: RefObject<HTMLButtonElement | null>;
+  "aria-expanded": boolean;
+  "data-attached"?: "top" | "bottom";
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
+}
 
-  onBack?: () => void;
-  onDismiss?: () => void;
+export interface PopoverProps {
+  trigger: (props: PopoverTriggerProps) => ReactNode;
+  title: string;
+  className?: string;
   align?: "left" | "right";
   matchWidth?: boolean;
+  focusOptions?: boolean;
+  disabled?: boolean;
+  screenKey?: string;
+  onBack?: () => void;
+  onDismiss?: () => void;
   children: (close: () => void) => ReactNode;
+}
+
+interface MenuButtonProps
+  extends Omit<PopoverProps, "trigger" | "title" | "className" | "matchWidth"> {
+  label: string;
+  title?: string;
+  icon?: ReactNode;
 }
 
 const VIEWPORT_MARGIN = 8;
@@ -44,22 +55,37 @@ type MenuRef = React.RefObject<HTMLDivElement | null>;
 
 type TriggerRef = React.RefObject<HTMLButtonElement | null>;
 
-function computeMenuStyle(
+interface MenuPos {
+  visible: boolean;
+  top?: number;
+  left?: number;
+  maxHeight?: number;
+  maxWidth?: number;
+  minWidth?: number;
+  side: "top" | "bottom";
+  flush: boolean;
+}
+
+const HIDDEN_POS: MenuPos = { visible: false, side: "bottom", flush: false };
+
+function computeMenuPos(
   rect: DOMRect,
   rawW: number,
   rawH: number,
   align: "left" | "right",
   matchWidth: boolean,
-): CSSProperties {
+): MenuPos {
   const menuW = matchWidth ? Math.max(rawW, rect.width) : rawW || 168;
   const menuH = rawH || 160;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const flush = matchWidth && menuW <= rect.width + 1;
+  const gap = flush ? -1 : MENU_GAP;
 
   const preferredLeft = align === "left" ? rect.left : rect.right - menuW;
   const left = Math.max(VIEWPORT_MARGIN, Math.min(vw - menuW - VIEWPORT_MARGIN, preferredLeft));
-  const spaceBelow = vh - rect.bottom - MENU_GAP - VIEWPORT_MARGIN;
-  const spaceAbove = rect.top - MENU_GAP - VIEWPORT_MARGIN;
+  const spaceBelow = vh - rect.bottom - gap - VIEWPORT_MARGIN;
+  const spaceAbove = rect.top - gap - VIEWPORT_MARGIN;
   const openAbove = spaceBelow < menuH && spaceAbove > spaceBelow;
   const maxHeight = Math.min(
     vh - 2 * VIEWPORT_MARGIN,
@@ -67,14 +93,42 @@ function computeMenuStyle(
   );
   const clampedH = Math.min(menuH, maxHeight);
   const top = openAbove
-    ? Math.max(VIEWPORT_MARGIN, rect.top - clampedH - MENU_GAP)
-    : Math.max(VIEWPORT_MARGIN, Math.min(vh - clampedH - VIEWPORT_MARGIN, rect.bottom + MENU_GAP));
+    ? Math.max(VIEWPORT_MARGIN, rect.top - clampedH - gap)
+    : Math.max(VIEWPORT_MARGIN, Math.min(vh - clampedH - VIEWPORT_MARGIN, rect.bottom + gap));
 
   return {
+    visible: true,
+    side: openAbove ? "top" : "bottom",
+    flush,
     top,
     left,
     maxHeight,
+    maxWidth: vw - 2 * VIEWPORT_MARGIN,
     minWidth: matchWidth ? rect.width : undefined,
+  };
+}
+
+function samePos(a: MenuPos, b: MenuPos) {
+  return (
+    a.visible === b.visible &&
+    a.side === b.side &&
+    a.flush === b.flush &&
+    a.top === b.top &&
+    a.left === b.left &&
+    a.maxHeight === b.maxHeight &&
+    a.maxWidth === b.maxWidth &&
+    a.minWidth === b.minWidth
+  );
+}
+
+function toMenuStyle(pos: MenuPos): CSSProperties {
+  if (!pos.visible) return { visibility: "hidden" };
+  return {
+    top: pos.top,
+    left: pos.left,
+    maxHeight: pos.maxHeight,
+    maxWidth: pos.maxWidth,
+    minWidth: pos.minWidth,
     visibility: "visible",
   };
 }
@@ -87,10 +141,15 @@ function useMenuPosition(
   menuRef: MenuRef,
   close: () => void,
 ) {
-  const [menuStyle, setMenuStyle] = useState<CSSProperties>({ visibility: "hidden" });
+  const [pos, setPos] = useState(HIDDEN_POS);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPos(HIDDEN_POS);
+      return;
+    }
+
+    let raf = 0;
 
     const updatePosition = () => {
       const btn = triggerRef.current;
@@ -98,88 +157,44 @@ function useMenuPosition(
       if (!btn || !menu) return;
       if (!btn.getClientRects().length) return close();
 
-      setMenuStyle(
-        computeMenuStyle(
-          btn.getBoundingClientRect(),
-          menu.offsetWidth,
-          Math.max(menu.offsetHeight, menu.scrollHeight + 2),
-          align,
-          matchWidth,
-        ),
+      const next = computeMenuPos(
+        btn.getBoundingClientRect(),
+        menu.offsetWidth,
+        Math.max(menu.offsetHeight, menu.scrollHeight + 2),
+        align,
+        matchWidth,
       );
+      setPos((prev) => (samePos(prev, next) ? prev : next));
+    };
+
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          updatePosition();
+        });
+      }
     };
 
     updatePosition();
 
     const resize = new ResizeObserver(updatePosition);
-
     if (menuRef.current) resize.observe(menuRef.current);
     if (triggerRef.current) resize.observe(triggerRef.current);
 
     window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("scroll", onScroll, true);
 
     return () => {
+      if (raf) cancelAnimationFrame(raf);
       resize.disconnect();
       window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open, align, matchWidth, menuRef, triggerRef, close]);
 
-  return menuStyle;
-}
-
-function useMenuDismissal(
-  open: boolean,
-  focusMenu: boolean,
-  triggerRef: TriggerRef,
-  menuRef: MenuRef,
-  closeMenu: () => void,
-  onBack?: () => void,
-) {
-  useEffect(() => {
-    if (!open) return;
-
-    const onDown = (e: Event) => {
-      const target = e.target;
-      if (!(target instanceof Node)) return;
-      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
-
-      closeMenu();
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented || e.key !== "Escape") return;
-
-      if (onBack) {
-        e.preventDefault();
-        e.stopPropagation();
-        menuRef.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
-        onBack();
-        return;
-      }
-
-      e.preventDefault();
-      e.stopPropagation();
-      closeMenu();
-    };
-
-    window.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
-
-    if (focusMenu) window.addEventListener("focusin", onDown);
-
-    return () => {
-      window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("focusin", onDown);
-    };
-  }, [open, focusMenu, onBack, closeMenu, triggerRef, menuRef]);
-}
-
-function panelTitle(label: string | undefined, trigger: ReactNode) {
-  if (label) return label.split(": ")[0] ?? label;
-  return typeof trigger === "string" ? trigger : "Options";
+  return open ? pos : HIDDEN_POS;
 }
 
 function useMenuHost(floating: boolean, triggerRef: TriggerRef) {
@@ -192,40 +207,81 @@ function useMenuHost(floating: boolean, triggerRef: TriggerRef) {
   return host;
 }
 
-export function Popover({
-  trigger,
-  wrapClassName,
-  triggerClassName,
-  triggerIcon,
-  triggerQuiet,
-  triggerChevron,
-  triggerLabel,
-  screenKey,
-  triggerTitle = triggerLabel,
-  focusOptions = false,
-  disabled = false,
-  invalid = false,
-  onBack,
-  onDismiss,
-  align = "right",
-  matchWidth = false,
-  children,
-}: PopoverProps) {
-  const [open, setOpen] = useState(false);
+function useMenuFocus(focusMenu: boolean, menuVisible: boolean, menuRef: MenuRef) {
+  useEffect(() => {
+    if (!focusMenu || !menuVisible) return;
+
+    const menu = menuRef.current;
+    const selected = menu?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    const firstOption = menu?.querySelector<HTMLButtonElement>("button");
+    (selected ?? firstOption)?.focus({ preventScroll: true });
+  }, [focusMenu, menuVisible, menuRef]);
+}
+
+function useDismissCallback(open: boolean, onDismiss?: () => void) {
   const wasOpen = useRef(false);
+  const notifyDismiss = useEffectEvent(() => onDismiss?.());
 
   useEffect(() => {
-    if (wasOpen.current && !open) onDismiss?.();
-
+    if (wasOpen.current && !open) notifyDismiss();
     wasOpen.current = open;
-  }, [open, onDismiss]);
+  }, [open]);
 
-  const sheet = useSheet();
-  const title = panelTitle(triggerLabel, trigger);
-  const key = `menu:${screenKey ?? title}`;
-  useScreenNavigation(key, sheet && open, () => {
+  useEffect(
+    () => () => {
+      if (wasOpen.current) {
+        wasOpen.current = false;
+        notifyDismiss();
+      }
+    },
+    [],
+  );
+}
+
+function usePopoverOpen(
+  disabled: boolean,
+  sheet: boolean,
+  screenId: string,
+  onDismiss?: () => void,
+) {
+  const [open, setOpen] = useState(false);
+  useDismissCallback(open, onDismiss);
+  useScreenNavigation(screenId, sheet && open, () => {
     if (sheet && !disabled) setOpen(true);
   });
+
+  useEffect(() => {
+    if (disabled && open) setOpen(false);
+  }, [disabled, open]);
+
+  return [open, setOpen] as const;
+}
+
+function handlePopoverEscape(
+  menu: HTMLDivElement | null,
+  onBack: (() => void) | undefined,
+  closeMenu: () => void,
+) {
+  if (!onBack) return closeMenu();
+  menu?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+  onBack();
+}
+
+export function Popover({
+  trigger,
+  title,
+  className = "",
+  align = "right",
+  matchWidth = false,
+  focusOptions = false,
+  disabled = false,
+  screenKey,
+  onBack,
+  onDismiss,
+  children,
+}: PopoverProps) {
+  const sheet = useSheet();
+  const [open, setOpen] = usePopoverOpen(disabled, sheet, `menu:${screenKey ?? title}`, onDismiss);
   const floating = open && !sheet;
   const focusMenu = focusOptions && open;
 
@@ -233,73 +289,94 @@ export function Popover({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const host = useMenuHost(floating, triggerRef);
 
-  const closeMenu = useCallback(() => {
-    setOpen(false);
+  const closeMenu = useCallback(
+    (returnFocus = true) => {
+      setOpen(false);
+      if (returnFocus) restoreFocus(triggerRef.current, host);
+    },
+    [host, setOpen],
+  );
 
-    const trigger = triggerRef.current;
+  const pos = useMenuPosition(!!host, align, matchWidth, triggerRef, menuRef, closeMenu);
+  const attached = pos.flush && pos.visible ? pos.side : undefined;
 
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) trigger?.focus({ preventScroll: true });
-    });
-  }, []);
-
-  const menuStyle = useMenuPosition(!!host, align, matchWidth, triggerRef, menuRef, closeMenu);
-
-  const menuVisible = sheet || menuStyle.visibility === "visible";
-
-  useEffect(() => {
-    if (!focusMenu || !menuVisible) return;
-
-    const menu = menuRef.current;
-    const selected = menu?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    const firstOption = menu?.querySelector<HTMLButtonElement>("button");
-    (selected ?? firstOption)?.focus();
-  }, [focusMenu, menuVisible]);
-
-  useMenuDismissal(floating, focusMenu, triggerRef, menuRef, closeMenu, onBack);
+  useMenuFocus(focusMenu, sheet || pos.visible, menuRef);
+  useOutsideDismiss(floating, [triggerRef, menuRef], () => closeMenu(false), {
+    focusin: focusMenu,
+    onEscape: () => handlePopoverEscape(menuRef.current, onBack, closeMenu),
+  });
 
   const panel = open && (
     <div
       ref={menuRef}
       data-popover-menu=""
+      data-attached={attached}
       className={sheet ? styles.sheetMenu : styles.menu}
-      style={sheet ? undefined : menuStyle}
+      style={sheet ? undefined : toMenuStyle(pos)}
     >
       {children(closeMenu)}
     </div>
   );
 
+  const overlay =
+    open &&
+    (sheet ? (
+      <Screen trigger={triggerRef} title={title} close={closeMenu}>
+        {panel}
+      </Screen>
+    ) : (
+      host && createPortal(panel, host)
+    ));
+
   return (
-    <div className={`${styles.wrap} ${wrapClassName ?? ""}`}>
-      <Button
-        ref={triggerRef}
-        iconOnly={triggerIcon}
-        quiet={triggerQuiet}
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        className={triggerClassName}
-        title={triggerTitle ?? undefined}
-        aria-label={triggerLabel}
-        aria-expanded={open}
-        onClick={(e) => {
+    <div className={`${styles.wrap} ${className}`}>
+      {trigger({
+        ref: triggerRef,
+        "aria-expanded": open,
+        "data-attached": attached,
+        onClick: (e) => {
           e.stopPropagation();
-
           setOpen((value) => !value);
-        }}
-      >
-        {trigger}
-        {triggerChevron && <IconChevronDown className={styles.chevron} size={ICON_SIZE.xs} />}
-      </Button>
-
-      {open &&
-        (sheet ? (
-          <Screen trigger={triggerRef} title={title} close={closeMenu}>
-            {panel}
-          </Screen>
-        ) : (
-          host && createPortal(panel, host)
-        ))}
+        },
+      })}
+      {overlay}
     </div>
+  );
+}
+
+export function PopoverChevron() {
+  return <IconChevronDown className={styles.chevron} size={ICON_SIZE.xs} />;
+}
+
+export function MenuButton({
+  label,
+  title = label,
+  icon = <IconMore size={15} />,
+  align = "right",
+  focusOptions = true,
+  disabled = false,
+  screenKey,
+  onBack,
+  onDismiss,
+  children,
+}: MenuButtonProps) {
+  return (
+    <Popover
+      title={label}
+      align={align}
+      focusOptions={focusOptions}
+      disabled={disabled}
+      screenKey={screenKey}
+      onBack={onBack}
+      onDismiss={onDismiss}
+      trigger={(trigger) => (
+        <Button {...trigger} iconOnly quiet disabled={disabled} aria-label={label} title={title}>
+          {icon}
+        </Button>
+      )}
+    >
+      {children}
+    </Popover>
   );
 }
 

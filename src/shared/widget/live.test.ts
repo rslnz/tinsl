@@ -79,3 +79,13 @@ describe("live widget chunk", () => {
     }
   });
 });
+
+it("keeps the live transport version independent of the widget schema", () => {
+  const live = (schemaVersion: number) => ({
+    ...snapshot,
+    widget: { ...snapshot.widget, schemaVersion },
+  });
+  assert.ok(isLiveWidgetSnapshot(live(1)));
+  assert.ok(isLiveWidgetSnapshot(live(2)));
+  assert.ok(!isLiveWidgetSnapshot(live(3)));
+});

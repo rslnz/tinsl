@@ -7,15 +7,8 @@ import {
   sectionLightMounting,
 } from "../../shared/index.js";
 import type { Part } from "../../shared/zones/geometry.js";
-import {
-  assetsOf,
-  buildItemPool,
-  num,
-  type PickStates,
-  type PoolItem,
-  paletteOf,
-  type RenderContext,
-} from "../math.js";
+import { buildItemPool, num, paletteOf } from "../math.js";
+import type { PickStates, PoolItem, RenderContext } from "../render-cache.js";
 import type { FringeContext } from "./strands.js";
 
 export function curveYBounds(curve: readonly Point2D[]): { minY: number; maxY: number } {
@@ -31,14 +24,8 @@ export function curveYBounds(curve: readonly Point2D[]): { minY: number; maxY: n
 }
 
 export function buildGarlandPool(rc: RenderContext, layer: EffectParams): PoolItem[] {
-  const imgs = assetsOf(rc.images, layer);
-  const shapes = Array.isArray(layer.bulbShapes)
-    ? layer.bulbShapes
-    : imgs.length
-      ? []
-      : ["classic"];
+  const shapes = Array.isArray(layer.bulbShapes) ? layer.bulbShapes : [];
   const rawAssets = layer.assets ?? [];
-
   return buildItemPool(shapes, rawAssets, layer.poolOrder, rc.images, "classic");
 }
 

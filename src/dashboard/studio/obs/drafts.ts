@@ -1,7 +1,12 @@
 import { versioned } from "../../../shared/decoration-format.js";
-import { blank, isEmptyShape, type Project } from "../../../shared/scene/scene.js";
+import { isRecord } from "../../../shared/index.js";
+import {
+  blank,
+  isEmptyShape,
+  type Project,
+  stripSceneHidden,
+} from "../../../shared/scene/scene.js";
 import { isSceneProject } from "../../../shared/scene/validation.js";
-import { isRecord } from "../../../shared/widget/schema.js";
 import { empty, read, sceneSnapshots } from "../persistence/storage.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
@@ -130,7 +135,10 @@ export function outputKey(scene: number, { scope, scenes }: Pick<SceneList, "sco
   return `output-${JSON.stringify([scope, scenes[scene]?.key])}`;
 }
 
-export function loadOutputs(list: SceneList, publisher?: StudioOutput) {
+export function loadOutputs(
+  list: Pick<SceneList, "scenes" | "scope" | "published">,
+  publisher?: Pick<StudioOutput, "restored">,
+) {
   const outputs: Record<number, Output> = {};
 
   list.scenes.forEach((entry, scene) => {
@@ -168,5 +176,8 @@ export function discardChanges(
   const items = draft.items.filter(
     (item) => !changed.has(item.scene) || (isEmptyShape(item) && !ids.has(item.id)),
   );
-  return combineProjects([{ items, styles: draft.styles }, ...restored]);
+  return combineProjects([
+    { items, styles: draft.styles, ...stripSceneHidden(draft, changed) },
+    ...restored,
+  ]);
 }

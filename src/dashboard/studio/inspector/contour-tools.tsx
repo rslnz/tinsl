@@ -1,33 +1,46 @@
 import { type ReactNode, useState } from "react";
-import { ellipse } from "../../../shared/geometry/bezier.js";
 import { contourLimits } from "../../../shared/geometry/contain.js";
+import { type Preset, preset, presetInBox } from "../../../shared/geometry/decoration-shape.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
+import { joinPath, pathVertices } from "../../../shared/geometry/path-edit.js";
 import { rotateTo, shapeExtent } from "../../../shared/geometry/transform-path.js";
 import {
+  aspectOf,
   bounds,
   H,
   type Placement,
   requiresClosedShape,
-  supportsZones,
   W,
 } from "../../../shared/scene/scene.js";
-import { aspectOf, type Preset, preset } from "../../../shared/widget/contour.js";
-import { cornerStops } from "../../../shared/zones/anchors.js";
-import { splitCorners } from "../../../shared/zones/dividers.js";
+import { isPlacementContained } from "../../../shared/widget/layout.js";
 import { selectShape } from "../../frame-selection.js";
 import { AccordionCard } from "../../ui/accordion-card.js";
 import { Button } from "../../ui/button.js";
 import { FieldRow } from "../../ui/field-row.js";
-import { IconCircle, IconFrame, IconMore, IconSmoothCurve } from "../../ui/icons.js";
-import { Popover } from "../../ui/popover.js";
+import { IconCircle, IconFrame, IconSmoothCurve } from "../../ui/icons.js";
+import { MenuButton } from "../../ui/popover.js";
+import { Switch } from "../../ui/switch.js";
 import { Action } from "../action.js";
+import { splitAtCornersIfSupported } from "../studio-commands.js";
 import type { Studio } from "../use-studio.js";
 import css from "./inspector.module.css";
 import { TransformFields } from "./transform-fields.js";
 import { RotationField } from "./transform-input.js";
 
 interface Props {
-  studio: Studio;
+  studio: Pick<
+    Studio,
+    | "editPath"
+    | "patch"
+    | "item"
+    | "style"
+    | "project"
+    | "layout"
+    | "previewRotation"
+    | "selection"
+    | "select"
+    | "cancel"
+  >;
   item: Placement;
   size: Video;
 }
@@ -88,51 +101,20 @@ function presetInBounds(kind: Preset, item: Placement, size: Video): Partial<Pla
   if (kind === "line") {
     const x1 = bw < 1 ? Math.max(0, cx - W * 0.25) : bx;
     const x2 = bw < 1 ? Math.min(W, cx + W * 0.25) : bx + bw;
-    return {
-      points: [
-        [x1, cy],
-        [x2, cy],
-      ],
-      closed: false,
-      rounding: 0,
-      joinAnchor: undefined,
-    };
+    return presetInBox("line", [x1, cy, x2 - x1, 0], size);
   }
 
   const nextW = bw < 1 ? Math.min(W, Math.max(bh, W * 0.4)) : bw;
   const nextH = bh < 1 ? Math.min(H, Math.max(bw * 0.5, H * 0.4)) : bh;
-
-  if (kind === "circle") {
-    const pxW = (nextW / W) * size.width;
-    const pxH = (nextH / H) * size.height;
-    const diameter = Math.min(pxW, pxH, size.width, size.height);
-    const rw = ((diameter / size.width) * W) / 2;
-    const rh = ((diameter / size.height) * H) / 2;
-    const x = Math.max(0, Math.min(W - rw * 2, cx - rw));
-    const y = Math.max(0, Math.min(H - rh * 2, cy - rh));
-    return ellipse([x, y, rw * 2, rh * 2]);
-  }
-
   const x = Math.max(0, Math.min(W - nextW, cx - nextW / 2));
   const y = Math.max(0, Math.min(H - nextH, cy - nextH / 2));
-  return {
-    points: [
-      [x, y],
-      [x + nextW, y],
-      [x + nextW, y + nextH],
-      [x, y + nextH],
-    ],
-    closed: true,
-    rounding: 0,
-    joinAnchor: undefined,
-  };
+  return presetInBox(kind, [x, y, nextW, nextH], size, true);
 }
 
-export function ContourTransform({ item, size, studio }: Props) {
+function useShapePreset({ item, size, studio }: Props) {
   const points = item.points;
   const [confirmKind, setConfirmKind] = useState<Preset | null>(null);
   const current = detectPreset(item);
-  const paths = !requiresClosedShape(item, studio.project);
 
   function applyPreset(kind: Preset) {
     setConfirmKind(null);
@@ -148,17 +130,12 @@ export function ContourTransform({ item, size, studio }: Props) {
       contour: item.contour ?? item.id,
       aspect: aspectOf(size),
     };
-    let nextStyle: typeof studio.style;
+    const nextStyle =
+      kind === "rectangle" && studio.style
+        ? splitAtCornersIfSupported(studio.style, { ...item, ...patch }, size)
+        : undefined;
 
-    if (kind === "rectangle" && supportsZones(studio.style) && !studio.style.dividers) {
-      const updated = { ...item, ...patch };
-      const stops = cornerStops(updated, size);
-      if (stops.filter((n) => n >= 0).length >= 2) {
-        nextStyle = splitCorners(studio.style, true, stops);
-      }
-    }
-
-    studio.patch(item, patch, true, nextStyle);
+    studio.patch(item, patch, true, nextStyle !== studio.style ? nextStyle : undefined);
 
     if (inShape) studio.select(selectShape(item.id));
   }
@@ -172,6 +149,10 @@ export function ContourTransform({ item, size, studio }: Props) {
     setConfirmKind(kind);
   }
 
+  return { confirmKind, setConfirmKind, applyPreset, requestPreset };
+}
+
+function presetMenu(paths: boolean, requestPreset: (kind: Preset) => void) {
   function option(kind: Preset, label: string, icon: ReactNode, close: () => void) {
     return (
       <Action
@@ -186,15 +167,8 @@ export function ContourTransform({ item, size, studio }: Props) {
     );
   }
 
-  const presetMenu = (
-    <Popover
-      trigger={<IconMore size={15} />}
-      triggerLabel="Replace shape"
-      triggerIcon
-      triggerQuiet
-      align="right"
-      focusOptions
-    >
+  return (
+    <MenuButton label="Replace shape">
       {(close) => (
         <>
           {paths && option("line", "Replace with Line", <IconSmoothCurve />, close)}
@@ -202,16 +176,26 @@ export function ContourTransform({ item, size, studio }: Props) {
           {option("circle", "Replace with Circle", <IconCircle />, close)}
         </>
       )}
-    </Popover>
+    </MenuButton>
   );
+}
 
-  if (!points) return <FieldRow label="Shape">{presetMenu}</FieldRow>;
+export function ContourTransform(props: Props) {
+  const { item, size, studio } = props;
+  const { points } = item;
+  const { confirmKind, setConfirmKind, requestPreset, applyPreset } = useShapePreset(props);
+  if (!points?.length) return null;
 
   const angle = studio.previewRotation ?? item.rotation ?? 0;
-  const contain = Boolean(
-    (studio.layout && !studio.layout.auto && studio.layout.contain) ||
-      (!studio.layout && item.contain),
-  );
+  const contain = isPlacementContained(studio.layout, item);
+  function patchShape(delta: Partial<Placement>, commit?: boolean) {
+    const withClosed =
+      !studio.item?.points?.length && "points" in delta && !("closed" in delta)
+        ? { ...delta, closed: item.closed }
+        : delta;
+    studio.patch(item, withClosed, commit);
+  }
+
   function rotate(degrees: number, commit: boolean) {
     const patch = contain
       ? contourLimits(
@@ -221,7 +205,14 @@ export function ContourTransform({ item, size, studio }: Props) {
           studio.layout ? undefined : item.target.box,
         ).rotate(degrees)
       : rotateTo(item, size, degrees);
-    studio.patch(item, patch, commit);
+    patchShape(patch, commit);
+  }
+
+  const paths = !requiresClosedShape(item, studio.project);
+  const canToggleClosed = points.length >= 3 && paths;
+  function setClosed(next: boolean) {
+    if (!points || next === Boolean(item.closed)) return;
+    studio.editPath(next ? joinPath(points, item.joinAnchor) : pathVertices(points, true), next);
   }
 
   return (
@@ -233,7 +224,7 @@ export function ContourTransform({ item, size, studio }: Props) {
         if (!open) setConfirmKind(null);
       }}
       summary={shapeSummary(item, size)}
-      actions={presetMenu}
+      actions={presetMenu(paths, requestPreset)}
     >
       {confirmKind && (
         <div className={css.confirmBox} role="alert">
@@ -249,14 +240,15 @@ export function ContourTransform({ item, size, studio }: Props) {
         </div>
       )}
 
-      <TransformFields
-        item={item}
-        size={size}
-        contain={contain}
-        change={(delta, record) => studio.patch(item, delta, record)}
-      />
+      <TransformFields item={item} size={size} contain={contain} change={patchShape} />
 
       {(points.length >= 3 || item.curves) && <RotationField value={angle} update={rotate} />}
+
+      {canToggleClosed && (
+        <FieldRow label="Closed path">
+          <Switch label="Closed path" checked={Boolean(item.closed)} onChange={setClosed} />
+        </FieldRow>
+      )}
     </AccordionCard>
   );
 }

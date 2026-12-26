@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import type { Project } from "../../../shared/scene/scene.js";
-import { onLine } from "../../../shared/widget/layout.js";
+import { clipsLayout, onLine } from "../../../shared/widget/layout.js";
 import { standaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import {
   createWidget,
@@ -20,18 +20,12 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
   const { layout, project } = doc;
 
   const items = project.items.map((item) => onLine(item, layout.size));
-  return standaloneFrame(layout.size, items, project.styles, layout.crop, layout.auto);
-}
-
-function initialWidget(reserved: { name: string }[]) {
-  return createWidget(nextWidgetName(reserved, { current: 1 }), defaultSize);
+  return standaloneFrame(layout.size, items, project.styles, clipsLayout(layout), layout.auto);
 }
 
 function useWidgetList(enabled: boolean, notify: (message: string) => void) {
   const [initial] = useState(() => (enabled ? loadWidgets() : { widgets: [], incompatible: [] }));
-  const [list, setList] = useState(() =>
-    enabled && !initial.widgets.length ? [initialWidget(initial.incompatible)] : initial.widgets,
-  );
+  const [list, setList] = useState(() => initial.widgets);
 
   const onConflict = useCallback(
     (copy: LocalWidget, original?: LocalWidget) => {
@@ -98,11 +92,10 @@ export function useWidgets(
 
     const remaining = current.list.filter((entry) => entry.id !== active.id);
 
-    if (!remaining.length && !onEmpty()) {
-      const fresh = [initialWidget(incompatible)];
-      next.current = 2;
-      setList(fresh);
-      select(0, fresh);
+    if (!remaining.length) {
+      onEmpty();
+      setList([]);
+      select(0, []);
       return true;
     }
 
@@ -118,8 +111,8 @@ export function useWidgets(
     setList(list.map((entry) => (entry === active ? { ...entry, name } : entry)));
   }
 
-  function install(entries: LocalWidget[], selected: number, manual = true) {
-    if (manual) onEdit();
+  function install(entries: LocalWidget[], selected: number) {
+    onEdit();
     open(undefined);
     setList(entries);
     setIndex(selected);
@@ -127,6 +120,7 @@ export function useWidgets(
 
   return {
     list,
+    latestList: () => latest.current.list,
     onConflict,
     incompatible,
     current: active,

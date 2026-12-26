@@ -4,27 +4,48 @@
   z-index: var(--z-sticky);
   background: var(--rail);
   margin-top: calc(-1 * var(--inspector-top));
-  margin-bottom: 8px;
+  margin-bottom: 0;
   padding: var(--inspector-top) 0 10px;
-  border-bottom: 1px solid var(--line);
 }
 
-.heading:not(:first-child) {
-  margin-top: 0;
-  padding-top: 4px;
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.titleRow h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.backBtn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--ctrl-sm);
+  height: var(--ctrl-sm);
+  margin-left: -6px;
+  border-radius: var(--radius-ctrl);
+  color: var(--text-2);
+  transition:
+    background var(--control-transition) ease,
+    color var(--control-transition) ease;
+}
+
+.backBtn:hover {
+  background: var(--hover-soft);
+  color: var(--text);
 }
 
 .heading h2 {
   display: flex;
   gap: 8px;
-  min-height: 28px;
+  min-height: var(--ctrl-sm);
   font-size: var(--font-xl);
-  line-height: 28px;
-}
-
-.heading h2 small {
-  flex: none;
-  font-weight: 500;
+  line-height: var(--ctrl-sm);
 }
 
 .heading h2 span {
@@ -38,8 +59,9 @@
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  padding: 0 4px;
-  margin-left: -4px;
+  height: var(--ctrl-sm);
+  padding: 0 6px;
+  margin-left: -6px;
   border-radius: var(--radius-ctrl);
   text-align: left;
   transition: background var(--control-transition) ease;
@@ -52,15 +74,20 @@
 .titleInput {
   width: 100%;
   min-width: 0;
-  height: 28px;
-  padding: 0 6px;
+  height: var(--ctrl-sm);
+  padding: 0 5px;
   margin-left: -6px;
-  border: 0;
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-ctrl);
   background: var(--input-bg);
   color: var(--text);
   font: inherit;
-  line-height: 28px;
+  line-height: calc(var(--ctrl-sm) - 2px);
+  outline: none;
+}
+
+.titleInput:focus-visible {
+  outline: none;
 }
 
 .confirmBox {
@@ -77,69 +104,24 @@
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  --button-height: 26px;
+  --button-height: var(--ctrl-sm);
   --button-padding: 0 8px;
 }
 
 .tabs {
-  display: flex;
-  gap: 16px;
   margin-top: 6px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tab {
-  position: relative;
-  height: 30px;
-  padding: 0 2px;
-  font-size: var(--font-md);
-  font-weight: 500;
-  color: var(--text-2);
-  transition: color var(--control-transition) ease;
-}
-
-.tab:hover {
-  color: var(--text);
-}
-
-.tab[aria-selected="true"] {
-  color: var(--text);
-}
-
-.tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--accent);
+  --tab-item-gap: 5px;
 }
 
 .scopeBar {
   display: flex;
   align-items: center;
-  min-height: 32px;
-  margin-top: 8px;
-  border-radius: var(--radius-ctrl);
-  background: var(--card);
-  color: var(--text);
-  font-size: var(--font-md);
-  --icon-button-size: 26px;
-  transition: background var(--control-transition) ease;
+  gap: 4px;
+  margin-top: 10px;
 }
 
-.scopeBar:is(:hover, :has(.scopeTrigger[aria-expanded="true"])) {
-  background: var(--control);
-}
-
-.scopeBar[data-scoped="true"] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.scopeBar[data-scoped="true"]:is(:hover, :has(.scopeTrigger[aria-expanded="true"])) {
-  background: var(--accent-bar);
+.scopeBar[data-inline="true"] {
+  margin: 0;
 }
 
 .scopeTriggerWrap {
@@ -148,17 +130,37 @@
 }
 
 .scopeTrigger {
-  width: 100%;
-  --button-justify: space-between;
-  --button-height: 32px;
-  --button-padding: 0 10px 0 12px;
-  --button-font-size: var(--font-md);
-  --button-text: inherit;
-  --button-hover: transparent;
+  composes: trigger from "../../ui/select.module.css";
+}
+
+.scopeTriggerContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.scopeTriggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scopeMini {
+  flex: none;
 }
 
 .scopeMenu {
   width: 100%;
+  --row-height: var(--ctrl-lg);
+}
+
+.scopeSpan {
+  margin-left: auto;
+  font-size: var(--font-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .scopeList {
@@ -251,52 +253,87 @@
 }
 
 .pinBtn {
-  --button-height: 22px;
-  --button-padding: 0 6px;
-  --button-gap: 3px;
-  --button-text: var(--text-3);
-  --button-hover: var(--control);
+  composes: trigger from "../../ui/choice-select.module.css";
+  --button-text: var(--text-2);
+  --button-hover-text: var(--text);
   --button-font-weight: 400;
-  line-height: 1;
 }
 
 .pinTrigger[data-pinned="true"] .pinBtn {
-  --button-background: var(--accent-soft);
-  --button-hover: var(--accent-bar);
   --button-text: var(--accent-text);
   --button-hover-text: var(--accent-text);
+  --chevron-color: var(--accent-text);
 }
 
-.segmentBlock {
+.selectorRow {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-  --map-bg: var(--card);
-  --map-height: 120px;
-  --map-padding: 32px 24px 16px;
+  align-items: center;
+  gap: 2px;
+}
+
+.selectorRow > :first-child {
+  flex: 1;
+  min-width: 0;
+  margin-right: 2px;
 }
 
 .mapRow {
-  position: relative;
-  --map-height: 128px;
-  --map-padding: 36px 24px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--ctrl-sm);
+}
+
+.mapToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--ctrl-sm);
+  padding: 0 4px;
+  margin-left: -4px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  transition: color var(--control-transition) ease;
+}
+
+.mapToggle:hover,
+.mapToggle[aria-expanded="true"] {
+  color: var(--text);
+}
+
+.mapToggle svg {
+  color: var(--text-3);
+  transition: transform var(--control-transition) ease;
+}
+
+.mapToggle:where([aria-expanded="true"]) svg {
+  transform: rotate(90deg);
+}
+
+.mapBox {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-ctrl);
+  background: var(--input-bg);
+  --map-bg: var(--input-bg);
+  --map-height: 112px;
+  --map-padding: 20px 24px;
 }
 
 .allBtn {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 6;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: var(--radius-ctrl);
+  height: var(--ctrl-xs);
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
   background: var(--control);
   color: var(--text-2);
+  font-size: var(--font-xs);
   font-weight: 500;
   line-height: 1;
   transition:
@@ -314,15 +351,20 @@
   color: var(--accent-text);
 }
 
-.mapActions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 6;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  --icon-button-size: 22px;
+@media (max-width: 1199px) {
+  .backBtn {
+    display: inline-flex;
+  }
+
+  .heading {
+    padding: 8px 0 10px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 879px) {
+  .backBtn {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
@@ -332,12 +374,8 @@
 }
 
 .heading[data-compact="true"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 0 4px;
-  margin-bottom: 5px;
+  padding: 4px 0 8px;
+  margin-bottom: 6px;
 }
 
 .heading[data-compact="true"] h2 {
@@ -346,9 +384,8 @@
 }
 
 .heading[data-compact="true"] .tabs {
-  margin: 0;
-  border: 0;
-  gap: 10px;
+  margin-top: 4px;
+  --tab-gap: 14px;
 }
 
 .returnLink {
@@ -357,7 +394,7 @@
   min-width: 0;
   align-items: center;
   gap: 3px;
-  height: 28px;
+  height: var(--ctrl-sm);
   border-radius: var(--radius-ctrl);
 }
 
@@ -370,27 +407,20 @@
 }
 
 .heading[data-compact="true"] .scopeBar {
-  grid-column: 1 / -1;
   margin-top: 0;
-  min-height: 28px;
+  min-height: var(--ctrl-sm);
 }
 
 .heading[data-compact="true"] .scopeTrigger {
-  --button-height: 28px;
+  --button-height: var(--ctrl-sm);
 }
 
-.heading[data-compact="true"] + div .mapRow {
+.heading[data-compact="true"] + div .mapBox {
   --map-height: 88px;
-  --map-padding: 26px 20px 16px;
+  --map-padding: 16px 20px;
 }
 
 [data-sheet] .scopeList {
   max-height: none;
   overflow: visible;
-}
-
-.cutoutPair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
 }

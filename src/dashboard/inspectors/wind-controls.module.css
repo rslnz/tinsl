@@ -1,45 +1,52 @@
 .distribution {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  --calm: var(--text-3);
-  --light: color-mix(in srgb, var(--accent) 45%, var(--text));
+  gap: 2px 6px;
+  --calm: var(--control-hover);
+  --light: var(--text-3);
   --strong: var(--accent);
 }
 .entry {
-  display: contents;
-  text-align: center;
-  font-size: var(--font-md);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
-.entry:first-child {
-  text-align: left;
-  color: var(--calm);
+.entryLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-xs);
+  color: var(--text-3);
 }
-.entry:nth-child(2) {
-  color: var(--light);
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
 }
-.entry:nth-child(3) {
-  text-align: right;
-  color: var(--strong);
+.dotCalm {
+  background: var(--calm);
 }
-.entry > :is(button, input) {
-  grid-row: 3;
-  justify-self: center;
+.dotLight {
+  background: var(--light);
+}
+.dotStrong {
+  background: var(--strong);
+}
+.entry > :is(label, button, input) {
   margin: 0;
-  padding: 0;
+  padding: 0 4px;
+  margin-left: -4px;
   max-width: 100%;
-  text-align: inherit;
-}
-.entry:first-child > :is(button, input) {
-  justify-self: start;
-}
-.entry:nth-child(3) > :is(button, input) {
-  justify-self: end;
+  text-align: left;
 }
 .track {
-  grid-row: 2;
   grid-column: 1 / -1;
-  padding: 9px 5px;
+  padding: 8px 5px 4px;
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
@@ -47,29 +54,32 @@
 .bar {
   display: flex;
   position: relative;
-  height: 4px;
+  height: 6px;
+  border-radius: 999px;
 }
 .bar > span:first-child {
   background: var(--calm);
+  border-radius: 999px 0 0 999px;
 }
 .bar > span:nth-child(2) {
   background: var(--light);
 }
 .bar > span:nth-child(3) {
   background: var(--strong);
+  border-radius: 0 999px 999px 0;
 }
 .handle {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   transform: translate(-50%, -50%);
   background: var(--text);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--control);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 .handle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 1.5px solid var(--text);
   outline-offset: 2px;
   z-index: 1;
 }
@@ -109,8 +119,7 @@
 .heading > span:first-child {
   margin-right: auto;
 }
-.heading > :is(button, input) {
+.heading > :is(label, button, input) {
   margin: 0;
-  padding: 0;
-  max-width: 7ch;
+  padding: 0 4px;
 }

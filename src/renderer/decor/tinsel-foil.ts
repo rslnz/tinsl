@@ -1,12 +1,7 @@
 import { distribute, type Point2D } from "../../shared/index.js";
-import {
-  mixRgb,
-  noise,
-  pickIndex,
-  type RenderContext,
-  type Rgb,
-  type TinselReflection,
-} from "../math.js";
+import { drawGlintCross } from "../canvas.js";
+import { mixRgb, noise, pickIndex } from "../math.js";
+import type { RenderContext, Rgb, TinselReflection } from "../render-cache.js";
 
 export const TINSEL_TWIST_FREQ = 0.28;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -24,28 +19,6 @@ export interface TinselRunStyle {
   sparkle: number;
   strandW: number;
   step: number;
-}
-
-export function drawTinselGlintStar(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  sr: number,
-  alpha: number,
-  color: string,
-  lineWidth: number,
-): void {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  ctx.moveTo(x - sr, y);
-  ctx.lineTo(x + sr, y);
-  ctx.moveTo(x, y - sr);
-  ctx.lineTo(x, y + sr);
-  ctx.stroke();
-  ctx.restore();
 }
 
 interface Foil extends TinselReflection {
@@ -185,7 +158,7 @@ export function drawFoil({ ctx, seconds, tinselReflections }: RenderContext, foi
 
     if (wave > 0.96 && n3 > 1 - sparkle * 0.22) {
       const alpha = Math.min(0.72, (wave - 0.96) * 20 * (0.35 + sparkle * 0.65));
-      drawTinselGlintStar(ctx, strand.endX, strand.endY, strand.sr, alpha, "#ffffff", 0.8);
+      drawGlintCross(ctx, strand.endX, strand.endY, strand.sr, alpha, "#ffffff", 0.8);
     }
   }
 }

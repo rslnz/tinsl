@@ -38,10 +38,13 @@ function useAutoPreference(scope: string, notify: AutoProps["notify"]) {
   const key = preference(scope);
   const [auto, setAuto] = useState(() => readAuto(scope));
   const version = useRef(0);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+
   useEffect(() => {
     setAuto(readAuto(scope));
     if (!scope) return;
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(key) : null;
+    channelRef.current = channel;
     function refresh() {
       const current = ++version.current;
       void updateRange(key, key).then(
@@ -59,21 +62,19 @@ function useAutoPreference(scope: string, notify: AutoProps["notify"]) {
     refresh();
     return () => {
       version.current++;
+      channelRef.current = null;
       channel?.close();
       window.removeEventListener("focus", refresh);
     };
   }, [scope, key, notify]);
+
   const save = useCallback(
     (value: boolean) => {
       version.current++;
       setAuto(value);
       void write(key, value ? "on" : "off").then((saved) => {
         if (!saved) return notify("Couldn’t save Auto Apply settings.");
-        if (typeof BroadcastChannel === "function") {
-          const channel = new BroadcastChannel(key);
-          channel.postMessage("changed");
-          channel.close();
-        }
+        channelRef.current?.postMessage("changed");
       });
     },
     [key, notify],
@@ -116,7 +117,7 @@ export function useAutoApply({
     (value: boolean) => {
       save(value);
       setRetries(0);
-      queueScenes(new Set(value ? changes.map((i) => scenes[i]?.key ?? "") : []));
+      queueScenes(new Set(value ? changes.flatMap((i) => (scenes[i] ? [scenes[i].key] : [])) : []));
     },
     [save, changes, scenes],
   );
@@ -132,7 +133,11 @@ export function useAutoApply({
   }, [auto, edited]);
 
   const pending = useMemo(
-    () => changes.filter((i) => queue.has(scenes[i]?.key ?? "")),
+    () =>
+      changes.filter((i) => {
+        const key = scenes[i]?.key;
+        return Boolean(key && queue.has(key));
+      }),
     [changes, queue, scenes],
   );
 

@@ -7,6 +7,7 @@ import {
   resetLightFields,
   resolveLightMounting,
 } from "../../shared/index.js";
+import type { OverflowZones } from "../../shared/zones/overflow.js";
 import { BULB_SHAPE_OPTIONS } from "../state/presets.js";
 import { Button } from "../ui/button.js";
 import { IconWarning } from "../ui/icons.js";
@@ -16,19 +17,22 @@ import styles from "./inspectors.module.css";
 
 type SectionOverrides = NonNullable<DecorEffect["segmentOverrides"]>;
 
-export interface OverflowZones {
-  down: number[];
-  up: number[];
-  sag: number[];
-  count: number;
-}
-
 export const SectionOverrideContext = createContext<{
   select?: (zone: number) => void;
   indices?: number[];
   overflow?: OverflowZones;
   update: (patch: Pick<DecorEffect, "segmentOverrides">, record: boolean) => void;
 } | null>(null);
+
+export function mixedOrOverrideNote(
+  effect: DecorEffect & { mixed?: (keyof EffectParams)[] },
+  count: number | undefined,
+  keys: readonly (keyof EffectParams)[],
+  options?: { side?: number | null; group?: boolean },
+): ReactNode {
+  if (effect.mixed?.some((key) => keys.includes(key))) return <small>Mixed</small>;
+  return sectionOverrideNote(effect, count, keys, options);
+}
 
 export function sectionOverrideNote(
   effect: DecorEffect,
@@ -37,7 +41,7 @@ export function sectionOverrideNote(
   { side = null, group = false }: { side?: number | null; group?: boolean } = {},
 ): ReactNode {
   const overrides = effect.segmentOverrides;
-  if (!overrides) return null;
+  if (!overrides || (side === null && !count)) return null;
 
   const dependent = MOUNT_FIELDS.some((field) => keys.includes(field));
 
@@ -130,8 +134,6 @@ const labels: Partial<Record<keyof EffectParams, string>> = {
   colors: "colors",
   glow: "glow",
   bulbShapes: "shapes and images",
-  shapeMode: "shape order",
-  colorMode: "color order",
   fringeAlign: "alignment",
   fringeMix: "coloring",
   mounting: "mounting",
@@ -189,20 +191,20 @@ function SectionOverrideList({
     update({ segmentOverrides: resetSectionOverrides(overrides, indices, keys) }, true);
   }
 
+  const label = `Customized segments for ${labels[keys[0] ?? "size"] ?? "settings"}`;
   return (
     <Popover
-      wrapClassName={styles.overrideAnchor}
+      className={styles.overrideAnchor}
       align="left"
-      trigger={
-        <span className={styles.overrideDot} aria-hidden="true">
-          {sections.length}
-        </span>
-      }
-      triggerTitle={null}
-      triggerLabel={`Customized segments for ${labels[keys[0] ?? "size"] ?? "settings"}`}
-      triggerQuiet
-      triggerClassName={styles.overrideTrigger}
+      title={label}
       focusOptions
+      trigger={(trigger) => (
+        <Button {...trigger} quiet className={styles.overrideTrigger} aria-label={label}>
+          <span className={styles.overrideDot} aria-hidden="true">
+            {sections.length}
+          </span>
+        </Button>
+      )}
     >
       {(close) => (
         <>
@@ -259,8 +261,6 @@ const VALUE_LABELS: Partial<Record<keyof EffectParams, (values: EffectParams) =>
   fringeMix: ({ fringeMix }) => (fringeMix === "strand" ? "Per strand" : "Per bulb"),
   fringeAlign: ({ fringeAlign, mountDirection }) =>
     fringeAlign === "flat" ? (mountDirection === "up" ? "Flat top" : "Flat bottom") : "Follow sag",
-  shapeMode: ({ shapeMode }) => (shapeMode === "random" ? "Shuffle" : "In sequence"),
-  colorMode: ({ colorMode }) => (colorMode === "random" ? "Shuffle" : "In sequence"),
   colors: ({ colors }) => colors?.join(", ") || "Default color",
   bulbShapes: ({ bulbShapes, assets }) => {
     const shapes = (bulbShapes ?? []).map(

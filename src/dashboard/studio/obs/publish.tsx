@@ -1,17 +1,40 @@
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "../../ui/button.js";
 import { Help } from "../../ui/help.js";
-import { IconBroadcast, IconPower, IconRotateCw, IconSettings } from "../../ui/icons.js";
-import { popoverStyles as menu, Popover } from "../../ui/popover.js";
+import {
+  IconBroadcast,
+  IconCheck,
+  IconDownload,
+  IconPower,
+  IconReset,
+  IconRotateCw,
+  IconSettings,
+  IconUpload,
+} from "../../ui/icons.js";
+import { MenuButton, popoverStyles as menu } from "../../ui/popover.js";
 import { Switch } from "../../ui/switch.js";
 import { Action } from "../action.js";
+import { readObsBackupFile } from "../persistence/import-project.js";
+import { hasSceneContent, obsProject } from "../persistence/project-transfer.js";
+import { exportAllScenes, exportScene } from "../persistence/quick-export.js";
 import layout from "../studio.module.css";
+import type { Studio } from "../use-studio.js";
+import { discardChanges } from "./drafts.js";
 import styles from "./publish.module.css";
 import { RetryStatus } from "./retry-status.js";
-import { sceneWarning } from "./scenes.js";
+import type { Catalog } from "./scenes.js";
 import { SyncSpinner } from "./sync-status.js";
 import type { State } from "./use-output.js";
 
-export function ConnectionActions({ state, close }: { state: State; close: () => void }) {
+export function ConnectionActions({
+  state,
+  close,
+  extra,
+}: {
+  state: State;
+  close: () => void;
+  extra?: ReactNode;
+}) {
   const { session, auto, changes, enable } = state;
 
   function disconnect() {
@@ -51,6 +74,7 @@ export function ConnectionActions({ state, close }: { state: State; close: () =>
       >
         Refresh scenes
       </Action>
+      {extra}
       <div className={menu.divider} />
       <Action danger icon={<IconPower />} onClick={disconnect}>
         Disconnect
@@ -59,7 +83,7 @@ export function ConnectionActions({ state, close }: { state: State; close: () =>
   );
 }
 
-function ConnectButton({ session }: Pick<State, "session">) {
+export function ConnectButton({ session }: Pick<State, "session">) {
   if (session.status === "retry") return <RetryStatus session={session} />;
 
   if (session.status === "failed")
@@ -76,41 +100,162 @@ function ConnectButton({ session }: Pick<State, "session">) {
   );
 }
 
-function ObsActions({ state }: { state: State }) {
-  const { connected, auto, syncing, changes, session } = state;
+export function useObsBackupInput(session: State["session"], studio?: Studio) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  return {
+    pickBackup: () => inputRef.current?.click(),
+    backupInput: studio ? (
+      <input
+        hidden
+        ref={inputRef}
+        type="file"
+        accept=".json"
+        onChange={({ currentTarget }) => {
+          const file = currentTarget.files?.[0];
+          currentTarget.value = "";
+          if (file) void readObsBackupFile(file, session, studio, () => mounted.current);
+        }}
+      />
+    ) : null,
+  };
+}
+
+export function ObsProjectActions({
+  state,
+  studio,
+  close,
+  pickBackup,
+  includeCurrentScene = false,
+  separateDiscard = false,
+}: {
+  state: State;
+  studio: Studio;
+  close: () => void;
+  pickBackup: () => void;
+  includeCurrentScene?: boolean;
+  separateDiscard?: boolean;
+}) {
+  const { session, syncing, changes, outputs } = state;
+  const project = obsProject(session, studio.project);
+  const hasItems = session.connected && hasSceneContent(project);
+  const hasCurrentSceneItems = studio.items.length > 0;
+
+  function run(action: () => void) {
+    return () => {
+      close();
+      action();
+    };
+  }
+
+  function discard() {
+    if (session.screen !== "obs") return;
+    const next = discardChanges(studio.project, outputs, changes);
+    const id = next.items.some((item) => item.id === studio.id) ? studio.id : "";
+
+    studio.cancel();
+    studio.update({ project: next, id, scene: studio.scene });
+  }
 
   return (
     <>
-      {connected && (!auto || (!syncing && changes.length > 0)) && (
-        <Button
-          variant="primary"
-          className={styles.apply}
-          disabled={syncing || !changes.length || !session.writable}
-          title={changes.length > 1 ? `Apply changes to ${changes.length} scenes` : undefined}
-          onClick={() => state.apply(changes)}
-        >
-          Apply
-        </Button>
-      )}
-      <Popover
-        align="right"
-        triggerQuiet
-        triggerIcon
-        triggerLabel="OBS settings"
-        triggerTitle="OBS settings"
-        trigger={<IconSettings size={16} />}
+      <Action
+        icon={<IconDownload />}
+        disabled={!hasItems}
+        onClick={run(() => exportAllScenes(session, project))}
       >
-        {(close) => (
-          <div className={styles.menu}>
-            <ConnectionActions state={state} close={close} />
-          </div>
-        )}
-      </Popover>
+        {includeCurrentScene ? "Export all scenes" : "Export scenes"}
+      </Action>
+      {includeCurrentScene && hasCurrentSceneItems && (
+        <Action
+          icon={<IconDownload />}
+          onClick={run(() => exportScene(session, studio.scene, studio.project))}
+        >
+          Export current scene
+        </Action>
+      )}
+      <Action
+        icon={<IconUpload />}
+        disabled={syncing || !session.writable}
+        onClick={run(pickBackup)}
+      >
+        Import scenes…
+      </Action>
+      {changes.length > 0 && (
+        <>
+          {separateDiscard && <div className={menu.divider} />}
+          <Action
+            icon={<IconReset />}
+            disabled={syncing || !state.connected || !session.writable}
+            onClick={run(discard)}
+          >
+            Discard changes
+          </Action>
+        </>
+      )}
     </>
   );
 }
 
-export function SceneWarning({ session, name }: { session: State["session"]; name?: string }) {
+function ObsSettings({ state, studio }: { state: State; studio?: Studio }) {
+  const { pickBackup, backupInput } = useObsBackupInput(state.session, studio);
+
+  return (
+    <>
+      <MenuButton label="OBS settings" icon={<IconSettings size={16} />} focusOptions={false}>
+        {(close) => (
+          <div className={styles.menu}>
+            <ConnectionActions
+              state={state}
+              close={close}
+              extra={
+                studio && (
+                  <>
+                    <div className={menu.divider} />
+                    <ObsProjectActions
+                      state={state}
+                      studio={studio}
+                      close={close}
+                      pickBackup={pickBackup}
+                    />
+                  </>
+                )
+              }
+            />
+          </div>
+        )}
+      </MenuButton>
+      {backupInput}
+    </>
+  );
+}
+
+function sceneWarning(catalog: Catalog | undefined, name: string) {
+  if (!catalog?.incompatible?.size) return;
+  const issues: string[] = [];
+  for (const input of catalog.outputItems.get(name)?.keys() ?? []) {
+    const problem = catalog.incompatible.get(input);
+    if (problem) issues.push(`OBS source “${input}” is protected. ${problem}`);
+  }
+
+  return issues.length ? issues.join(" ") : undefined;
+}
+
+export function SceneWarning({
+  session,
+  name,
+}: {
+  session: Pick<State["session"], "video">;
+  name?: string;
+}) {
   const message = name ? sceneWarning(session.video, name) : undefined;
   if (!message) return null;
   return (
@@ -120,7 +265,7 @@ export function SceneWarning({ session, name }: { session: State["session"]; nam
   );
 }
 
-export function DraftWarning({ session }: { session: State["session"] }) {
+export function DraftWarning({ session }: { session: Pick<State["session"], "alternateDraft"> }) {
   if (!session.alternateDraft) return null;
   return (
     <Help warning label="OBS draft warning">
@@ -130,8 +275,8 @@ export function DraftWarning({ session }: { session: State["session"] }) {
   );
 }
 
-export function ConnectionMenu({ state }: { state: State }) {
-  const { syncing, session } = state;
+export function ConnectionMenu({ state, studio }: { state: State; studio?: Studio }) {
+  const { connected, auto, syncing, changes, session } = state;
 
   if (!session.connected)
     return (
@@ -139,6 +284,10 @@ export function ConnectionMenu({ state }: { state: State }) {
         <ConnectButton session={session} />
       </div>
     );
+
+  const showApply = connected && changes.length > 0 && (!auto || !syncing);
+  const applyLabel =
+    changes.length > 1 ? `Apply changes to ${changes.length} scenes` : "Apply changes";
 
   return (
     <h2 className={styles.heading}>
@@ -149,7 +298,20 @@ export function ConnectionMenu({ state }: { state: State }) {
         </span>
       </span>
       <DraftWarning session={session} />
-      <ObsActions state={state} />
+      {showApply && (
+        <Button
+          variant="selected"
+          size="xs"
+          iconOnly
+          disabled={syncing || !session.writable}
+          aria-label={applyLabel}
+          title={applyLabel}
+          onClick={() => state.apply(changes)}
+        >
+          <IconCheck size={14} />
+        </Button>
+      )}
+      <ObsSettings state={state} studio={studio} />
     </h2>
   );
 }

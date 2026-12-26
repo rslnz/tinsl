@@ -1,35 +1,20 @@
-.pointHead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-}
-
 .pointHeadWrap {
   flex: 1;
   min-width: 0;
 }
 
 .pointHeadTrigger {
-  width: 100%;
-  justify-content: space-between;
-  --button-height: 32px;
-  --button-padding: 0 10px 0 12px;
-  --button-font-size: var(--font-md);
-  --button-text: var(--text);
+  composes: trigger from "../../ui/select.module.css";
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.pointHeadBtn {
-  --icon-button-size: 32px;
 }
 
 .pointMenu {
   margin: 0;
   padding: 0;
   border: 0;
-  max-height: 220px;
+  --row-height: var(--ctrl-lg);
+  max-height: 240px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -75,10 +60,6 @@
   pointer-events: stroke;
   cursor: move;
 }
-.overlay[data-fixed] .moveArea,
-.overlay[data-fixed] .hit {
-  cursor: default;
-}
 
 .overlay[data-zones] .hit,
 .overlay .active {
@@ -111,10 +92,6 @@
   box-shadow: 0 1px 3px #0008;
 }
 .handle:is(:hover, :focus-visible)::before {
-  background: var(--accent);
-}
-.handle[data-round]::before {
-  border-radius: 50%;
   background: var(--accent);
 }
 .overlay .rotate {

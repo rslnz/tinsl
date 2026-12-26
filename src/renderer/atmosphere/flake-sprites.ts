@@ -1,6 +1,8 @@
 import { emojiGlyph } from "../../shared/index.js";
+import { createCanvas, strokeSnowflake } from "../canvas.js";
 import { BULB_DRAWERS } from "../lights/bulb-shapes.js";
-import { hexToRgb, lruGet, lruSet, mixRgb, type RenderCache, type Sprite } from "../math.js";
+import { hexToRgb, mixRgb, rgba } from "../math.js";
+import { lruGet, lruSet, type RenderCache, type Rgb, type Sprite } from "../render-cache.js";
 
 type FlakeDrawer = (
   c: CanvasRenderingContext2D,
@@ -14,22 +16,7 @@ type FlakeDrawer = (
 function drawSnowflakeFlake(c: CanvasRenderingContext2D, size: number, r: number): void {
   c.lineWidth = Math.max(1, size * 0.085);
   c.lineCap = "round";
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(ca * r, sa * r);
-    const bx = ca * r * 0.56;
-    const by = sa * r * 0.56;
-    const br = r * 0.3;
-    c.moveTo(bx, by);
-    c.lineTo(bx + Math.cos(a + 0.72) * br, by + Math.sin(a + 0.72) * br);
-    c.moveTo(bx, by);
-    c.lineTo(bx + Math.cos(a - 0.72) * br, by + Math.sin(a - 0.72) * br);
-    c.stroke();
-  }
+  strokeSnowflake(c, r, 0, 0.56, 0.72);
 
   c.shadowBlur = 0;
   c.beginPath();
@@ -93,8 +80,8 @@ function drawHeartFlake(c: CanvasRenderingContext2D, _size: number, r: number): 
 function drawRainFlake(c: CanvasRenderingContext2D, _size: number, r: number, color: string): void {
   const rgb = hexToRgb(color, [185, 224, 255]);
   const g = c.createLinearGradient(0, -r * 1.1, 0, r * 1.1);
-  g.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
-  g.addColorStop(0.55, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.75)`);
+  g.addColorStop(0, rgba(rgb, 0));
+  g.addColorStop(0.55, rgba(rgb, 0.75));
   g.addColorStop(1, "rgba(255,255,255,0.95)");
   c.fillStyle = g;
   const rw = Math.max(0.9, r * 0.19);
@@ -153,6 +140,23 @@ function drawLeafFlake(c: CanvasRenderingContext2D, size: number, r: number): vo
   c.stroke();
 }
 
+function drawRadialGlow(
+  c: CanvasRenderingContext2D,
+  r0: number,
+  r1: number,
+  stops: readonly [number, string][],
+  ellipse?: [number, number],
+): void {
+  c.shadowBlur = 0;
+  const g = c.createRadialGradient(0, 0, r0, 0, 0, r1);
+  for (const [offset, stopColor] of stops) g.addColorStop(offset, stopColor);
+  c.fillStyle = g;
+  c.beginPath();
+  if (ellipse) c.ellipse(0, 0, r1, r1 * ellipse[0], ellipse[1], 0, Math.PI * 2);
+  else c.arc(0, 0, r1, 0, Math.PI * 2);
+  c.fill();
+}
+
 function drawBubbleFlake(
   c: CanvasRenderingContext2D,
   size: number,
@@ -163,8 +167,8 @@ function drawBubbleFlake(
   const rgb = hexToRgb(color, [190, 232, 255]);
   const g = c.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
   g.addColorStop(0, "rgba(255,255,255,0.32)");
-  g.addColorStop(0.65, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.16)`);
-  g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.78)`);
+  g.addColorStop(0.65, rgba(rgb, 0.16));
+  g.addColorStop(1, rgba(rgb, 0.78));
   c.fillStyle = g;
   c.beginPath();
   c.arc(0, 0, r, 0, Math.PI * 2);
@@ -178,6 +182,19 @@ function drawBubbleFlake(
   c.fill();
 }
 
+function glowStops(
+  rgb: Rgb,
+  inner: string,
+  midOffset: number,
+  midAlpha: number,
+): readonly [number, string][] {
+  return [
+    [0, inner],
+    [midOffset, rgba(rgb, midAlpha)],
+    [1, rgba(rgb, 0)],
+  ];
+}
+
 function drawEmberFlake(
   c: CanvasRenderingContext2D,
   _size: number,
@@ -186,16 +203,8 @@ function drawEmberFlake(
   _glow: number,
   blur: number,
 ): void {
-  c.shadowBlur = 0;
   const rgb = hexToRgb(color, [255, 145, 50]);
-  const g = c.createRadialGradient(0, 0, r * 0.08, 0, 0, r + blur * 0.9);
-  g.addColorStop(0, "rgba(255,252,225,1)");
-  g.addColorStop(0.35, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.92)`);
-  g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
-  c.fillStyle = g;
-  c.beginPath();
-  c.arc(0, 0, r + blur * 0.9, 0, Math.PI * 2);
-  c.fill();
+  drawRadialGlow(c, r * 0.08, r + blur * 0.9, glowStops(rgb, "rgba(255,252,225,1)", 0.35, 0.92));
 }
 
 function drawDustFlake(
@@ -206,17 +215,15 @@ function drawDustFlake(
   _glow: number,
   blur: number,
 ): void {
-  c.shadowBlur = 0;
   const rgb = hexToRgb(color, [255, 240, 206]);
   const rr = r * 0.78 + blur * 0.65;
-  const g = c.createRadialGradient(0, 0, rr * 0.05, 0, 0, rr);
-  g.addColorStop(0, "rgba(255,255,255,0.92)");
-  g.addColorStop(0.35, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.55)`);
-  g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
-  c.fillStyle = g;
-  c.beginPath();
-  c.ellipse(0, 0, rr, rr * 0.82, 0.4, 0, Math.PI * 2);
-  c.fill();
+  drawRadialGlow(
+    c,
+    rr * 0.05,
+    rr,
+    glowStops(rgb, "rgba(255,255,255,0.92)", 0.35, 0.55),
+    [0.82, 0.4],
+  );
 }
 
 function drawDotFlake(
@@ -228,16 +235,8 @@ function drawDotFlake(
   blur: number,
 ): void {
   if (glow > 10) {
-    c.shadowBlur = 0;
     const rgb = hexToRgb(color, [255, 255, 255]);
-    const g = c.createRadialGradient(0, 0, r * 0.12, 0, 0, r + blur * 0.75);
-    g.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},1)`);
-    g.addColorStop(0.55, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.82)`);
-    g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(0, 0, r + blur * 0.75, 0, Math.PI * 2);
-    c.fill();
+    drawRadialGlow(c, r * 0.12, r + blur * 0.75, glowStops(rgb, rgba(rgb, 1), 0.55, 0.82));
     return;
   }
 
@@ -277,10 +276,9 @@ export function flakeSprite(
   const pad = Math.ceil(1.6 * blur + 2);
   const dim = Math.ceil(size * 1.2 + 2 * pad);
   const scale = Math.min(1, 128 / Math.max(1, dim));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.ceil(dim * scale));
-  canvas.height = Math.max(1, Math.ceil(dim * scale));
-  const c = canvas.getContext("2d");
+  const surface = createCanvas(Math.ceil(dim * scale), Math.ceil(dim * scale));
+  const canvas = surface?.canvas ?? document.createElement("canvas");
+  const c = surface?.ctx;
 
   if (c) {
     c.scale(scale, scale);

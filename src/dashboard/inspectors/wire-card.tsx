@@ -14,7 +14,6 @@ import {
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SharedButton } from "../ui/shared-button.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
-import styles from "./inspectors.module.css";
 
 const TINSEL_STYLES = [
   { value: "single", label: "Single", icon: <IconSteady size={ICON_SIZE.sm} /> },
@@ -64,59 +63,57 @@ export function WireCard(props: GarlandSubCardProps) {
       defaultOpen={false}
       summary={effect.mixed?.includes("wireStyle") ? "Mixed" : styleLabel}
     >
-      <div className={styles.sliderStack}>
-        <ChoiceSelect<WireStyle>
-          label="Style"
-          labelNote={
-            wireStyle.overridden && (
-              <SharedButton label="wire style" onClick={() => props.onResetSideKey("wireStyle")} />
-            )
-          }
-          mixed={effect.mixed?.includes("wireStyle")}
-          value={styleVal}
-          options={isTinsel ? TINSEL_STYLES : BULB_STYLES}
-          onChange={(v) => onUpdate({ wireStyle: v }, true)}
-        />
-        <ChoiceSelect<WireShape>
-          label="Path Shape"
-          labelNote={
-            wireShape.overridden && (
-              <SharedButton label="path shape" onClick={() => props.onResetSideKey("wireShape")} />
-            )
-          }
-          mixed={effect.mixed?.includes("wireShape")}
-          value={shapeVal}
-          options={WIRE_SHAPES}
-          onChange={(v) => onUpdate({ wireShape: v }, true)}
-        />
+      <ChoiceSelect<WireStyle>
+        label="Style"
+        labelNote={
+          wireStyle.overridden && (
+            <SharedButton label="wire style" onClick={() => props.onResetSideKey("wireStyle")} />
+          )
+        }
+        mixed={effect.mixed?.includes("wireStyle")}
+        value={styleVal}
+        options={isTinsel ? TINSEL_STYLES : BULB_STYLES}
+        onChange={(v) => onUpdate({ wireStyle: v }, true)}
+      />
+      <ChoiceSelect<WireShape>
+        label="Path Shape"
+        labelNote={
+          wireShape.overridden && (
+            <SharedButton label="path shape" onClick={() => props.onResetSideKey("wireShape")} />
+          )
+        }
+        mixed={effect.mixed?.includes("wireShape")}
+        value={shapeVal}
+        options={WIRE_SHAPES}
+        onChange={(v) => onUpdate({ wireShape: v }, true)}
+      />
 
-        {!isTinsel && styleVal !== "none" ? (
-          <div className={styles.sliderStack}>
-            <ColorField
-              label="Wire Color"
-              pickerLabel="Wire color"
-              color={activeWireColor}
-              shades={WIRE_COLOR_PRESETS}
-              mixed={effect.mixed?.includes("wireColor")}
-              onReset={
-                wireColor.overridden || effect.mixed?.includes("wireColor")
-                  ? () => props.onResetSideKey("wireColor")
-                  : undefined
-              }
-              onPick={(wireColor, record = true) => onUpdate({ wireColor }, record)}
-            />
+      {!isTinsel && styleVal !== "none" ? (
+        <>
+          <ColorField
+            label="Wire Color"
+            pickerLabel="Wire color"
+            color={activeWireColor}
+            shades={WIRE_COLOR_PRESETS}
+            mixed={effect.mixed?.includes("wireColor")}
+            onReset={
+              wireColor.overridden || effect.mixed?.includes("wireColor")
+                ? () => props.onResetSideKey("wireColor")
+                : undefined
+            }
+            onPick={(wireColor, record = true) => onUpdate({ wireColor }, record)}
+          />
 
-            <ScrubBar
-              label="Wire Opacity"
-              {...effectSlider(props, "wireOpacity", 100)}
-              min={10}
-              max={100}
-              step={5}
-              unit="%"
-            />
-          </div>
-        ) : null}
-      </div>
+          <ScrubBar
+            label="Wire Opacity"
+            {...effectSlider(props, "wireOpacity", 100)}
+            min={10}
+            max={100}
+            step={5}
+            unit="%"
+          />
+        </>
+      ) : null}
     </AccordionCard>
   );
 }

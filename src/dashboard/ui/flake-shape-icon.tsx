@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ICON_SIZE } from "./icons.js";
+import { ICON_SIZE, Svg } from "./icons.js";
 
 const FLAKE_PATHS: Record<string, ReactNode> = {
   dot: <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" />,
@@ -97,20 +97,5 @@ const FLAKE_PATHS: Record<string, ReactNode> = {
 };
 
 export function FlakeShapeIcon({ shape, size = ICON_SIZE.md }: { shape: string; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-      aria-hidden="true"
-    >
-      {FLAKE_PATHS[shape] ?? FLAKE_PATHS.dot}
-    </svg>
-  );
+  return <Svg size={size}>{FLAKE_PATHS[shape] ?? FLAKE_PATHS.dot}</Svg>;
 }

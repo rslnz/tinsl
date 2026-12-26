@@ -3,10 +3,41 @@
   font-size: var(--font-sm);
 }
 
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.selectWrap {
+  flex: 1;
+  min-width: 0;
+  margin-right: 2px;
+}
+
+.selectTrigger {
+  composes: trigger from "../ui/select.module.css";
+}
+
+.triggerLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.triggerLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .list {
-  margin: -4px -6px 0;
+  margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 200px;
+  --row-height: var(--ctrl-lg);
 }
 
 .row {
@@ -36,24 +67,34 @@
   opacity: 0.5;
 }
 
-.input {
-  width: 100%;
-  min-width: 0;
-  color: var(--text);
-}
-
-.row:has(.input:focus) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.name .input {
+.renameBox {
   flex: 1;
-  height: 28px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ctrl-lg);
+  padding: 0 10px;
+  border-radius: var(--radius-ctrl);
+  background: var(--input-bg);
+  border: 1px solid var(--surface-border);
+}
+
+@media (pointer: coarse) {
+  .renameBox {
+    height: var(--ctrl-touch);
+  }
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   padding: 0;
   border: 0;
   outline: none;
   background: transparent;
+  color: var(--text);
   font: inherit;
   user-select: text;
 }

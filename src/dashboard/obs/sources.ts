@@ -1,12 +1,23 @@
 import { isRecord } from "../../shared/index.js";
-import { isWidgetPathname, normalizeWidgetUrl, widgetOrigin } from "../../shared/routes.js";
-import type { Binding } from "./bindings.js";
-import { widgetUrl } from "./bindings.js";
+import { normalizeWidgetUrl } from "../../shared/routes.js";
+import { type Binding, parseLiveUrl, widgetUrl } from "./bindings.js";
 import type { ObsClient } from "./client.js";
 
 export interface BrowserInput {
   name: string;
   url: string;
+}
+
+export async function verifyInput(
+  client: ObsClient,
+  inputName: string,
+  binding: Binding,
+  message = "OBS source changed. Refresh scenes first.",
+): Promise<Record<string, unknown>> {
+  const { inputSettings } = await client.request("GetInputSettings", { inputName });
+  if (!isRecord(inputSettings) || normalizeWidgetUrl(inputSettings.url) !== widgetUrl(binding))
+    throw Error(message);
+  return inputSettings;
 }
 
 export async function listBrowserInputs(
@@ -41,7 +52,7 @@ export async function listBrowserInputs(
   );
 }
 
-export function findInput(inputs: BrowserInput[], url: string): string | null {
+function findInput(inputs: BrowserInput[], url: string): string | null {
   const matches = inputs.filter((input) => input.url === url);
 
   if (matches.length > 1) throw Error("Multiple OBS sources use the same widget URL.");
@@ -50,48 +61,22 @@ export function findInput(inputs: BrowserInput[], url: string): string | null {
 }
 
 export function isLiveInput(input: BrowserInput): boolean {
-  if (!URL.canParse(input.url)) return false;
-
-  const url = new URL(input.url);
-  const params = new URLSearchParams(url.hash.slice(1));
-
-  return (
-    url.origin === widgetOrigin() &&
-    isWidgetPathname(url.pathname) &&
-    Boolean(params.get("live")) &&
-    /^[A-Za-z0-9_-]{43}$/.test(params.get("key") ?? "")
-  );
+  return parseLiveUrl(input.url) !== undefined;
 }
 
-interface SceneItem {
-  sourceName: string;
-  sceneItemId?: number;
-}
-
-async function sceneItems(client: ObsClient, sceneName: string): Promise<SceneItem[]> {
-  const { sceneItems } = await client.request("GetSceneItemList", { sceneName });
-  if (!Array.isArray(sceneItems)) throw new Error("Unable to read OBS scene items.");
-
-  return sceneItems.flatMap((item: unknown) =>
-    isRecord(item) && typeof item.sourceName === "string"
-      ? [
-          {
-            sourceName: item.sourceName,
-            sceneItemId: typeof item.sceneItemId === "number" ? item.sceneItemId : undefined,
-          },
-        ]
-      : [],
-  );
-}
-
-async function sceneHasSource(
+export async function itemsIn(
   client: ObsClient,
-  scene: string,
-  sources: readonly string[],
-): Promise<boolean> {
-  if (!sources.length) return false;
+  sceneName: string,
+): Promise<Record<string, unknown>[]> {
+  const { sceneItems } = await client.request("GetSceneItemList", { sceneName });
+  if (!Array.isArray(sceneItems)) throw Error("Unable to read scene items.");
 
-  return (await sceneItems(client, scene)).some(({ sourceName }) => sources.includes(sourceName));
+  const indexOf = (row: Record<string, unknown>) =>
+    typeof row.sceneItemIndex === "number" && Number.isFinite(row.sceneItemIndex)
+      ? row.sceneItemIndex
+      : 0;
+
+  return sceneItems.filter(isRecord).sort((a, b) => indexOf(a) - indexOf(b));
 }
 
 function availableInputName(client: ObsClient, inputs: BrowserInput[], base: string): string {
@@ -137,14 +122,11 @@ export async function attachSource(
   enabled = true,
 ): Promise<{ inputName: string; added: boolean }> {
   const url = widgetUrl(binding);
-
   const inputs = await listBrowserInputs(client, true);
-
   const existing = findInput(inputs, url);
 
   if (existing) {
-    const added = !(await sceneHasSource(client, sceneName, [existing]));
-
+    const added = !(await itemsIn(client, sceneName)).some((item) => item.sourceName === existing);
     if (added)
       await client.request("CreateSceneItem", {
         sceneName,

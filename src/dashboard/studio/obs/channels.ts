@@ -1,5 +1,5 @@
 import { batchesFor, batchKey, type OutputBatch } from "../../../shared/scene/output.js";
-import type { Scene } from "../../../shared/scene/scene.js";
+import { isItemHidden, type Scene } from "../../../shared/scene/scene.js";
 import { type Binding, createBinding, loadBindings, saveBinding } from "../../obs/bindings.js";
 import { prefixFor } from "../../obs/scene-archive.js";
 import type { Catalog } from "./scenes.js";
@@ -51,24 +51,27 @@ export function restoredOutput(
   const prefix = prefixFor(catalog.scope, scene);
   const channels = channelList(address, catalog.scope, scene);
   const present = catalog.outputItems.get(scene.name);
-  if (!present?.size) return;
-
   const batches = batchesFor(output.project);
+  if (!batches.size && !present?.size) return;
+
   const muted: string[] = [];
+  let published = 0;
 
   for (const batch of batches.values()) {
     const channel = channelFor(channels, prefix, batch);
     const name = channel?.binding.inputName;
-    if (!channel || !name || !present.has(name) || !confirmedChannel(catalog, scene, channel))
+    if (!name && batch.items.every((item) => isItemHidden(item, batch))) continue;
+    if (!channel || !name || !present?.has(name) || !confirmedChannel(catalog, scene, channel))
       return;
 
+    published++;
     if (!present.get(name)) muted.push(batch.key);
   }
 
   return {
     ...output,
-    hidden: batches.size ? muted.length === batches.size : output.hidden,
-    muted: muted.length && muted.length !== batches.size ? muted : undefined,
+    hidden: published ? muted.length === published : output.hidden,
+    muted: muted.length && muted.length !== published ? muted : undefined,
   };
 }
 
@@ -78,9 +81,14 @@ export function requireExisting(
   batches: Map<string, OutputBatch>,
 ) {
   const present = channels.filter((channel) => channel.binding.inputName);
+  const presentKeys = new Set(present.map((channel) => channel.key.slice(prefix.length)));
+  const expected = [...batches.values()].filter(
+    (batch) =>
+      presentKeys.has(batch.key) || !batch.items.every((item) => isItemHidden(item, batch)),
+  );
 
   if (
-    batches.size !== present.length ||
+    expected.length !== present.length ||
     present.some((channel) => !batches.has(channel.key.slice(prefix.length)))
   )
     throw Error("Apply this scene to update its sources.");

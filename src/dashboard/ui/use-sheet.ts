@@ -2,7 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 export const SheetContext = createContext(false);
 
-const query = "(max-width: 619px)";
+const query = "(max-width: 639px)";
 
 function subscribe(update: () => void) {
   const media = window.matchMedia(query);

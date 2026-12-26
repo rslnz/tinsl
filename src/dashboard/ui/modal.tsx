@@ -80,8 +80,7 @@ export function Modal({
   close,
   busy = false,
   failure,
-  actions,
-}: DialogProps & { failure?: string; actions?: ReactNode }) {
+}: DialogProps & { failure?: string }) {
   return (
     <Dialog title={title} close={close} busy={busy}>
       <header className={s.title}>
@@ -92,7 +91,6 @@ export function Modal({
           </span>
         )}
 
-        {actions}
         <Button quiet iconOnly disabled={busy} aria-label="Close" onClick={close}>
           <IconClose size={16} />
         </Button>
@@ -109,7 +107,7 @@ export function Actions({ cancel, children }: { cancel?: () => void; children: R
   return (
     <div className={s.actions}>
       {cancel && (
-        <Button quiet onClick={cancel}>
+        <Button quiet className={s.cancel} onClick={cancel}>
           Cancel
         </Button>
       )}

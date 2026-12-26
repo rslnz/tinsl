@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type ColorOrderMode, isUrlRef } from "../../shared/index.js";
 import { MAX_POOL_ITEMS } from "../../shared/widget/schema.js";
-import { projectImages } from "../state/image-library.js";
 import { storeImages } from "../state/project-images.js";
 import { AddImageUrlModal } from "./add-image-url-modal.js";
+import { Button } from "./button.js";
 import palette from "./color-editor.module.css";
 import { ICON_SIZE, IconPlus } from "./icons.js";
 import { OrderToggle, SequenceArrow } from "./order-toggle.js";
@@ -13,7 +13,7 @@ import { PoolPicker } from "./pool-picker.js";
 import { Popover } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
 import { ShapePoolRow } from "./shape-pool-row.js";
-import { usePoolReorder } from "./use-pool-reorder.js";
+import { reorderArray, usePoolReorder } from "./use-pool-reorder.js";
 
 function resolveOrderedTokens(
   shapes: readonly string[],
@@ -64,7 +64,6 @@ export interface ShapePoolEditorProps {
   shapeMode?: ColorOrderMode;
 
   labelNote?: ReactNode;
-  orderNote?: ReactNode;
   onChangeShapes: (shapes: string[], poolOrder: string[], assets?: string[]) => void;
   onReorderPool?: (poolOrder: string[]) => void;
   onChangeMode?: (mode: ColorOrderMode) => void;
@@ -79,20 +78,28 @@ function assetLabel(id: string, assets: readonly string[]): string {
   return `Image ${assets.indexOf(id) + 1}`;
 }
 
+async function storeFilesSafely(files: File[]): Promise<string[] | null> {
+  try {
+    return await storeImages(files);
+  } catch {
+    return null;
+  }
+}
+
 function useImageFiles(accept: (ids: string[], target?: string) => void) {
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<string | undefined>(undefined);
+  const mounted = useRef(true);
+  const onAccept = useEffectEvent(accept);
   const [error, fail] = useState("");
   const [loading, setLoading] = useState(false);
-  const latest = useRef<typeof accept | null>(accept);
 
-  useLayoutEffect(() => {
-    latest.current = accept;
-
+  useEffect(() => {
+    mounted.current = true;
     return () => {
-      latest.current = null;
+      mounted.current = false;
     };
-  });
+  }, []);
 
   function open(token?: string) {
     if (!input.current || loading) return;
@@ -105,22 +112,15 @@ function useImageFiles(accept: (ids: string[], target?: string) => void) {
 
   async function load(files: File[], remaining: number) {
     if (!files.length) return;
-
-    if (files.length > (target.current ? 1 : remaining)) {
-      fail("Too many images");
-      return;
-    }
+    const limit = target.current ? 1 : remaining;
+    if (files.length > limit) return fail("Too many images");
 
     setLoading(true);
-
-    try {
-      const ids = await storeImages(files, projectImages);
-      latest.current?.(ids, target.current);
-    } catch {
-      fail("Can’t load image");
-    } finally {
-      setLoading(false);
-    }
+    const ids = await storeFilesSafely(files);
+    if (!mounted.current) return;
+    setLoading(false);
+    if (ids) onAccept(ids, target.current);
+    else fail("Can’t load image");
   }
 
   return { input, open, load, error, loading };
@@ -168,12 +168,7 @@ function usePool(props: ShapePoolEditorProps) {
   const tokens = props.single ? all.slice(0, 1) : all;
 
   const reorder = usePoolReorder(shapeMode === "seq" && !!onReorderPool, (from, to) => {
-    const order = [...tokens];
-    const [token] = order.splice(from, 1);
-    if (!token) return;
-
-    order.splice(to, 0, token);
-    onReorderPool?.(order);
+    onReorderPool?.(reorderArray(tokens, from, to));
   });
 
   const remaining = Math.max(0, (props.single ? 1 : MAX_POOL_ITEMS) - tokens.length);
@@ -258,10 +253,18 @@ function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
             {shapeMode === "seq" && tokens.length % 7 !== 0 && <SequenceArrow />}
 
             <Popover
-              trigger={<IconPlus size={ICON_SIZE.sm} />}
-              triggerIcon
-              triggerClassName={palette.addSwatch}
-              triggerLabel="Add shape or image"
+              title="Add shape or image"
+              trigger={(trigger) => (
+                <Button
+                  {...trigger}
+                  iconOnly
+                  className={palette.addSwatch}
+                  aria-label="Add shape or image"
+                  title="Add shape or image"
+                >
+                  <IconPlus size={ICON_SIZE.sm} />
+                </Button>
+              )}
             >
               {(close) => picker(props, pool, close)}
             </Popover>
@@ -293,7 +296,7 @@ export function useShapePool(props: ShapePoolEditorProps) {
 
 function ShapePoolEditor({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
   const { files, tokens, remaining } = pool;
-  const { labelNote, onChangeMode, orderNote, shapeMode = "seq" } = props;
+  const { labelNote, onChangeMode, shapeMode = "seq" } = props;
 
   return (
     <div className={sectionStyles.stack}>
@@ -323,12 +326,7 @@ function ShapePoolEditor({ props, pool }: { props: ShapePoolEditorProps; pool: P
             <small>Loading…</small>
           ) : null}
           {onChangeMode && tokens.length > 1 && (
-            <OrderToggle
-              value={shapeMode}
-              label="Shape order"
-              note={orderNote}
-              onChange={onChangeMode}
-            />
+            <OrderToggle value={shapeMode} title="Shuffle shapes" onChange={onChangeMode} />
           )}
         </div>
       </div>

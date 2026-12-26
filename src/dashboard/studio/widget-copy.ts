@@ -27,7 +27,7 @@ export function withStyle(project: Project, item: Placement, source: Style): Pro
   if (original?.segmentOverrides) next.effect.segmentOverrides = original.segmentOverrides;
   else delete next.effect.segmentOverrides;
 
-  return { items, styles: { ...project.styles, [key]: next } };
+  return { ...project, items, styles: { ...project.styles, [key]: next } };
 }
 
 export function sourceProject(
@@ -93,7 +93,7 @@ export function appendCanvas(
   return {
     scene,
     id: copied[0]?.id ?? "",
-    project: { styles, items: [...project.items, ...copied] },
+    project: { ...project, styles, items: [...project.items, ...copied] },
   };
 }
 

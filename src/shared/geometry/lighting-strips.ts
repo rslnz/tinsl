@@ -1,16 +1,13 @@
 import { localTilt } from "../widget/lighting.js";
 import type { DecorEffect, Lighting, Point2D } from "../widget/schema.js";
 import { styledRuns } from "../zones/zones.js";
+import { samePoint } from "./contour.js";
 import { beamAngles } from "./lighting-geometry.js";
 
 export interface Strip {
   points: Point2D[];
   light: Lighting;
   closed: boolean;
-}
-
-export function samePoint(a?: Point2D, b?: Point2D) {
-  return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 }
 
 function stripKey(value: Lighting, closed: boolean): string {

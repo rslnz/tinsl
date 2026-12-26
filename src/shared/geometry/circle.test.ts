@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, place, screen, styleFor } from "../scene/scene.js";
-import { aspectOf } from "../widget/contour.js";
+import { aspectOf, blank, place, screen, styleFor } from "../scene/scene.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
 import { ellipse } from "./bezier.js";
 import { circleBox } from "./decoration-shape.js";

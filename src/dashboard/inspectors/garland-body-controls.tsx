@@ -1,14 +1,16 @@
-import { resolveLightMounting } from "../../shared/index.js";
 import { SHARED_BULB_OPTIONS } from "../state/presets.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { useShapePool } from "../ui/shape-pool-editor.js";
 import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS } from "./param-limits.js";
-import { sectionOverrideNote } from "./section-override-note.js";
+import { mixedOrOverrideNote, sectionOverrideNote } from "./section-override-note.js";
+
+const SHAPE_POOL_KEYS = ["bulbShapes", "assets", "poolOrder", "shapeMode"] as const;
 
 export interface GarlandBodyControlsProps extends GarlandSubCardProps {
-  spacingControl?: "edit" | "inherit" | "point" | "strand";
+  point?: boolean;
+  strand?: boolean;
   contourSectionCount?: number;
 }
 
@@ -17,7 +19,8 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
     effect,
     side,
     limits = DEFAULT_LIMITS,
-    spacingControl,
+    point,
+    strand,
     contourSectionCount,
     onUpdate,
   } = props;
@@ -29,26 +32,13 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
   const shapeMode = readEffectValue(effect, side, "shapeMode");
 
   const shapesList = bulbShapes.value ?? (assets.value?.length ? [] : ["classic"]);
-
-  const mounting = resolveLightMounting(effect);
-
   const spacing = limits.lightsSpacing;
   const size = limits.lightsSize;
-  const localSection = spacingControl === "inherit" ? side : null;
 
   const pool = useShapePool({
     kind: "bulb",
-    single: spacingControl === "point",
-    labelNote: effect.mixed?.some((key) => ["bulbShapes", "assets", "poolOrder"].includes(key)) ? (
-      <small>Mixed</small>
-    ) : (
-      sectionOverrideNote(effect, contourSectionCount, ["bulbShapes", "assets", "poolOrder"], {
-        side: localSection,
-      })
-    ),
-    orderNote: sectionOverrideNote(effect, contourSectionCount, ["shapeMode"], {
-      side: localSection,
-    }),
+    single: Boolean(point && !strand),
+    labelNote: mixedOrOverrideNote(effect, contourSectionCount, SHAPE_POOL_KEYS, { side }),
     options: SHARED_BULB_OPTIONS,
     selectedShapes: shapesList,
     assets: assets.value ?? [],
@@ -64,9 +54,9 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
   });
 
   const controls = (
-    <div className={styles.sliderStack}>
-      <div className={styles.lampSizeGrid}>
-        {(spacingControl === "edit" || spacingControl === "inherit") && (
+    <>
+      <div className={styles.pairGrid}>
+        {!point && (
           <ScrubBar
             label="Spacing"
             labelNote={sectionOverrideNote(effect, contourSectionCount, ["spacing"])}
@@ -76,15 +66,6 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
             unit="px"
           />
         )}
-        {spacingControl === undefined && (
-          <ScrubBar
-            label={mounting === "wire" ? "Count" : "Strands"}
-            {...effectSlider(props, "itemCount", 36)}
-            min={2}
-            max={120}
-          />
-        )}
-
         <ScrubBar
           label="Size"
           labelNote={sectionOverrideNote(effect, contourSectionCount, ["size"])}
@@ -96,7 +77,7 @@ export function useGarlandBody(props: GarlandBodyControlsProps) {
       </div>
 
       {pool.editor}
-    </div>
+    </>
   );
 
   return { controls, dialog: pool.dialog };

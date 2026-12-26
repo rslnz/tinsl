@@ -1,5 +1,5 @@
-import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
-import { isRecord } from "../../../shared/widget/schema.js";
+import { isRecord } from "../../../shared/index.js";
+import { checkProjectFormat } from "../../../shared/scene/validation.js";
 
 const store = "projects";
 
@@ -13,29 +13,11 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-function readProjects(db: IDBDatabase): Promise<Map<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store);
-    const request = tx.objectStore(store).getAll();
-
-    tx.onabort = () => reject(tx.error);
-    tx.oncomplete = () => {
-      const projects = new Map<string, unknown>();
-
-      for (const row of request.result) {
-        if (isRecord(row) && typeof row.key === "string") projects.set(row.key, row.value);
-      }
-
-      resolve(projects);
-    };
-  });
-}
-
 export async function openProjects() {
   const db = await openDatabase();
 
   try {
-    const projects = await readProjects(db);
+    const projects = await editRows(db);
     return { db, projects };
   } catch (error) {
     db.close();
@@ -144,17 +126,20 @@ function applyChanges(records: IDBObjectStore, rows: Map<string, unknown>, edit:
   }
 }
 
-export async function editRows(db: IDBDatabase, range: IDBKeyRange, edit?: RowEdit) {
+export async function editRows(db: IDBDatabase, range?: IDBKeyRange, edit?: RowEdit) {
   const rows = new Map<string, unknown>();
   let failure: unknown;
   try {
     await transaction(
       db,
       (records) => {
-        const request = records.getAll(range);
+        const request = range ? records.getAll(range) : records.getAll();
         request.onsuccess = () => {
           try {
-            for (const { key, value } of request.result) rows.set(key, value);
+            for (const row of request.result) {
+              if (isRecord(row) && typeof row.key === "string") rows.set(row.key, row.value);
+            }
+
             if (edit) {
               applyChanges(records, rows, edit);
               records.transaction.commit?.();

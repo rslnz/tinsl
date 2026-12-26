@@ -36,13 +36,13 @@
   display: grid;
   grid-template-columns: max-content auto minmax(0, 1fr);
   align-items: center;
-  gap: 0;
-  padding-inline: 6px;
+  gap: 4px;
+  padding: 2px 10px;
 }
 
 .overrideSectionLink {
-  align-self: baseline;
-  min-height: 28px;
+  align-self: center;
+  min-height: var(--ctrl-sm);
   text-align: left;
   color: var(--text);
   white-space: nowrap;
@@ -79,7 +79,7 @@
 .applyAll {
   width: 100%;
   margin-top: 4px;
-  --button-height: 28px;
+  --button-height: var(--ctrl-sm);
   --button-text: var(--text);
 }
 
@@ -94,25 +94,16 @@
   min-width: max-content;
 }
 
-.lampSizeGrid {
-  composes: pairGrid;
-}
-
-.sliderStack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .overflowHint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 6px 6px 8px;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: var(--radius-ctrl);
-  background: var(--rail);
-  color: var(--text-2);
-  line-height: 1.35;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--font-sm);
+  line-height: 1.4;
 }
 
 .overflowHint span {
@@ -127,35 +118,19 @@
 
 .overflowAction {
   flex: none;
-  --button-height: 26px;
-  --button-padding: 0 8px;
-  --button-text: var(--text);
-}
-
-.styleHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 2px 0;
-  font-size: var(--font-lg);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.styleReset {
-  flex: none;
-  --button-height: 24px;
-  --button-padding: 0 8px;
-  --button-text: var(--text);
+  --button-height: var(--ctrl-sm);
+  --button-padding: 0 9px;
+  --button-background: color-mix(in srgb, var(--warning) 18%, transparent);
+  --button-hover: color-mix(in srgb, var(--warning) 28%, transparent);
+  --button-text: var(--warning);
+  --button-hover-text: var(--warning);
 }
 
 .presetGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-  --button-height: 28px;
+  --button-height: var(--ctrl-sm);
   --button-padding: 0 8px;
   --button-justify: flex-start;
   --button-text: var(--text);
@@ -187,6 +162,6 @@
 }
 .angleDial[aria-disabled="false"]:hover,
 .angleDial:focus-visible {
-  outline-offset: -5px;
+  outline-offset: -1px;
   outline: 1px solid var(--accent);
 }

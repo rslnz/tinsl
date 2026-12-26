@@ -5,25 +5,32 @@ import { ScrubBar } from "../ui/scrub-bar.js";
 import { effectSlider, readEffectValue } from "./effect-value.js";
 import { type GarlandBodyControlsProps, useGarlandBody } from "./garland-body-controls.js";
 import { formatGlow } from "./param-limits.js";
-import { sectionOverrideNote } from "./section-override-note.js";
+import { mixedOrOverrideNote, sectionOverrideNote } from "./section-override-note.js";
 import { TinselControls } from "./tinsel-controls.js";
 
-export function GarlandAppearance(props: GarlandBodyControlsProps) {
-  const { effect, side, limits, onUpdate, onResetSideKey, spacingControl, contourSectionCount } =
-    props;
+const COLOR_KEYS = ["colors", "colorMode"] as const;
 
-  const isTinsel =
-    effect.type === "tinsel" || readEffectValue(effect, side, "kind").value === "tinsel";
+export function GarlandAppearance(props: GarlandBodyControlsProps) {
+  const {
+    effect,
+    side,
+    isTinsel,
+    limits,
+    onUpdate,
+    onResetSideKey,
+    point,
+    strand,
+    contourSectionCount,
+  } = props;
+
   const colors = readEffectValue(effect, side, "colors");
   const colorMode = readEffectValue(effect, side, "colorMode");
-  const localSection = spacingControl === "inherit" ? side : null;
+  const singleBulb = Boolean(point && !strand && !isTinsel);
 
-  const point = spacingControl === "point" && !isTinsel;
-  const palette = point ? (
+  const palette = singleBulb ? (
     <ColorEditor
       colors={[colors.value?.[0] ?? "#ffd28c"]}
       fixedCount
-      showOrderToggle={false}
       onChangeColors={(next, record = true) =>
         onUpdate({ colors: [...next, ...(colors.value?.slice(1) ?? [])] }, record)
       }
@@ -32,18 +39,7 @@ export function GarlandAppearance(props: GarlandBodyControlsProps) {
     <ColorEditor
       colors={colors.value ?? ["#ffd28c"]}
       presets={COLOR_PRESETS}
-      labelNote={
-        effect.mixed?.includes("colors") ? (
-          <small>Mixed</small>
-        ) : (
-          sectionOverrideNote(effect, contourSectionCount, ["colors"], {
-            side: localSection,
-          })
-        )
-      }
-      orderNote={sectionOverrideNote(effect, contourSectionCount, ["colorMode"], {
-        side: localSection,
-      })}
+      labelNote={mixedOrOverrideNote(effect, contourSectionCount, COLOR_KEYS, { side })}
       colorMode={colorMode.value ?? "seq"}
       onChangeColors={(next, record = true) => onUpdate({ colors: next }, record)}
       onChangeMode={(mode) => onUpdate({ colorMode: mode }, true)}

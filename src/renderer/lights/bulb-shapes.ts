@@ -1,3 +1,5 @@
+import { strokeSnowflake } from "../canvas.js";
+
 type BulbDrawer = (
   c: CanvasRenderingContext2D,
   size: number,
@@ -15,7 +17,7 @@ function drawHangString(c: CanvasRenderingContext2D, size: number, endY: number)
   c.stroke();
 }
 
-export function drawClassicBulb(
+function drawClassicBulb(
   c: CanvasRenderingContext2D,
   size: number,
   color: string,
@@ -136,22 +138,7 @@ function drawSnowflakeBulb(
   c.strokeStyle = color;
   c.lineWidth = Math.max(1.2, size * 0.085);
   c.lineCap = "round";
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    c.beginPath();
-    c.moveTo(0, cy);
-    c.lineTo(ca * r, cy + sa * r);
-    const bx = ca * r * 0.58;
-    const by = cy + sa * r * 0.58;
-    const br = r * 0.3;
-    c.moveTo(bx, by);
-    c.lineTo(bx + Math.cos(a + 0.7) * br, by + Math.sin(a + 0.7) * br);
-    c.moveTo(bx, by);
-    c.lineTo(bx + Math.cos(a - 0.7) * br, by + Math.sin(a - 0.7) * br);
-    c.stroke();
-  }
+  strokeSnowflake(c, r, cy, 0.58, 0.7);
 
   c.shadowBlur = 0;
   c.fillStyle = "#ffffff";

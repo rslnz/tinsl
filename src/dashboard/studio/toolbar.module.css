@@ -1,5 +1,4 @@
 .header {
-  display: flex;
   composes: bar from "./bar.module.css";
   grid-column: 1 / -1;
   height: 52px;
@@ -17,7 +16,7 @@
   display: none;
 }
 
-@media (max-width: 619px) {
+@media (max-width: 879px) {
   .header .previewToggle {
     display: inline-flex;
     --button-padding: 4px 8px;
@@ -25,22 +24,17 @@
 }
 
 @media (max-width: 480px) {
-  .previewToggle span,
-  .extension {
+  .previewToggle span {
     display: none;
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 1199px) {
   .header {
     padding: 0 8px;
     gap: 4px;
     height: 48px;
     min-height: 48px;
-  }
-
-  .export {
-    --button-padding: 5px 8px;
   }
 }
 
@@ -127,11 +121,19 @@
   justify-content: flex-end;
 }
 
-.export {
-  --button-padding: 5px 12px;
-  --button-text: var(--text);
-  font-weight: 600;
-  white-space: nowrap;
+.sep {
+  width: 1px;
+  height: 16px;
+  margin-inline: 4px;
+  background: var(--line);
+  flex: none;
+}
+
+.headerLink {
+  composes: button icon quiet from "../ui/button.module.css";
+  --button-text: var(--text-3);
+  --button-hover: var(--hover-soft);
+  text-decoration: none;
 }
 
 @media (max-width: 480px) {
@@ -139,57 +141,18 @@
     gap: 2px;
   }
 
+  .sep,
+  .headerLink {
+    display: none;
+  }
+
   .header button[aria-label="Undo"] {
     margin-left: 0;
-  }
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.compare {
-  touch-action: none;
-  user-select: none;
-}
-
-.compare:active {
-  color: var(--accent-text);
-}
-
-@media (max-width: 359px) {
-  .export > span {
-    display: none;
   }
 }
 
 @media (max-width: 309px) {
   .header .logo {
     display: none;
-  }
-}
-
-.compare svg {
-  display: none;
-}
-
-@container (width < 390px) {
-  .actions {
-    gap: 2px;
-  }
-
-  .actions .compare {
-    --button-padding: 0 6px;
-  }
-
-  .compare span {
-    display: none;
-  }
-
-  .compare svg {
-    display: block;
   }
 }

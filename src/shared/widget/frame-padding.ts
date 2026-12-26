@@ -13,14 +13,16 @@ import {
   strandDirection,
 } from "./light-mounting.js";
 import { neonReach } from "./neon.js";
-import type {
-  DecorEffect,
-  DecorTrack,
-  EffectParams,
-  FramePads,
-  LightMounting,
-  PathPoint,
-  Point2D,
+import {
+  type DecorEffect,
+  type DecorTrack,
+  type EffectParams,
+  type FramePads,
+  isTinselEffect,
+  type LightMounting,
+  type OrnamentType,
+  type PathPoint,
+  type Point2D,
 } from "./schema.js";
 
 interface Reach {
@@ -30,11 +32,7 @@ interface Reach {
   sag: number;
 }
 
-function resolveEffectSag(
-  eff: DecorEffect | (DecorEffect & EffectParams),
-  isFringe: boolean,
-  isTinsel: boolean,
-): number {
+function resolveEffectSag(eff: DecorEffect, isFringe: boolean, isTinsel: boolean): number {
   if (eff.type === "cap") return 0;
   if (Number.isFinite(eff.sag)) return eff.sag as number;
 
@@ -58,18 +56,18 @@ function mountReach(
     : { top: bulbGlow + sz, bot: reach, side: bulbGlow + sz, sag };
 }
 
-function effectReach(eff: DecorEffect | (DecorEffect & EffectParams), bh: number): Reach {
-  if (eff.type === "textures") return uniformReach(0);
-  if (eff.type === "neon" && eff.neon) return uniformReach(neonReach(eff.neon));
-  return decorReach(eff, bh);
+function effectReach(eff: DecorEffect, bh: number): Reach {
+  if (eff.type === "textures" || eff.type === "lighting") return uniformReach(0);
+  if (eff.type === "neon") return uniformReach(eff.neon ? neonReach(eff.neon) : 0);
+  return decorReach(isTinselEffect(eff) ? "tinsel" : eff.type, eff, bh);
 }
 
 function uniformReach(reach: number): Reach {
   return { top: reach, bot: reach, side: reach, sag: 0 };
 }
 
-function decorReach(eff: DecorEffect, bh: number): Reach {
-  const isTinsel = eff.type === "tinsel" || (eff.type === "garland" && eff.kind === "tinsel");
+function decorReach(type: OrnamentType, eff: DecorEffect, bh: number): Reach {
+  const isTinsel = type === "tinsel";
 
   const mounting = isTinsel ? "wire" : resolveLightMounting(eff);
   const isFringe = mounting !== "wire";
@@ -85,7 +83,7 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
     return { top: reach, bot: reach, side: reach, sag };
   }
 
-  if (eff.type === "garland") {
+  if (type === "garland") {
     if (eff.bulbOrientation && eff.bulbOrientation !== "down") {
       const reach = Math.ceil(sz * 1.1 + glow * 1.1 + 4);
       return { top: reach, bot: reach, side: reach, sag };
@@ -99,16 +97,21 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
     };
   }
 
-  if (eff.type === "cap") {
-    return {
-      top: Math.ceil(sz * 1.45 + 6),
-      bot: Math.ceil(sz * 1.8 * ((eff.overhang ?? 35) / 100) + 6),
-      side: Math.ceil(sz * 0.65 + 6),
-      sag,
-    };
+  switch (type) {
+    case "cap":
+      return {
+        top: Math.ceil(sz * 1.45 + 6),
+        bot: Math.ceil(sz * 1.8 * ((eff.overhang ?? 35) / 100) + 6),
+        side: Math.ceil(sz * 0.65 + 6),
+        sag,
+      };
+    case "icicles":
+      return icicleReach(sz, eff.fullness, sag);
   }
+}
 
-  const thickness = Math.min(1.8, Math.max(0.4, (eff.fullness ?? 100) / 100));
+function icicleReach(sz: number, fullness: number | undefined, sag: number): Reach {
+  const thickness = Math.min(1.8, Math.max(0.4, (fullness ?? 100) / 100));
   const rim = Math.max(3, Math.min(13, sz * 0.13) * (0.65 + 0.35 * thickness));
   return { top: Math.ceil(rim + 4), bot: Math.ceil(sz * 1.15 + 6), side: 8, sag };
 }
@@ -116,6 +119,21 @@ function decorReach(eff: DecorEffect, bh: number): Reach {
 // Rotating a point on a pixel boundary can add a tiny floating-point remainder.
 function padPixels(value: number) {
   return Math.max(0, Math.ceil(value - 1e-7));
+}
+
+export function expandPads(
+  pads: FramePads,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  width: number,
+  height: number,
+): void {
+  pads[0] = Math.max(pads[0], padPixels(-minY));
+  pads[1] = Math.max(pads[1], padPixels(maxX - width));
+  pads[2] = Math.max(pads[2], padPixels(maxY - height));
+  pads[3] = Math.max(pads[3], padPixels(-minX));
 }
 
 function expandLightingPads(
@@ -133,16 +151,51 @@ function expandLightingPads(
     if (!light.intensity) return;
     const [x, y] = points[0];
     const radius = light.distance;
-    pads[0] = Math.max(pads[0], padPixels(radius - y));
-    pads[1] = Math.max(pads[1], padPixels(x + radius - width));
-    pads[2] = Math.max(pads[2], padPixels(y + radius - height));
-    pads[3] = Math.max(pads[3], padPixels(radius - x));
+    expandPads(pads, x - radius, y - radius, x + radius, y + radius, width, height);
     return;
   }
 
   const closed = !!track.closed && points.length >= 3;
   const parts = strips(effect, light, points, closed);
   expandStrips(pads, parts, closed, width, height);
+}
+
+// Match the outer polygon sampled by paintSector, including uneven distances.
+function expandSector(
+  pads: FramePads,
+  sector: NonNullable<ReturnType<typeof cornerAngles>>,
+  a: number,
+  b: number,
+  width: number,
+  height: number,
+) {
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24,
+      angle = sector.rotation + sector.turn * t * sector.arc;
+    const r = a * (1 - t) + b * t;
+    const x = sector.x + r * Math.cos(angle),
+      y = sector.y + r * Math.sin(angle);
+    expandPads(pads, x, y, x, y, width, height);
+  }
+}
+
+function expandCorner(
+  pads: FramePads,
+  part: ReturnType<typeof strips>[number],
+  next: typeof part,
+  width: number,
+  height: number,
+) {
+  if (
+    next === part ||
+    !next.light.intensity ||
+    next.left !== part.left ||
+    part.light.spread < 0 ||
+    next.light.spread < 0
+  )
+    return;
+  const sector = cornerAngles(part, next, part.left);
+  if (sector) expandSector(pads, sector, part.light.distance, next.light.distance, width, height);
 }
 
 function expandStrips(
@@ -161,17 +214,14 @@ function expandStrips(
       ? part.points
       : beamBounds(projectBeam(part.points, part.left, part.light));
     for (const [x, y] of polygon) {
-      pads[0] = Math.max(pads[0], padPixels(margin - y));
-      pads[1] = Math.max(pads[1], padPixels(x + margin - width));
-      pads[2] = Math.max(pads[2], padPixels(y + margin - height));
-      pads[3] = Math.max(pads[3], padPixels(margin - x));
+      expandPads(pads, x - margin, y - margin, x + margin, y + margin, width, height);
     }
   }
 }
 
 function expandPadsForRun(
   pads: FramePads,
-  eff: DecorEffect | (DecorEffect & EffectParams),
+  eff: DecorEffect,
   pts: readonly Point2D[],
   bw: number,
   bh: number,
@@ -188,11 +238,15 @@ function expandPadsForRun(
   }
 
   const maxY = catenaryMaxY(pts, reach.sag, eff.spansCount, eff.interval ?? 260);
-
-  pads[0] = Math.max(pads[0], padPixels(reach.top - minY));
-  pads[1] = Math.max(pads[1], padPixels(maxX + reach.side - bw));
-  pads[2] = Math.max(pads[2], padPixels(maxY + reach.bot - bh));
-  pads[3] = Math.max(pads[3], padPixels(reach.side - minX));
+  expandPads(
+    pads,
+    minX - reach.side,
+    minY - reach.top,
+    maxX + reach.side,
+    maxY + reach.bot,
+    bw,
+    bh,
+  );
 }
 
 function evalContourPads(
@@ -265,7 +319,7 @@ function expandSectionPads(
   bh: number,
   smooth: boolean,
 ) {
-  const tinsel = eff.type === "tinsel" || eff.kind === "tinsel";
+  const tinsel = isTinselEffect(eff);
   const runs = tinsel ? tinselPath(pts, eff, smooth).runs : contourRuns(pts, eff);
   for (const { points, patch } of runs ?? []) {
     const local = segmentEffect(eff, patch);
@@ -277,14 +331,6 @@ function expandSectionPads(
   }
 }
 
-function evalTrackPads(pads: FramePads, track: DecorTrack, bw: number, bh: number): void {
-  for (const eff of track.effects ?? []) {
-    if (eff.visible === false) continue;
-
-    evalTrackEffectPads(pads, track, eff, bw, bh);
-  }
-}
-
 export function autoFramePads(
   widget: { tracks: readonly DecorTrack[] },
   baseW: number,
@@ -292,55 +338,14 @@ export function autoFramePads(
 ): FramePads {
   const bw = Math.max(1, Math.round(baseW || 640));
   const bh = Math.max(1, Math.round(baseH || 480));
-
   const pads: FramePads = [0, 0, 0, 0];
 
   for (const track of widget.tracks ?? []) {
-    if (track.visible !== false) {
-      evalTrackPads(pads, track, bw, bh);
+    if (track.visible === false) continue;
+    for (const eff of track.effects ?? []) {
+      if (eff.visible !== false) evalTrackEffectPads(pads, track, eff, bw, bh);
     }
   }
 
   return pads;
-}
-
-// Match the outer polygon sampled by paintSector, including uneven distances.
-function expandSector(
-  pads: FramePads,
-  sector: NonNullable<ReturnType<typeof cornerAngles>>,
-  a: number,
-  b: number,
-  width: number,
-  height: number,
-) {
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24,
-      angle = sector.rotation + sector.turn * t * sector.arc;
-    const r = a * (1 - t) + b * t;
-    const x = sector.x + r * Math.cos(angle),
-      y = sector.y + r * Math.sin(angle);
-    pads[0] = Math.max(pads[0], padPixels(-y));
-    pads[1] = Math.max(pads[1], padPixels(x - width));
-    pads[2] = Math.max(pads[2], padPixels(y - height));
-    pads[3] = Math.max(pads[3], padPixels(-x));
-  }
-}
-
-function expandCorner(
-  pads: FramePads,
-  part: ReturnType<typeof strips>[number],
-  next: typeof part,
-  width: number,
-  height: number,
-) {
-  if (
-    next === part ||
-    !next.light.intensity ||
-    next.left !== part.left ||
-    part.light.spread < 0 ||
-    next.light.spread < 0
-  )
-    return;
-  const sector = cornerAngles(part, next, part.left);
-  if (sector) expandSector(pads, sector, part.light.distance, next.light.distance, width, height);
 }

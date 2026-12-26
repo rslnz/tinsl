@@ -1,30 +1,27 @@
 import { windChances } from "../../shared/widget/atmosphere-presets.js";
-import type { AtmosphereLayer } from "../../shared/widget/schema.js";
 import { ScrubValue } from "../ui/scrub-value.js";
+import type { AtmoControlsProps } from "./atmosphere-inspector.js";
 import styles from "./wind-controls.module.css";
 import { WindTrack } from "./wind-track.js";
 
 type Limits = { windCalm: number; windStrong: number };
-function move(start: Limits, edge: "left" | "right", x: number) {
-  const pos = Math.min(100, Math.max(0, x));
-  return edge === "left"
-    ? { ...start, windCalm: Math.min(pos, 100 - start.windStrong) }
-    : { ...start, windStrong: Math.min(100 - pos, 100 - start.windCalm) };
-}
 
-export function WindChances({
-  weather,
-  onUpdate,
-}: {
-  weather: AtmosphereLayer;
-  onUpdate: (patch: Partial<AtmosphereLayer>, record?: boolean) => void;
-}) {
+export function WindChances({ weather, onUpdate }: AtmoControlsProps) {
   const { calm, weak, strong } = windChances(weather);
   const start = { windCalm: calm, windStrong: strong };
-  function value(label: string, v: number, max: number, edit: (x: number) => Limits) {
+  function value(
+    label: string,
+    v: number,
+    max: number,
+    dotClass: string | undefined,
+    edit: (x: number) => Limits,
+  ) {
     return (
       <div className={styles.entry}>
-        <span>{label}</span>
+        <span className={styles.entryLabel}>
+          <i className={`${styles.dot ?? ""} ${dotClass ?? ""}`} aria-hidden="true" />
+          {label}
+        </span>
         <ScrubValue
           label={`${label} chance`}
           display={`${v}%`}
@@ -44,13 +41,16 @@ export function WindChances({
         Wind speed probabilities
       </legend>
       <div className={styles.distribution}>
-        {value("Calm", calm, 100 - strong, (x) => move(start, "left", x))}
-        {value("Light", weak, 100, (x) => {
+        {value("Calm", calm, 100 - strong, styles.dotCalm, (windCalm) => ({ ...start, windCalm }))}
+        {value("Light", weak, 100, styles.dotLight, (x) => {
           const rest = 100 - x;
           const windCalm = Math.round(rest * (calm + strong ? calm / (calm + strong) : 0.5));
           return { windCalm, windStrong: rest - windCalm };
         })}
-        {value("Strong", strong, 100 - calm, (x) => move(start, "right", 100 - x))}
+        {value("Strong", strong, 100 - calm, styles.dotStrong, (windStrong) => ({
+          ...start,
+          windStrong,
+        }))}
         <WindTrack
           zones
           lower={calm}

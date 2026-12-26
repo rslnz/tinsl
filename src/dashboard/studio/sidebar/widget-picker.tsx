@@ -1,27 +1,29 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { Button } from "../../ui/button.js";
 import { Help } from "../../ui/help.js";
 import {
   IconDownload,
   IconDuplicate,
   IconEdit,
-  IconMore,
   IconPlus,
   IconTrash,
+  IconUpload,
 } from "../../ui/icons.js";
 import { Actions, Modal } from "../../ui/modal.js";
-import { Popover } from "../../ui/popover.js";
+import { MenuButton } from "../../ui/popover.js";
 import { Action } from "../action.js";
-import { exportWidget } from "../persistence/quick-export.js";
+import { InlineNameInput } from "../decoration-name.js";
+import { importWidgetsFile } from "../persistence/import-project.js";
+import { exportAllWidgets, exportWidget } from "../persistence/quick-export.js";
 import { type Widgets, widgetSize } from "../persistence/use-widgets.js";
 import type { Session } from "../session.js";
+import type { Studio } from "../use-studio.js";
 import css from "./widget-picker.module.css";
 
 type Props = { widgets: Widgets };
 
-export const ActiveWidgetSize = createContext<
-  import("../../../shared/geometry/obs-geometry.js").Video | undefined
->(undefined);
+export const ActiveWidgetSize = createContext<Video | undefined>(undefined);
 
 function taken(widgets: Widgets, name: string) {
   return (
@@ -30,48 +32,21 @@ function taken(widgets: Widgets, name: string) {
   );
 }
 
-function selectName(input: HTMLInputElement | null) {
-  input?.focus();
-  input?.select();
-}
-
 function NameInput({ widgets, close }: Props & { close: () => void }) {
   const { name } = widgets;
 
   return (
-    <input
-      ref={selectName}
+    <InlineNameInput
+      initial={name}
+      label="Widget name"
       className={css.inlineName}
-      aria-label="Widget name"
-      defaultValue={name}
-      maxLength={48}
-      onInput={(event) => event.currentTarget.setCustomValidity("")}
-      onBlur={({ currentTarget }) => {
-        const value = currentTarget.value.trim();
-        if (value && name !== value && !taken(widgets, value)) widgets.rename(value);
-        close();
+      validate={(value) =>
+        !value ? "Enter a name" : taken(widgets, value) ? "Name already in use" : ""
+      }
+      onCommit={(value) => {
+        if (value !== name) widgets.rename(value);
       }}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
-        const input = event.currentTarget;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          input.value = name;
-          input.blur();
-        }
-
-        if (event.key !== "Enter") return;
-
-        event.preventDefault();
-        const value = input.value.trim();
-        if (!value || taken(widgets, value)) {
-          input.setCustomValidity(value ? "Name already in use" : "Enter a name");
-          input.reportValidity();
-          return;
-        }
-
-        input.blur();
-      }}
+      onDone={close}
     />
   );
 }
@@ -144,14 +119,7 @@ function WidgetOptions({
   }
 
   return (
-    <Popover
-      triggerIcon
-      triggerQuiet
-      screenKey={`widget:${entry?.file.key}`}
-      triggerLabel="Widget options"
-      triggerTitle="Widget options"
-      trigger={<IconMore size={15} />}
-    >
+    <MenuButton screenKey={`widget:${entry?.file.key}`} label="Widget options" focusOptions={false}>
       {(close) => (
         <>
           <Action
@@ -206,7 +174,7 @@ function WidgetOptions({
           </Action>
         </>
       )}
-    </Popover>
+    </MenuButton>
   );
 }
 
@@ -280,10 +248,11 @@ function WidgetRows({ session }: { session: Session }) {
   return rows.map(({ row }) => row);
 }
 
-export function WidgetPicker({ session }: { session: Session }) {
+export function WidgetPicker({ session, studio }: { session: Session; studio?: Studio }) {
   const { widgets, sidebar } = session;
 
   const list = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const { widgetScroll } = sidebar;
 
   useLayoutEffect(() => {
@@ -306,31 +275,71 @@ export function WidgetPicker({ session }: { session: Session }) {
     widgets.add();
   }
 
-  if (!widgets.list.length && !widgets.incompatible.length)
-    return (
-      <Button quiet className={css.create} onClick={create}>
-        <IconPlus size={16} />
-        New widget
-      </Button>
-    );
+  const isEmpty = !widgets.list.length && !widgets.incompatible.length;
 
   return (
     <>
       <h2>
         Widgets
-        <Button quiet iconOnly aria-label="New widget" title="New widget" onClick={create}>
-          <IconPlus size={16} />
-        </Button>
+        <span className={css.actions}>
+          <Button quiet iconOnly aria-label="New widget" title="New widget" onClick={create}>
+            <IconPlus size={16} />
+          </Button>
+          <MenuButton label="Widget project" title="Export or import widgets">
+            {(close) => (
+              <>
+                <Action
+                  icon={<IconDownload />}
+                  disabled={!widgets.list.length}
+                  onClick={() => {
+                    close();
+                    exportAllWidgets(session);
+                  }}
+                >
+                  Export all
+                </Action>
+                <Action
+                  icon={<IconUpload />}
+                  onClick={() => {
+                    close();
+                    fileInput.current?.click();
+                  }}
+                >
+                  Import…
+                </Action>
+              </>
+            )}
+          </MenuButton>
+        </span>
       </h2>
-      <div
-        ref={list}
-        className={css.list}
-        onScroll={(event) => {
-          widgetScroll.current = event.currentTarget.scrollTop;
+      {isEmpty ? (
+        <Button quiet className={css.create} onClick={create}>
+          <IconPlus size={16} />
+          New widget
+        </Button>
+      ) : (
+        <div
+          ref={list}
+          className={css.list}
+          onScroll={(event) => {
+            widgetScroll.current = event.currentTarget.scrollTop;
+          }}
+        >
+          <WidgetRows session={session} />
+        </div>
+      )}
+      <input
+        hidden
+        ref={fileInput}
+        type="file"
+        accept=".json"
+        onChange={({ currentTarget }) => {
+          const file = currentTarget.files?.[0];
+          currentTarget.value = "";
+          if (file)
+            void importWidgetsFile(file, session, studio, () => !!currentTarget.isConnected);
         }}
-      >
-        <WidgetRows session={session} />
-      </div>
+      />
     </>
   );
 }

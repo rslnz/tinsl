@@ -103,7 +103,7 @@ it("does not fork a content edit when another tab only changed selection", () =>
 it("tags an unmarked widget only when saving it and ignores metadata-only changes", () => {
   const widget = restoreWidget(saved);
   const encoded = serializeWidget(widget);
-  assert.equal(encoded?.document.project.schemaVersion, 1);
+  assert.equal(encoded?.document.project.schemaVersion, 2);
   assert.ok(!("schemaVersion" in project));
   assert.ok(encoded);
   assert.equal(widgetChanged(saved.document, encoded.document), false);
@@ -112,7 +112,7 @@ it("tags an unmarked widget only when saving it and ignores metadata-only change
 it("keeps a newer widget intact when another tab edits its old copy", () => {
   const future = {
     ...saved,
-    document: { ...saved.document, project: { ...project, schemaVersion: 2 } },
+    document: { ...saved.document, project: { ...project, schemaVersion: 3 } },
   };
   assert.equal(isSavedWidget(future), false);
   const change = widgetWrite("widget:a", saved, future, { ...saved, name: "Changed" });

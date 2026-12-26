@@ -3,6 +3,7 @@ import {
   custom,
   decorationName,
   hit,
+  needsArea,
   type Placement,
   type Project,
   pathOf,
@@ -32,8 +33,8 @@ function distance([x, y]: Point2D, [a, b]: Point2D, [c, d]: Point2D): number {
   return Math.hypot(x - a - t * dx, y - b - t * dy);
 }
 
-export function strokePoints(item: Placement, style: Style): Point2D[] {
-  const path = [...pathOf(item)];
+export function strokePoints(item: Placement, style: Style, poly?: Point2D[]): Point2D[] {
+  const path = [...(poly ?? pathOf(item))];
   const { sag, interval, spansCount } = style.effect;
   if (!sag || style.kind !== "lights") return path;
 
@@ -42,9 +43,9 @@ export function strokePoints(item: Placement, style: Style): Point2D[] {
   return buildWire(path, interval ?? 260, sag, spansCount);
 }
 
-function nearStroke(item: Placement, style: Style, pos: Point2D): boolean {
-  const points = strokePoints(item, style);
-  const reach = Math.max(12, (style.effect.size ?? 18) * (style.kind === "tinsel" ? 0.6 : 1));
+function nearStroke(item: Placement, style: Style, pos: Point2D, poly?: Point2D[]): boolean {
+  const points = strokePoints(item, style, poly);
+  const reach = Math.max(20, (style.effect.size ?? 18) * (style.kind === "tinsel" ? 0.6 : 1));
   const closed = closedPath(item);
 
   return points.some((a, i) => {
@@ -70,18 +71,38 @@ export function insidePolygon([x, y]: Point2D, poly: Point2D[]): boolean {
   return inside;
 }
 
-function effectMatch(p: Placement, style: Style, pos: Point2D): "stroke" | "interior" | false {
+function polygonArea(poly: Point2D[]): number {
+  let sum = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j];
+    const b = poly[i];
+    if (a && b) sum += a[0] * b[1] - b[0] * a[1];
+  }
+
+  return Math.abs(sum) / 2;
+}
+
+function effectMatch(
+  p: Placement,
+  style: Style,
+  pos: Point2D,
+  poly?: Point2D[],
+): "stroke" | "interior" | false {
   if (p.pointShape) {
     const [x, y] = pointPosition(p.target.box, p.pointShape);
     return Math.hypot(pos[0] - x, pos[1] - y) <= 24 ? "stroke" : false;
   }
 
   if (usesParticleInsets(p, style.kind)) {
-    return hit({ ...p.target, box: placementBox(p) }, pos) ? "stroke" : false;
+    return hit({ ...p.target, box: placementBox(p) }, pos) ? "interior" : false;
   }
 
-  if (nearStroke(p, style, pos)) return "stroke";
-  if (closedPath(p) && (p.points || p.target.id !== "screen") && insidePolygon(pos, pathOf(p)))
+  if (!needsArea(style.kind) && nearStroke(p, style, pos, poly)) return "stroke";
+  if (
+    closedPath(p) &&
+    (p.points || p.target.id !== "screen" || needsArea(style.kind)) &&
+    insidePolygon(pos, poly ?? pathOf(p))
+  )
     return "interior";
 
   return false;
@@ -90,6 +111,11 @@ function effectMatch(p: Placement, style: Style, pos: Point2D): "stroke" | "inte
 function recordArea(areas: Map<string, Source>, item: Placement, pos: Point2D, matched: boolean) {
   const src = item.target;
   if (custom(src) && (matched || (!item.points && hit(src, pos)))) areas.set(sourceKey(src), src);
+}
+
+function itemPolygon(item: Placement, style: Style): Point2D[] | undefined {
+  if (item.pointShape || usesParticleInsets(item, style.kind) || !closedPath(item)) return;
+  return pathOf(item);
 }
 
 export function candidatesAt(
@@ -101,7 +127,7 @@ export function candidatesAt(
   if (!pos) return [];
 
   const rows: Candidate[] = [];
-  const interiors: Candidate[] = [];
+  const interiors: Array<{ area: number; entry: Candidate }> = [];
   const areas = new Map<string, Source>();
   const wide: Candidate[] = [];
 
@@ -109,37 +135,24 @@ export function candidatesAt(
     const style = styles[item.style];
     if (item.hidden || !style) continue;
 
-    const match = effectMatch(item, style, pos);
+    const poly = itemPolygon(item, style);
+    const match = effectMatch(item, style, pos, poly);
     recordArea(areas, item, pos, Boolean(match));
     if (!match) continue;
 
-    const bucket = usesParticleInsets(item, style.kind)
-      ? wide
-      : match === "stroke"
-        ? rows
-        : interiors;
-    bucket.push({
+    const entry: Candidate = {
       key: item.id,
       name: `${decorationName(item, { items, styles })} · ${sourceName(item.target, item.scene)}`,
       src: item.target,
       item,
-    });
+    };
+    if (match === "stroke") rows.push(entry);
+    else if (usesParticleInsets(item, style.kind) || needsArea(style.kind)) wide.push(entry);
+    else interiors.push({ area: polygonArea(poly ?? pathOf(item)), entry });
   }
 
+  interiors.sort((a, b) => a.area - b.area);
   const targets = [...areas.values(), ...sources.filter((src) => hit(src, pos))];
 
-  return [...rows, ...interiors, ...targets.map(candidate), ...wide];
-}
-
-export function nextPick(
-  index: number,
-  count: number,
-  repeat: boolean,
-  hitSection?: number,
-  selectedSection?: number,
-) {
-  if (hitSection !== undefined && hitSection !== selectedSection)
-    return { index, side: hitSection };
-
-  return { index: repeat && count > 1 ? (index + 1) % count : index, side: undefined };
+  return [...rows, ...interiors.map((i) => i.entry), ...targets.map(candidate), ...wide];
 }

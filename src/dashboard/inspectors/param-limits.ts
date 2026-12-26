@@ -4,6 +4,7 @@ import {
   closedPath,
   H,
   isWeather,
+  type Kind,
   type Placement,
   pathOf,
   W,
@@ -28,7 +29,7 @@ export interface ShapeLimits {
   weatherSize: RangeLimit;
 }
 
-function clamp(value: number, min: number, max: number) {
+function clampInt(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
@@ -43,32 +44,32 @@ function buildLimits(
   const area = width * height;
 
   return {
-    lightsSpacing: { min: 12, max: clamp(length / 3, 40, 240) },
-    lightsSize: { min: 8, max: clamp(maxSide * 0.25, 24, 64) },
-    arcs: { min: 1, max: clamp(maxSide / 60, 2, 16) },
+    lightsSpacing: { min: 12, max: clampInt(length / 3, 40, 240) },
+    lightsSize: { min: 8, max: clampInt(maxSide * 0.25, 24, 64) },
+    arcs: { min: 1, max: clampInt(maxSide / 60, 2, 16) },
     strandBulbs: (mountLength, bulbSize) => {
       const strandPx = (strandHeight * mountLength) / 100;
-      const max = clamp(strandPx / Math.max(10, bulbSize * 0.7), 3, 24);
+      const max = clampInt(strandPx / Math.max(10, bulbSize * 0.7), 3, 24);
 
       return { min: 1, max };
     },
-    tinselSize: { min: 10, max: clamp(maxSide * 0.2, 20, 56) },
-    capDepth: { min: 8, max: clamp(height * 0.35, 24, 120) },
-    icicleLength: { min: 16, max: clamp(height * 0.45, 32, 160) },
-    icicleCount: { min: 4, max: clamp(width / 12, 8, 100) },
-    weatherCount: { min: 10, max: clamp(600 * Math.sqrt(area / (1920 * 1080)), 40, 600) },
-    weatherSize: { min: 4, max: clamp(minSide * 0.15, 14, 36) },
+    tinselSize: { min: 10, max: clampInt(maxSide * 0.2, 20, 56) },
+    capDepth: { min: 8, max: clampInt(height * 0.35, 24, 120) },
+    icicleLength: { min: 16, max: clampInt(height * 0.45, 32, 160) },
+    icicleCount: { min: 4, max: clampInt(width / 12, 8, 100) },
+    weatherCount: { min: 10, max: clampInt(600 * Math.sqrt(area / (1920 * 1080)), 40, 600) },
+    weatherSize: { min: 4, max: clampInt(minSide * 0.15, 14, 36) },
   };
 }
 
 export const DEFAULT_LIMITS = buildLimits(1920, 1080, 6000);
 
-export function shapeLimits(item: Placement, canvasSize: Video, kind?: string): ShapeLimits {
+export function shapeLimits(item: Placement, canvasSize: Video, kind?: Kind): ShapeLimits {
   const box = item.points ? bounds(item.points) : item.target.box;
   const width = Math.max(1, (box[2] / W) * canvasSize.width);
   const height = Math.max(1, (box[3] / H) * canvasSize.height);
   const length =
-    kind && isWeather(kind as Parameters<typeof isWeather>[0])
+    kind && isWeather(kind)
       ? (width + height) * 2
       : Math.max(1, ruler(pathOf(item), closedPath(item), canvasSize).total);
 
@@ -81,13 +82,13 @@ const SPARKLE_LEVELS = ["Off", "Subtle", "Light", "Medium", "Bright", "Max"] as 
 const FULLNESS_LEVELS = ["Sparse", "Light", "Normal", "Full", "Lush"] as const;
 
 export function formatGlow(value: number): string {
-  return GLOW_LEVELS[clamp(value / 20, 0, GLOW_LEVELS.length - 1)] ?? "Medium";
+  return GLOW_LEVELS[clampInt(value / 20, 0, GLOW_LEVELS.length - 1)] ?? "Medium";
 }
 
 export function formatSparkle(value: number): string {
-  return SPARKLE_LEVELS[clamp(value / 20, 0, SPARKLE_LEVELS.length - 1)] ?? "Light";
+  return SPARKLE_LEVELS[clampInt(value / 20, 0, SPARKLE_LEVELS.length - 1)] ?? "Light";
 }
 
 export function formatFullness(value: number): string {
-  return FULLNESS_LEVELS[clamp((value - 50) / 25, 0, FULLNESS_LEVELS.length - 1)] ?? "Normal";
+  return FULLNESS_LEVELS[clampInt((value - 50) / 25, 0, FULLNESS_LEVELS.length - 1)] ?? "Normal";
 }

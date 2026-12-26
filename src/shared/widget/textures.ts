@@ -1,4 +1,5 @@
 import { type CutoutMask, validMasks } from "./cutouts.js";
+import { inRange, isHexColor, isRecord } from "./guards.js";
 
 export const TEXTURE_PROFILES = [
   { value: "frost", label: "Frost crystals", color: "#cbeaf6" },
@@ -45,26 +46,20 @@ export function defaultTextures(): Textures {
   };
 }
 
-function inRange(value: unknown, min: number, max: number): value is number {
-  return typeof value === "number" && value >= min && value <= max;
-}
-
 export function isTextures(value: unknown): value is Textures {
-  if (!value || typeof value !== "object") return false;
+  if (!isRecord(value)) return false;
 
-  const texture = value as Record<string, unknown>;
   return (
-    TEXTURE_PROFILES.some(({ value }) => value === texture.profile) &&
-    TEXTURE_COVERAGE.some(({ value }) => value === texture.coverage) &&
-    inRange(texture.scale, 25, 300) &&
-    inRange(texture.opacity, 0, 100) &&
-    inRange(texture.density, 0, 100) &&
-    inRange(texture.depth, 0, 100) &&
-    inRange(texture.roughness, 0, 100) &&
-    inRange(texture.seed, 0, 99999) &&
-    Number.isInteger(texture.seed) &&
-    typeof texture.color === "string" &&
-    /^#[0-9a-f]{6}$/i.test(texture.color) &&
-    validMasks(texture.cutouts)
+    TEXTURE_PROFILES.some(({ value: profile }) => profile === value.profile) &&
+    TEXTURE_COVERAGE.some(({ value: coverage }) => coverage === value.coverage) &&
+    inRange(value.scale, 25, 300) &&
+    inRange(value.opacity, 0, 100) &&
+    inRange(value.density, 0, 100) &&
+    inRange(value.depth, 0, 100) &&
+    inRange(value.roughness, 0, 100) &&
+    inRange(value.seed, 0, 99999) &&
+    Number.isInteger(value.seed) &&
+    isHexColor(value.color) &&
+    validMasks(value.cutouts)
   );
 }

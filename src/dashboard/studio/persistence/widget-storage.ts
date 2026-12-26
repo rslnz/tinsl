@@ -1,11 +1,10 @@
 import { useLayoutEffect, useState } from "react";
 import { UnsupportedDecorations, versioned } from "../../../shared/decoration-format.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
+import { isRecord } from "../../../shared/index.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
-import { isSceneProject } from "../../../shared/scene/validation.js";
+import { checkProjectFormat, isSceneProject } from "../../../shared/scene/validation.js";
 import { initialLayout, type WidgetLayout } from "../../../shared/widget/layout.js";
-import { isRecord } from "../../../shared/widget/schema.js";
 import { initialView, type WidgetView } from "../canvas/zoom.js";
 import type { DocumentState, WorkspaceHistory } from "../use-history.js";
 import { empty, hasUnsavedChanges, read, storedKeys, updateStored, write } from "./storage.js";

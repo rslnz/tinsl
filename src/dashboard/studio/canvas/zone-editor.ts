@@ -1,12 +1,12 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { insidePolygon } from "../../../shared/geometry/picking.js";
 import { closedPath, type Placement, pathOf, type Style } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { cornerStops } from "../../../shared/zones/anchors.js";
 import {
+  type Dividers,
   intervals,
   moveDivider,
-  removeDivider,
+  removeZone,
   sideOf,
   splitCorners,
   splitZone,
@@ -14,6 +14,22 @@ import {
 import { pieces, ruler } from "../../../shared/zones/zones.js";
 import { selectZones, toggleZone } from "../../frame-selection.js";
 import type { Studio } from "../use-studio.js";
+
+type ZoneCommands = Pick<
+  Studio,
+  | "canvasSize"
+  | "select"
+  | "selection"
+  | "change"
+  | "update"
+  | "project"
+  | "id"
+  | "scene"
+  | "layout"
+>;
+
+export type ZoneControls = ZoneCommands &
+  Pick<Studio, "item" | "style" | "partEvents" | "hoveredPart" | "setHoveredPart">;
 
 function isZoneCustomized(style: Style, i: number) {
   const local = style.effect.segmentOverrides?.[i];
@@ -32,98 +48,6 @@ function clearZoneStyle(style: Style, indices: number[]): Style | null {
   return { ...style, effect: { ...style.effect, segmentOverrides: next } };
 }
 
-interface OverflowZones {
-  down: number[];
-  up: number[];
-  sag: number[];
-  count: number;
-}
-
-function outsideBothSides(x: number, y: number, eps: number, poly: Point2D[]) {
-  return !insidePolygon([x - eps, y], poly) && !insidePolygon([x + eps, y], poly);
-}
-
-function edgeOverflow(a: Point2D, b: Point2D, poly: Point2D[], eps: number) {
-  const dx = b[0] - a[0];
-  const len = Math.hypot(dx, b[1] - a[1]);
-  if (len < 1e-4) return { down: false, up: false, sag: false };
-
-  const mx = (a[0] + b[0]) / 2;
-  const my = (a[1] + b[1]) / 2;
-
-  if (Math.abs(dx) / len > 0.05) {
-    const down = !insidePolygon([mx, my + eps], poly);
-    const up = !insidePolygon([mx, my - eps], poly);
-
-    return { down, up, sag: down };
-  }
-
-  return {
-    down: outsideBothSides(mx, Math.max(a[1], b[1]) + eps, eps, poly),
-    up: outsideBothSides(mx, Math.min(a[1], b[1]) - eps, eps, poly),
-    sag: false,
-  };
-}
-
-function zoneOverflow(pts: Point2D[], poly: Point2D[], eps: number) {
-  let down = false;
-  let up = false;
-  let sag = false;
-
-  for (let k = 0; k + 1 < pts.length; k++) {
-    const a = pts[k];
-    const b = pts[k + 1];
-    if (!a || !b) continue;
-
-    const hit = edgeOverflow(a, b, poly, eps);
-    if (hit.down) down = true;
-    if (hit.up) up = true;
-    if (hit.sag) sag = true;
-  }
-
-  return { down, up, sag };
-}
-
-export function overflowZonesOf(
-  item: Placement,
-  style: Style,
-  size: Video,
-): OverflowZones | undefined {
-  const closed = closedPath(item);
-  const dividers = style.dividers;
-  if (!closed || !dividers?.cuts.length) return;
-
-  const path = pathOf(item);
-  const metric = ruler(path, closed, size);
-  if (!metric.total) return;
-
-  const rows = intervals(dividers);
-  if (rows.length < 2) return;
-
-  const ys = path.map(([, y]) => y);
-  const span = Math.max(...ys) - Math.min(...ys);
-  if (span < 1) return;
-
-  const eps = Math.max(0.5, span * 0.005);
-  const down: number[] = [];
-  const up: number[] = [];
-  const sag: number[] = [];
-
-  for (const [i, range] of rows.entries()) {
-    const pts = pieces(range, 1, closed).flatMap(([a, b]) =>
-      metric.slice([a * metric.total, b * metric.total]),
-    );
-    if (pts.length < 2) continue;
-
-    const hit = zoneOverflow(pts, path, eps);
-    if (hit.down) down.push(i);
-    if (hit.up) up.push(i);
-    if (hit.sag) sag.push(i);
-  }
-
-  return { down, up, sag, count: rows.length };
-}
-
 export function zoneAt(item: Placement, style: Style, size: Video, pos: Point2D) {
   if (!style.dividers) return;
   const metric = ruler(pathOf(item), closedPath(item), size);
@@ -135,7 +59,7 @@ export function zoneAt(item: Placement, style: Style, size: Video, pos: Point2D)
   return i < 0 ? undefined : i;
 }
 
-export function zoneEditor(studio: Studio, item: Placement, style: Style) {
+export function zoneEditor(studio: ZoneCommands, item: Placement, style: Style) {
   const path = pathOf(item);
   const closed = closedPath(item);
   const metric = ruler(path, closed, studio.canvasSize);
@@ -145,6 +69,7 @@ export function zoneEditor(studio: Studio, item: Placement, style: Style) {
   const { cuts, percent } = dividers;
   const selection = studio.selection?.edit === "zones" ? studio.selection : null;
   const selected = selection?.zones ?? [];
+  const active = new Set(selected);
   const units = percent && metric.total ? 100 : metric.total;
 
   function pick(id?: number, shift = false) {
@@ -167,7 +92,8 @@ export function zoneEditor(studio: Studio, item: Placement, style: Style) {
     if (next === style || !next.dividers) return;
     studio.change(next);
     const nextCount = intervals(next.dividers).length;
-    const cut = next.dividers.cuts.findIndex((n) => !cuts.includes(n));
+    const former = new Set(cuts);
+    const cut = next.dividers.cuts.findIndex((n) => !former.has(n));
     const nextZone = index !== undefined ? Math.min(index + 1, nextCount - 1) : Math.max(cut, 0);
     studio.select(selectZones(item.id, [nextZone], true));
   }
@@ -187,6 +113,7 @@ export function zoneEditor(studio: Studio, item: Placement, style: Style) {
     stops,
     pins: dividers.pins ?? [],
     selected,
+    isSelected: (i: number) => active.has(i),
     label: (i: number) => `Segment ${i + 1}`,
     customized: (i: number) => isZoneCustomized(style, i),
     hasCustom: selected.some((i) => isZoneCustomized(style, i)),
@@ -198,7 +125,6 @@ export function zoneEditor(studio: Studio, item: Placement, style: Style) {
     editing: selection?.boundaries ?? false,
     boundaries: (i: number) => boundaryIndices(i, cuts.length, closed),
     units,
-    unit: percent ? "%" : "px",
     pick,
     add,
     visible,
@@ -207,20 +133,62 @@ export function zoneEditor(studio: Studio, item: Placement, style: Style) {
 
 export type ZoneEditor = ReturnType<typeof zoneEditor>;
 
+function nearestWrap(stop: number, ref: number, closed: boolean) {
+  if (!closed) return stop;
+  return [stop - 1, stop, stop + 1].reduce((best, n) =>
+    Math.abs(n - ref) < Math.abs(best - ref) ? n : best,
+  );
+}
+
+function setPin(
+  cuts: readonly number[],
+  pins: readonly number[] | undefined,
+  i: number,
+  pin: number,
+) {
+  return cuts.map((_, j) => (j === i ? pin : (pins?.[j] ?? -1)));
+}
+
+function snapTarget(at: number, stops: number[], closed: boolean, snap: number) {
+  if (snap <= 0) return { pin: -1, target: at };
+  const wrapped = closed ? ((at % 1) + 1) % 1 : at;
+  let pin = -1;
+  let bestDist = snap;
+  stops.forEach((n, idx) => {
+    if (n < 0) return;
+    const diff = closed
+      ? Math.min(Math.abs(n - wrapped), Math.abs(n - wrapped - 1), Math.abs(n - wrapped + 1))
+      : Math.abs(n - at);
+    if (diff <= bestDist) {
+      bestDist = diff;
+      pin = idx;
+    }
+  });
+
+  const stop = stops[pin];
+  if (stop === undefined || stop < 0) return { pin: -1, target: at };
+  return { pin, target: nearestWrap(stop, at, closed) };
+}
+
 function boundaryActions(
-  studio: Studio,
+  studio: ZoneCommands,
   item: Placement,
   style: Style,
-  dividers: import("../../../shared/zones/dividers.js").Dividers,
+  dividers: Dividers,
   stops: number[],
   pick: (id?: number) => void,
 ) {
   const { cuts, closed } = dividers;
   function move(i: number, at: number, commit = true, snap = 0, minimum?: number) {
-    const pin = snap > 0 ? stops.findIndex((n) => n >= 0 && Math.abs(n - at) <= snap) : -1;
-    const next = moveDivider(dividers, i, stops[pin] ?? at, minimum);
-    if (pin >= 0 && next.cuts[i] === stops[pin]) {
-      next.pins = cuts.map((_, j) => (i === j ? pin : (dividers.pins?.[j] ?? -1)));
+    const { pin, target } = snapTarget(at, stops, closed, snap);
+    const next = moveDivider(dividers, i, target, minimum);
+    const snappedStop = stops[pin];
+    if (
+      pin >= 0 &&
+      snappedStop !== undefined &&
+      Math.abs((next.cuts[i] ?? -1) - snappedStop) < 1e-6
+    ) {
+      next.pins = setPin(cuts, dividers.pins, i, pin);
     }
 
     studio.change({ ...style, dividers: next }, commit);
@@ -228,22 +196,18 @@ function boundaryActions(
 
   function pin(i: number, point: number) {
     if (point < 0) {
-      const pins = cuts.map((_, j) => (j === i ? -1 : (dividers.pins?.[j] ?? -1)));
-      studio.change({ ...style, dividers: { ...dividers, pins } }, true);
+      studio.change(
+        { ...style, dividers: { ...dividers, pins: setPin(cuts, dividers.pins, i, -1) } },
+        true,
+      );
       return;
     }
 
     const stop = stops[point];
     if (stop === undefined || stop < 0) return;
-    const current = cuts[i] ?? 0;
-    const target = closed
-      ? [stop - 1, stop, stop + 1].reduce((best, n) =>
-          Math.abs(n - current) < Math.abs(best - current) ? n : best,
-        )
-      : stop;
-    const next = moveDivider(dividers, i, target);
+    const next = moveDivider(dividers, i, nearestWrap(stop, cuts[i] ?? 0, closed));
     if (Math.abs((next.cuts[i] ?? -1) - stop) < 1e-6) {
-      next.pins = cuts.map((_, j) => (i === j ? point : (dividers.pins?.[j] ?? -1)));
+      next.pins = setPin(cuts, dividers.pins, i, point);
     }
 
     studio.change({ ...style, dividers: next }, true);
@@ -253,10 +217,8 @@ function boundaryActions(
     move,
     pin,
     removeZone: (zoneIndex: number) => {
-      const { start, end } = boundaryIndices(zoneIndex, cuts.length, closed);
-      const cut = start ?? end;
-      if (cut === undefined) return;
-      const next = removeDivider(style, cut);
+      const next = removeZone(style, zoneIndex);
+      if (next === style) return;
       if (!next.dividers && next.effect.visible === false) hideMerged(studio, item, next);
       else studio.change(next);
       const count = next.dividers ? intervals(next.dividers).length : 0;
@@ -287,13 +249,14 @@ function boundaryActions(
   };
 }
 
-function hideMerged(studio: Studio, item: Placement, next: Style) {
+function hideMerged(studio: ZoneCommands, item: Placement, next: Style) {
   const { project, scene, id, layout } = studio;
   studio.update({
     scene,
     id,
     layout,
     project: {
+      ...project,
       items: project.items.map((p) => (p.id === item.id ? { ...p, hidden: true } : p)),
       styles: {
         ...project.styles,

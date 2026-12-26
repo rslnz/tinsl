@@ -1,9 +1,8 @@
 import { versioned } from "../../../shared/decoration-format.js";
-import { checkProjectFormat } from "../../../shared/scene/decoration-data.js";
-import type { Project, Scene } from "../../../shared/scene/scene.js";
-import { isSceneProject } from "../../../shared/scene/validation.js";
-import { isRecord } from "../../../shared/widget/schema.js";
-import { packImages } from "../../state/project-files.js";
+import { isRecord } from "../../../shared/index.js";
+import { hiddenSourceScene, type Project, type Scene } from "../../../shared/scene/scene.js";
+import { checkProjectFormat, isSceneProject } from "../../../shared/scene/validation.js";
+import { downloadBlob, packImages } from "../../state/project-files.js";
 import { isSavedWidget, type SavedWidget, savedWidget } from "./widget-storage.js";
 
 type Destination = Pick<Scene, "name" | "key">;
@@ -18,16 +17,14 @@ export interface Backup {
 
 export type Contents = Omit<Backup, "images" | "version">;
 
-export async function downloadBackup({
-  project,
-  scenes,
-  widgets: savedWidgets = [],
-}: Contents): Promise<void> {
-  const images = await packImages(project);
-
-  for (const entry of savedWidgets) {
-    Object.assign(images, await packImages(entry.document.project));
-  }
+export async function downloadBackup(
+  { project, scenes, widgets: savedWidgets = [] }: Contents,
+  filename = "tinsl-project.json",
+): Promise<void> {
+  const images = await packImages([
+    project,
+    ...savedWidgets.map((entry) => entry.document.project),
+  ]);
 
   const backup: Backup = {
     version: 1,
@@ -37,13 +34,7 @@ export async function downloadBackup({
     images,
   };
 
-  const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "tinsl-project.json";
-  link.click();
-
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  downloadBlob(new Blob([JSON.stringify(backup)], { type: "application/json" }), filename);
 }
 
 export function parseBackup(value: unknown): Backup {
@@ -65,6 +56,14 @@ export function parseBackup(value: unknown): Backup {
   });
 
   if (value.project.items.some((item) => !item.missingScene && !scenes[item.scene]))
+    throw Error("Missing scene.");
+  if (value.project.hiddenScenes?.some((scene) => !scenes[scene])) throw Error("Missing scene.");
+  if (
+    value.project.hiddenSources?.some((entry) => {
+      const scene = hiddenSourceScene(entry);
+      return scene === undefined || !scenes[scene];
+    })
+  )
     throw Error("Missing scene.");
 
   if (new Set(scenes.map((scene) => scene.key)).size !== scenes.length)

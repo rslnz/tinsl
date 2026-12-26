@@ -1,7 +1,5 @@
 import { type Placement, type Style, supportsZones } from "../shared/scene/scene.js";
 
-type InspectorMode = "general" | "contour" | "zones";
-
 interface ZoneSelection {
   trackId: string;
   edit: "zones";
@@ -18,14 +16,6 @@ export interface SectionScope {
   select: (zone: number) => void;
   count: number;
   selected: number[];
-}
-
-export function inspectorModes(item: Placement, style: Style): InspectorMode[] {
-  const modes: InspectorMode[] = ["general"];
-  if (item.points?.length) modes.push("contour");
-  if (!item.pointShape && supportsZones(style)) modes.push("zones");
-
-  return modes;
 }
 
 export function zoneCount(style: Style) {
@@ -53,8 +43,8 @@ export function selectZones(
   return { trackId, edit: "zones", zones, boundaries: boundaries && zones.length === 1 };
 }
 
-export function multiSelect(e: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): boolean {
-  return e.shiftKey || e.metaKey || e.ctrlKey;
+export function multiSelect(e: { shiftKey: boolean }): boolean {
+  return e.shiftKey;
 }
 
 export function toggleZone(
@@ -75,15 +65,16 @@ export function activeSelection(
   style?: Style,
 ): FrameSelection | null {
   if (!item || !style || selection?.trackId !== item.id) return null;
-  if (!inspectorModes(item, style).includes(selection.edit)) return null;
 
   if (selection.edit === "contour") {
     const count = item.points?.length ?? 0;
+    if (!count) return null;
     return selection.vertices.every((i) => i >= 0 && i < count)
       ? selection
       : selectContour(item.id);
   }
 
+  if (item.pointShape || !supportsZones(style)) return null;
   const count = zoneCount(style);
   const validZones = selection.zones.every((i) => i >= 0 && i < count);
   if (!validZones) return selectZones(item.id);

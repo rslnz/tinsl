@@ -18,15 +18,35 @@
   composes: row from "./list-row.module.css";
 }
 
-.name {
+@media (hover: hover) {
+  .effect > :not(.name),
+  .shapeHead > :not(.shapeName) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .effect:is(:hover, :focus-within, [data-active="true"], :has([aria-expanded="true"]))
+    > :not(.name),
+  .effect[data-hidden="true"] > [data-visibility="true"],
+  .shapeGroup:is(:hover, :focus-within) .shapeHead > :not(.shapeName),
+  .shapeHead:has([aria-expanded="true"]) > :not(.shapeName) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.name,
+.shapeName {
   composes: label from "./list-row.module.css";
 }
 
-.name svg {
+.name svg,
+.shapeName svg {
   flex: none;
 }
 
-.name span {
+.name span,
+.shapeName span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -44,13 +64,12 @@
 
 .effect .name {
   overflow: hidden;
-  white-space: nowrap;
 }
 
 @media (pointer: coarse) {
   .tree {
-    --icon-button-size: 36px;
-    --row-height: 40px;
+    --icon-button-size: var(--ctrl-lg);
+    --row-height: var(--ctrl-touch);
   }
 }
 
@@ -63,7 +82,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
+  min-height: var(--ctrl-sm);
   padding: 0 4px;
   border-radius: var(--radius-ctrl);
   color: var(--text-2);
@@ -108,29 +127,15 @@
   align-items: center;
 }
 
-.effect:has(.inlineName:focus) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
 .inlineName {
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  line-height: 28px;
-  height: 28px;
-  padding: 0;
-  background: transparent;
-  color: var(--text);
-  border: 0;
-  outline: none;
-  user-select: text;
+  composes: inlineName from "./list-row.module.css";
 }
 
 .sourceSection {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding-bottom: var(--group-gap);
   margin-bottom: var(--group-gap);
   border-bottom: 1px solid var(--line);
@@ -138,6 +143,9 @@
 
 .treeList {
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: 0 0 32px;
   flex: 1;
@@ -160,24 +168,14 @@
 }
 
 .shapeName {
-  composes: label from "./list-row.module.css";
-  font-weight: 500;
-  color: inherit;
   cursor: grab;
-}
-
-.shapeName svg {
-  flex: none;
-}
-
-.shapeName span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .shapeChildren {
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0 0 0 13px;
   padding: 0 0 0 8px;
   border-left: 1px solid var(--line);
@@ -236,7 +234,7 @@
   .tree[data-dock="true"] .starterCard {
     flex-direction: row;
     justify-content: flex-start;
-    min-height: 36px;
+    min-height: var(--ctrl-lg);
   }
 }
 

@@ -1,5 +1,4 @@
-import { supportsDecorations } from "../shared/decoration-format.js";
-import { collectWidgetUrls, type WidgetConfig } from "../shared/index.js";
+import { collectWidgetUrls, isWidgetConfig, type WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import {
   disposeImage,
@@ -8,7 +7,8 @@ import {
   loadDataUrlImage,
   loadExternalImage,
 } from "./images/animated-image.js";
-import { canvasPixelRatio, createRenderCache, disposeRenderCache } from "./math.js";
+import { canvasPixelRatio } from "./math.js";
+import { createRenderCache, disposeRenderCache } from "./render-cache.js";
 
 interface StandalonePayload {
   widget: WidgetConfig;
@@ -35,39 +35,42 @@ function loadAssets(payload: StandalonePayload, ready: (id: string, image: Loade
 function createSurface({ widget, referenceSize }: StandalonePayload, images: ImageMap) {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "display:block;width:100%;height:100%;background:transparent";
-  document.body.appendChild(canvas);
-
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  document.body.appendChild(canvas);
 
   const cache = createRenderCache();
+  const validRef = Boolean(
+    referenceSize &&
+      Number.isFinite(referenceSize.width) &&
+      Number.isFinite(referenceSize.height) &&
+      referenceSize.width > 0 &&
+      referenceSize.height > 0,
+  );
   let width = 1;
   let height = 1;
   let dpr = 1;
+  let scale = 1;
 
   const resize = () => {
     width = Math.max(1, window.innerWidth);
     height = Math.max(1, window.innerHeight);
     dpr = canvasPixelRatio(window);
+    scale =
+      validRef && referenceSize
+        ? Math.max(1e-6, Math.min(width / referenceSize.width, height / referenceSize.height))
+        : 1;
 
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    const targetW = Math.round(width * dpr);
+    const targetH = Math.round(height * dpr);
+    if (canvas.width !== targetW) canvas.width = targetW;
+    if (canvas.height !== targetH) canvas.height = targetH;
   };
 
   const render = (seconds: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     // Normalized paths fill the viewport. Scale pixel-based effects uniformly.
-    const validRef =
-      referenceSize &&
-      Number.isFinite(referenceSize.width) &&
-      Number.isFinite(referenceSize.height) &&
-      referenceSize.width > 0 &&
-      referenceSize.height > 0;
-    const scale = validRef
-      ? Math.max(1e-6, Math.min(width / referenceSize.width, height / referenceSize.height))
-      : 1;
-
     ctx.scale(scale, scale);
     drawWidget(ctx, widget, width / scale, height / scale, seconds, images, cache);
   };
@@ -144,7 +147,7 @@ function boot(): void {
     return;
   }
 
-  if (!supportsDecorations(payload?.widget)) return;
+  if (!isWidgetConfig(payload?.widget)) return;
 
   mountStandalonePlayer(payload);
 }

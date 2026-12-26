@@ -1,10 +1,39 @@
-import { bounds, H, type Placement, W } from "../scene/scene.js";
-import { aspectOf, rotateContour } from "../widget/contour.js";
+import { aspectOf, bounds, H, type Placement, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { type Curves, mapHandles } from "./bezier.js";
 import { ellipseAxes } from "./circle.js";
 import { roundedPath } from "./contour.js";
 import type { Video } from "./obs-geometry.js";
+
+function turnVector(
+  [x, y]: Point2D,
+  aspect: number,
+  cos: number,
+  sin: number,
+  factor = 1,
+): Point2D {
+  return [(x * cos - (y * sin) / aspect) * factor, (x * sin * aspect + y * cos) * factor];
+}
+
+export function rotateContour(
+  points: Point2D[],
+  size: Video,
+  degrees: number,
+  factor = 1,
+): Point2D[] {
+  const rad = (degrees * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const aspect = aspectOf(size);
+  const [left, top, width, height] = bounds(points);
+  const cx = left + width / 2;
+  const cy = top + height / 2;
+
+  return points.map(([x, y]) => {
+    const [dx, dy] = turnVector([x - cx, y - cy], aspect, cos, sin, factor);
+    return [cx + dx, cy + dy];
+  });
+}
 
 export function shapeExtent(points: Point2D[], curves: Curves | undefined, closed = false) {
   if (!curves) return points;
@@ -29,30 +58,34 @@ export function rotateShape(
   closed = false,
 ): { points: Point2D[]; curves: Curves | undefined } {
   const aspect = aspectOf(size);
-
-  const angle = (degrees * Math.PI) / 180,
-    c = Math.cos(angle),
-    s = Math.sin(angle);
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
   const axes = closed && curves ? ellipseAxes(points, curves) : undefined;
   const rotated = axes
-    ? rotateEllipse(axes, aspect, c, s, scale)
+    ? rotateEllipse(axes, aspect, cos, sin, scale)
     : rotateContour(shapeExtent(points, curves, closed), size, degrees, scale).slice(
         0,
         points.length,
       );
-  const distance = (p: Point2D[]) =>
-    p.reduce((sum, [x, y], i) => {
-      const a = p[i - 1];
-      return a ? sum + Math.hypot((x - a[0]) * aspect, y - a[1]) : sum;
-    }, 0);
-  const k = distance(rotated) / (distance(points) || 1);
+
   return {
     points: rotated,
-    curves: mapHandles(curves, ([x, y]) => [
-      (x * c - (y * s) / aspect) * k,
-      (x * s * aspect + y * c) * k,
-    ]),
+    curves: mapHandles(curves, (v) => turnVector(v, aspect, cos, sin, scale)),
   };
+}
+
+export function uniformScaleFactor(
+  hx: number,
+  hy: number,
+  sx: number,
+  sy: number,
+  w: number,
+  h: number,
+): number {
+  if (hx === 0.5) return sy;
+  if (hy === 0.5) return sx;
+  return Math.max(1 / Math.max(w, h, 1), (sx * w * w + sy * h * h) / (w * w + h * h || 1));
 }
 
 export function resizeShape(
@@ -76,31 +109,24 @@ export function resizeShape(
 
   let sx = factor(hx, dx, w),
     sy = factor(hy, dy, h);
-  if (uniform) {
-    const f =
-      hx === 0.5
-        ? sy
-        : hy === 0.5
-          ? sx
-          : Math.max(1 / Math.max(w, h, 1), (sx * w * w + sy * h * h) / (w * w + h * h || 1));
-    sx = sy = f;
-  }
+  if (uniform) sx = sy = uniformScaleFactor(hx, hy, sx, sy, w, h);
 
-  const minX = contain ? 0 : -W / 2;
-  const maxX = contain ? W : W * 1.5;
-  const minY = contain ? 0 : -H / 2;
-  const maxY = contain ? H : H * 1.5;
-  const limit = (anchor: number, start: number, length: number, min: number, max: number) =>
-    Math.min(
-      anchor > start ? (anchor - min) / (anchor - start) : Infinity,
-      start + length > anchor ? (max - anchor) / (start + length - anchor) : Infinity,
-    );
-  const mx = limit(ax, x, w, minX, maxX),
-    my = limit(ay, y, h, minY, maxY);
-  if (uniform) sx = sy = Math.min(sx, mx, my);
-  else {
-    sx = Math.min(sx, mx);
-    sy = Math.min(sy, my);
+  if (contain) {
+    const limit = (anchor: number, start: number, length: number, max: number) => {
+      if (anchor < 0 || anchor > max) return Infinity;
+      return Math.min(
+        anchor > start ? anchor / (anchor - start) : Infinity,
+        start + length > anchor ? (max - anchor) / (start + length - anchor) : Infinity,
+      );
+    };
+
+    const mx = limit(ax, x, w, W),
+      my = limit(ay, y, h, H);
+    if (uniform) sx = sy = Math.min(sx, mx, my);
+    else {
+      sx = Math.min(sx, mx);
+      sy = Math.min(sy, my);
+    }
   }
 
   const next = points.map(([px, py]): Point2D => [ax + (px - ax) * sx, ay + (py - ay) * sy]);
@@ -110,19 +136,18 @@ export function resizeShape(
 function rotateEllipse(
   axes: NonNullable<ReturnType<typeof ellipseAxes>>,
   aspect: number,
-  c: number,
-  s: number,
+  cos: number,
+  sin: number,
   factor: number,
 ): Point2D[] {
-  const turn = ([x, y]: Point2D): Point2D => [x * c - (y * s) / aspect, x * s * aspect + y * c];
-  const u = turn(axes.u),
-    v = turn(axes.v);
+  const u = turnVector(axes.u, aspect, cos, sin, factor);
+  const v = turnVector(axes.v, aspect, cos, sin, factor);
   const [x, y] = axes.center;
   return [
-    [x + u[0] * factor, y + u[1] * factor],
-    [x + v[0] * factor, y + v[1] * factor],
-    [x - u[0] * factor, y - u[1] * factor],
-    [x - v[0] * factor, y - v[1] * factor],
+    [x + u[0], y + u[1]],
+    [x + v[0], y + v[1]],
+    [x - u[0], y - u[1]],
+    [x - v[0], y - v[1]],
   ];
 }
 

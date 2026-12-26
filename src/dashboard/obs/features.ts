@@ -25,3 +25,7 @@ export function requests(client: ObsClient): Promise<Set<string>> {
 export function supportsArchive(names: Set<string>): boolean {
   return names.has("GetSourcePrivateSettings") && names.has("SetSourcePrivateSettings");
 }
+
+export function supportsPersistentData(names: Set<string>): boolean {
+  return names.has("GetPersistentData") && names.has("SetPersistentData");
+}

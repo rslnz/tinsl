@@ -1,5 +1,5 @@
 import { drawWidget } from "../renderer/draw-widget.js";
-import { createRenderCache } from "../renderer/math.js";
+import { createRenderCache } from "../renderer/render-cache.js";
 import { logoSnow, preview } from "./themes.js";
 
 function element<T extends Element>(selector: string): T {
@@ -19,6 +19,7 @@ const logo = element<SVGSVGElement>("#logo");
 const effects = context("#effects");
 const caps = context("#caps");
 const pause = element<HTMLButtonElement>("#pause");
+const pauseIcon = element<SVGPathElement>("#pause path");
 const nav = element<HTMLElement>("nav");
 const buttons = nav.querySelectorAll("button");
 const intro = element<HTMLParagraphElement>(".copy p");
@@ -35,6 +36,9 @@ function fit(ctx: CanvasRenderingContext2D, width: number, height: number): void
   ctx.scale(ratio, ratio);
 }
 
+const cache = createRenderCache();
+const logoCache = createRenderCache();
+
 function decorateLogo(): void {
   const size = logoSnow.referenceSize;
   if (!size || (theme !== "Christmas" && theme !== "Winter")) return;
@@ -42,11 +46,10 @@ function decorateLogo(): void {
   caps.save();
   caps.translate(bounds.x + scrollX, bounds.y + scrollY);
   caps.scale(bounds.width / size.w, bounds.height / size.h);
-  drawWidget(caps, logoSnow, size.w, size.h, 0, {}, createRenderCache());
+  drawWidget(caps, logoSnow, size.w, size.h, 0, {}, logoCache);
   caps.restore();
 }
 
-const cache = createRenderCache();
 function render(): void {
   cancelAnimationFrame(frame);
   const width = main.clientWidth;
@@ -80,7 +83,7 @@ function showTheme(name: string): void {
 function updatePause(): void {
   pause.title = playing ? "Pause animation" : "Play animation";
   pause.setAttribute("aria-label", pause.title);
-  element("#pause path").setAttribute("d", playing ? "M9 6v12M15 6v12" : "M7 4l12 8-12 8z");
+  pauseIcon.setAttribute("d", playing ? "M9 6v12M15 6v12" : "M7 4l12 8-12 8z");
 }
 
 for (const button of buttons) {

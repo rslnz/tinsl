@@ -1,5 +1,6 @@
 import { bounds, H, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
+import { changedVertexIndex } from "./points.js";
 
 export function initialPath(): Point2D[] {
   return [
@@ -16,9 +17,6 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-const OVERFLOW_X = W / 2;
-const OVERFLOW_Y = H / 2;
-
 export function movePath(
   points: Point2D[],
   index: number | null,
@@ -26,19 +24,18 @@ export function movePath(
   dy: number,
   contain = true,
 ): Point2D[] {
-  const minX = contain ? 0 : -OVERFLOW_X;
-  const maxX = contain ? W : W + OVERFLOW_X;
-  const minY = contain ? 0 : -OVERFLOW_Y;
-  const maxY = contain ? H : H + OVERFLOW_Y;
+  if (!contain) {
+    return points.map(([x, y], i) => (index === null || i === index ? [x + dx, y + dy] : [x, y]));
+  }
 
   if (index !== null)
     return points.map(([x, y], i) =>
-      i === index ? [clamp(x + dx, minX, maxX), clamp(y + dy, minY, maxY)] : [x, y],
+      i === index ? [clamp(x + dx, 0, W), clamp(y + dy, 0, H)] : [x, y],
     );
 
   const [left, top, width, height] = bounds(points);
-  const tx = clamp(dx, minX - left, Math.max(minX - left, maxX - left - width));
-  const ty = clamp(dy, minY - top, Math.max(minY - top, maxY - top - height));
+  const tx = clamp(dx, -left, Math.max(-left, W - left - width));
+  const ty = clamp(dy, -top, Math.max(-top, H - top - height));
 
   return points.map(([x, y]) => [x + tx, y + ty]);
 }
@@ -51,9 +48,7 @@ export function remapSections<T>(
 ): Record<string, T> {
   if (before.length === after.length) return overrides;
 
-  const longer = before.length > after.length ? before : after;
-  const shorter = longer === before ? after : before;
-  const changed = longer.findIndex(([x, y], i) => shorter[i]?.[0] !== x || shorter[i]?.[1] !== y);
+  const changed = changedVertexIndex(before, after);
   const split = after.length > before.length;
   const result: Record<string, T> = {};
 

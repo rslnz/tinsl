@@ -65,6 +65,10 @@ function axisShift(start: number, end: number, scale: number) {
 
 type Measure = (item: Placement) => FramePads;
 
+function overflows(pads: FramePads): boolean {
+  return pads.some((pad) => pad > 0.5);
+}
+
 function measureContour(
   group: Placement[],
   styles: Project["styles"],
@@ -106,7 +110,7 @@ function fit(item: Placement, size: Video, box: Box, measure: Measure) {
   const { points } = item;
   if (!points?.length) return;
   const pads = measure(item);
-  if (!pads.some((pad) => pad > 0.5)) return;
+  if (!overflows(pads)) return;
 
   const [top, right, bottom, left] = pads;
   const toX = W / size.width;
@@ -226,6 +230,14 @@ function contain(project: Project, size: Video, perSource: boolean, previous?: P
     : project;
 }
 
+export function needsContain(project: Project, size: Video): boolean {
+  for (const group of contours(project, false)) {
+    if (fitGroup(group, project.styles, size, false)) return true;
+  }
+
+  return false;
+}
+
 export function containProject(project: Project, size: Video): Project {
   return contain(project, size, false);
 }
@@ -237,7 +249,7 @@ export function containProjectItems(project: Project, size: Video, previous?: Pr
 
 function shiftToFit(item: Placement, size: Video, measure: Measure): Point2D[] | null {
   const pads = measure(item);
-  if (!pads.some((over) => over > 0.5)) return item.points ?? null;
+  if (!overflows(pads)) return item.points ?? null;
 
   const [top, right, bottom, left] = pads;
   const dx = axisShift(left, right, W / size.width);
@@ -245,15 +257,14 @@ function shiftToFit(item: Placement, size: Video, measure: Measure): Point2D[] |
   if (!dx && !dy) return null;
 
   const shifted = shiftItem(item, dx, dy);
-  return measure(shifted).some((pad) => pad > 0.5) ? null : (shifted.points ?? null);
+  return overflows(measure(shifted)) ? null : (shifted.points ?? null);
 }
 
 export function contourLimits(item: Placement, project: Project, size: Video, box?: Box) {
   const key = contourKey(item);
   const group = item.contour ? project.items.filter((other) => contourKey(other) === key) : [item];
   const measure = measureContour(group, project.styles, size, box);
-  const fits = (next: Partial<Placement>) =>
-    !measure({ ...item, ...next }).some((pad) => pad > 0.5);
+  const fits = (next: Partial<Placement>) => !overflows(measure({ ...item, ...next }));
 
   function rotate(target: number) {
     const start = item.rotation ?? 0;

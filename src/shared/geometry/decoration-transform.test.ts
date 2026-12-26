@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen } from "../scene/scene.js";
-import { preset } from "../widget/contour.js";
-import { lineGeometry } from "./decoration-shape.js";
+import { lineGeometry, preset } from "./decoration-shape.js";
 import { decorationBox, transformBox } from "./decoration-transform.js";
 import { dimensionLimits, orientedFrame, resizeOriented } from "./oriented-frame.js";
 import { rotateTo } from "./transform-path.js";

@@ -62,17 +62,19 @@ function Field({
   );
 }
 
-function useServer(session: Session) {
-  const [address, setAddress] = useState(() => formatAddress(session.server));
+type ConnectionPanel = Pick<Session, "credentials" | "busy" | "error" | "dock" | "stop">;
+
+function useServer({ credentials, busy, error: problem }: ConnectionPanel) {
+  const [address, setAddress] = useState(() => formatAddress(credentials.server));
   const [invalid, setInvalid] = useState(false);
 
-  const [password, type] = useState(() => savedPassword(session.server) ?? "");
-  const [remember, save] = useState(() => savedPassword(session.server) !== undefined);
+  const [password, type] = useState(() => savedPassword(credentials.server) ?? "");
+  const [remember, save] = useState(() => savedPassword(credentials.server) !== undefined);
 
   const [dismissed, dismiss] = useState(false);
 
-  const error = session.busy || dismissed ? "" : session.error;
-  const wrong = !!error && session.wrong;
+  const error = busy || dismissed ? "" : problem;
+  const wrong = !!error && credentials.wrong;
   const issue: ReturnType<typeof serverIssue> = invalid
     ? "invalid"
     : serverIssue(wrong ? "" : error);
@@ -92,7 +94,7 @@ function useServer(session: Session) {
   }
 
   function submit() {
-    if (session.busy) return;
+    if (busy) return;
 
     const raw = address.trim() || DEFAULT_OBS_ADDRESS;
     if (!address.trim()) setAddress(formatAddress(raw));
@@ -101,7 +103,7 @@ function useServer(session: Session) {
       const next = parseAddress(raw.includes("://") ? raw : `ws://${raw}`);
       setInvalid(false);
       dismiss(false);
-      session.connect(next, password, remember);
+      credentials.connect(next, password, remember);
     } catch {
       setInvalid(true);
     }
@@ -225,7 +227,7 @@ function ConnectionNotice({
   session,
   issue,
 }: {
-  session: Session;
+  session: Pick<ConnectionPanel, "credentials">;
   issue: ReturnType<typeof serverIssue>;
 }) {
   if (issue === "access-denied")
@@ -233,7 +235,8 @@ function ConnectionNotice({
       <div className={s.notice}>Allow local network access in your browser’s site settings.</div>
     );
 
-  if (issue !== "unreachable" || !addressSpace(new URL(session.server).hostname)) return null;
+  if (issue !== "unreachable" || !addressSpace(new URL(session.credentials.server).hostname))
+    return null;
 
   return (
     <div className={s.notice}>
@@ -245,7 +248,7 @@ function ConnectionNotice({
   );
 }
 
-export function Connect({ session }: { session: Session }) {
+export function Connect({ session }: { session: ConnectionPanel }) {
   const server = useServer(session);
 
   return (

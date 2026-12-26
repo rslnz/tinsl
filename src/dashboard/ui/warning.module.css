@@ -2,12 +2,12 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
-  background: color-mix(in srgb, var(--warning) 8%, var(--control));
+  padding: 9px 11px;
+  border: 0;
+  background: var(--warning-soft);
   border-radius: var(--radius-ctrl);
   color: var(--warning);
-  font-size: var(--font-md);
+  font-size: var(--font-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
   pointer-events: auto;
@@ -26,5 +26,5 @@
 }
 
 .warning > button {
-  --icon-button-size: 22px;
+  --icon-button-size: var(--ctrl-xs);
 }

@@ -1,6 +1,6 @@
 import { createLiveWidgetKey, exportLiveWidgetKey } from "../../live/crypto.js";
-import { widgetOrigin, widgetPath } from "../../shared/routes.js";
-import { isRecord } from "../../shared/widget/schema.js";
+import { isRecord } from "../../shared/index.js";
+import { isWidgetPathname, widgetOrigin, widgetPath } from "../../shared/routes.js";
 import { read, storedKeys, updateRange } from "../studio/persistence/storage.js";
 
 export interface Binding {
@@ -89,4 +89,18 @@ export async function createBinding(): Promise<Binding> {
 
 export function widgetUrl(binding: Binding): string {
   return `${widgetOrigin()}${widgetPath()}#live=${binding.id}&key=${binding.key}`;
+}
+
+export function parseLiveUrl(raw: string): { id: string; key: string } | undefined {
+  if (!URL.canParse(raw)) return;
+
+  const url = new URL(raw);
+  if (url.origin !== widgetOrigin() || !isWidgetPathname(url.pathname)) return;
+
+  const params = new URLSearchParams(url.hash.slice(1));
+  const id = params.get("live");
+  const key = params.get("key") ?? "";
+  if (!id || !/^[A-Za-z0-9_-]{43}$/.test(key)) return;
+
+  return { id, key };
 }

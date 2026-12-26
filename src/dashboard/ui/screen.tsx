@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { IconChevronLeft } from "./icons.js";
 import s from "./modal.module.css";
+import { restoreFocus } from "./use-outside-dismiss.js";
 
 export const ScreenActive = createContext(true);
 
@@ -23,6 +24,7 @@ interface ScreenProps {
 
 export function Screen({ trigger, title, close, actions, children }: ScreenProps) {
   const active = useContext(ScreenActive);
+  const section = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const dismiss = useEffectEvent(close);
   const host = trigger.current?.closest("dialog,main");
@@ -41,6 +43,8 @@ export function Screen({ trigger, title, close, actions, children }: ScreenProps
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       if (!back.current?.getClientRects().length) return;
       if (document.querySelector("dialog[open]") && !(host instanceof HTMLDialogElement)) return;
+      const screens = host?.querySelectorAll("[data-screen]");
+      if (screens?.length && screens[screens.length - 1] !== section.current) return;
 
       event.preventDefault();
       dismiss();
@@ -49,17 +53,20 @@ export function Screen({ trigger, title, close, actions, children }: ScreenProps
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body || document.activeElement === host)
-          button?.focus({ preventScroll: true });
-      });
+      restoreFocus(button, host);
     };
   }, [active, host, trigger]);
 
   if (!active || !host) return null;
 
   return createPortal(
-    <section className={`${s.dialog} ${s.screen}`} data-sheet="" data-screen="" aria-label={title}>
+    <section
+      ref={section}
+      className={`${s.dialog} ${s.screen}`}
+      data-sheet=""
+      data-screen=""
+      aria-label={title}
+    >
       <header className={s.title}>
         <button
           type="button"

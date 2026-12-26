@@ -1,8 +1,9 @@
-import { type DecorationFormat, supportsDecorations } from "../decoration-format.js";
-import { type CutoutMask, validMasks } from "./cutouts.js";
-import { defaultLighting, isLighting, isLightingPatch, type Lighting } from "./lighting.js";
-import { defaultNeon, isNeon, isNeonSection, type Neon, type NeonSection } from "./neon.js";
-import { defaultTextures, isTextures, type Textures } from "./textures.js";
+import type { DecorationFormat } from "../decoration-format.js";
+import type { ZoneRuns } from "../zones/zones.js";
+import type { CutoutMask } from "./cutouts.js";
+import { defaultLighting, type Lighting } from "./lighting.js";
+import { defaultNeon, type Neon, type NeonSection } from "./neon.js";
+import { defaultTextures, type Textures } from "./textures.js";
 
 export type { Lighting } from "./lighting.js";
 
@@ -18,7 +19,8 @@ export type FramePads = [number, number, number, number];
 
 type TrackKind = "path";
 
-type EffectType = "garland" | "cap" | "icicles" | "tinsel" | "neon" | "textures" | "lighting";
+export type OrnamentType = "garland" | "cap" | "icicles" | "tinsel";
+type EffectType = OrnamentType | "neon" | "textures" | "lighting";
 
 export type ColorOrderMode = "seq" | "random";
 
@@ -26,7 +28,7 @@ export type WireStyle = "single" | "double" | "braid" | "none";
 
 export type WireShape = "straight" | "wave" | "zigzag";
 
-const blinkModes = ["off", "wave", "breathe", "alternate", "random"] as const;
+export const blinkModes = ["off", "wave", "breathe", "alternate", "random"] as const;
 export type BlinkMode = (typeof blinkModes)[number];
 
 export type BlinkDir = "right" | "left";
@@ -51,22 +53,32 @@ export function firstGrapheme(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
 
-  const Seg = (
-    Intl as unknown as {
-      Segmenter?: new (
-        locale?: string,
-        opts?: { granularity: string },
-      ) => { segment(s: string): Iterable<{ segment: string }> };
-    }
-  ).Segmenter;
-
-  if (Seg) {
-    for (const part of new Seg(undefined, { granularity: "grapheme" }).segment(trimmed)) {
+  if (typeof Intl.Segmenter === "function") {
+    for (const part of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+      trimmed,
+    )) {
       return part.segment;
     }
   }
 
   return [...trimmed][0] ?? "";
+}
+
+export function isTinselEffect(effect: Pick<DecorEffect, "type" | "kind">): boolean {
+  return effect.type === "tinsel" || (effect.type === "garland" && effect.kind === "tinsel");
+}
+
+export function isLightsEffect(effect: Pick<DecorEffect, "type" | "kind">): boolean {
+  return effect.type === "garland" && effect.kind !== "tinsel";
+}
+
+export function toggleMotion<M extends string>(
+  value: { motion: M | "off"; savedMotion?: M },
+  enabled: boolean,
+  fallback: M,
+): { motion: M | "off"; savedMotion?: M } {
+  if (enabled) return { motion: value.savedMotion ?? fallback };
+  return { motion: "off", savedMotion: value.motion === "off" ? value.savedMotion : value.motion };
 }
 
 export type BulbOrientation =
@@ -140,7 +152,7 @@ export interface DecorEffect extends EffectParams {
   type: EffectType;
   name?: string;
   curveGroups?: number[];
-  zoneRuns?: import("../zones/zones.js").ZoneRuns;
+  zoneRuns?: ZoneRuns;
   segmentOverrides?: Record<string, SegmentParams>;
 }
 
@@ -156,7 +168,7 @@ export interface DecorTrack {
   effects: DecorEffect[];
 }
 
-export interface AtmosphereWidget {
+export interface AtmosphereLayer {
   id: string;
   type: "snow";
   density: number;
@@ -200,9 +212,6 @@ export interface AtmosphereWidget {
   colorMode?: ColorOrderMode;
   assets?: string[];
   seed?: number;
-}
-
-export interface AtmosphereLayer extends AtmosphereWidget {
   clipPath?: Point2D[];
   cutouts?: CutoutMask[];
   name?: string;
@@ -251,7 +260,7 @@ function shortId(prefix: string): string {
 }
 
 const EFFECT_DEFAULTS: Record<
-  "garland" | "tinsel" | "cap" | "icicles",
+  OrnamentType,
   {
     prefix: string;
     color: string;
@@ -352,164 +361,4 @@ export function createAtmosphereLayer(id: string): AtmosphereLayer {
     assets: [],
     seed: 0,
   };
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function validZoneRuns(value: unknown): boolean {
-  if (value === undefined) return true;
-  if (!isRecord(value)) return false;
-  return Object.values(value).every(
-    (spans) =>
-      Array.isArray(spans) &&
-      spans.every((span) => {
-        if (!Array.isArray(span) || span.length !== 3) return false;
-        const [start, end, zone] = span as unknown[];
-        return (
-          typeof start === "number" &&
-          typeof end === "number" &&
-          start >= 0 &&
-          end <= 1 &&
-          end > start &&
-          typeof zone === "number" &&
-          Number.isSafeInteger(zone) &&
-          zone >= 0
-        );
-      }),
-  );
-}
-
-export function validLightOptions(value: Record<string, unknown>) {
-  return (
-    (value.kind === undefined || value.kind === "bulbs" || value.kind === "tinsel") &&
-    (value.blinkDir === undefined || value.blinkDir === "left" || value.blinkDir === "right") &&
-    [value.blinkMode, value.savedMotion].every(
-      (mode) => mode === undefined || blinkModes.some((entry) => entry === mode),
-    )
-  );
-}
-
-function validSections({ zoneRuns, segmentOverrides }: Record<string, unknown>) {
-  if (!validZoneRuns(zoneRuns)) return false;
-  if (segmentOverrides === undefined) return true;
-  return (
-    isRecord(segmentOverrides) &&
-    Object.values(segmentOverrides).every(
-      (part) =>
-        isRecord(part) &&
-        (part.visible === undefined || typeof part.visible === "boolean") &&
-        (part.lighting === undefined || isLightingPatch(part.lighting)) &&
-        (part.neon === undefined || isNeonSection(part.neon)),
-    )
-  );
-}
-
-export function validDecoration(value: unknown): boolean {
-  if (!isRecord(value) || !validLightOptions(value) || !validSections(value)) return false;
-  switch (value.type) {
-    case "lighting":
-      return isLighting(value.lighting);
-    case "neon":
-      return isNeon(value.neon);
-    case "textures":
-      return isTextures(value.textures);
-    default:
-      return (
-        typeof value.type === "string" &&
-        ["garland", "tinsel", "cap", "icicles"].includes(value.type)
-      );
-  }
-}
-
-export function validParticles(weather: Record<string, unknown>) {
-  return (
-    weather.type === "snow" &&
-    [
-      "windLimit",
-      "windPeriod",
-      "windHold",
-      "windCalm",
-      "windStrong",
-      "gustMin",
-      "swirlMin",
-      "windScaleMin",
-      "gustDurationMin",
-      "gustDuration",
-      "gustIntervalMin",
-      "gustInterval",
-      "windScale",
-      "gusts",
-      "swirl",
-      "sway",
-      "spin",
-      "haze",
-      "fogScale",
-      "turbulence",
-      "drift",
-    ].every((key) => weather[key] === undefined || Number.isFinite(weather[key])) &&
-    [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
-      (v) => v === undefined || typeof v === "boolean",
-    ) &&
-    (weather.fogMode === undefined || weather.fogMode === "fog" || weather.fogMode === "mist") &&
-    Array.isArray(weather.colors) &&
-    weather.colors.every((c) => typeof c === "string") &&
-    [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
-      Number.isFinite,
-    )
-  );
-}
-
-function coordinates(value: unknown, path = false) {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (pt) =>
-          Array.isArray(pt) &&
-          (pt.length === 2 || (path && pt.length === 3)) &&
-          pt.every(Number.isFinite),
-      ))
-  );
-}
-
-function validFrame({ pads, referenceSize: size }: Record<string, unknown>) {
-  return (
-    (pads === undefined ||
-      (Array.isArray(pads) &&
-        pads.length === 4 &&
-        pads.every((n) => Number.isFinite(n) && n >= 0))) &&
-    (size === undefined ||
-      (isRecord(size) &&
-        [size.w, size.h].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)))
-  );
-}
-
-function isCanvasWidget(value: unknown): value is CanvasWidget {
-  return (
-    isRecord(value) &&
-    value.type === "canvas" &&
-    validFrame(value) &&
-    typeof value.id === "string" &&
-    Array.isArray(value.layers) &&
-    value.layers.every(
-      (layer) =>
-        isRecord(layer) &&
-        typeof layer.id === "string" &&
-        ((layer.type === "snow" &&
-          validParticles(layer) &&
-          coordinates(layer.clipPath) &&
-          validMasks(layer.cutouts)) ||
-          (layer.type === undefined &&
-            coordinates(layer.points, true) &&
-            Array.isArray(layer.effects) &&
-            layer.effects.every(validDecoration))),
-    ) &&
-    new Set(value.layers.map((layer) => layer.id)).size === value.layers.length
-  );
-}
-
-export function isWidgetConfig(value: unknown): value is WidgetConfig {
-  return supportsDecorations(value) && isCanvasWidget(value);
 }

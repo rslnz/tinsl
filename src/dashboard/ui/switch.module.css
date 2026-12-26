@@ -1,8 +1,8 @@
 .switch {
-  width: 32px;
-  height: 18px;
+  width: 34px;
+  height: 20px;
   border-radius: 999px;
-  background: var(--control-hover);
+  background: var(--control);
   position: relative;
   transition: background var(--control-transition) ease;
   flex: none;
@@ -19,22 +19,33 @@
 
 .thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--text);
-  transition: transform var(--control-transition) ease;
+  background: var(--text-2);
+  transition:
+    transform var(--control-transition) ease,
+    background var(--control-transition) ease,
+    height var(--control-transition) ease,
+    top var(--control-transition) ease,
+    border-radius var(--control-transition) ease;
 }
 
 .on .thumb {
   transform: translateX(14px);
+  background: var(--cta-ink);
 }
 
 .switch[data-mixed] {
-  background: var(--control-hover);
+  background: var(--accent-soft);
 }
+
 .switch[data-mixed] .thumb {
   transform: translateX(7px);
+  top: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent-text);
 }

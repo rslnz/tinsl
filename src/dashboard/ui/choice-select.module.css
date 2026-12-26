@@ -4,10 +4,13 @@
 
 .trigger {
   max-width: 100%;
-  --button-height: 28px;
-  --button-padding: 0 4px;
+  --button-height: auto;
+  --button-padding: 2px 0;
+  --button-gap: 4px;
   --button-text: var(--text);
+  --button-background: transparent;
   --button-hover: transparent;
+  --button-active: transparent;
   --button-hover-text: var(--accent-text);
 }
 
@@ -17,7 +20,7 @@
 
 @media (pointer: coarse) {
   .trigger {
-    --button-height: 40px;
+    --button-height: var(--ctrl-touch);
   }
 }
 

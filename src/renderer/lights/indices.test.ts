@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { SceneLight } from "../math.js";
+import type { SceneLight } from "../render-cache.js";
 import { lightIndex } from "./indices.js";
 
 it("keeps all overlapping lights in draw order across cell boundaries", () => {

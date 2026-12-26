@@ -1,7 +1,7 @@
 import { isRecord } from "../../../shared/index.js";
 import type { Box, Scene, Source } from "../../../shared/scene/scene.js";
 import type { ObsClient } from "../../obs/client.js";
-import { itemKey } from "./scenes.js";
+import { isPlainTransform, itemKey } from "./scenes.js";
 
 interface FrameItem {
   row: Record<string, unknown>;
@@ -24,15 +24,7 @@ export function canAlign(
 
   return (
     rows.some((entry) => itemKey(entry) === target.id && entry.sceneItemEnabled !== false) &&
-    transform.alignment === 5 &&
-    (transform.boundsType === undefined || transform.boundsType === "OBS_BOUNDS_NONE") &&
-    (transform.scaleX ?? 1) === 1 &&
-    (transform.scaleY ?? 1) === 1 &&
-    !transform.rotation &&
-    !transform.cropLeft &&
-    !transform.cropTop &&
-    !transform.cropRight &&
-    !transform.cropBottom
+    isPlainTransform(transform)
   );
 }
 

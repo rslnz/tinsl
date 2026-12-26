@@ -1,18 +1,51 @@
-.row {
+.steps {
+  margin: 0;
+  padding-left: 16px;
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  color: var(--text-2);
 }
 
-.row input {
-  min-width: 0;
-  flex: 1;
-  border: 1px solid var(--surface-border);
-  background: var(--input-bg);
-  border-radius: var(--radius-ctrl);
-  padding: 0 8px;
+.steps strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--font-xs);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  --button-height: var(--ctrl-md);
+  --button-padding: 0 10px;
+  --button-text: var(--text);
+}
+
+.btn,
+.download {
+  width: 100%;
+  white-space: nowrap;
 }
 
 .download {
   composes: button from "../ui/button.module.css";
   text-decoration: none;
+}
+
+.urlInput {
+  composes: field from "../ui/form.module.css";
+  --field-height: var(--ctrl-sm);
+  --field-padding: 0 8px;
+  --field-border: var(--surface-border);
+  height: var(--ctrl-sm);
+  font-size: var(--font-xs);
 }

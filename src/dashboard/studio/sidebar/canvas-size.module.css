@@ -12,17 +12,36 @@
   width: 0;
   min-width: 0;
   flex: 1;
-  height: 28px;
+  height: var(--ctrl-sm);
   padding: 0 4px;
   text-align: center;
   color: var(--text);
   font: inherit;
   font-variant-numeric: tabular-nums;
-  background: var(--control);
-  border: none;
+  background: var(--input-bg);
+  border: 1px solid var(--line);
   border-radius: var(--radius-ctrl);
+  outline: none;
+  transition: border-color var(--control-transition) ease;
 }
 
-.size input:focus {
-  outline: 1px solid var(--accent);
+.size input:hover,
+.size input:focus-visible {
+  border-color: var(--surface-border);
+  outline: none;
+}
+
+.presetTrigger {
+  composes: trigger from "../../ui/choice-select.module.css";
+  --button-text: var(--text-2);
+  --button-hover-text: var(--text);
+}
+
+.presetMenu {
+  width: min(204px, calc(100vw - 32px));
+}
+
+.presetDims {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }

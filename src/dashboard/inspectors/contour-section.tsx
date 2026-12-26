@@ -1,19 +1,11 @@
 import type { ReactNode } from "react";
-import {
-  type DecorEffect,
-  type EffectParams,
-  editLightSection,
-  lightSectionParams,
-} from "../../shared/index.js";
+import { type DecorEffect, type EffectParams, lightSectionParams } from "../../shared/index.js";
+import type { OverflowZones } from "../../shared/zones/overflow.js";
 import type { SectionScope } from "../frame-selection.js";
 import { mixedFields } from "./effect-value.js";
 import { GarlandControls } from "./garland-inspector.js";
 import type { ShapeLimits } from "./param-limits.js";
-import {
-  type OverflowZones,
-  resetSectionOverrides,
-  SectionOverrideContext,
-} from "./section-override-note.js";
+import { resetSectionOverrides, SectionOverrideContext } from "./section-override-note.js";
 import { WinterControls } from "./winter-inspector.js";
 
 interface ContourAppearanceProps {
@@ -48,7 +40,7 @@ function ContourSectionControls({
 
   function change(patch: EffectParams, record?: boolean) {
     const segmentOverrides = { ...overrides };
-    for (const id of indices) segmentOverrides[id] = editLightSection(overrides[id] ?? {}, patch);
+    for (const id of indices) segmentOverrides[id] = { ...overrides[id], ...patch };
     update({ segmentOverrides }, record);
   }
 
@@ -83,6 +75,7 @@ export function ContourInspector({
   if (scope && index !== undefined)
     return (
       <ContourSectionControls
+        key={scope.selected.join("-")}
         {...appearance}
         index={index}
         indices={scope.selected}

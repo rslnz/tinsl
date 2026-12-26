@@ -1,14 +1,13 @@
 import { type Archive, parseArchive } from "./archive-record.js";
 import type { ObsClient } from "./client.js";
-import { requests } from "./features.js";
+import { requests, supportsPersistentData } from "./features.js";
 
 function slot(id: string) {
   return { realm: "OBS_WEBSOCKET_DATA_REALM_GLOBAL", slotName: `tinsl.archive.${id}` };
 }
 
 export async function canCheckpoint(client: ObsClient): Promise<boolean> {
-  const names = await requests(client);
-  return names.has("SetPersistentData") && names.has("GetPersistentData");
+  return supportsPersistentData(await requests(client));
 }
 
 // Private settings are flushed with the scene collection, sometimes only on normal exit.

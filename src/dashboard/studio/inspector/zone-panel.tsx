@@ -1,18 +1,19 @@
-import { supportsZones } from "../../../shared/scene/scene.js";
-import { pieces } from "../../../shared/zones/zones.js";
-import styles from "../../inspectors/inspectors.module.css";
+import { type Placement, supportsZones } from "../../../shared/scene/scene.js";
+import { AccordionCard } from "../../ui/accordion-card.js";
 import { Button } from "../../ui/button.js";
 import { IconButton } from "../../ui/icon-button.js";
-import { IconCheck, IconReset, IconScissors, IconTrash } from "../../ui/icons.js";
-import { popoverStyles as menu, Popover } from "../../ui/popover.js";
+import { IconEye, IconEyeOff, IconScissors, IconTrash } from "../../ui/icons.js";
+import { popoverStyles as menu, Popover, PopoverChevron } from "../../ui/popover.js";
 import { RangeBar } from "../../ui/range-bar.js";
+import { useSheet } from "../../ui/use-sheet.js";
 import { Action } from "../action.js";
 import s from "../canvas/geometry.module.css";
-import { type ZoneEditor, zoneEditor } from "../canvas/zone-editor.js";
+import { type ZoneControls, type ZoneEditor, zoneEditor } from "../canvas/zone-editor.js";
+import type { PartHover } from "../use-editing.js";
 import { hoveredIndex } from "../use-editing.js";
-import type { Studio } from "../use-studio.js";
-import { ContourMap } from "./contour-map.js";
+import { CollapsibleMap, ContourMap } from "./contour-map.js";
 import css from "./inspector.module.css";
+import { segmentPieces, wholeContourZones, ZoneScopeBar } from "./zone-scope.js";
 
 function formatPct(value: number, allowHundred = false) {
   if (allowHundred && Math.abs(value - 100) < 0.05) return "100.0%";
@@ -26,11 +27,7 @@ function dividerRange(cuts: number[], closed: boolean, index: number) {
   const right = cuts[(index + 1) % cuts.length] ?? 1;
   const minFrac = !closed && index === 0 ? 0 : left - Number(left >= current);
   const maxFrac = !closed && index === cuts.length - 1 ? 1 : right + Number(right <= current);
-  const curPct = Math.round(current * 1000) / 10;
-  const minPct = Math.min(curPct, Math.floor(minFrac * 1000) / 10 + 0.1);
-  const maxPct = Math.max(curPct, Math.ceil(maxFrac * 1000) / 10 - 0.1);
-
-  return { curPct, minPct, maxPct, minFrac, maxFrac };
+  return { minFrac, maxFrac };
 }
 
 function isReachable(stop: number, minFrac: number, maxFrac: number, closed: boolean) {
@@ -48,10 +45,10 @@ function PinMenu({
   label: "Start" | "End";
   align: "left" | "right";
   model: ZoneEditor;
-  studio: Studio;
+  studio: PartHover;
   cut?: number;
 }) {
-  if (cut === undefined) return null;
+  if (cut === undefined) return <span>{label}</span>;
 
   const pinned = m.pins[cut] ?? -1;
   const { minFrac, maxFrac } = dividerRange(m.cuts, m.closed, cut);
@@ -62,26 +59,29 @@ function PinMenu({
     return [{ idx, stop }];
   });
 
-  if (pinned < 0 && !points.length) return null;
+  if (pinned < 0 && !points.length) return <span>{label}</span>;
 
+  const pinTitle = `Pin ${label.toLowerCase()} to point`;
   return (
     <span className={css.pinTrigger} data-pinned={pinned >= 0}>
       <Popover
-        trigger={pinned >= 0 ? `Point ${pinned + 1}` : "Pin"}
-        triggerLabel={`Pin ${label.toLowerCase()} to point`}
-        triggerQuiet
-        triggerChevron
-        triggerClassName={css.pinBtn}
+        title={pinTitle}
         align={align}
         focusOptions
         onDismiss={() => studio.setHoveredPart(null)}
+        trigger={(trigger) => (
+          <Button {...trigger} quiet className={css.pinBtn} aria-label={pinTitle} title={pinTitle}>
+            {pinned >= 0 ? `${label} · Pt ${pinned + 1}` : label}
+            <PopoverChevron />
+          </Button>
+        )}
       >
         {(close) => (
           <>
             {points.map(({ idx, stop }) => (
               <Action
                 key={idx}
-                icon={pinned === idx ? <IconCheck size={14} /> : null}
+                icon={null}
                 end={<small className={s.coordinates}>{formatPct(stop * 100)}</small>}
                 aria-pressed={pinned === idx}
                 {...studio.partEvents(`stop:${idx}`)}
@@ -115,21 +115,13 @@ function PinMenu({
   );
 }
 
-function hoveredStopIndex(studio: Studio) {
-  return hoveredIndex(studio.hoveredPart, "stop:");
-}
-
-function hoveredCutIndex(studio: Studio) {
-  return hoveredIndex(studio.hoveredPart, "cut:");
-}
-
 function ZoneRangeSlider({
   model: m,
   studio,
   zoneIndex,
 }: {
   model: ZoneEditor;
-  studio: Studio;
+  studio: PartHover;
   zoneIndex: number;
 }) {
   const row = m.rows[zoneIndex];
@@ -156,6 +148,7 @@ function ZoneRangeSlider({
       min={lowFrac * 100}
       max={highFrac * 100}
       step={0.1}
+      wrapMod={m.closed ? 100 : undefined}
       start={start}
       end={end}
       startMin={startMin}
@@ -168,17 +161,9 @@ function ZoneRangeSlider({
         <PinMenu label="Start" align="left" model={m} studio={studio} cut={bounds.start} />
       }
       endNote={<PinMenu label="End" align="right" model={m} studio={studio} cut={bounds.end} />}
-      onChangeStart={(v) => {
-        if (bounds.start !== undefined) m.move(bounds.start, v / 100, false);
-      }}
-      onCommitStart={(v) => {
-        if (bounds.start !== undefined) m.move(bounds.start, v / 100, true);
-      }}
-      onChangeEnd={(v) => {
-        if (bounds.end !== undefined) m.move(bounds.end, v / 100, false);
-      }}
-      onCommitEnd={(v) => {
-        if (bounds.end !== undefined) m.move(bounds.end, v / 100, true);
+      onChange={(handle, v, commit) => {
+        const cut = handle === "start" ? bounds.start : bounds.end;
+        if (cut !== undefined) m.move(cut, v / 100, commit);
       }}
       onActiveHandle={(handle) => {
         const cut = handle === "start" ? bounds.start : handle === "end" ? bounds.end : undefined;
@@ -194,34 +179,28 @@ function ZoneMap({
   model: m,
   highlighted,
 }: {
-  item: NonNullable<Studio["item"]>;
-  studio: Studio;
+  item: Placement;
+  studio: ZoneControls;
   model: ZoneEditor;
   highlighted?: number[];
 }) {
   if (m.metric.total <= 0) return null;
-  const hovered = hoveredStopIndex(studio);
-  const hoveredCut = hoveredCutIndex(studio);
+  const hovered = hoveredIndex(studio.hoveredPart, "stop:");
+  const hoveredCut = hoveredIndex(studio.hoveredPart, "cut:");
   const whole = !m.selected.length;
   const single = m.selected.length === 1 ? m.selected[0] : undefined;
   const singleBounds = single !== undefined ? m.boundaries(single) : undefined;
 
-  const zones = Array.from(m.rows.entries(), ([i, row]) => {
-    const active = whole || m.selected.includes(i);
-    const segs = pieces(row, 1, m.closed).map(([a, b]) =>
-      m.metric.slice([a * m.metric.total, b * m.metric.total]),
-    );
-    return {
-      pieces: segs,
-      active,
-      hidden: m.hidden(i),
-      label: m.label(i),
-      onSelect: (shift: boolean) => m.pick(i, shift),
-    };
-  });
+  const zones = segmentPieces(m).map((seg, i) => ({
+    ...seg,
+    active: whole || m.isSelected(i),
+    hovered: studio.hoveredPart === i || studio.hoveredPart === "entire",
+    label: m.label(i),
+    onSelect: (shift: boolean) => m.pick(i, shift),
+  }));
 
   const dividers = m.cuts.map((cut, i) => ({
-    key: cut,
+    key: i,
     pos: m.metric.at(cut * m.metric.total),
     active:
       whole || (singleBounds !== undefined && (i === singleBounds.start || i === singleBounds.end)),
@@ -229,46 +208,68 @@ function ZoneMap({
   }));
 
   return (
-    <div className={css.mapRow}>
-      <ContourMap
-        item={item}
-        size={studio.canvasSize}
-        points={item.points ? { coords: item.points, highlighted, hovered } : undefined}
-        zones={zones}
-        dividers={dividers}
-        showDirection={single !== undefined}
-      />
-      <button
-        type="button"
-        className={css.allBtn}
-        aria-pressed={whole}
-        title="Select whole contour"
-        {...studio.partEvents("entire")}
-        onClick={() => m.pick(undefined)}
+    <ContourMap
+      item={item}
+      size={studio.canvasSize}
+      points={item.points ? { coords: item.points, highlighted, hovered } : undefined}
+      zones={zones}
+      dividers={dividers}
+      showDirection={single !== undefined}
+    />
+  );
+}
+
+function ZoneActions({ model: m, single }: { model: ZoneEditor; single?: number }) {
+  const singleHidden = single !== undefined && m.hidden(single);
+
+  if (!m.rows.length) {
+    return (
+      <IconButton
+        quiet
+        title={m.hasCorners ? "Split at corners" : "Split"}
+        disabled={!m.units}
+        onClick={() => (m.hasCorners ? m.split() : m.add())}
       >
-        All
-      </button>
-      {single !== undefined && (
-        <div className={css.mapActions}>
-          <IconButton quiet title="Split segment" disabled={!m.units} onClick={() => m.add(single)}>
-            <IconScissors size={14} />
+        <IconScissors size={14} />
+      </IconButton>
+    );
+  }
+
+  return (
+    <>
+      <IconButton quiet title="Split segment" disabled={!m.units} onClick={() => m.add(single)}>
+        <IconScissors size={14} />
+      </IconButton>
+      {single !== undefined ? (
+        <>
+          <IconButton
+            quiet
+            title={singleHidden ? "Show segment" : "Hide segment"}
+            onClick={() => m.toggle(single)}
+          >
+            {singleHidden ? <IconEyeOff size={14} /> : <IconEye size={14} />}
           </IconButton>
           <IconButton quiet danger title="Delete segment" onClick={() => m.removeZone(single)}>
             <IconTrash size={14} />
           </IconButton>
-        </div>
+        </>
+      ) : (
+        m.selected.length === 0 && (
+          <IconButton quiet danger title="Merge all segments" onClick={m.mergeAll}>
+            <IconTrash size={14} />
+          </IconButton>
+        )
       )}
-    </div>
+    </>
   );
 }
 
-export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: boolean }) {
+export function SegmentsCard({ studio }: { studio: ZoneControls }) {
+  const compact = useSheet();
   const { item, style } = studio;
   if (!item || !supportsZones(style)) return null;
 
   const m = zoneEditor(studio, item, style);
-  if (!m.rows.length || (compact && !m.selected.length)) return null;
-
   const single = m.selected.length === 1 ? m.selected[0] : undefined;
   const singleBounds = single !== undefined ? m.boundaries(single) : undefined;
   const pinnedPoints = singleBounds
@@ -276,23 +277,56 @@ export function ZoneRangeCard({ studio, compact }: { studio: Studio; compact?: b
         .map((cut) => (cut !== undefined ? (m.pins[cut] ?? -1) : -1))
         .filter((p) => p >= 0)
     : undefined;
+  const wholeZones = !m.rows.length
+    ? wholeContourZones(m).map((z) => ({
+        ...z,
+        label: "All",
+        hovered: studio.hoveredPart === "entire",
+      }))
+    : undefined;
 
   return (
-    <div className={css.segmentBlock}>
-      <ZoneMap item={item} studio={studio} model={m} highlighted={pinnedPoints} />
-
-      {single !== undefined && <ZoneRangeSlider model={m} studio={studio} zoneIndex={single} />}
-      {m.selected.length > 0 && (
-        <div className={styles.styleHead}>
-          <span>Style</span>
-          <Button className={styles.styleReset} disabled={!m.hasCustom} onClick={m.resetStyle}>
-            <IconReset size={13} />
-            Reset
-          </Button>
-        </div>
+    <AccordionCard
+      title="Segments"
+      defaultOpen={m.rows.length > 0}
+      forceOpen={!compact && (m.selected.length > 0 || studio.selection?.edit === "zones")}
+      summary={m.rows.length ? `${m.rows.length} segs` : "Off"}
+    >
+      <div className={css.selectorRow}>
+        <ZoneScopeBar studio={studio} model={m} inline showReset={false} />
+        <ZoneActions model={m} single={single} />
+      </div>
+      <CollapsibleMap
+        storageKey="map:segments"
+        action={
+          m.rows.length > 0 ? (
+            <button
+              type="button"
+              className={css.allBtn}
+              aria-pressed={!m.selected.length}
+              title="Select whole contour"
+              {...studio.partEvents("entire")}
+              onClick={() => m.pick(undefined)}
+            >
+              All · {m.rows.length}
+            </button>
+          ) : undefined
+        }
+      >
+        {!m.rows.length ? (
+          <ContourMap
+            item={item}
+            size={studio.canvasSize}
+            zones={wholeZones?.length ? wholeZones : undefined}
+            showDirection={false}
+          />
+        ) : (
+          <ZoneMap item={item} studio={studio} model={m} highlighted={pinnedPoints} />
+        )}
+      </CollapsibleMap>
+      {single !== undefined && (
+        <ZoneRangeSlider key={single} model={m} studio={studio} zoneIndex={single} />
       )}
-    </div>
+    </AccordionCard>
   );
 }
-
-export { ZoneScopeBar } from "./zone-scope.js";

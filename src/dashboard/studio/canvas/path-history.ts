@@ -1,7 +1,8 @@
-import { refreshSmoothCurves, remapCurves } from "../../../shared/geometry/bezier.js";
+import { type Curves, refreshSmoothCurves, remapCurves } from "../../../shared/geometry/bezier.js";
 import { remapCorners } from "../../../shared/geometry/corners.js";
 import { rebaseCutouts } from "../../../shared/geometry/cutouts.js";
 import { joinAnchor, pathVertices, remapSections } from "../../../shared/geometry/path-edit.js";
+import { changedVertexIndex } from "../../../shared/geometry/points.js";
 import {
   bounds,
   changePlacement,
@@ -102,6 +103,37 @@ function pathStyles(doc: DocumentState, item: Placement, before: Point2D[], poin
   });
 }
 
+export function remapContourCurves(
+  curves: Curves | undefined,
+  before: Point2D[],
+  after: Point2D[],
+  wasClosed: boolean,
+  isClosed: boolean,
+) {
+  return refreshSmoothCurves(
+    remapCurves(curves, before, after, wasClosed, isClosed !== wasClosed),
+    after,
+    isClosed,
+  );
+}
+
+export function remapContour(
+  source: Pick<Placement, "corners" | "curves" | "rounding">,
+  before: Point2D[],
+  after: Point2D[],
+  wasClosed: boolean,
+  isClosed: boolean,
+) {
+  return {
+    corners: remapCorners(source.corners, before, after, {
+      closed: wasClosed,
+      rounding: source.rounding,
+      seam: isClosed !== wasClosed,
+    }),
+    curves: remapContourCurves(source.curves, before, after, wasClosed, isClosed),
+  };
+}
+
 export function editPath(
   doc: DocumentState,
   item: Placement | undefined,
@@ -124,16 +156,7 @@ export function editPath(
   );
   const target =
     !doc.layout && custom(item.target) ? { ...item.target, box: bounds(points) } : item.target;
-  const corners = remapCorners(item.corners, previousPoints, points, {
-    closed: previousClosed,
-    rounding: item.rounding,
-    seam: loop !== previousClosed,
-  });
-  const curves = refreshSmoothCurves(
-    remapCurves(item.curves, previousPoints, points, previousClosed, loop !== previousClosed),
-    points,
-    loop,
-  );
+  const { corners, curves } = remapContour(item, previousPoints, points, previousClosed, loop);
   const delta = {
     pointShape: undefined,
     curves,
@@ -148,14 +171,11 @@ export function editPath(
     const before = project.items[i];
     return before && before.points !== next.points ? rebaseCutouts(before, next, size) : next;
   });
-  return { ...doc, project: { styles: project.styles, items } };
+  return { ...doc, project: { ...project, items } };
 }
 
 function remapPins(values: number[], before: Point2D[], points: Point2D[]) {
-  const longer = before.length > points.length ? before : points;
-  const shorter = longer === before ? points : before;
-  const at = longer.findIndex(([x, y], i) => x !== shorter[i]?.[0] || y !== shorter[i]?.[1]);
+  const at = changedVertexIndex(before, points);
   const delta = points.length - before.length;
-  const pins = values.map((pin) => (pin < at ? pin : pin === at && delta < 0 ? -1 : pin + delta));
-  return pins;
+  return values.map((pin) => (pin < at ? pin : pin === at && delta < 0 ? -1 : pin + delta));
 }

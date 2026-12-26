@@ -2,7 +2,7 @@ import { bounds, H, type Placement, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { mapHandles } from "./bezier.js";
 import type { Video } from "./obs-geometry.js";
-import { shapeExtent } from "./transform-path.js";
+import { shapeExtent, uniformScaleFactor } from "./transform-path.js";
 
 // Rotate in canvas pixels. Logical coordinates have different X and Y scales.
 export function orientedFrame(item: Placement, size: Video) {
@@ -89,14 +89,7 @@ export function resizeOriented(
   let width = Math.max(1, w + dx * (2 * a - 1) * k);
   let height = Math.max(1, h + dy * (2 * b - 1) * k);
   if (uniform && w && h) {
-    const sx = width / w;
-    const sy = height / h;
-    const factor =
-      a === 0.5
-        ? sy
-        : b === 0.5
-          ? sx
-          : Math.max(1 / Math.max(w, h), (sx * w * w + sy * h * h) / (w * w + h * h));
+    const factor = uniformScaleFactor(a, b, width / w, height / h, w, h);
     width = w * factor;
     height = h * factor;
   }

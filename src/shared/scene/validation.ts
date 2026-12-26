@@ -1,11 +1,28 @@
-import { supportsDecorations } from "../decoration-format.js";
+import {
+  checkDecorations,
+  supportsDecorations,
+  UnsupportedDecorations,
+} from "../decoration-format.js";
 import { isPointShape } from "../geometry/point-shape.js";
 import { MAX_CUTOUTS } from "../widget/cutouts.js";
-import { isRecord, validDecoration, validLightOptions, validParticles } from "../widget/schema.js";
+import { inRange, isRecord, isTuple } from "../widget/guards.js";
+import { TEXTURE_PROFILES } from "../widget/textures.js";
+import { validDecoration, validEffectFields, validParticles } from "../widget/validation.js";
 import { kinds, type Project, type Source, sides } from "./scene.js";
+import { isValidHiddenSource } from "./visibility.js";
 
-function coordinates(value: unknown, length: number): boolean {
-  return Array.isArray(value) && value.length === length && value.every(Number.isFinite);
+export function checkProjectFormat(project: unknown) {
+  checkDecorations(project);
+  if (!isRecord(project) || !isRecord(project.styles)) return;
+  for (const style of Object.values(project.styles)) {
+    if (!isRecord(style) || style.kind !== "textures" || !isRecord(style.effect)) continue;
+    const texture = style.effect.textures;
+    if (!isRecord(texture) || typeof texture.profile !== "string") continue;
+    if (!TEXTURE_PROFILES.some(({ value }) => value === texture.profile))
+      throw new UnsupportedDecorations(
+        `Texture material “${texture.profile}” can’t be converted. Open the original in a compatible version of tinsl to replace it.`,
+      );
+  }
 }
 
 function isSource(value: unknown): value is Source {
@@ -13,7 +30,7 @@ function isSource(value: unknown): value is Source {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.name === "string" &&
-    coordinates(value.box, 4) &&
+    isTuple(value.box, 4) &&
     Number.isFinite(value.z) &&
     (value.uid === undefined || typeof value.uid === "string") &&
     (value.input === undefined || typeof value.input === "string")
@@ -24,9 +41,7 @@ function validCorners(value: unknown) {
   return (
     value === undefined ||
     (isRecord(value) &&
-      Object.entries(value).every(
-        ([key, n]) => /^\d+$/.test(key) && typeof n === "number" && n >= 0 && n <= 100,
-      ))
+      Object.entries(value).every(([key, n]) => /^\d+$/.test(key) && inRange(n, 0, 100)))
   );
 }
 
@@ -41,7 +56,7 @@ function validCurves(value: unknown) {
           (h.tension === undefined || Number.isFinite(h.tension)) &&
           (h.smooth === undefined || typeof h.smooth === "boolean") &&
           (h.linked === undefined || typeof h.linked === "boolean") &&
-          [h.incoming, h.outgoing].every((v) => v === undefined || coordinates(v, 2)),
+          [h.incoming, h.outgoing].every((v) => v === undefined || isTuple(v, 2)),
       ))
   );
 }
@@ -86,7 +101,7 @@ function validTransform({ rotation, rotationBase: base, lockRatio }: Record<stri
       validCurves(base.curves) &&
       Array.isArray(base.points) &&
       base.points.length >= 2 &&
-      base.points.every((p) => coordinates(p, 2)))
+      base.points.every((p) => isTuple(p, 2)))
   );
 }
 
@@ -96,10 +111,20 @@ function validContour(value: Record<string, unknown>) {
     validCurves(value.curves) &&
     validCorners(value.corners) &&
     (value.contour === undefined || typeof value.contour === "string") &&
-    (value.rounding === undefined ||
-      (typeof value.rounding === "number" && value.rounding >= 0 && value.rounding <= 100)) &&
+    (value.rounding === undefined || inRange(value.rounding, 0, 100)) &&
     (value.aspect === undefined ||
       (typeof value.aspect === "number" && Number.isFinite(value.aspect) && value.aspect > 0))
+  );
+}
+
+function validMissingScene({ missingScene, missingVisibility }: Record<string, unknown>): boolean {
+  if (missingScene === undefined) return missingVisibility === undefined;
+  return (
+    typeof missingScene === "string" &&
+    (missingVisibility === undefined ||
+      (isRecord(missingVisibility) &&
+        typeof missingVisibility.scene === "boolean" &&
+        typeof missingVisibility.source === "boolean"))
   );
 }
 
@@ -113,7 +138,7 @@ function validFields(value: Record<string, unknown>): boolean {
     (value.savedClosed === undefined || typeof value.savedClosed === "boolean") &&
     (value.layerAnchor === undefined || typeof value.layerAnchor === "string") &&
     (value.contain === undefined || typeof value.contain === "boolean") &&
-    (value.missingScene === undefined || typeof value.missingScene === "string") &&
+    validMissingScene(value) &&
     (value.hidden === undefined || typeof value.hidden === "boolean") &&
     (value.suspended === undefined || typeof value.suspended === "boolean") &&
     Number.isSafeInteger(value.scene) &&
@@ -154,13 +179,11 @@ function validCutouts(value: unknown) {
     return (
       typeof c.name === "string" &&
       (c.hidden === undefined || typeof c.hidden === "boolean") &&
-      typeof c.softness === "number" &&
-      c.softness >= 0 &&
-      c.softness <= 100 &&
+      inRange(c.softness, 0, 100) &&
       validContour(c) &&
       Array.isArray(c.points) &&
       c.points.length >= 3 &&
-      c.points.every((p) => coordinates(p, 2))
+      c.points.every((p) => isTuple(p, 2))
     );
   });
 }
@@ -184,74 +207,8 @@ function validPlacement(value: unknown, styles: Record<string, unknown>): boolea
     value.points === undefined ||
     (Array.isArray(value.points) &&
       value.points.length >= 2 &&
-      value.points.every((point) => coordinates(point, 2)))
+      value.points.every((point) => isTuple(point, 2)))
   );
-}
-
-function validPools(value: Record<string, unknown>): boolean {
-  for (const key of ["colors", "assets", "bulbShapes", "flakeShapes", "poolOrder", "mixed"]) {
-    const list = value[key];
-
-    if (
-      list !== undefined &&
-      (!Array.isArray(list) || !list.every((item) => typeof item === "string"))
-    )
-      return false;
-  }
-
-  return true;
-}
-
-function validEffect(value: unknown): boolean {
-  if (!isRecord(value) || !validLightOptions(value) || !validPools(value)) return false;
-  for (const key of [
-    "wireColor",
-    "hazeColor",
-    "mountDirection",
-    "fringeMix",
-    "fringeAlign",
-    "bulbOrientation",
-    "blinkTarget",
-    "waveOrigin",
-    "mounting",
-    "wireStyle",
-    "wireShape",
-    "shapeMode",
-    "colorMode",
-  ]) {
-    if (value[key] !== undefined && typeof value[key] !== "string") return false;
-  }
-
-  for (const key of [
-    "seed",
-    "size",
-    "spacing",
-    "savedSag",
-    "mountHeight",
-    "mountLength",
-    "strandWidth",
-    "overhang",
-    "fringeBulbs",
-    "glow",
-    "spansCount",
-    "sag",
-    "interval",
-    "wireOpacity",
-    "itemCount",
-    "jitter",
-    "cycles",
-    "depth",
-    "fullness",
-    "sparkle",
-    "blinkSmooth",
-    "blinkDuty",
-    "blinkAngle",
-    "opacity",
-  ]) {
-    if (value[key] !== undefined && !Number.isFinite(value[key])) return false;
-  }
-
-  return value.visible === undefined || typeof value.visible === "boolean";
 }
 
 function validKind(
@@ -259,7 +216,19 @@ function validKind(
   effect: Record<string, unknown>,
   weather: Record<string, unknown>,
 ): boolean {
-  if (kind === "snow") return validParticles(weather);
+  if (kind === "snow") {
+    return (
+      typeof effect.id === "string" &&
+      validParticles(weather) &&
+      validEffectFields(effect) &&
+      (effect.segmentOverrides === undefined ||
+        (isRecord(effect.segmentOverrides) &&
+          Object.values(effect.segmentOverrides).every(
+            (part) => isRecord(part) && validEffectFields(part),
+          )))
+    );
+  }
+
   if (!validDecoration(effect)) return false;
   if (kind === "lights") return effect.type === "garland" && effect.kind !== "tinsel";
   return (
@@ -273,19 +242,30 @@ function validStyle(value: unknown): boolean {
     return false;
 
   const { effect, weather } = value;
-  if (!isRecord(effect) || !isRecord(weather) || !validEffect(effect) || !validEffect(weather))
+  if (
+    !isRecord(effect) ||
+    !isRecord(weather) ||
+    (value.kind !== "snow" && !validEffectFields(weather))
+  )
     return false;
-  if (typeof effect.id !== "string" || !validKind(value.kind, effect, weather)) return false;
-  if (!validDividers(value.dividers)) return false;
-  const overrides = effect.segmentOverrides;
-
-  return (
-    overrides === undefined || (isRecord(overrides) && Object.values(overrides).every(validEffect))
-  );
+  return validKind(value.kind, effect, weather) && validDividers(value.dividers);
 }
 
 export function isSceneProject(value: unknown): value is Project {
   if (!isRecord(value) || !supportsDecorations(value) || !Array.isArray(value.items)) return false;
+
+  if (
+    value.hiddenScenes !== undefined &&
+    (!Array.isArray(value.hiddenScenes) ||
+      !value.hiddenScenes.every((s) => typeof s === "number" && Number.isSafeInteger(s) && s >= 0))
+  )
+    return false;
+
+  if (
+    value.hiddenSources !== undefined &&
+    (!Array.isArray(value.hiddenSources) || !value.hiddenSources.every(isValidHiddenSource))
+  )
+    return false;
 
   const { styles } = value;
   if (!isRecord(styles) || !Object.values(styles).every(validStyle)) return false;

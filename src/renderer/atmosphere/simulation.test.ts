@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { SNOW_DEFAULTS } from "../../shared/widget/atmosphere-presets.js";
 import { type AtmosphereLayer, createAtmosphereLayer } from "../../shared/widget/schema.js";
-import { createRenderCache } from "../math.js";
+import { createRenderCache } from "../render-cache.js";
 import { advanceAtmoSim, buildAtmoConfig } from "./simulation.js";
 import { background, windField } from "./wind.js";
 
@@ -83,4 +83,51 @@ it("starts added flakes at the current background velocity", () => {
   assert.ok(added);
   assert.notEqual(added.vx, background(cfg.wind, 0).speed);
   assert.equal(added.vx, background(cfg.wind, 1).speed);
+});
+
+it("keeps existing particle positions when the layer size changes", () => {
+  const layer = { ...createAtmosphereLayer("particles"), ...SNOW_DEFAULTS, wind: 0, sway: 0 };
+  const cache = createRenderCache();
+  const a = buildAtmoConfig(layer, 1920, 1080);
+  const b = buildAtmoConfig(layer, 1922.35, 1080);
+  const first = advanceAtmoSim({ cache, seconds: 1 }, a, layer, 8, windField(a.wind, 1));
+  const snapshot = first.particles.slice(0, 10).map((p) => [p.x, p.y]);
+  const second = advanceAtmoSim({ cache, seconds: 1 }, b, layer, 8, windField(b.wind, 1));
+  assert.equal(second, first);
+  assert.deepEqual(
+    second.particles.slice(0, 10).map((p) => [p.x, p.y]),
+    snapshot,
+  );
+});
+
+it("redistributes particles when a hidden 1x1 canvas grows to full resolution", () => {
+  const layer = { ...createAtmosphereLayer("particles"), ...SNOW_DEFAULTS, wind: 0, sway: 0 };
+  const cache = createRenderCache();
+  const tiny = buildAtmoConfig(layer, 1, 1);
+  const full = buildAtmoConfig(layer, 1280, 720);
+  advanceAtmoSim({ cache, seconds: 0 }, tiny, layer, 8, windField(tiny.wind, 0));
+  const grown = advanceAtmoSim({ cache, seconds: 0.1 }, full, layer, 8, windField(full.wind, 0.1));
+  assert.ok(grown.particles.some((p) => p.x > 640 && p.y > 360));
+});
+
+it("fills the entire new area on a landscape to portrait change at zero velocity", () => {
+  const layer = {
+    ...createAtmosphereLayer("particles"),
+    density: 400,
+    speed: 0,
+    wind: 0,
+    sway: 0,
+    spin: 0,
+    variableWind: false,
+  };
+  const cache = createRenderCache();
+  const before = buildAtmoConfig(layer, 1920, 1080);
+  const after = buildAtmoConfig(layer, 1080, 1920);
+  advanceAtmoSim({ cache, seconds: 0 }, before, layer, 8, []);
+  const particles = advanceAtmoSim({ cache, seconds: 1 }, after, layer, 8, []).particles;
+  assert.equal(particles.length, after.count);
+  assert.ok(
+    particles.filter((p) => p.y > 1120 && p.y < 1920 && p.x >= 0 && p.x < 1080).length >
+      after.count * 0.3,
+  );
 });

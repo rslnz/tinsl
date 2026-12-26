@@ -4,7 +4,7 @@
   justify-content: var(--button-justify, center);
   align-items: center;
   gap: var(--button-gap, 6px);
-  min-height: var(--button-height, 32px);
+  min-height: var(--button-height, var(--ctrl-md));
   padding: var(--button-padding, 5px 10px);
   border-radius: var(--radius-ctrl);
   background: var(--button-background, var(--control));
@@ -27,17 +27,30 @@
   color: var(--button-hover-text, var(--text));
 }
 
+.button:active:not(:disabled) {
+  background: var(--button-active, var(--control-active));
+}
+
 .button.icon {
-  inline-size: var(--icon-button-size, 28px);
-  block-size: var(--icon-button-height, var(--icon-button-size, 28px));
-  min-block-size: var(--icon-button-size, 28px);
+  inline-size: var(--icon-button-size, var(--ctrl-sm));
+  block-size: var(--icon-button-height, var(--icon-button-size, var(--ctrl-sm)));
+  min-block-size: var(--icon-button-size, var(--ctrl-sm));
   padding: 0;
   flex: none;
+}
+
+.xs {
+  --button-height: var(--ctrl-xs);
+  --icon-button-size: var(--ctrl-xs);
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+  border-radius: var(--radius-sm);
 }
 
 .primary {
   --button-background: var(--cta);
   --button-hover: var(--cta-hover);
+  --button-active: var(--cta-active);
   --button-text: var(--cta-ink);
   --button-hover-text: var(--cta-ink);
   font-weight: 600;
@@ -45,26 +58,33 @@
 
 .primary:focus-visible {
   outline: 2px solid var(--text);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
-.primary:active:not(:disabled) {
-  background: var(--cta-active);
+.quiet {
+  --button-background: transparent;
+  --button-hover: var(--hover-soft);
+  --button-active: rgba(255, 255, 255, 0.09);
+}
+
+.quiet.icon {
+  --button-text: var(--text-3);
+  --button-hover: transparent;
+  --button-active: transparent;
+  --button-hover-text: var(--text);
 }
 
 .danger {
   --button-text: var(--danger);
   --button-hover-text: var(--danger);
   --button-hover: var(--danger-soft);
+  --button-active: var(--danger-soft);
 }
 
 .selected {
   --button-background: var(--accent-soft);
-  --button-hover: var(--accent-soft);
+  --button-hover: rgba(255, 152, 77, 0.2);
+  --button-active: var(--accent-soft);
   --button-text: var(--accent-text);
   --button-hover-text: var(--accent-text);
-}
-
-.quiet {
-  --button-background: transparent;
 }

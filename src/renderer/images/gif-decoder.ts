@@ -275,7 +275,7 @@ function parseGifHeader(
 
   const sw = readU16(bytes, 6);
   const sh = readU16(bytes, 8);
-  if (!sw || !sh || sw > 4096 || sh > 4096 || sw * sh > 4096 * 4096) return null;
+  if (!sw || !sh || sw > 4096 || sh > 4096) return null;
 
   const gPack = bytes[10] ?? 0;
   let pos = 13;
@@ -297,7 +297,7 @@ export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
   const comp = document.createElement("canvas");
   comp.width = hdr.sw;
   comp.height = hdr.sh;
-  const cc = comp.getContext("2d");
+  const cc = comp.getContext("2d", { willReadFrequently: true });
   if (!cc) return null;
 
   const reader: GifReader = { bytes, pos: hdr.pos };

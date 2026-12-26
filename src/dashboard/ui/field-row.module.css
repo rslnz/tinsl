@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 28px;
+  min-height: var(--ctrl-sm);
 }
 
 .label {
@@ -16,7 +16,6 @@
 }
 
 .label:has([data-path-reset]) {
-  align-items: baseline;
   gap: 0;
   color: var(--accent-text);
 }

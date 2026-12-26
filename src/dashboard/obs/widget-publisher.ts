@@ -1,14 +1,66 @@
-import { isRecord, localAssetIds, type WidgetConfig } from "../../shared/index.js";
-import { normalizeWidgetUrl } from "../../shared/routes.js";
+import { encryptLiveWidget, importLiveWidgetKey } from "../../live/crypto.js";
+import { versioned } from "../../shared/decoration-format.js";
+import {
+  LIVE_CHUNK_SIZE,
+  LIVE_MAX_CHUNKS,
+  LIVE_WIDGET_EVENT,
+  LIVE_WIDGET_VERSION,
+  type LiveWidgetEnvelope,
+  localAssetIds,
+  type WidgetConfig,
+} from "../../shared/index.js";
 import type { Box } from "../../shared/scene/scene.js";
 import { snapshotImages } from "../state/project-files.js";
 import { sanitizeForExport } from "../widget-snapshot.js";
-import { type Binding, bindingAt, saveBinding, widgetUrl } from "./bindings.js";
-import { emitEnvelope, makeEnvelope } from "./publish.js";
+import { type Binding, bindingAt, saveBinding } from "./bindings.js";
+import type { ObsClient } from "./client.js";
+import { verifyInput } from "./sources.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
-export function missingAssets(ids: string[], previous: ReadonlySet<string>): string[] {
-  return ids.filter((id) => !previous.has(id));
+async function emitEnvelope(
+  client: ObsClient,
+  envelope: LiveWidgetEnvelope,
+  active: () => boolean,
+): Promise<void> {
+  const total = Math.ceil(envelope.ciphertext.length / LIVE_CHUNK_SIZE);
+  if (total > LIVE_MAX_CHUNKS) throw new Error("Widget images are too large to send to OBS");
+
+  const transfer = crypto.randomUUID();
+  for (let index = 0; index < total; index += 1) {
+    if (!active()) return;
+
+    const eventData =
+      total === 1
+        ? envelope
+        : {
+            id: envelope.id,
+            iv: envelope.iv,
+            transfer,
+            index,
+            total,
+            data: envelope.ciphertext.slice(index * LIVE_CHUNK_SIZE, (index + 1) * LIVE_CHUNK_SIZE),
+          };
+
+    await client.request("CallVendorRequest", {
+      vendorName: "obs-browser",
+      requestType: "emit_event",
+      requestData: { event_name: LIVE_WIDGET_EVENT, event_data: eventData },
+    });
+  }
+}
+
+async function makeEnvelope(
+  binding: Binding,
+  widget: WidgetConfig,
+  images: Record<string, string> | undefined,
+): Promise<LiveWidgetEnvelope> {
+  return encryptLiveWidget(await importLiveWidgetKey(binding.key), {
+    version: LIVE_WIDGET_VERSION,
+    id: binding.id,
+    revision: binding.revision,
+    widget: versioned(widget),
+    images,
+  });
 }
 
 export class WidgetPublisher {
@@ -41,10 +93,7 @@ export class WidgetPublisher {
     const inputName = target.inputName;
     if (!inputName || this.closed) throw Error("OBS source unavailable.");
 
-    const { inputSettings } = await client.request("GetInputSettings", { inputName });
-    if (!isRecord(inputSettings) || normalizeWidgetUrl(inputSettings.url) !== widgetUrl(target))
-      throw Error("OBS source changed. Refresh scenes first.");
-
+    const inputSettings = await verifyInput(client, inputName, target);
     if (inputSettings.width !== width || inputSettings.height !== height)
       await client.request("SetInputSettings", {
         inputName,
@@ -64,7 +113,7 @@ export class WidgetPublisher {
 
   private async deliver(binding: Binding, snapshot: WidgetConfig, full: boolean) {
     const ids = localAssetIds(snapshot);
-    const missing = full ? ids : missingAssets(ids, this.sent);
+    const missing = full ? ids : ids.filter((id) => !this.sent.has(id));
     const images = await snapshotImages(missing);
     const envelope = await makeEnvelope(binding, snapshot, images);
 

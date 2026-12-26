@@ -8,19 +8,41 @@
 
 @media (hover: hover) {
   .row:hover {
-    background: var(--card);
+    background: var(--hover-soft);
     color: var(--text);
   }
 }
 
 .row[data-hover="true"] {
-  background: var(--card);
+  background: var(--hover-soft);
   color: var(--text);
 }
 
 .row[data-active="true"] {
   background: var(--accent-soft);
   color: var(--accent-text);
+}
+
+.row:has(.inlineName:focus) {
+  background: var(--input-bg);
+  outline: 1px solid var(--surface-border);
+  outline-offset: -1px;
+}
+
+.inlineName {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  line-height: var(--ctrl-sm);
+  height: var(--ctrl-sm);
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  outline: none;
+  user-select: text;
 }
 
 .label {
@@ -45,6 +67,6 @@
 
 @media (pointer: coarse) {
   .row {
-    --row-height: 40px;
+    --row-height: var(--ctrl-touch);
   }
 }

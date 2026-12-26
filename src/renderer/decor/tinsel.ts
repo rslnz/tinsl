@@ -3,27 +3,20 @@ import { distribute, type EffectParams, type Point2D } from "../../shared/index.
 import type { DecorEffect } from "../../shared/widget/schema.js";
 import { tinselPath } from "../../shared/zones/contour-runs.js";
 import { slice } from "../../shared/zones/geometry.js";
+import { drawGlintCross, sampleCurve, shapeCurve, strokeCurve } from "../canvas.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
 import { lightIndex } from "../lights/indices.js";
-import {
-  hexToRgb,
-  mixRgb,
-  noise,
-  num,
-  paletteOf,
-  type RenderContext,
-  type Rgb,
-  type SceneLight,
-  type SmoothCurve,
-  sampleCurve,
-  shapeCurve,
-  strokeCurve,
-  type TinselReflection,
-} from "../math.js";
+import { hexToRgb, mixRgb, noise, num, paletteOf } from "../math.js";
+import type {
+  RenderContext,
+  Rgb,
+  SceneLight,
+  SmoothCurve,
+  TinselReflection,
+} from "../render-cache.js";
 import {
   buildFoil,
   drawFoil,
-  drawTinselGlintStar,
   pompomFoil,
   TINSEL_TWIST_FREQ,
   type TinselRunStyle,
@@ -289,7 +282,7 @@ export function drawTinselReflections(rc: RenderContext): void {
     }
 
     if (facet > 0.88 && hit.weight > 0.18) {
-      drawTinselGlintStar(
+      drawGlintCross(
         ctx,
         s.endX,
         s.endY,

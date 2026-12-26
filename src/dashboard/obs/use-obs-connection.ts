@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { ObsClient, ObsNetworkError, ObsPasswordError } from "./client.js";
 import { requests } from "./features.js";
 import {
@@ -147,7 +147,29 @@ function connectWithRetry(
   return { stop, result: open() };
 }
 
-function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
+function useObsEvents(
+  setCollectionChanging: (changing: boolean) => void,
+  setOnAir: (active: boolean) => void,
+  setSourceVersion: (update: (version: number) => number) => void,
+  sceneChange: RefObject<((name?: string) => void) | null>,
+) {
+  return useCallback(
+    (type: string, data: Record<string, unknown>) => {
+      if (type === "CurrentSceneCollectionChanging") setCollectionChanging(true);
+      if (type === "CurrentSceneCollectionChanged") setCollectionChanging(false);
+      if (type === "StreamStateChanged") setOnAir(data.outputActive === true);
+      if (type === "CurrentProgramSceneChanged") setSourceVersion((version) => version + 1);
+      if (!SOURCE_EVENTS.has(type)) return;
+
+      const scene = type === "SceneItemTransformChanged" ? data.sceneName : undefined;
+      sceneChange.current?.(typeof scene === "string" ? scene : undefined);
+    },
+    [sceneChange, setCollectionChanging, setOnAir, setSourceVersion],
+  );
+}
+
+function useConnectionLifecycle() {
+  const [retry, setRetry] = useState<Retry>();
   const [session, setSession] = useState<ObsSession | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("idle");
   const [error, setError] = useState<ConnectionError>("");
@@ -156,36 +178,31 @@ function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
   const [sourceVersion, setSourceVersion] = useState(0);
   const [collectionChanging, setCollectionChanging] = useState(false);
   const running = useRef<() => void>(() => {});
-
   const sceneChange = useRef<((name?: string) => void) | null>(null);
+  const onEvent = useObsEvents(setCollectionChanging, setOnAir, setSourceVersion, sceneChange);
 
-  const onEvent = useCallback(
-    (type: string, data: Record<string, unknown>) => {
-      if (type === "CurrentSceneCollectionChanging") setCollectionChanging(true);
-      if (type === "CurrentSceneCollectionChanged") setCollectionChanging(false);
-      if (type === "StreamStateChanged") setOnAir(data.outputActive === true);
-      if (type === "CurrentProgramSceneChanged") setSourceVersion((version) => version + 1);
+  const stop = useCallback(() => {
+    running.current();
+    running.current = () => {};
+  }, []);
 
-      if (!SOURCE_EVENTS.has(type)) return;
-
-      const scene = type === "SceneItemTransformChanged" ? data.sceneName : undefined;
-      sceneChange.current?.(typeof scene === "string" ? scene : undefined);
-    },
-    [setOnAir],
-  );
-
-  const start = useCallback(
-    (attempt: Attempt, automatic: boolean) => {
-      running.current();
-      setRetry();
-
+  const reset = useCallback(
+    (nextStatus: ConnectionStatus) => {
+      stop();
+      setRetry(undefined);
       setSession(null);
       setError("");
       setPasswordRejected(false);
       setCollectionChanging(false);
-      setStatus(automatic ? "reconnecting" : "connecting");
+      setStatus(nextStatus);
+    },
+    [stop],
+  );
 
-      const { stop, result } = connectWithRetry(attempt, automatic, {
+  const start = useCallback(
+    (attempt: Attempt, automatic: boolean) => {
+      reset(automatic ? "reconnecting" : "connecting");
+      const { stop: cancel, result } = connectWithRetry(attempt, automatic, {
         onEvent,
         setRetry,
         setSession,
@@ -194,20 +211,17 @@ function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
         setPasswordRejected,
         setCollectionChanging,
       });
-      running.current = stop;
-
+      running.current = cancel;
       return result;
     },
-    [onEvent, setRetry],
+    [onEvent, reset],
   );
 
-  const stop = useCallback(() => {
-    running.current();
-    running.current = () => {};
-  }, []);
   return {
     start,
     stop,
+    reset,
+    retry,
     status,
     error,
     session,
@@ -215,12 +229,7 @@ function useConnectionLifecycle(setRetry: ConnectionEvents["setRetry"]) {
     onAir,
     sceneChange,
     collectionChanging,
-    setCollectionChanging,
     passwordRejected,
-    setError,
-    setStatus,
-    setSession,
-    setPasswordRejected,
   };
 }
 
@@ -254,24 +263,7 @@ function useStreamStatus(session: ObsSession | null) {
 
 export function useObsConnection(resume = true) {
   const [address, setAddress] = useState(savedAddress);
-  const [retry, setRetry] = useState<Retry>();
-  const {
-    start,
-    stop,
-    status,
-    error,
-    session,
-    sourceVersion,
-    onAir,
-    sceneChange,
-    collectionChanging,
-    setCollectionChanging,
-    passwordRejected,
-    setError,
-    setStatus,
-    setSession,
-    setPasswordRejected,
-  } = useConnectionLifecycle(setRetry);
+  const { start, stop, reset, ...state } = useConnectionLifecycle();
 
   function connect(input: URL, password: string, remember: boolean): Promise<boolean> {
     saveAddress(input.href);
@@ -280,17 +272,9 @@ export function useObsConnection(resume = true) {
   }
 
   function disconnect(): void {
-    setCollectionChanging(false);
-    stop();
-    setRetry(undefined);
-
+    reset("idle");
     saveConnection(address, false);
     clearTabSession();
-
-    setSession(null);
-    setStatus("idle");
-    setError("");
-    setPasswordRejected(false);
   }
 
   useEffect(() => {
@@ -300,18 +284,5 @@ export function useObsConnection(resume = true) {
     return stop;
   }, [start, stop, resume]);
 
-  return {
-    address,
-    retry,
-    status,
-    error,
-    session,
-    sourceVersion,
-    onAir,
-    sceneChange,
-    collectionChanging,
-    passwordRejected,
-    connect,
-    disconnect,
-  };
+  return { address, ...state, connect, disconnect };
 }

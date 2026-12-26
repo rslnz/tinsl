@@ -1,21 +1,3 @@
-.workspace {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0 var(--panel-inset);
-
-  container-type: size;
-}
-
-.viewport {
-  grid-row: 2;
-  width: 100%;
-  max-width: calc((100cqh - 128px) * var(--scene-ratio, 1.77777778));
-  margin: auto;
-}
-
 .stage {
   width: 100%;
   aspect-ratio: var(--scene-ratio, 1.77777778);
@@ -56,39 +38,8 @@
   pointer-events: none;
 }
 
-.preview {
-  position: relative;
-  isolation: isolate;
-  aspect-ratio: var(--scene-ratio, 1.77777778);
-  width: 100%;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-
 .guide {
   z-index: var(--z-overlay);
-}
-
-.under {
-  composes: bar from "../bar.module.css";
-  grid-row: 3;
-  justify-content: center;
-  color: var(--text-3);
-  font-size: var(--font-sm);
-  align-self: start;
-  margin-top: 10px;
-}
-
-@media (max-width: 1190px) {
-  .workspace {
-    padding: 0 10px;
-  }
-}
-
-@media (max-width: 959px) {
-  .viewport {
-    max-width: min(100%, calc((100cqh - 36px) * var(--scene-ratio, 1.77777778)));
-  }
 }
 
 .guide > polyline {
@@ -120,7 +71,7 @@
 
 .stage[data-auto="true"] {
   overflow: clip;
-  overflow-clip-margin: 12px;
+  overflow-clip-margin: 64px;
 }
 
 .stage[data-auto="true"][data-dragging="true"] {
@@ -136,8 +87,22 @@
 .checkerAnchor::before {
   content: "";
   position: absolute;
-  inset: -24000px;
-  background: repeating-conic-gradient(var(--card) 0 25%, var(--rail) 0 50%) 0 0 / 20px 20px;
+  inset: -8000px;
+  background: var(--checker-pattern) 0 0 / 20px 20px;
+}
+
+.bgImageWrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bgImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .overflowHatch {
@@ -155,7 +120,7 @@
 .overflowStripes::before {
   content: "";
   position: absolute;
-  inset: -24000px;
+  inset: -8000px;
   background: repeating-linear-gradient(
     -45deg,
     rgba(255, 255, 255, 0.04) 0 6px,

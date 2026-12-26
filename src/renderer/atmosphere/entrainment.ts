@@ -1,10 +1,10 @@
 import { insidePolygon } from "../../shared/geometry/picking.js";
 import type { AtmosphereLayer, Point2D } from "../../shared/widget/schema.js";
-import type { AtmoParticle } from "../math.js";
+import type { AtmoParticle } from "../render-cache.js";
 
 type Particle = Pick<AtmoParticle, "x" | "y" | "vx" | "vy"> & { lift?: number };
 type Cells = Map<number, Particle[]>;
-export interface Groups {
+interface Groups {
   cells: Cells;
   stride: number;
   radius: number;

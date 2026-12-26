@@ -5,7 +5,7 @@ import { roundedPath } from "../geometry/contour.js";
 import { resizeShape } from "../geometry/transform-path.js";
 import { styleFor } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
-import { intervals, moveDivider, removeDivider, splitZone } from "./dividers.js";
+import { intervals, moveDivider, removeDivider, removeZone, splitZone } from "./dividers.js";
 import { layoutZones, ruler, styledRuns, zoneRuns } from "./zones.js";
 
 const size = { width: 1280, height: 720 };
@@ -134,4 +134,17 @@ it("keeps a narrow existing zone stable while clamping a drag against the next d
   const initial = { closed: false, cuts: [0.49, 0.5] };
   assert.deepEqual(moveDivider(initial, 0, 0.6, 0.04).cuts, initial.cuts);
   assert.deepEqual(moveDivider(initial, 0, 0.4, 0.04).cuts, [0.4, 0.5]);
+});
+
+it("deleting the first open segment keeps the next segment's style, visibility and pins", () => {
+  const style = splitZone(styleFor("lights"), false);
+  style.effect.segmentOverrides = { 0: { size: 18, visible: false }, 1: { size: 55 } };
+  const whole = removeZone(style, 0);
+  assert.equal(whole.effect.size, 55);
+  assert.equal(whole.effect.visible, true);
+  assert.equal(removeZone(style, 1).effect.visible, false);
+  const longer = { ...style, dividers: { closed: false, cuts: [0.2, 0.6], pins: [1, 2] } };
+  const result = removeZone(longer, 0);
+  assert.deepEqual(result.dividers, { closed: false, cuts: [0.6], pins: [2] });
+  assert.deepEqual(result.effect.segmentOverrides, { 0: { size: 55 } });
 });

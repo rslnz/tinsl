@@ -13,10 +13,6 @@
   backdrop-filter: blur(4px);
 }
 
-button small.live {
-  color: var(--danger-text);
-}
-
 .notices {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,5 @@
 import type { Point2D as Point } from "../widget/schema.js";
+import { changedVertexIndex } from "./points.js";
 
 interface Handles {
   incoming?: Point;
@@ -118,11 +119,7 @@ export function remapCurves(
 ) {
   if (!curves || before.length === after.length) return curves;
   const insert = after.length > before.length;
-  const long = insert ? after : before,
-    short = insert ? before : after;
-  const at = seam
-    ? short.length
-    : long.findIndex(([x, y], i) => x !== short[i]?.[0] || y !== short[i]?.[1]);
+  const at = seam ? Math.min(before.length, after.length) : changedVertexIndex(before, after);
   const next: Curves = {};
   for (const [id, h] of Object.entries(curves)) {
     const i = Number(id);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ObsClient } from "./client.js";
-import { attachSource, findInput, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
+import { attachSource, listBrowserInputs, sceneNamesInDisplayOrder } from "./sources.js";
 
 function fakeClient(impl: Pick<ObsClient, "inputWasRemoved" | "request">): ObsClient {
   return impl as ObsClient;
@@ -128,11 +128,27 @@ it("keeps listing the other browser inputs when one source cannot be read", asyn
   ]);
 });
 
-it("refuses to choose between two browser inputs with the same widget URL", () => {
-  const url = "https://example.org/overlay";
-  const inputs = [
-    { name: "Left", url },
-    { name: "Right", url },
-  ];
-  assert.throws(() => findInput(inputs, url), /Multiple OBS sources/);
+it("refuses to choose between two browser inputs with the same widget URL", async (t) => {
+  const origin = "http://localhost";
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { value: { origin }, configurable: true });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "location", previous);
+    else Reflect.deleteProperty(globalThis, "location");
+  });
+
+  const binding = { id: "widget-id", key: "key", revision: 0 };
+  const url = `${origin}/w/#live=widget-id&key=key`;
+  const client = fakeClient({
+    inputWasRemoved: () => false,
+    async request(type) {
+      if (type === "GetInputList")
+        return { inputs: [{ inputName: "Left" }, { inputName: "Right" }] };
+      return { inputSettings: { url } };
+    },
+  });
+  await assert.rejects(
+    attachSource(client, binding, "Decor", "Scene", 800, 600),
+    /Multiple OBS sources/,
+  );
 });

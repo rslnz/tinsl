@@ -101,9 +101,9 @@ main:has(> [data-screen]) .tip {
   gap: 3px;
   color: var(--accent-text);
   font-weight: 550;
-  min-height: 24px;
+  min-height: var(--ctrl-xs);
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 
 .tipTitle button {

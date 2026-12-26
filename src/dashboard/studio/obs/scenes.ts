@@ -1,17 +1,18 @@
 import { dimensions, sourceBox, type Video } from "../../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../../shared/index.js";
 import type { Box, Project, Scene, Source } from "../../../shared/scene/scene.js";
+import { appendProject, applyOverlayPosition } from "../../obs/archive-record.js";
 import { loadBindings, refreshBindings, saveBinding, widgetUrl } from "../../obs/bindings.js";
 import type { ObsClient } from "../../obs/client.js";
 import { readVersion } from "../../obs/coordination.js";
 import { requests, supportsArchive } from "../../obs/features.js";
+import { discoverArchives, type Restored, restoreScene } from "../../obs/scene-archive.js";
 import {
-  applyOverlayPosition,
-  discoverArchives,
-  type Restored,
-  restoreScene,
-} from "../../obs/scene-archive.js";
-import { isLiveInput, listBrowserInputs, sceneNamesInDisplayOrder } from "../../obs/sources.js";
+  isLiveInput,
+  itemsIn,
+  listBrowserInputs,
+  sceneNamesInDisplayOrder,
+} from "../../obs/sources.js";
 import type { ObsSession } from "../../obs/use-obs-connection.js";
 import { empty } from "../persistence/storage.js";
 
@@ -30,17 +31,6 @@ export interface Catalog extends Video {
   previews: Map<string, Frame>;
 }
 
-export function sceneWarning(catalog: Catalog | undefined, name: string) {
-  if (!catalog?.incompatible?.size) return;
-  const issues: string[] = [];
-  for (const input of catalog.outputItems.get(name)?.keys() ?? []) {
-    const problem = catalog.incompatible.get(input);
-    if (problem) issues.push(`OBS source “${input}” is protected. ${problem}`);
-  }
-
-  return issues.length ? issues.join(" ") : undefined;
-}
-
 interface Frame {
   url: string;
   crop: Box;
@@ -57,6 +47,20 @@ function num(value: unknown, fallback = 0) {
 
 export function itemKey(row: Record<string, unknown>) {
   return JSON.stringify([row.sceneItemId, row.sourceUuid ?? row.sourceName]);
+}
+
+export function isPlainTransform(t: Record<string, unknown>): boolean {
+  return (
+    t.alignment === 5 &&
+    (t.boundsType === undefined || t.boundsType === "OBS_BOUNDS_NONE") &&
+    (t.scaleX ?? 1) === 1 &&
+    (t.scaleY ?? 1) === 1 &&
+    !t.rotation &&
+    !t.cropLeft &&
+    !t.cropTop &&
+    !t.cropRight &&
+    !t.cropBottom
+  );
 }
 
 interface PreviewTarget {
@@ -87,8 +91,8 @@ function extract(row: unknown, video: Video, preview?: PreviewTarget): Source[] 
 }
 
 function frameFor(t: Record<string, unknown>, video: Video): Frame {
-  const sw = num(t.sourceWidth, 1) || 1,
-    sh = num(t.sourceHeight, 1) || 1;
+  const sw = num(t.sourceWidth, 1) || 1;
+  const sh = num(t.sourceHeight, 1) || 1;
 
   const crop: Box = [
     num(t.cropLeft) / sw,
@@ -108,6 +112,18 @@ function frameFor(t: Record<string, unknown>, video: Video): Frame {
     flipX: num(t.scaleX, 1) < 0,
     flipY: num(t.scaleY, 1) < 0,
   };
+}
+
+function sameFrame(a: Frame | undefined, b: Frame | undefined): boolean {
+  if (!a || !b) return false;
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.rotation === b.rotation &&
+    a.flipX === b.flipX &&
+    a.flipY === b.flipY &&
+    a.crop.every((value, i) => value === b.crop[i])
+  );
 }
 
 export function sceneKey(scenes: unknown, name: string): string | undefined {
@@ -150,9 +166,8 @@ export function sameSources(current: Source[], expected: Source[]): boolean {
 
 export async function readVideo(client: ObsClient): Promise<Video> {
   const { baseWidth, baseHeight } = await client.request("GetVideoSettings");
-
-  const width = num(baseWidth),
-    height = num(baseHeight);
+  const width = num(baseWidth);
+  const height = num(baseHeight);
 
   if (width <= 0 || height <= 0) throw Error("OBS did not return its canvas size.");
 
@@ -168,19 +183,11 @@ export async function collection(client: ObsClient) {
   return r.currentSceneCollectionName;
 }
 
-export async function itemsIn(client: ObsClient, sceneName: string) {
-  const { sceneItems } = await client.request("GetSceneItemList", { sceneName });
-  if (!Array.isArray(sceneItems)) throw Error("Unable to read scene items.");
-
-  return sceneItems.filter(isRecord).sort((a, b) => num(a.sceneItemIndex) - num(b.sceneItemIndex));
-}
-
 async function studioInputs(session: ObsSession, cached?: Catalog) {
   await refreshBindings(session.address);
   const bindings = Object.entries(loadBindings(session.address, "studio:"));
 
   const owned = new Set<string>();
-
   const inputs = await listBrowserInputs(session.client);
   const incompatible = new Map<string, string>();
   const archives = await discoverArchives(session.client, inputs, incompatible, cached?.archives);
@@ -207,9 +214,7 @@ async function studioInputs(session: ObsSession, cached?: Catalog) {
 function overlayPosition(row: Record<string, unknown>): [number, number] | undefined {
   const t = row.sceneItemTransform;
   if (!isRecord(t) || typeof t.positionX !== "number" || typeof t.positionY !== "number") return;
-  if (t.alignment !== 5 || (t.scaleX ?? 1) !== 1 || (t.scaleY ?? 1) !== 1 || t.rotation) return;
-  if (t.boundsType !== undefined && t.boundsType !== "OBS_BOUNDS_NONE") return;
-  if (t.cropLeft || t.cropTop || t.cropRight || t.cropBottom) return;
+  if (!isPlainTransform(t)) return;
 
   return [Math.round(t.positionX), Math.round(t.positionY)];
 }
@@ -238,6 +243,38 @@ function ownedOutputs(rows: Record<string, unknown>[], owned: Set<string>) {
   return outputs;
 }
 
+async function loadSceneEntry({
+  client,
+  address,
+  scope,
+  name,
+  key,
+  video,
+  owned,
+  archives,
+  previews,
+}: {
+  client: ObsClient;
+  address: string;
+  scope: string;
+  name: string;
+  key: string;
+  video: Video;
+  owned: Set<string>;
+  archives: Map<string, Restored>;
+  previews: Map<string, Frame>;
+}) {
+  const rows = await itemsIn(client, name);
+  const outputs = ownedOutputs(rows, owned);
+  const sources = sourcesIn(rows, video, owned, { frames: previews, sceneName: name });
+  const disabled = rows.filter((row) => row.sceneItemEnabled === false).map(itemKey);
+  const entry: Scene = { name, key, sources, disabled };
+  const positions = overlayPositions(rows, owned);
+  const project = await restoreScene(address, scope, entry, outputs, archives, video, positions);
+  const allKnown = [...outputs.keys()].every((input) => archives.get(input)?.archive.scene === key);
+  return { entry, outputs, project, allKnown };
+}
+
 export async function loadCatalog(session: ObsSession, cached?: Catalog): Promise<Catalog> {
   const { client, address } = session;
 
@@ -260,26 +297,22 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
   const previews = new Map<string, Frame>();
 
   for (const name of names) {
-    const rows = await itemsIn(client, name);
-    const outputs = ownedOutputs(rows, owned);
-
-    outputItems.set(name, outputs);
-
-    const sources = sourcesIn(rows, video, owned, { frames: previews, sceneName: name });
     const key = sceneKey(result.scenes, name) ?? name;
-
-    const disabled = rows.filter((row) => row.sceneItemEnabled === false).map(itemKey);
-
-    const entry = { name, key, sources, disabled };
-    const positions = overlayPositions(rows, owned);
-    const project = await restoreScene(address, scope, entry, outputs, archives, video, positions);
-    const allKnown = [...outputs.keys()].every(
-      (input) => archives.get(input)?.archive.scene === key,
-    );
-    if (allKnown) complete.add(key);
-    if (project || allKnown) published.set(key, project ?? empty);
-
-    entries.push(entry);
+    const loaded = await loadSceneEntry({
+      client,
+      address,
+      scope,
+      name,
+      key,
+      video,
+      owned,
+      archives,
+      previews,
+    });
+    outputItems.set(name, loaded.outputs);
+    if (loaded.allKnown) complete.add(key);
+    if (loaded.project || loaded.allKnown) published.set(key, loaded.project ?? empty);
+    entries.push(loaded.entry);
   }
 
   if ((await collection(client)) !== group)
@@ -305,8 +338,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
 function movedOverlays(catalog: Catalog, entry: Scene, positions: Map<string, [number, number]>) {
   let changed = false;
   const archives = new Map(catalog.archives);
-  const items: Project["items"] = [];
-  let styles: Project["styles"] = {};
+  const project: Project = { items: [], styles: {} };
 
   for (const input of catalog.outputItems.get(entry.name)?.keys() ?? []) {
     const stored = archives.get(input);
@@ -318,14 +350,13 @@ function movedOverlays(catalog: Catalog, entry: Scene, positions: Map<string, [n
       archives.set(input, { ...stored, archive: next });
     }
 
-    items.push(...next.project.items);
-    styles = { ...styles, ...next.project.styles };
+    appendProject(project, next.project);
   }
 
   if (!changed) return;
 
   const published = new Map(catalog.published);
-  published.set(entry.key, { items, styles });
+  published.set(entry.key, project);
 
   return { archives, published };
 }
@@ -349,10 +380,7 @@ export async function updateTransforms(
     sameSources(sources, entry.sources) &&
     sources.every((source) => {
       const key = JSON.stringify([name, source.id]);
-      const old = catalog.previews.get(key);
-      const frame = previews.get(key);
-
-      return old && frame && JSON.stringify({ ...old, url: "" }) === JSON.stringify(frame);
+      return sameFrame(catalog.previews.get(key), previews.get(key));
     })
   )
     return catalog;

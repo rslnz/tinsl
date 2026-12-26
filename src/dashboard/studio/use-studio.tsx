@@ -9,6 +9,7 @@ import {
   isEmptyShape,
   type Placement,
   type Project,
+  pruneHidden,
   type Source,
   type Style,
   screen,
@@ -16,7 +17,7 @@ import {
   W,
 } from "../../shared/scene/scene.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { lineEdge, onLine } from "../../shared/widget/layout.js";
+import { isLayoutContained, lineEdge, onLine } from "../../shared/widget/layout.js";
 import { syncProjectDividers } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import { useNavigation, useNavigationField } from "../state/navigation.js";
@@ -56,7 +57,7 @@ function placementActions(
     update({
       scene: first.scene,
       id: first.id,
-      project: { styles, items: [...project.items, ...added] },
+      project: { ...project, styles, items: [...project.items, ...added] },
     });
 
     cancel();
@@ -112,7 +113,7 @@ function useDeletion(
 
     if (item.style && !items.some((p) => p.style === item.style)) delete styles[item.style];
 
-    const project = { items, styles };
+    const project = pruneHidden({ ...doc.project, items, styles });
 
     const selected = doc.id === item.id;
     const id = selected ? nextSelection(doc, item, items) : doc.id;
@@ -157,108 +158,45 @@ function useDeletion(
   return { message, remove };
 }
 
-const DEFAULT_CANVAS_SIZE = { width: W, height: H };
+type StudioSession = Pick<
+  Session,
+  "video" | "widgets" | "draftKey" | "screen" | "sidebar" | "notify" | "editWidget"
+>;
 
-export function useStudio(session: Session, history: WorkspaceHistory) {
+function useDocument(session: StudioSession, history: WorkspaceHistory) {
   const raw = useHistory(session, history);
   const size = raw.doc.layout?.size ?? session.video;
-  const canvasSize = size ?? DEFAULT_CANVAS_SIZE;
+  const width = size?.width ?? W;
+  const height = size?.height ?? H;
+  const canvasSize = useMemo(() => ({ width, height }), [width, height]);
   const projectWithZones = useMemo(
     () => syncProjectDividers(raw.doc.project, canvasSize),
     [raw.doc.project, canvasSize],
   );
-  const update: typeof raw.update = (next, record) => {
+  const update: typeof raw.update = (next, record, publish) => {
     const activeLayout = next.layout ?? raw.doc.layout;
-    const activeSize = activeLayout?.size ?? canvasSize;
     const project =
-      activeLayout && !activeLayout.auto && activeLayout.contain
+      activeLayout && isLayoutContained(activeLayout)
         ? containProject(next.project, activeLayout.size)
-        : !activeLayout
-          ? containProjectItems(next.project, activeSize, projectWithZones)
-          : next.project;
-    raw.update(project === next.project ? next : { ...next, project }, record);
+        : activeLayout
+          ? next.project
+          : containProjectItems(next.project, canvasSize, projectWithZones);
+    raw.update(project === next.project ? next : { ...next, project }, record, publish);
   };
 
-  const controls = { ...raw, update, doc: { ...raw.doc, project: projectWithZones } };
-  const widgetIssue = useWidgetSave(
-    session.screen === "manual" ? session.widgets.current : undefined,
-    session.widgets.onConflict,
-  );
+  return { ...raw, canvasSize, update, doc: { ...raw.doc, project: projectWithZones } };
+}
 
-  const { doc, canUndo, canRedo, undoTitle } = controls;
-  const { scene, project, id, layout } = doc;
-
-  const { scenes } = useScenes();
-
-  const items = useMemo(
-    () =>
-      project.items.filter((i) => i.scene === scene).map((entry) => onLine(entry, layout?.size)),
-    [project, scene, layout],
-  );
-
-  const item = items.find((i) => i.id === id);
-  const style = item && project.styles[item.style];
-  const documentKey = session.draftKey || session.widgets.current?.file.key;
-  const navigation = useNavigation(
-    JSON.stringify([documentKey, scenes[scene]?.key, id, style?.kind]),
-  );
-  const editing = useEditing(controls, history, item, style);
-  const { cancel, target, anchor } = editing;
-  useNavigationField(
-    "source",
-    !item && anchor ? sourceKey(anchor) : undefined,
-    (key) => {
-      if (item || layout) return;
-      const source = [
-        screen,
-        ...(scenes[scene]?.sources ?? []),
-        ...items.map((entry) => entry.target),
-      ].find((entry) => sourceKey(entry) === key);
-      if (source) target(source);
-    },
-    navigation,
-  );
-
-  const styles = project.styles;
-
-  const deletion = useDeletion(doc, update, cancel, editing.step, target);
-
-  const [sourceContainPrefs, setSourceContainPrefs] = useState<Record<string, boolean>>({});
-  const containFor = (src: Source) => {
-    const key = sourceKey(src);
-    const owned = items.filter((entry) => sourceKey(entry.target) === key);
-    if (owned.length > 0) return owned.every((entry) => entry.contain);
-    return Boolean(sourceContainPrefs[`${scene}:${key}`]);
-  };
-
-  const setSourceContain = (src: Source, next: boolean) => {
-    const key = sourceKey(src);
-    setSourceContainPrefs((prev) => ({ ...prev, [`${scene}:${key}`]: next }));
-    const owned = project.items.some(
-      (entry) => entry.scene === scene && sourceKey(entry.target) === key,
-    );
-    if (!owned) return;
-
-    const nextItems = project.items.map((entry) =>
-      entry.scene === scene && sourceKey(entry.target) === key
-        ? { ...entry, contain: next || undefined }
-        : entry,
-    );
-    update({ ...doc, project: { ...project, items: nextItems } });
-  };
-
-  return {
-    ...editing,
-    cutoutClipboard: session.sidebar.cutoutClipboard,
-    copyCutout: session.sidebar.copyCutout,
-    notify: session.notify,
-    ...doc,
-    navigation,
-    containFor,
-    setSourceContain,
-    discardPreview: raw.discardPreview,
+function geometryCommands(
+  {
+    doc,
+    update,
     canvasSize,
-    line: lineEdge(layout?.size),
+  }: Pick<ReturnType<typeof useDocument>, "doc" | "update" | "canvasSize">,
+  item: Placement | undefined,
+  editing: Pick<ReturnType<typeof useEditing>, "cancel" | "select" | "selection">,
+) {
+  return {
     editPath(points: Point2D[], closed?: boolean, record = true) {
       const next = editPath(doc, item, points, closed, canvasSize);
       if (next === doc) return;
@@ -279,19 +217,96 @@ export function useStudio(session: Session, history: WorkspaceHistory) {
         next.shape === doc.layout?.shape &&
         next.size.width === doc.layout?.size.width &&
         next.size.height === doc.layout?.size.height;
-      if (!sameFrame) cancel();
-      update({ ...doc, layout: next, project: resizeCircles(doc, next) });
+      if (!sameFrame) editing.cancel();
+      update({ ...doc, layout: next, project: resizeCircles(doc.project, doc.layout, next) });
     },
-    stage: (doc: DocumentState) => raw.update(doc, true, false),
-    edited: controls.edited,
-    historyRevision: controls.historyRevision,
+  };
+}
+
+function useActiveScene(doc: DocumentState) {
+  const { scene, project, id, layout } = doc;
+
+  const { scenes } = useScenes();
+
+  const items = useMemo(
+    () =>
+      project.items.filter((i) => i.scene === scene).map((entry) => onLine(entry, layout?.size)),
+    [project.items, scene, layout?.size],
+  );
+
+  const item = items.find((i) => i.id === id);
+  const style = item && project.styles[item.style];
+  return { current: scenes[scene], items, item, style };
+}
+
+function useSourceNavigation(
+  documentKey: string | undefined,
+  { id, layout }: DocumentState,
+  { current, items, item, style }: ReturnType<typeof useActiveScene>,
+  editing: Pick<ReturnType<typeof useEditing>, "anchor" | "target">,
+) {
+  const navigation = useNavigation(JSON.stringify([documentKey, current?.key, id, style?.kind]));
+  const { target, anchor } = editing;
+  useNavigationField(
+    "source",
+    !item && anchor ? sourceKey(anchor) : undefined,
+    (key) => {
+      if (item || layout) return;
+      const source = [
+        screen,
+        ...(current?.sources ?? []),
+        ...items.map((entry) => entry.target),
+      ].find((entry) => sourceKey(entry) === key);
+      if (source) target(source);
+    },
+    navigation,
+  );
+
+  return navigation;
+}
+
+export function useStudio(session: StudioSession, history: WorkspaceHistory) {
+  const controls = useDocument(session, history);
+  const widgetIssue = useWidgetSave(
+    session.screen === "manual" ? session.widgets.current : undefined,
+    session.widgets.onConflict,
+  );
+
+  const { doc, canvasSize, update, canUndo, canRedo, undoTitle } = controls;
+  const { project, layout } = doc;
+  const active = useActiveScene(doc);
+  const { current, items, item, style } = active;
+  const { step, ...editing } = useEditing(controls, history, item, style);
+  const { cancel, target } = editing;
+  const documentKey = session.draftKey || session.widgets.current?.file.key;
+  const navigation = useSourceNavigation(documentKey, doc, active, editing);
+  const styles = project.styles;
+
+  const deletion = useDeletion(doc, update, cancel, step, target);
+
+  return {
+    ...editing,
+    cutoutClipboard: session.sidebar.cutoutClipboard,
+    copyCutout: session.sidebar.copyCutout,
+    notify: session.notify,
+    ...doc,
+    navigation,
+    history: {
+      canUndo,
+      canRedo,
+      undoTitle,
+      step,
+      edited: controls.edited,
+      revision: controls.historyRevision,
+      discardPreview: controls.discardPreview,
+    },
+    canvasSize,
+    line: lineEdge(layout?.size),
+    ...geometryCommands(controls, item, editing),
     ...deletion,
-    ...drawingCommands(controls, editing, items, scenes[scene]?.sources, canvasSize, containFor),
+    ...drawingCommands(controls, editing, items, current?.sources, canvasSize),
     ...styleCommands(controls, item, canvasSize),
     ...placementActions(doc, style, update, cancel),
-    canUndo,
-    canRedo,
-    undoTitle,
     issue: widgetIssue,
     items,
     item,

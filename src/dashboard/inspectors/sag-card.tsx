@@ -20,32 +20,35 @@ export function SagCard(props: GarlandSubCardProps) {
   const sag = readEffectValue(effect, side, "sag");
   const defaultSag = isTinsel ? 0 : 12;
   const sagVal = sag.value ?? defaultSag;
+  const mixed = Boolean(effect.switches?.sag);
+  const active = sagVal > 0 || mixed;
+  const summary = !active ? "Off" : mixed || effect.mixed?.includes("sag") ? "Mixed" : `${sagVal}%`;
 
   return (
     <AccordionCard
       title="Sag"
       defaultOpen={false}
-      enabled={sagVal > 0}
-      summary={sagVal > 0 ? `${sagVal}%` : "Off"}
+      enabled={active}
+      summary={summary}
+      titleNote={
+        !active && sag.overridden ? (
+          <SharedButton label="sag" onClick={() => onResetSideKey("sag")} />
+        ) : undefined
+      }
       toggle={
-        <>
-          {sag.overridden && !sagVal && (
-            <SharedButton label="sag" onClick={() => onResetSideKey("sag")} />
-          )}
-          <Switch
-            label="Toggle sag"
-            mixed={effect.switches?.sag}
-            checked={sagVal > 0}
-            onChange={(on) =>
-              onUpdate(
-                on
-                  ? { sag: readEffectValue(effect, side, "savedSag").value ?? 12 }
-                  : { sag: 0, savedSag: sagVal },
-                true,
-              )
-            }
-          />
-        </>
+        <Switch
+          label="Toggle sag"
+          mixed={mixed}
+          checked={sagVal > 0}
+          onChange={(on) =>
+            onUpdate(
+              on
+                ? { sag: readEffectValue(effect, side, "savedSag").value ?? 12 }
+                : { sag: 0, savedSag: sagVal },
+              true,
+            )
+          }
+        />
       }
     >
       {side === null && sagVal > 0 && (
@@ -59,16 +62,10 @@ export function SagCard(props: GarlandSubCardProps) {
       <div className={styles.pairGrid}>
         <ScrubBar
           label="Sag"
-          value={sagVal}
-          formatValue={effect.mixed?.includes("sag") ? () => "Mixed" : undefined}
+          {...effectSlider(props, "sag", 12, undefined, { value: sagVal })}
           min={2}
           max={35}
           unit="%"
-          defaultValue={12}
-          overridden={sag.overridden}
-          onChange={(v) => onUpdate({ sag: v }, false)}
-          onCommit={(v) => onUpdate({ sag: v }, true)}
-          onResetOverride={() => onResetSideKey("sag")}
         />
         <ScrubBar
           label="Arcs"

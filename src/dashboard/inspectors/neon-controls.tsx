@@ -1,18 +1,18 @@
 import { useCallback } from "react";
-import { COLOR_PRESETS } from "../../shared/index.js";
+import { COLOR_PRESETS, toggleMotion } from "../../shared/index.js";
 import {
   DEFAULT_SEGMENT_LENGTH,
   lineColors,
   MAX_NEON_LINES,
   type Neon,
   pointNeon,
-  toggleNeonMotion,
 } from "../../shared/widget/neon.js";
 import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import { ColorEditor } from "../ui/color-editor.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { Switch } from "../ui/switch.js";
+import { bindSlider, type NumericKey } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const COLOR_MODES = [
@@ -44,10 +44,6 @@ interface NeonControlsProps {
   onUpdate: (patch: Partial<Neon>, record?: boolean) => void;
 }
 
-type NumericField = {
-  [K in keyof Neon]-?: NonNullable<Neon[K]> extends number ? K : never;
-}[keyof Neon];
-
 function NeonColors({
   hover,
   value,
@@ -68,7 +64,6 @@ function NeonColors({
       onLineHover={perLine && value.strips > 1 ? onLineHover : undefined}
       maxColors={8}
       presets={perLine ? undefined : COLOR_PRESETS}
-      showOrderToggle={false}
       onChangeColors={(colors, record = true) => {
         if (!perLine) return onUpdate({ colors }, record);
         const lineColors = [...colors, ...(value.lineColors?.slice(colors.length) ?? [])];
@@ -81,7 +76,7 @@ function NeonColors({
 export function NeonControls(props: NeonControlsProps) {
   if (props.point) props = { ...props, value: pointNeon(props.value) };
   const { value, onUpdate } = props;
-  function slider(field: NumericField, label: string, min = 0, max = 100, unit = "%") {
+  function slider(field: NumericKey<Neon>, label: string, min = 0, max = 100, unit = "%") {
     return (
       <ScrubBar
         label={label}
@@ -89,14 +84,8 @@ export function NeonControls(props: NeonControlsProps) {
         max={max}
         unit={unit}
         formatValue={props.section && props.mixed?.(field) ? () => "Mixed" : undefined}
-        editable
         value={value[field] ?? (field === "segmentLength" ? DEFAULT_SEGMENT_LENGTH : 0)}
-        onChange={(next) =>
-          onUpdate({ [field]: field === "strips" ? Math.round(next) : next }, false)
-        }
-        onCommit={(next) =>
-          onUpdate({ [field]: field === "strips" ? Math.round(next) : next }, true)
-        }
+        {...bindSlider(onUpdate, field)}
       />
     );
   }
@@ -111,7 +100,7 @@ export function NeonControls(props: NeonControlsProps) {
 }
 
 type Slider = (
-  field: NumericField,
+  field: NumericKey<Neon>,
   label: string,
   min?: number,
   max?: number,
@@ -185,7 +174,7 @@ function Motion({ value, onUpdate, closed, slider, point }: CardProps) {
         <Switch
           label="Toggle motion"
           checked={enabled}
-          onChange={(on) => onUpdate(toggleNeonMotion(value, on), true)}
+          onChange={(on) => onUpdate(toggleMotion(value, on, "pulse"), true)}
         />
       }
     >
@@ -237,8 +226,7 @@ function Timing({ value, onUpdate, closed }: Omit<NeonControlsProps, "hover">) {
       max={flicker ? 40 : 30}
       inverseLog={!flicker}
       unit={flicker ? " Hz" : " s"}
-      onChange={(n) => onUpdate({ [field]: n }, false)}
-      onCommit={(n) => onUpdate({ [field]: n }, true)}
+      {...bindSlider(onUpdate, field)}
     />
   );
 }

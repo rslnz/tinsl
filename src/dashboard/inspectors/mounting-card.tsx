@@ -18,7 +18,7 @@ import { AccordionCard } from "../ui/accordion-card.js";
 import { ChoiceSelect } from "../ui/choice-select.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { SharedButton } from "../ui/shared-button.js";
-import { type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
+import { effectSlider, type GarlandSubCardProps, readEffectValue } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS } from "./param-limits.js";
 import { OverflowHint, sectionOverrideNote } from "./section-override-note.js";
@@ -114,98 +114,89 @@ export function MountingCard({
       summary={effect.mixed?.includes("mounting") ? "Mixed" : mountLabel}
       collapsedNote={
         side === null &&
-        sectionOverrideNote(effect, contourSectionCount, GROUP_KEYS, {
-          side,
-          group: true,
-        })
+        sectionOverrideNote(effect, contourSectionCount, GROUP_KEYS, { group: true })
       }
     >
-      <div className={styles.sliderStack}>
-        <ChoiceSelect<LightMounting>
-          label="Type"
-          mixed={effect.mixed?.includes("mounting")}
-          labelNote={
-            independent ? (
-              <SharedButton label="mounting" onClick={() => onResetSideKey("mounting")} />
-            ) : (
-              note
-            )
-          }
-          value={mounting}
-          options={mounts}
-          onChange={(mounting) => onUpdate({ mounting }, true)}
+      <ChoiceSelect<LightMounting>
+        label="Type"
+        mixed={effect.mixed?.includes("mounting")}
+        labelNote={
+          independent ? (
+            <SharedButton label="mounting" onClick={() => onResetSideKey("mounting")} />
+          ) : (
+            note
+          )
+        }
+        value={mounting}
+        options={mounts}
+        onChange={(mounting) => onUpdate({ mounting }, true)}
+      />
+      {!point && side === null && !effect.mixed?.includes("mounting") && mounting !== "wire" && (
+        <OverflowHint
+          direction={dir}
+          effect={effect}
+          isDisabled={(local) => local?.mounting === "wire"}
+          disablePatch={{ mounting: "wire" }}
         />
-        {!point && side === null && !effect.mixed?.includes("mounting") && mounting !== "wire" && (
-          <OverflowHint
-            direction={dir}
-            effect={effect}
-            isDisabled={(local) => local?.mounting === "wire"}
-            disablePatch={{ mounting: "wire" }}
-          />
-        )}
-        <ChoiceSelect<BulbOrientation>
-          label="Bulb orientation"
-          mixed={effect.mixed?.includes("bulbOrientation")}
-          labelNote={
-            orientation.overridden ? (
-              <SharedButton
-                label="bulb orientation"
-                onClick={() => onResetSideKey("bulbOrientation")}
-              />
-            ) : (
-              sectionOverrideNote(effect, contourSectionCount, ["bulbOrientation"])
-            )
-          }
-          value={direction}
-          options={options}
-          onChange={(bulbOrientation) => onUpdate({ bulbOrientation }, true)}
-        />
+      )}
+      <ChoiceSelect<BulbOrientation>
+        label="Bulb orientation"
+        mixed={effect.mixed?.includes("bulbOrientation")}
+        labelNote={
+          orientation.overridden ? (
+            <SharedButton
+              label="bulb orientation"
+              onClick={() => onResetSideKey("bulbOrientation")}
+            />
+          ) : (
+            sectionOverrideNote(effect, contourSectionCount, ["bulbOrientation"])
+          )
+        }
+        value={direction}
+        options={options}
+        onChange={(bulbOrientation) => onUpdate({ bulbOrientation }, true)}
+      />
 
-        {!effect.mixed?.includes("mounting") && mounting !== "wire" && (
-          <SupportControls
-            effect={effect}
-            side={side}
-            limits={limits}
-            onUpdate={onUpdate}
-            onResetSideKey={onResetSideKey}
-            contourSectionCount={contourSectionCount}
-            point={point}
-            mounting={mounting}
-          />
-        )}
-      </div>
+      {!effect.mixed?.includes("mounting") && mounting !== "wire" && (
+        <SupportControls
+          effect={effect}
+          side={side}
+          limits={limits}
+          onUpdate={onUpdate}
+          onResetSideKey={onResetSideKey}
+          contourSectionCount={contourSectionCount}
+          point={point}
+          section={section}
+          values={values}
+          independent={independent}
+          dir={dir}
+        />
+      )}
     </AccordionCard>
   );
 }
 
-function mixedValue(mixed?: boolean) {
-  return mixed ? () => "Mixed" : undefined;
+interface SupportContext extends MountingProps {
+  section: EffectParams | undefined;
+  values: EffectParams;
+  independent: boolean;
+  dir: StrandDirection;
 }
 
 function supportNote(
-  { effect, side, onResetSideKey, contourSectionCount }: MountingProps,
-  section: EffectParams | undefined,
-  independent: boolean,
+  { effect, side, onResetSideKey, contourSectionCount, section, independent }: SupportContext,
   key: "mountDirection" | "fringeMix" | "fringeAlign",
   label: string,
 ) {
   if (independent) return null;
   if (section?.[key] !== undefined)
     return <SharedButton label={label} onClick={() => onResetSideKey(key)} />;
-
-  return sectionOverrideNote(effect, contourSectionCount, [key], { side });
+  if (side !== null) return null;
+  return sectionOverrideNote(effect, contourSectionCount, [key]);
 }
 
-function SupportOptions(
-  props: MountingProps & {
-    values: EffectParams;
-    section: EffectParams | undefined;
-    independent: boolean;
-    bulbsVal: number;
-    dir: StrandDirection;
-  },
-) {
-  const { effect, values, section, independent, bulbsVal, dir, onUpdate } = props;
+function SupportOptions(props: SupportContext & { bulbsVal: number }) {
+  const { effect, values, bulbsVal, dir, onUpdate } = props;
 
   return (
     <>
@@ -213,7 +204,7 @@ function SupportOptions(
         <ChoiceSelect<FringeMix>
           label="Coloring"
           mixed={effect.mixed?.includes("fringeMix")}
-          labelNote={supportNote(props, section, independent, "fringeMix", "coloring")}
+          labelNote={supportNote(props, "fringeMix", "coloring")}
           value={values.fringeMix === "seq" ? "bulb" : (values.fringeMix ?? "strand")}
           options={MIX_OPTIONS}
           onChange={(fringeMix) => onUpdate({ fringeMix }, true)}
@@ -223,7 +214,7 @@ function SupportOptions(
         <ChoiceSelect<FringeAlign>
           label="Alignment"
           mixed={effect.mixed?.includes("fringeAlign")}
-          labelNote={supportNote(props, section, independent, "fringeAlign", "alignment")}
+          labelNote={supportNote(props, "fringeAlign", "alignment")}
           value={values.fringeAlign ?? "sag"}
           options={dir === "up" ? ALIGN_UP : ALIGN_DOWN}
           onChange={(fringeAlign) => onUpdate({ fringeAlign }, true)}
@@ -233,92 +224,77 @@ function SupportOptions(
   );
 }
 
-function SupportControls(props: MountingProps & { mounting: LightMounting }) {
+function SupportControls(props: SupportContext) {
   const {
     effect,
     side,
     limits = DEFAULT_LIMITS,
     onUpdate,
-    onResetSideKey,
     contourSectionCount,
+    section,
+    values,
+    independent,
+    dir,
   } = props;
-  const section = side === null ? undefined : effect.segmentOverrides?.[side];
-  const values = section ? lightSectionParams(effect, section) : effect;
-  const independent = ownsMounting(section);
-  const dir = strandDirection(values);
   const lengthVal = mountLengthPercent(values);
   const widthVal = strandThickness(values);
   const bulbsLimit = limits.strandBulbs(lengthVal, values.size ?? 24);
   const defaultBulbs = Math.min(4, bulbsLimit.max);
   const bulbsVal = values.fringeBulbs ?? defaultBulbs;
 
+  const lengthAndBulbs = (
+    <>
+      <ScrubBar
+        label="Length"
+        labelNote={sectionOverrideNote(effect, contourSectionCount, ["mountLength"])}
+        {...effectSlider(props, "mountLength", 18, undefined, {
+          value: lengthVal,
+          overridden: !independent && section?.mountLength !== undefined,
+        })}
+        min={5}
+        max={60}
+        unit="%"
+      />
+      <ScrubBar
+        label="Bulbs"
+        labelNote={sectionOverrideNote(effect, contourSectionCount, ["fringeBulbs"])}
+        {...effectSlider(props, "fringeBulbs", defaultBulbs, undefined, {
+          value: bulbsVal,
+          overridden: !independent && section?.fringeBulbs !== undefined,
+        })}
+        min={bulbsLimit.min}
+        max={Math.max(bulbsLimit.max, bulbsVal)}
+      />
+    </>
+  );
+
   return (
     <>
       <ChoiceSelect<StrandDirection>
         label="Direction"
         mixed={effect.mixed?.includes("mountDirection")}
-        labelNote={supportNote(props, section, independent, "mountDirection", "direction")}
+        labelNote={supportNote(props, "mountDirection", "direction")}
         value={dir}
         options={DIRECTIONS}
         onChange={(mountDirection) => onUpdate({ mountDirection }, true)}
       />
 
-      <div className={side !== null ? styles.sliderStack : styles.pairGrid}>
-        <ScrubBar
-          label="Length"
-          labelNote={sectionOverrideNote(effect, contourSectionCount, ["mountLength"])}
-          value={lengthVal}
-          formatValue={mixedValue(effect.mixed?.includes("mountLength"))}
-          min={5}
-          max={60}
-          unit="%"
-          defaultValue={18}
-          overridden={!independent && section?.mountLength !== undefined}
-          onChange={(mountLength) => onUpdate({ mountLength }, false)}
-          onCommit={(mountLength) => onUpdate({ mountLength }, true)}
-          onResetOverride={() => onResetSideKey("mountLength")}
-        />
-        <ScrubBar
-          label="Bulbs"
-          labelNote={sectionOverrideNote(effect, contourSectionCount, ["fringeBulbs"])}
-          value={bulbsVal}
-          formatValue={mixedValue(effect.mixed?.includes("fringeBulbs"))}
-          min={bulbsLimit.min}
-          max={Math.max(bulbsLimit.max, bulbsVal)}
-          defaultValue={defaultBulbs}
-          overridden={!independent && section?.fringeBulbs !== undefined}
-          onChange={(fringeBulbs) => onUpdate({ fringeBulbs }, false)}
-          onCommit={(fringeBulbs) => onUpdate({ fringeBulbs }, true)}
-          onResetOverride={() => onResetSideKey("fringeBulbs")}
-        />
-      </div>
+      {side !== null ? lengthAndBulbs : <div className={styles.pairGrid}>{lengthAndBulbs}</div>}
 
       <ScrubBar
         label="Thickness"
         labelNote={sectionOverrideNote(effect, contourSectionCount, ["strandWidth"])}
-        value={widthVal}
-        formatValue={mixedValue(effect.mixed?.includes("strandWidth"))}
+        {...effectSlider(props, "strandWidth", 1, undefined, {
+          value: widthVal,
+          overridden: !independent && section?.strandWidth !== undefined,
+        })}
         min={1}
         max={6}
         step={0.5}
         unit="px"
-        defaultValue={1}
-        overridden={!independent && section?.strandWidth !== undefined}
-        onChange={(strandWidth) => onUpdate({ strandWidth }, false)}
-        onCommit={(strandWidth) => onUpdate({ strandWidth }, true)}
-        onResetOverride={() => onResetSideKey("strandWidth")}
       />
 
-      {!props.point && (
-        <SupportOptions
-          {...props}
-          values={values}
-          section={section}
-          independent={independent}
-          bulbsVal={bulbsVal}
-          dir={dir}
-        />
-      )}
+      {!props.point && <SupportOptions {...props} bulbsVal={bulbsVal} />}
     </>
   );
 }

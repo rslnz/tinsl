@@ -1,4 +1,5 @@
 import type { Point2D } from "../widget/schema.js";
+import { changedVertexIndex } from "./points.js";
 
 export type Corners = Record<number, number>;
 
@@ -18,10 +19,6 @@ export function setCorners(
   }
 
   return Object.keys(next).length ? next : undefined;
-}
-
-function difference(longer: Point2D[], shorter: Point2D[]) {
-  return longer.findIndex(([x, y], i) => shorter[i]?.[0] !== x || shorter[i]?.[1] !== y);
 }
 
 interface Topology {
@@ -63,9 +60,7 @@ export function remapCorners(
   const shift = after.length - before.length;
   const at = topology.seam
     ? Math.min(before.length, after.length)
-    : shift > 0
-      ? difference(after, before)
-      : difference(before, after);
+    : changedVertexIndex(before, after);
   const result = shiftOverrides(values, at, shift);
 
   if (shift > 0 && !topology.seam) {

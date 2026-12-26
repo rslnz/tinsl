@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ObsSession, useObsConnection } from "../../obs/use-obs-connection.js";
 import type { WorkspaceHistory } from "../use-history.js";
-import { StudioOutput } from "./output.js";
-import { type Catalog, loadCatalog, updateTransforms } from "./scenes.js";
+import type { StudioOutput } from "./output.js";
+import type { Catalog } from "./scenes.js";
+import type { watchScenes } from "./watch-scenes.js";
 
 function newHistory(): WorkspaceHistory {
   return { back: [], forward: [] };
@@ -15,104 +16,6 @@ interface Current {
   history: WorkspaceHistory;
   version: number;
   frames: Map<string, Promise<string>>;
-}
-
-type Update = { name?: string; manual: boolean };
-
-function watchScenes(
-  owner: ObsSession,
-  install: (catalog: Catalog, publisher: StudioOutput, manual: boolean) => void,
-  fail: (error: unknown) => void,
-) {
-  let timer: number | undefined;
-  let pending: Update | undefined;
-  let deadline = 0;
-  let catalog: Catalog | undefined;
-  let publisher: StudioOutput | undefined;
-  let reading = false;
-  let stopped = false;
-
-  function schedule(name?: string, manual = false) {
-    if (!pending) deadline = performance.now() + (name ? 44 : 600);
-
-    pending = {
-      name: pending && pending.name !== name ? undefined : name,
-      manual: manual || !!pending?.manual,
-    };
-
-    window.clearTimeout(timer);
-    const delay = pending.manual
-      ? 0
-      : Math.min(pending.name ? 24 : 160, deadline - performance.now());
-    timer = window.setTimeout(run, delay);
-  }
-
-  function changed(revision: number | undefined) {
-    return publisher?.busy || publisher?.revision !== revision;
-  }
-
-  function read(update: Update) {
-    if (catalog && update.name) return updateTransforms(owner.client, catalog, update.name);
-
-    return loadCatalog(owner, update.manual ? undefined : catalog);
-  }
-
-  async function refresh(update: Update) {
-    const revision = publisher?.revision;
-    const next = await read(update);
-
-    if (stopped || next === catalog) return;
-
-    if (changed(revision)) {
-      schedule(undefined, update.manual);
-      return;
-    }
-
-    if (publisher && catalog?.scope === next.scope) {
-      publisher.updateCatalog(next);
-    } else {
-      publisher?.close();
-      publisher = new StudioOutput(owner, next);
-      await publisher.restore();
-      if (stopped) return;
-    }
-
-    catalog = next;
-    install(next, publisher, update.manual);
-  }
-
-  async function run() {
-    if (stopped || reading || !pending) return;
-
-    if (publisher?.busy) {
-      timer = window.setTimeout(run, 100);
-      return;
-    }
-
-    const update = pending;
-    pending = undefined;
-    reading = true;
-
-    try {
-      await refresh(update);
-    } catch (error) {
-      if (!stopped) fail(error);
-    } finally {
-      reading = false;
-      if (!stopped && pending) schedule();
-    }
-  }
-
-  schedule(undefined, true);
-
-  return {
-    schedule,
-    stop() {
-      stopped = true;
-      window.clearTimeout(timer);
-      publisher?.close();
-    },
-  };
 }
 
 export function useCatalog(
@@ -146,40 +49,48 @@ export function useCatalog(
       else notify("Couldn’t sync scenes. Refresh scenes to retry.");
     }
 
-    const watcher = watchScenes(
-      owner,
-      (catalog, publisher, requested) => {
-        install((previous) => {
-          const same = previous?.catalog.scope === catalog.scope;
+    const accept = (catalog: Catalog, publisher: StudioOutput, requested: boolean) => {
+      install((previous) => {
+        const same = previous?.catalog.scope === catalog.scope;
 
-          return {
-            owner,
-            frames: same && !requested && previous.owner === owner ? previous.frames : new Map(),
-            catalog,
-            publisher,
-            history: same ? previous.history : newHistory(),
-            version: same ? previous.version : (previous?.version ?? 0) + 1,
-          };
-        });
+        return {
+          owner,
+          frames: same && !requested && previous.owner === owner ? previous.frames : new Map(),
+          catalog,
+          publisher,
+          history: same ? previous.history : newHistory(),
+          version: same ? previous.version : (previous?.version ?? 0) + 1,
+        };
+      });
 
-        if (requested || initial) warnSync("");
-        if (requested && [...catalog.archives.values()].some((item) => item.fallback))
-          warn("Missing image. Restored the last complete OBS version.");
-        else if (!initial && requested) notify("Scenes refreshed");
+      if (requested || initial) warnSync("");
+      if (requested && [...catalog.archives.values()].some((item) => item.fallback))
+        warn("Missing image. Restored the last complete OBS version.");
+      else if (!initial && requested) notify("Scenes refreshed");
 
-        initial = false;
-        setLoading(false);
+      initial = false;
+      setLoading(false);
+    };
+
+    let stopped = false;
+    let watcher: ReturnType<typeof watchScenes> | undefined;
+    void import("./watch-scenes.js").then(
+      ({ watchScenes }) => {
+        if (stopped) return;
+        watcher = watchScenes(owner, accept, failed);
+        sceneChange.current = watcher.schedule;
+        manual.current = () => watcher?.schedule(undefined, true);
       },
-      failed,
+      () => {
+        if (!stopped) failed(new Error("Couldn’t load OBS tools. Reload to retry."));
+      },
     );
 
-    sceneChange.current = watcher.schedule;
-    manual.current = () => watcher.schedule(undefined, true);
-
     return () => {
+      stopped = true;
       sceneChange.current = null;
       manual.current = () => {};
-      watcher.stop();
+      watcher?.stop();
     };
   }, [owner, collectionChanging, sceneChange, notify, warn, warnSync]);
 

@@ -1,4 +1,5 @@
-import { isRecord, isWidgetConfig, type WidgetConfig } from "./schema.js";
+import type { WidgetConfig } from "./schema.js";
+import { isRecord, isWidgetConfig } from "./validation.js";
 
 export const LIVE_WIDGET_EVENT = "tinsl:widget";
 export const LIVE_WIDGET_VERSION = 1;

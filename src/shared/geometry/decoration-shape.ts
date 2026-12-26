@@ -1,7 +1,62 @@
-import { H, type Placement, W } from "../scene/scene.js";
+import { type Box, H, type Placement, screen, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
+import { ellipse } from "./bezier.js";
 import type { Video } from "./obs-geometry.js";
 import { initialPath, movePath } from "./path-edit.js";
+
+export type Preset = "line" | "rectangle" | "circle";
+
+export function presetInBox(
+  kind: Preset,
+  [bx, by, bw, bh]: Box,
+  size: Video,
+  clamp = false,
+): Partial<Placement> {
+  if (kind === "line") {
+    const cy = by + bh / 2;
+    return {
+      points: [
+        [bx, cy],
+        [bx + bw, cy],
+      ],
+      closed: false,
+      rounding: 0,
+      joinAnchor: undefined,
+    };
+  }
+
+  if (kind === "circle") {
+    const pxW = (bw / W) * size.width;
+    const pxH = (bh / H) * size.height;
+    const diameter = clamp ? Math.min(pxW, pxH, size.width, size.height) : Math.min(pxW, pxH);
+    const w = (diameter / size.width) * W;
+    const h = (diameter / size.height) * H;
+    const cx = bx + bw / 2;
+    const cy = by + bh / 2;
+    const x = clamp ? Math.max(0, Math.min(W - w, cx - w / 2)) : cx - w / 2;
+    const y = clamp ? Math.max(0, Math.min(H - h, cy - h / 2)) : cy - h / 2;
+    return ellipse([x, y, w, h]);
+  }
+
+  return {
+    points: [
+      [bx, by],
+      [bx + bw, by],
+      [bx + bw, by + bh],
+      [bx, by + bh],
+    ],
+    closed: true,
+    rounding: 0,
+    joinAnchor: undefined,
+  };
+}
+
+export function preset(kind: Preset, size: Video): Partial<Placement> {
+  if (kind === "line")
+    return { points: initialPath(), closed: false, rounding: 0, joinAnchor: undefined };
+  if (kind === "circle") return ellipse(circleBox(size));
+  return presetInBox(kind, screen.box, size);
+}
 
 export function widgetPlacement(item: Placement, items: Placement[]): Placement {
   const points = initialPath();

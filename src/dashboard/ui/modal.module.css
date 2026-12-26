@@ -10,7 +10,7 @@
   border: none;
   border-radius: var(--dialog-radius);
   box-shadow: var(--dialog-shadow);
-  --button-height: 34px;
+  --button-height: var(--ctrl-md);
   --button-padding: 6px 12px;
 }
 .dialog::backdrop {
@@ -69,6 +69,10 @@
   margin-top: 16px;
 }
 
+.cancel {
+  margin-right: auto;
+}
+
 .actions > button:disabled {
   cursor: not-allowed;
 }
@@ -93,8 +97,8 @@
 
 @media (pointer: coarse) {
   .dialog {
-    --button-height: 40px;
-    --icon-button-size: 36px;
+    --button-height: var(--ctrl-touch);
+    --icon-button-size: var(--ctrl-lg);
   }
 }
 
@@ -125,7 +129,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 24px;
+  min-height: var(--ctrl-xs);
 }
 
 .fieldLabel [role="alert"] {
@@ -142,11 +146,11 @@
   max-height: calc(100dvh - min(8dvh, 32px));
   padding: 0;
   border-radius: var(--dialog-radius) var(--dialog-radius) 0 0;
-  --button-height: 30px;
-  --icon-button-size: 26px;
-  --row-height: 30px;
-  --panel-inset: 10px;
-  --card-body-gap: 8px;
+  --button-height: var(--ctrl-md);
+  --icon-button-size: var(--ctrl-sm);
+  --row-height: var(--ctrl-md);
+  --panel-inset: var(--space-3);
+  --card-body-gap: var(--space-2);
 }
 
 .dialog[data-sheet][open],
@@ -164,7 +168,6 @@
 
 .dialog[data-sheet] .title h2 {
   flex: 1;
-  font-size: var(--font-xl);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -211,8 +214,7 @@ dialog > .screen.dialog[data-sheet] {
 }
 
 .dialog.screen[data-sheet] > :is(.title, .content) {
-  width: min(100%, 464px);
-  margin-inline: auto;
+  width: 100%;
 }
 
 .dialog.screen[data-sheet] > .title {
@@ -226,7 +228,7 @@ dialog > .screen.dialog[data-sheet] {
   min-width: 0;
   gap: 3px;
   align-items: center;
-  min-height: max(28px, var(--icon-button-size));
+  min-height: max(var(--ctrl-sm), var(--icon-button-size));
   font-size: var(--font-lg);
   font-weight: 600;
   text-align: left;
@@ -261,9 +263,9 @@ dialog > .screen.dialog[data-sheet] {
 
 @media (pointer: coarse) {
   .dialog[data-sheet] {
-    --row-height: 42px;
-    --icon-button-size: 36px;
-    --button-height: 40px;
+    --row-height: var(--ctrl-touch);
+    --icon-button-size: var(--ctrl-lg);
+    --button-height: var(--ctrl-touch);
   }
 }
 

@@ -1,4 +1,11 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useScreenNavigation } from "../state/navigation.js";
 import { IconChevronLeft, IconChevronRight } from "../ui/icons.js";
 import { Screen } from "../ui/screen.js";
@@ -14,6 +21,28 @@ interface Props {
   setActive: (open: boolean) => void;
 }
 
+function focusFirstButton(container: HTMLElement | null) {
+  container?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+}
+
+function handleListKeyDown(e: KeyboardEvent<HTMLFieldSetElement>, close: () => void) {
+  if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    close();
+    return;
+  }
+
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+
+  e.preventDefault();
+  const rows = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+  );
+  const i =
+    document.activeElement instanceof HTMLButtonElement ? rows.indexOf(document.activeElement) : -1;
+  rows[(i + rows.length + (e.key === "ArrowDown" ? 1 : -1)) % rows.length]?.focus();
+}
+
 function useSubmenuPosition(active: boolean) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLFieldSetElement>(null);
@@ -26,22 +55,19 @@ function useSubmenuPosition(active: boolean) {
 
   useLayoutEffect(() => {
     window.clearTimeout(timer.current);
-
     if (!active) return;
 
     function position() {
-      const parent = trigger.current,
-        child = list.current;
-
+      const parent = trigger.current;
+      const child = list.current;
       if (!parent || !child) return;
 
-      const r = parent.getBoundingClientRect(),
-        margin = 8;
+      const r = parent.getBoundingClientRect();
+      const margin = 8;
       const width = child.offsetWidth;
       const right = r.right + 4 + width <= window.innerWidth - margin;
       const left = r.left - 4 - width >= margin;
-      const narrow = !right && !left;
-      setBack(narrow);
+      setBack(!right && !left);
 
       const x = right
         ? r.right + 4
@@ -54,12 +80,9 @@ function useSubmenuPosition(active: boolean) {
     }
 
     position();
-
-    if (focus.current)
-      list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    if (focus.current) focusFirstButton(list.current);
 
     const resize = new ResizeObserver(position);
-
     if (list.current) resize.observe(list.current);
 
     window.addEventListener("resize", position);
@@ -88,9 +111,7 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
     window.clearTimeout(timer.current);
     focus.current = keyboard;
     setActive(true);
-
-    if (active && keyboard)
-      list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    if (active && keyboard) focusFirstButton(list.current);
   }
 
   function close() {
@@ -104,7 +125,6 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
       onPointerEnter={() => window.clearTimeout(timer.current)}
       onPointerLeave={(e) => {
         window.clearTimeout(timer.current);
-
         if (!sheet && active && e.pointerType === "mouse" && !back)
           timer.current = window.setTimeout(() => setActive(false), 240);
       }}
@@ -144,26 +164,7 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
           id={id}
           ref={list}
           className={s.list}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              close();
-            }
-
-            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-
-            e.preventDefault();
-            const rows = Array.from(
-              e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
-            );
-
-            const i =
-              document.activeElement instanceof HTMLButtonElement
-                ? rows.indexOf(document.activeElement)
-                : -1;
-
-            rows[(i + rows.length + (e.key === "ArrowDown" ? 1 : -1)) % rows.length]?.focus();
-          }}
+          onKeyDown={(e) => handleListKeyDown(e, close)}
         >
           {back && (
             <Action icon={<IconChevronLeft size={14} />} onClick={close}>

@@ -1,7 +1,5 @@
 import { decodeGifJs } from "./gif-decoder.js";
 
-export { decodeGifJs };
-
 export interface AnimFrame {
   bitmap: CanvasImageSource;
   endSec: number;
@@ -14,7 +12,19 @@ export interface AnimatedFrames {
 
 export interface LoadedImage extends HTMLImageElement {
   _gif?: AnimatedFrames | null;
-  _id?: string;
+}
+
+export function frameSize(img: CanvasImageSource): { width: number; height: number } {
+  const dims = img as {
+    naturalWidth?: number;
+    naturalHeight?: number;
+    width?: number;
+    height?: number;
+  };
+  return {
+    width: dims.naturalWidth || dims.width || 1,
+    height: dims.naturalHeight || dims.height || 1,
+  };
 }
 
 export type ImageMap = Record<string, LoadedImage | undefined>;
@@ -206,9 +216,8 @@ export async function loadExternalImage(
   return img;
 }
 
-export async function loadDataUrlImage(dataUrl: string, id?: string): Promise<LoadedImage> {
+export async function loadDataUrlImage(dataUrl: string): Promise<LoadedImage> {
   const img = await loadImgElement(dataUrl, false);
-  if (id !== undefined) img._id = id;
 
   try {
     const blob = await (await fetch(dataUrl)).blob();

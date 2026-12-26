@@ -1,10 +1,22 @@
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../shared/index.js";
-import { checkProjectFormat } from "../../shared/scene/decoration-data.js";
 import { batchesFor, batchKey, outputFrame } from "../../shared/scene/output.js";
-import type { Box, Project, Scene } from "../../shared/scene/scene.js";
-import { isSceneProject } from "../../shared/scene/validation.js";
+import {
+  type Box,
+  closedPath,
+  custom,
+  H,
+  type Placement,
+  type Project,
+  pathOf,
+  type Scene,
+  W,
+} from "../../shared/scene/scene.js";
+import { checkProjectFormat, isSceneProject } from "../../shared/scene/validation.js";
+import { mergeHidden } from "../../shared/scene/visibility.js";
+import type { Point2D } from "../../shared/widget/schema.js";
 import { projectImageIds } from "../state/project-images.js";
+import type { Binding } from "./bindings.js";
 
 export interface Archive {
   version: 1;
@@ -68,18 +80,12 @@ export function archiveDelta(
   record: Archive,
   previous: Set<string>,
   images: Record<string, string>,
-  embedded = false,
+  clearLegacy = false,
 ) {
-  const fields: Record<string, string> = {};
+  const fields: Record<string, string> = { tinsl: JSON.stringify(record) };
   const current = projectImageIds(record.project);
 
-  // Old archives keep their original inline files until the last one is removed.
-  const keep = embedded && [...current].some((id) => previous.has(id));
-  if (keep) fields.tinslState = JSON.stringify(record);
-  else {
-    fields.tinsl = JSON.stringify(record);
-    if (embedded) fields.tinslState = "";
-  }
+  if (clearLegacy) fields.tinslState = "";
 
   for (const id of previous) {
     if (!current.has(id)) fields[`tinsl_${id}`] = "";
@@ -115,4 +121,76 @@ export function recoverPosition(
   if (!batch) return latest;
 
   return { ...latest, project, box: outputFrame(batch, video, true).box };
+}
+
+function shiftProjectItems(items: Placement[], dx: number, dy: number): Placement[] {
+  return items.map((item) => {
+    const target = custom(item.target)
+      ? {
+          ...item.target,
+          box: [
+            item.target.box[0] + dx,
+            item.target.box[1] + dy,
+            item.target.box[2],
+            item.target.box[3],
+          ] as Box,
+        }
+      : item.target;
+
+    if (item.pointShape) {
+      if (custom(item.target)) return { ...item, target };
+      const [, , width, height] = target.box;
+      const shift = (value: number, offset: number, span: number) =>
+        span > 0 ? Math.max(0, Math.min(100, value + (offset * 100) / span)) : value;
+      return {
+        ...item,
+        pointShape: {
+          x: shift(item.pointShape.x, dx, width),
+          y: shift(item.pointShape.y, dy, height),
+        },
+      };
+    }
+
+    const pts = (item.points ?? pathOf(item)).map(([x, y]): Point2D => [x + dx, y + dy]);
+    const closed = item.points ? item.closed : closedPath(item);
+    return { ...item, points: pts, closed, target, rotationBase: undefined };
+  });
+}
+
+export function applyOverlayPosition(
+  archive: Archive,
+  pos: [number, number] | undefined,
+  video: Video,
+): Archive {
+  if (!pos || !archive.box) return archive;
+  const dxPx = pos[0] - archive.box[0];
+  const dyPx = pos[1] - archive.box[1];
+  if (Math.abs(dxPx) < 1 && Math.abs(dyPx) < 1) return archive;
+
+  const dx = (dxPx * W) / video.width;
+  const dy = (dyPx * H) / video.height;
+
+  return {
+    ...archive,
+    box: [pos[0], pos[1], archive.box[2], archive.box[3]],
+    project: { ...archive.project, items: shiftProjectItems(archive.project.items, dx, dy) },
+  };
+}
+
+// The last confirmed archive may still refer to the old layer of a moved input.
+export function hasNewerBinding(
+  bindings: Record<string, Binding>,
+  prefix: string,
+  source: Binding,
+) {
+  return Object.entries(bindings).some(
+    ([key, local]) =>
+      key.startsWith(prefix) && local.id === source.id && local.revision > source.revision,
+  );
+}
+
+export function appendProject(target: Project, part: Project) {
+  target.items.push(...part.items);
+  target.styles = { ...target.styles, ...part.styles };
+  Object.assign(target, mergeHidden([target, part]));
 }

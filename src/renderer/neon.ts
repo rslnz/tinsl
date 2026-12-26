@@ -4,6 +4,7 @@ import {
   colorOffset,
   cyclicPalette,
   DEFAULT_SEGMENT_LENGTH,
+  hasNeonMotion,
   ignitionDistance,
   lineColor,
   lineOffset,
@@ -16,7 +17,9 @@ import {
 } from "../shared/widget/neon.js";
 import type { DecorEffect, Point2D } from "../shared/widget/schema.js";
 import { type ContourRun, contourRuns, hasLocalStyle } from "../shared/zones/contour-runs.js";
-import { hexToRgb, mixRgb, noise, type RenderContext } from "./math.js";
+import { tracePath2D } from "./canvas.js";
+import { hexToRgb, mixRgb, noise } from "./math.js";
+import type { RenderContext } from "./render-cache.js";
 
 interface Span {
   points: Point2D[];
@@ -78,13 +81,6 @@ function joinSpans(spans: Span[], closed: boolean): void {
     const t = Math.min(0.5, 0.45 / distance(end, ahead));
     span.points.push([end[0] + (ahead[0] - end[0]) * t, end[1] + (ahead[1] - end[1]) * t]);
   });
-}
-
-function pathOf(points: Point2D[], closed: boolean): Path2D {
-  const path = new Path2D();
-  for (const [x, y] of points) path.lineTo(x, y);
-  if (closed) path.closePath();
-  return path;
 }
 
 function level(neon: Neon, at: number, time: number, closed: boolean, shift: number): number {
@@ -250,7 +246,7 @@ function stripSpans(ctx: CanvasRenderingContext2D, strip: Strip, travel: number)
     }
 
   return parts.map((span) => ({
-    path: pathOf(span.points, span.closed),
+    path: tracePath2D(span.points, span.closed),
     color: paintColor(ctx, neon, span, sections, cyclic, phase),
     at: (span.start + span.end) / 2,
     level: 1,
@@ -409,7 +405,7 @@ export function drawNeon(
     const path = parallelPath(pts, closed);
     if (path.curve.length < 2) return;
     const { lines, reach } = prepareLines(rc.ctx, value, path, effect);
-    if (value.motion === "off") {
+    if (!hasNeonMotion(effect, false)) {
       plan.base(pts, reach + 2, (ctx) => {
         ctx.save();
         ctx.lineJoin = "round";

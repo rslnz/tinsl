@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../scene/scene.js";
-import { anchored } from "./anchors.js";
+import { anchored, wrapUnit } from "./anchors.js";
 import { splitCorners, splitZone, syncProjectDividers } from "./dividers.js";
 
 it("follows a resized corner and interpolates free dividers", () => {
@@ -66,4 +66,16 @@ it("preserves the seam when the only remaining divider would form an invalid loo
   assert.deepEqual(project.styles[project.items[0]?.style ?? ""]?.dividers?.cuts, [0, 0.5]);
   assert.equal(project.styles.a, style);
   assert.equal(project.items[1]?.style, "a");
+});
+
+it("keeps wrapped cuts strictly below 1 when floating-point rounding approaches 0 from below", () => {
+  assert.equal(wrapUnit(-1e-17), 0);
+  const result = anchored(
+    { closed: true, cuts: [0.32, 0.5, 0.82, 0], pins: [1, 2, 3, 0] },
+    [0, 0.3188071465688275, 0.4973971576690265, 0.8148905107360469],
+  );
+  assert.ok(result.cuts.every((n) => n >= 0 && n < 1));
+
+  const open = anchored({ closed: false, cuts: [0.5, 1 - 1e-15], pins: [1, -1] }, [0, 0.5, 1]);
+  assert.ok(open.cuts.every((n) => n > 0 && n < 1));
 });

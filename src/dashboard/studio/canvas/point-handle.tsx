@@ -1,13 +1,15 @@
-import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { type PointShape, pointPosition } from "../../../shared/geometry/point-shape.js";
 import { H, type Placement, W } from "../../../shared/scene/scene.js";
-import type { Studio } from "../use-studio.js";
+import { useEditDrag } from "../../ui/use-edit-drag.js";
+import type { PlacementEditor } from "../shape-editor.js";
+import { position } from "./coords.js";
 import s from "./stage.module.css";
 
 interface Props {
   item: Placement;
   point: PointShape;
-  studio: Studio;
+  studio: Pick<PlacementEditor, "patch">;
   hover: boolean;
 }
 
@@ -34,16 +36,15 @@ function clamp(value: number): number {
 
 export function PointHandle({ item, point, studio, hover }: Props) {
   const [, , w, h] = item.target.box;
-  const [x, y] = pointPosition(item.target.box, point);
-  const drag = useRef<Drag | null>(null);
+  const pos = pointPosition(item.target.box, point);
+  const edit = useEditDrag<Drag>();
 
   function start(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 || !event.isPrimary) return;
     event.stopPropagation();
     const rect = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!rect?.width || !rect.height || !w || !h) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = {
+    edit.begin(event, {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -51,19 +52,13 @@ export function PointHandle({ item, point, studio, hover }: Props) {
       unitY: (100 * H) / (h * rect.height),
       origin: point,
       moved: false,
-    };
+    });
   }
 
   function move(event: PointerEvent<HTMLButtonElement>, finish = false) {
-    const active = drag.current;
-    if (
-      !active ||
-      active.id !== event.pointerId ||
-      !event.currentTarget.hasPointerCapture(active.id)
-    )
-      return;
+    const active = finish ? edit.take(event) : edit.active.current;
+    if (active?.id !== event.pointerId) return;
     event.stopPropagation();
-    if (finish) drag.current = null;
     const dx = event.clientX - active.x,
       dy = event.clientY - active.y;
     if (!active.moved && Math.hypot(dx, dy) < 2) return;
@@ -86,7 +81,7 @@ export function PointHandle({ item, point, studio, hover }: Props) {
     if (x !== point.x || y !== point.y) studio.patch(item, { pointShape: { x, y } });
   }
 
-  const style = { left: `${(x * 100) / W}%`, top: `${(y * 100) / H}%` };
+  const style = position(pos);
   if (hover) return <span className={s.pointShape} style={style} aria-hidden="true" />;
   return (
     <button
@@ -98,10 +93,8 @@ export function PointHandle({ item, point, studio, hover }: Props) {
       onPointerDown={start}
       onPointerMove={(e) => move(e)}
       onPointerUp={(e) => move(e, true)}
-      onLostPointerCapture={() => {
-        if (drag.current?.moved) studio.discardPreview();
-        drag.current = null;
-      }}
+      onLostPointerCapture={edit.cancel}
+      onPointerCancel={edit.cancel}
       onKeyDown={stepPoint}
     />
   );

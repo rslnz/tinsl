@@ -7,41 +7,45 @@
 
 .heading {
   display: flex;
-  min-height: 22px;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
 .edge {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   min-width: 0;
   font-size: var(--font-md);
-  line-height: 1;
   color: var(--text-2);
 }
 
-.val {
-  min-width: 4.6ch;
-  font-size: var(--font-sm);
-  font-weight: 500;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.edge[data-align="start"] {
+  align-items: flex-start;
 }
 
-.values {
-  display: flex;
-  min-height: 18px;
+.edge[data-align="end"] {
+  align-items: flex-end;
+}
+
+.edgeHead {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  min-height: var(--ctrl-xs);
 }
 
-.values .val:last-child {
-  text-align: right;
+.edge[data-align="start"] > :last-child {
+  margin: 0 0 0 -6px;
+}
+
+.edge[data-align="start"] input {
+  text-align: left;
+}
+
+.edge[data-align="end"] > :last-child {
+  margin: 0 -6px 0 0;
 }
 
 .track {
@@ -50,6 +54,7 @@
 
 .fill {
   composes: fill from "./scrub-bar.module.css";
+  background: var(--accent);
 }
 
 .thumb {

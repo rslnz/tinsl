@@ -1,6 +1,6 @@
 import standaloneRendererScript from "virtual:tinsl-standalone-js";
 import { type FramePads, localAssetIds, type WidgetConfig } from "../shared/index.js";
-import { snapshotImages } from "./state/project-files.js";
+import { downloadBlob, snapshotImages } from "./state/project-files.js";
 import { sanitizeForExport } from "./widget-snapshot.js";
 
 export async function downloadWidgetHtml(
@@ -41,12 +41,5 @@ export async function downloadWidgetHtml(
 </body>
 </html>`;
 
-  const blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-
-  const link = document.createElement("a");
-  link.href = blobUrl;
-  link.download = `tinsl-${name || "widget"}.html`;
-  link.click();
-
-  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+  downloadBlob(new Blob([html], { type: "text/html" }), `tinsl-${name || "widget"}.html`);
 }

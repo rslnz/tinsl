@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ICON_SIZE } from "./icons.js";
+import { ICON_SIZE, Svg } from "./icons.js";
 
 const BULB_PATHS: Record<string, ReactNode> = {
   classic: (
@@ -87,19 +87,8 @@ const BULB_PATHS: Record<string, ReactNode> = {
 
 export function BulbShapeIcon({ shape, size = ICON_SIZE.md }: { shape: string; size?: number }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ flexShrink: 0 }}
-      aria-hidden="true"
-    >
+    <Svg size={size} strokeWidth={1.9}>
       {BULB_PATHS[shape] ?? BULB_PATHS.classic}
-    </svg>
+    </Svg>
   );
 }

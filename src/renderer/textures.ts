@@ -1,10 +1,15 @@
+import { pointBounds } from "../shared/geometry/points.js";
 import type { CutoutMask } from "../shared/widget/cutouts.js";
 import type { Point2D } from "../shared/widget/schema.js";
 import type { Textures } from "../shared/widget/textures.js";
-import { cachedCutoutMask, MAX_RASTER_PIXELS } from "./cutout-mask.js";
-import { hexToRgb, lruGet, lruSet, noise, type RenderContext } from "./math.js";
+import { createCanvas, shiftPoints, tracePath2D } from "./canvas.js";
+import { drawCutoutMask, SOFT_MASK_PIXELS } from "./cutout-mask.js";
+import { hexToRgb, noise } from "./math.js";
+import { lruGet, lruSet, type RenderContext } from "./render-cache.js";
 import { type Coverage, textureCoverage, usesPolygon } from "./texture-coverage.js";
 import { frostVein, iceFacets, textureMark } from "./texture-marks.js";
+
+const MAX_RASTER_PIXELS = 1_500_000;
 
 interface Bounds {
   x: number;
@@ -14,17 +19,7 @@ interface Bounds {
 }
 
 function boundsOf(points: Point2D[]): Bounds {
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const [x, y] of points) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
-  }
-
+  const { left, top, right, bottom } = pointBounds(points);
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
@@ -52,15 +47,11 @@ function grain(x: number, y: number, seed: number): number {
 }
 
 function fieldCanvases(width: number, height: number) {
-  const veil = document.createElement("canvas");
-  const mask = document.createElement("canvas");
-  veil.width = mask.width = width;
-  veil.height = mask.height = height;
-  const veilCtx = veil.getContext("2d");
-  const maskCtx = mask.getContext("2d");
-  if (!veilCtx || !maskCtx) return undefined;
+  const veil = createCanvas(width, height);
+  const mask = createCanvas(width, height);
+  if (!veil || !mask) return undefined;
 
-  return { veil, mask, veilCtx, maskCtx };
+  return { veil: veil.canvas, mask: mask.canvas, veilCtx: veil.ctx, maskCtx: mask.ctx };
 }
 
 function opacityField(
@@ -200,11 +191,9 @@ function rasterize(
   density: number,
 ): HTMLCanvasElement | undefined {
   const { width, height } = bounds;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(width * density);
-  canvas.height = Math.ceil(height * density);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return undefined;
+  const surface = createCanvas(Math.ceil(width * density), Math.ceil(height * density));
+  if (!surface) return undefined;
+  const { canvas, ctx } = surface;
 
   ctx.scale(canvas.width / width, canvas.height / height);
   const random = seedRandom(value.seed);
@@ -243,12 +232,12 @@ export function drawTextures(
   if (width <= 0 || height <= 0) return;
 
   const resolution = rasterResolution(ctx, bounds);
-  const local: Point2D[] = pts.map(([px, py]) => [px - x, py - y]);
+  const local = shiftPoints(pts, -x, -y);
   const cutouts = (masks ?? [])
     .filter(({ softness }) => softness < 100)
     .map(
       ({ points, softness }): CutoutMask => ({
-        points: points.map(([px, py]) => [px - x, py - y]),
+        points: shiftPoints(points, -x, -y),
         softness,
       }),
     );
@@ -256,11 +245,8 @@ export function drawTextures(
   const raster = cachedTexture(cache, bounds, local, value, resolution, maskKey, cutouts);
   if (!raster) return;
 
-  const path = new Path2D();
-  for (const [px, py] of pts) path.lineTo(px, py);
-  path.closePath();
   ctx.save();
-  ctx.clip(path, "evenodd");
+  ctx.clip(tracePath2D(pts, true), "evenodd");
   ctx.globalAlpha *= value.opacity / 100;
   ctx.drawImage(raster, x, y, width, height);
   ctx.restore();
@@ -295,22 +281,45 @@ function cachedTexture(
   const compositeKey = key + maskKey;
   const cached = lruGet(cache.composites, compositeKey);
   if (cached) return cached;
-  const mask = cachedCutoutMask(cache, maskKey, () => cutouts, raster, bounds);
-  if (!mask) return raster;
-  const result = applyMask(raster, mask);
+  const result = applyCutouts(cache, raster, bounds, cutouts);
   if (!result) return raster;
   lruSet(cache.composites, compositeKey, result, 6);
   return result;
 }
 
-function applyMask(raster: HTMLCanvasElement, mask: HTMLCanvasElement) {
-  const result = document.createElement("canvas");
-  result.width = raster.width;
-  result.height = raster.height;
-  const ctx = result.getContext("2d");
-  if (!ctx) return;
+function applyCutouts(
+  cache: RenderContext["cache"],
+  raster: HTMLCanvasElement,
+  bounds: Bounds,
+  cutouts: CutoutMask[],
+): HTMLCanvasElement | undefined {
+  const surface = createCanvas(raster.width, raster.height);
+  if (!surface) return;
+  const { canvas: result, ctx } = surface;
+
   ctx.drawImage(raster, 0, 0);
   ctx.globalCompositeOperation = "destination-out";
-  ctx.drawImage(mask, 0, 0);
+
+  const scaleX = raster.width / bounds.width;
+  const scaleY = raster.height / bounds.height;
+  const soft: CutoutMask[] = [];
+  for (const cut of cutouts) {
+    if (cut.softness > 0) {
+      soft.push(cut);
+      continue;
+    }
+
+    ctx.fill(tracePath2D(cut.points, true, scaleX, scaleY), "evenodd");
+  }
+
+  if (soft.length) {
+    const scale = Math.min(1, Math.sqrt(SOFT_MASK_PIXELS / (raster.width * raster.height)));
+    const size = {
+      width: Math.max(1, Math.ceil(raster.width * scale)),
+      height: Math.max(1, Math.ceil(raster.height * scale)),
+    };
+    drawCutoutMask(ctx, cache, soft, size, bounds, [0, 0, raster.width, raster.height]);
+  }
+
   return result;
 }

@@ -6,7 +6,7 @@ interface Edge {
   y: number;
   dx: number;
   dy: number;
-  length: number;
+  lenSq: number;
 }
 
 function edgesOf(points: Point2D[]): Edge[] {
@@ -14,15 +14,15 @@ function edgesOf(points: Point2D[]): Edge[] {
     const [endX, endY] = points[(index + 1) % points.length] ?? [x, y];
     const dx = endX - x;
     const dy = endY - y;
-    const length = Math.hypot(dx, dy);
-    return length > 0.001 ? [{ x, y, dx, dy, length }] : [];
+    const lenSq = dx * dx + dy * dy;
+    return lenSq > 1e-6 ? [{ x, y, dx, dy, lenSq }] : [];
   });
 }
 
 function nearestOnEdge(x: number, y: number, edge: Edge): Point2D {
   const t = Math.max(
     0,
-    Math.min(1, ((x - edge.x) * edge.dx + (y - edge.y) * edge.dy) / edge.length ** 2),
+    Math.min(1, ((x - edge.x) * edge.dx + (y - edge.y) * edge.dy) / edge.lenSq),
   );
   return [edge.x + t * edge.dx, edge.y + t * edge.dy];
 }
@@ -32,7 +32,7 @@ function edgeField(x: number, y: number, edges: Edge[]): number {
   for (const edge of edges) {
     const px = x - edge.x;
     const py = y - edge.y;
-    const t = Math.max(0, Math.min(1, (px * edge.dx + py * edge.dy) / edge.length ** 2));
+    const t = Math.max(0, Math.min(1, (px * edge.dx + py * edge.dy) / edge.lenSq));
     nearest = Math.min(nearest, (px - t * edge.dx) ** 2 + (py - t * edge.dy) ** 2);
   }
 
@@ -92,9 +92,16 @@ function coverageAt(
     case "left":
       distance = x;
       break;
-    case "corners":
-      distance = Math.min(...corners.map(([cx, cy]) => Math.hypot(x - cx, y - cy))) * 0.75;
+    case "corners": {
+      let minSq = Infinity;
+      for (const [cx, cy] of corners) {
+        const dSq = (x - cx) ** 2 + (y - cy) ** 2;
+        if (dSq < minSq) minSq = dSq;
+      }
+
+      distance = Math.sqrt(minSq) * 0.75;
       break;
+    }
   }
 
   return Math.max(0, 1 - distance / reach) ** 1.4;

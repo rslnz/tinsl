@@ -1,32 +1,16 @@
 import type { DecorationFormat } from "../decoration-format.js";
-import { roundedPath } from "../geometry/contour.js";
-import { type PointShape, pointPosition } from "../geometry/point-shape.js";
-import { SNOW_DEFAULTS } from "../widget/atmosphere-presets.js";
+import type { Curves } from "../geometry/bezier.js";
+import type { Corners } from "../geometry/corners.js";
+import type { PointShape } from "../geometry/point-shape.js";
+import type { RotationBase } from "../geometry/transform-path.js";
 import type { Cutout } from "../widget/cutouts.js";
-import {
-  type AtmosphereLayer,
-  createAtmosphereLayer,
-  createEffect,
-  type DecorEffect,
-  type Point2D,
-} from "../widget/schema.js";
+import type { AtmosphereLayer, DecorEffect, Point2D } from "../widget/schema.js";
 import type { Dividers } from "../zones/dividers.js";
+import { blank, H, screen, W } from "./geometry.js";
+import { type Kind, kinds, needsArea, placementDefaults } from "./kinds.js";
 
-export const W = 1280,
-  H = 720;
-
-export const kinds = {
-  lights: "Lights",
-  neon: "Neon",
-  tinsel: "Tinsel",
-  cap: "Snow cap",
-  icicles: "Icicles",
-  snow: "Atmosphere",
-  lighting: "Lighting",
-  textures: "Textures",
-};
-
-export type Kind = keyof typeof kinds;
+export { isWeather, type Kind, kinds, needsArea, styleFor, supportsZones } from "./kinds.js";
+export { blank, H, screen, W };
 
 export const sides = ["Top", "Right", "Bottom", "Left"] as const;
 
@@ -64,15 +48,16 @@ export type Placement = {
   hidden?: boolean;
   // A missing scene can return through OBS undo, even after a reload.
   missingScene?: string;
+  missingVisibility?: { scene: boolean; source: boolean };
   suspended?: boolean;
   points?: Point2D[];
   rotation?: number;
-  rotationBase?: import("../geometry/transform-path.js").RotationBase;
+  rotationBase?: RotationBase;
   lockRatio?: boolean;
-  curves?: import("../geometry/bezier.js").Curves;
+  curves?: Curves;
   contour?: string;
   rounding?: number;
-  corners?: import("../geometry/corners.js").Corners;
+  corners?: Corners;
   aspect?: number;
   closed?: boolean;
   joinAnchor?: "start" | "end";
@@ -88,11 +73,24 @@ export type Style = {
   weather: AtmosphereLayer;
 };
 
-export type Project = DecorationFormat & { items: Placement[]; styles: Record<string, Style> };
+export type Project = DecorationFormat & {
+  items: Placement[];
+  styles: Record<string, Style>;
+  hiddenScenes?: number[];
+  hiddenSources?: string[];
+};
 
-export const screen: Source = { id: "screen", name: "Entire screen", box: [0, 0, W, H], z: 0 };
-
-export const blank = -2;
+export {
+  hiddenFields,
+  hiddenSourceKey,
+  hiddenSourceScene,
+  isItemHidden,
+  pruneHidden,
+  remapHidden,
+  setSceneHidden,
+  setSourceHidden,
+  stripSceneHidden,
+} from "./visibility.js";
 
 export function defaultTarget(item: Placement, sources: readonly Source[]): string {
   if (item.target.id === "screen") return screen.id;
@@ -107,10 +105,6 @@ export function foreground(sources: readonly Source[]): number {
   return (sources[0]?.z ?? 0) + 1;
 }
 
-export function needsArea(kind: Kind): boolean {
-  return kind === "textures" || isWeather(kind);
-}
-
 export function requiresClosedShape(item: Placement, project: Project): boolean {
   return project.items.some((p) => {
     if (p.id !== item.id && (!item.contour || item.contour !== p.contour || item.scene !== p.scene))
@@ -120,57 +114,8 @@ export function requiresClosedShape(item: Placement, project: Project): boolean 
   });
 }
 
-export function supportsZones(
-  style: Style | undefined,
-): style is Style & { kind: Exclude<Kind, "snow" | "textures"> } {
-  return !!style && style.kind !== "snow" && style.kind !== "textures";
-}
-
-export function isWeather(kind: Kind) {
-  return kind === "snow";
-}
-
 export function isEmptyShape(item: Placement): boolean {
   return !item.style;
-}
-
-export function styleFor(kind: Kind): Style {
-  const effect = createEffect(kind === "lights" || isWeather(kind) ? "garland" : kind);
-
-  const weather = {
-    ...createAtmosphereLayer("particles"),
-    ...SNOW_DEFAULTS,
-    colors: [...SNOW_DEFAULTS.colors],
-    flakeShapes: [...SNOW_DEFAULTS.flakeShapes],
-  };
-
-  if (kind === "lights")
-    Object.assign(effect, {
-      size: 24,
-      spacing: 48,
-      glow: 60,
-      wireColor: "#634431",
-      sag: 0,
-      blinkMode: "wave",
-      cycles: 24,
-      depth: 70,
-      colors: ["#ffbd57", "#ffe8ac", "#ff8155"],
-      bulbShapes: ["classic", "round"],
-    });
-
-  if (kind === "tinsel")
-    Object.assign(effect, {
-      size: 28,
-      colors: ["#338768", "#a4d599", "#efcf74"],
-      sag: 0,
-      sparkle: 40,
-    });
-
-  if (kind === "cap") Object.assign(effect, { size: 24, colors: ["#f5fbff"] });
-  if (kind === "icicles")
-    Object.assign(effect, { size: 60, itemCount: 24, sparkle: 40, colors: ["#bde9ff"] });
-
-  return { effect, weather, kind };
 }
 
 export function place(
@@ -187,141 +132,26 @@ export function place(
     scene,
     target,
     level: target.id === "screen" || custom(target) ? foreground(sources) : target.z + 1,
-    edge: kind === "cap" || kind === "icicles" || kind === "snow" ? "Top" : "Around",
-    offset: target.id === "screen" && !needsArea(kind) && kind !== "lighting" ? 24 : 0,
+    edge: placementDefaults[kind].edge,
+    offset: target.id === "screen" ? placementDefaults[kind].offset : 0,
   };
 }
 
-export function bounds(points: Point2D[]): Box {
-  const xs = points.map((p) => p[0]),
-    ys = points.map((p) => p[1]);
-
-  const x = Math.min(...xs),
-    y = Math.min(...ys);
-
-  return [x, y, Math.max(...xs) - x, Math.max(...ys) - y];
-}
-
-export function insetLimit(size: number): number {
-  return Math.max(0, Math.min(80, Math.floor(size / 2) - 2));
-}
-
-export function changeInset(
-  item: Placement,
-  side: keyof Insets,
-  value?: number,
-): Partial<Insets> | undefined {
-  const next = { ...item.insets };
-
-  if (value === undefined || value === item.offset) delete next[side];
-  else next[side] = value;
-
-  return Object.keys(next).length ? next : undefined;
-}
-
-export function usesParticleInsets(item: Placement, kind: Kind | undefined): boolean {
-  return kind === "snow" && !item.points;
-}
-
-export function insetRange(item: Placement) {
-  const [, , w, h] = item.target.box;
-  const entireScene = item.scene !== blank && item.target.id === screen.id;
-  const min = item.contain || entireScene ? 0 : -40;
-  const max = insetLimit(Math.min(w, h));
-  // Limit the displayed and rendered value without losing the stored offset on a toggle.
-  return { min, max, value: Math.max(min, Math.min(max, item.offset)) };
-}
-
-export function placementInsets(item: Placement): Insets {
-  const [, , w, h] = item.target.box;
-  const { min, value: uniform } = insetRange(item);
-  const horizontal = insetLimit(w),
-    vertical = insetLimit(h);
-
-  return {
-    Top: Math.max(min, Math.min(vertical, item.insets?.Top ?? uniform)),
-    Right: Math.max(min, Math.min(horizontal, item.insets?.Right ?? uniform)),
-    Bottom: Math.max(min, Math.min(vertical, item.insets?.Bottom ?? uniform)),
-    Left: Math.max(min, Math.min(horizontal, item.insets?.Left ?? uniform)),
-  };
-}
-
-export function placementBox(item: Placement): Box {
-  const [x, y, w, h] = item.target.box;
-  const { Top, Right, Bottom, Left } = placementInsets(item);
-
-  return [x + Left, y + Top, w - Left - Right, h - Top - Bottom];
-}
-
-export function outline(item: Placement): Point2D[] {
-  return sourceOutline({ ...item.target, box: placementBox(item) });
-}
-
-export function sourceOutline(target: Source): Point2D[] {
-  const [x, y, w, h] = target.box;
-
-  if (target.shape === "round")
-    return Array.from({ length: 48 }, (_, i) => {
-      const a = (i * Math.PI) / 24 - (3 * Math.PI) / 4;
-      return [x + (w * (1 + Math.cos(a))) / 2, y + (h * (1 + Math.sin(a))) / 2];
-    });
-
-  const skew = Math.min(28, w / 2);
-
-  if (target.shape === "cut")
-    return [
-      [x + skew, y],
-      [x + w, y],
-      [x + w - skew, y + h],
-      [x, y + h],
-    ];
-
-  return [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
-  ];
-}
-
-export function closedPath(item: Placement): boolean {
-  if (item.pointShape) return false;
-  return item.points ? !!item.closed && item.points.length >= 3 : item.edge === "Around";
-}
-
-export function pathOf(item: Placement): Point2D[] {
-  if (item.pointShape) return [pointPosition(item.target.box, item.pointShape)];
-  if (item.points)
-    return roundedPath(
-      item.points,
-      closedPath(item),
-      item.rounding ?? 0,
-      item.aspect ?? 1,
-      item.corners,
-      item.curves,
-    );
-
-  const loop = outline(item);
-  if (item.edge === "Around") return loop;
-
-  const n = loop.length / 4,
-    start = ["Top", "Right", "Bottom", "Left"].indexOf(item.edge) * n;
-  const part = [...loop, ...loop].slice(start, start + n + 1);
-
-  return item.edge === "Bottom" || item.edge === "Left" ? part.reverse() : part;
-}
-
-export function hit(source: Source, [x, y]: Point2D): boolean {
-  const [a, b, w, h] = source.box;
-  if (w <= 0 || h <= 0) return false;
-  if (source.shape === "round") return ((x - a) / w - 0.5) ** 2 + ((y - b) / h - 0.5) ** 2 <= 0.25;
-
-  const skew = source.shape === "cut" ? Math.min(28, w / 2) : 0;
-
-  return (
-    y >= b && y <= b + h && x >= a + skew * (1 - (y - b) / h) && x <= a + w - (skew * (y - b)) / h
-  );
-}
+export {
+  aspectOf,
+  bounds,
+  changeInset,
+  closedPath,
+  hit,
+  insetLimit,
+  insetRange,
+  outline,
+  pathOf,
+  placementBox,
+  placementInsets,
+  sourceOutline,
+  usesParticleInsets,
+} from "./geometry.js";
 
 export function custom(src: Source): boolean {
   return src.id === "area" || src.id === "path";
@@ -410,6 +240,19 @@ export function changePlacement(
   });
 }
 
+function matchingSiblings(
+  items: Placement[],
+  styles: Project["styles"],
+  scene: number,
+  target: Source,
+  kind: Kind,
+): Placement[] {
+  const key = sourceKey(target);
+  return items.filter(
+    (p) => p.scene === scene && sourceKey(p.target) === key && styles[p.style]?.kind === kind,
+  );
+}
+
 export function nextDecorationName(
   kind: Kind,
   items: Placement[],
@@ -417,10 +260,7 @@ export function nextDecorationName(
   scene: number,
   target: Source,
 ): string | undefined {
-  const key = sourceKey(target);
-  const siblings = items.filter(
-    (p) => p.scene === scene && sourceKey(p.target) === key && styles[p.style]?.kind === kind,
-  );
+  const siblings = matchingSiblings(items, styles, scene, target, kind);
   if (!siblings.length) return undefined;
 
   const base = kinds[kind];
@@ -436,14 +276,13 @@ export function decorationName(item: Placement, project: Project): string {
   if (customName) return customName;
 
   const kind = project.styles[item.style]?.kind ?? "lights";
-  const index = project.items
-    .filter(
-      (p) =>
-        p.scene === item.scene &&
-        sourceKey(p.target) === sourceKey(item.target) &&
-        project.styles[p.style]?.kind === kind,
-    )
-    .findIndex((p) => p.id === item.id);
+  const index = matchingSiblings(
+    project.items,
+    project.styles,
+    item.scene,
+    item.target,
+    kind,
+  ).findIndex((p) => p.id === item.id);
 
   return index > 0 ? `${kinds[kind]} ${index + 1}` : kinds[kind];
 }

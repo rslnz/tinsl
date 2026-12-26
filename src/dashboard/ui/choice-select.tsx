@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { Button } from "./button.js";
 import styles from "./choice-select.module.css";
 import { FieldRow } from "./field-row.js";
 import { ICON_SIZE, IconCheck } from "./icons.js";
-import { Popover } from "./popover.js";
+import { Popover, PopoverChevron } from "./popover.js";
 import { SelectItem } from "./select.js";
 
 interface ChoiceSelectProps<T extends string> {
@@ -28,14 +29,15 @@ export function ChoiceSelect<T extends string>({
   return (
     <FieldRow label={label} labelNote={labelNote}>
       <Popover
-        triggerQuiet
-        triggerChevron
-        wrapClassName={styles.wrap}
-        triggerClassName={styles.trigger}
+        title={label}
+        className={styles.wrap}
         focusOptions
-        triggerTitle={null}
-        triggerLabel={`${label}: ${current}`}
-        trigger={<span className={styles.value}>{current}</span>}
+        trigger={(trigger) => (
+          <Button {...trigger} quiet className={styles.trigger} aria-label={`${label}: ${current}`}>
+            <span className={styles.value}>{current}</span>
+            <PopoverChevron />
+          </Button>
+        )}
       >
         {(close) =>
           options.map((option) => {

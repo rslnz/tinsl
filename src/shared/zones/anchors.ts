@@ -1,18 +1,23 @@
 import { measurePath } from "../geometry/contour.js";
 import type { Video } from "../geometry/obs-geometry.js";
-import { closedPath, H, type Placement, pathOf, W } from "../scene/scene.js";
+import { aspectOf, closedPath, type Placement, pathOf } from "../scene/scene.js";
 import type { Dividers } from "./dividers.js";
 
 export function cornerStops(item: Placement, size: Video) {
   const path = pathOf(item),
     closed = closedPath(item);
   const anchors = item.points ?? path;
-  const measure = measurePath(path, closed, (size.width * H) / (size.height * W));
+  const measure = measurePath(path, closed, aspectOf(size));
   return anchors.map((p, i) => {
     if (!closed && (!i || i === anchors.length - 1)) return -1;
     if (!item.points && item.target.shape === "round") return -1;
     return measure.nearest(p);
   });
+}
+
+export function wrapUnit(n: number) {
+  const r = n - Math.floor(n);
+  return r >= 1 ? 0 : r;
 }
 
 export function anchored(d: Dividers, stops: number[]) {
@@ -35,13 +40,16 @@ export function anchored(d: Dividers, stops: number[]) {
   }
 
   if (fixed.some((p, i) => i > 0 && p.to <= (fixed[i - 1]?.to ?? -Infinity))) return d;
+  const normalize = (v: number) => (d.closed ? wrapUnit(v) : Math.min(1 - 1e-7, Math.max(1e-7, v)));
   const cuts = d.cuts.map((n) => {
     const i = fixed.findIndex((p) => p.from >= n);
     const a = fixed[i - 1],
       b = fixed[i];
-    if (!a || !b) return b?.to ?? n;
+    if (!a || !b) return normalize(b?.to ?? n);
+    if (n === b.from) return normalize(b.to);
     const value = a.to + ((n - a.from) * (b.to - a.to)) / (b.from - a.from);
-    return value - Math.floor(value);
+    return normalize(value);
   });
+  if (new Set(cuts).size !== cuts.length) return d;
   return { ...d, cuts };
 }

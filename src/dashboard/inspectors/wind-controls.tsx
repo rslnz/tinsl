@@ -1,4 +1,3 @@
-import type { AtmosphereLayer } from "../../shared/index.js";
 import {
   DYNAMIC_DEFAULTS,
   GUST_RANGES,
@@ -11,6 +10,8 @@ import { FieldRow } from "../ui/field-row.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { ScrubValue } from "../ui/scrub-value.js";
 import { Switch } from "../ui/switch.js";
+import type { AtmoControlsProps } from "./atmosphere-inspector.js";
+import { bindSlider } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 import { WindChances } from "./wind-chances.js";
 import rangeStyles from "./wind-controls.module.css";
@@ -21,11 +22,7 @@ function duration(seconds: number) {
   return `${seconds % 60 ? "≈" : ""}${Math.round(seconds / 60)}m`;
 }
 
-interface Controls {
-  weather: AtmosphereLayer;
-  onUpdate: (patch: Partial<AtmosphereLayer>, record?: boolean) => void;
-}
-export function WindCard({ weather, onUpdate }: Controls) {
+export function WindCard({ weather, onUpdate }: AtmoControlsProps) {
   const defaults = DYNAMIC_DEFAULTS;
   function windSlider(
     field: keyof typeof defaults,
@@ -45,8 +42,7 @@ export function WindCard({ weather, onUpdate }: Controls) {
         formatValue={timed ? duration : field === "windLimit" ? (v) => `±${v}px/s` : undefined}
         value={weather[field] ?? defaults[field]}
         defaultValue={defaults[field]}
-        onChange={(v) => onUpdate({ [field]: v }, false)}
-        onCommit={(v) => onUpdate({ [field]: v }, true)}
+        {...bindSlider(onUpdate, field)}
       />
     );
   }
@@ -78,15 +74,14 @@ export function WindCard({ weather, onUpdate }: Controls) {
           step={1}
           unit="px/s"
           defaultValue={0}
-          onChange={(wind) => onUpdate({ wind }, false)}
-          onCommit={(wind) => onUpdate({ wind }, true)}
+          {...bindSlider(onUpdate, "wind")}
         />
       )}
     </AccordionCard>
   );
 }
 
-export function GustsCard({ weather, onUpdate }: Controls) {
+export function GustsCard({ weather, onUpdate }: AtmoControlsProps) {
   const variable = weather.variableWind !== false;
   return (
     <AccordionCard
@@ -113,14 +108,17 @@ export function GustsCard({ weather, onUpdate }: Controls) {
         defaultValue={0}
         disabled={weather.particlesEnabled === false}
         value={particleDrift(weather)}
-        onChange={(drift) => onUpdate({ drift }, false)}
-        onCommit={(drift) => onUpdate({ drift }, true)}
+        {...bindSlider(onUpdate, "drift")}
       />
     </AccordionCard>
   );
 }
 
-function GustRange({ spec, weather, onUpdate }: Controls & { spec: (typeof GUST_RANGES)[number] }) {
+function GustRange({
+  spec,
+  weather,
+  onUpdate,
+}: AtmoControlsProps & { spec: (typeof GUST_RANGES)[number] }) {
   const [label, low, high, min, max, unit] = spec;
   const { lower, upper } = gustRange(weather, spec);
   const labels: [string, string] = [`${label} minimum`, `${label} maximum`];

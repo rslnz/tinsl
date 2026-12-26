@@ -1,15 +1,11 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 
 const DOUBLE_CLICK_DELAY = 180;
 
 export function useScrubClick(commit: (value: number) => void) {
-  const latest = useRef(commit);
+  const applyCommit = useEffectEvent(commit);
   const pending = useRef<() => void>(undefined);
-
-  useLayoutEffect(() => {
-    latest.current = commit;
-  });
 
   useLayoutEffect(() => () => pending.current?.(), []);
 
@@ -24,7 +20,7 @@ export function useScrubClick(commit: (value: number) => void) {
     const options = { capture: true, signal: controller.signal };
     const apply = () => {
       cancelPendingClick();
-      latest.current(value);
+      applyCommit(value);
     };
 
     // A second click on this track may reset it. Other edits must see this value first.

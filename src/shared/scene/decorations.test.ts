@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createCutout } from "../geometry/cutouts.js";
-import { isWidgetConfig } from "../widget/schema.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
+import { isWidgetConfig } from "../widget/validation.js";
 import { place, requiresClosedShape, screen, styleFor } from "./scene.js";
 import { isSceneProject } from "./validation.js";
 import { layer, widget } from "./widget.js";
@@ -138,4 +138,20 @@ it("rejects invalid area masks in a live widget before rendering", () => {
   assert.ok(mask);
   mask.softness = -5;
   assert.equal(isWidgetConfig(broken), false);
+});
+
+it("checks common effect fields on tracks and segments in both projects and widgets", () => {
+  const item = place("lights", 0, screen, "a");
+  for (const patch of [
+    { size: "24px" },
+    { spacing: null },
+    { visible: 0 },
+    { segmentOverrides: { 0: { glow: "bright" } } },
+  ]) {
+    const style = styleFor("lights");
+    Object.assign(style.effect, patch);
+    const project = { items: [item], styles: { a: style } };
+    assert.equal(isSceneProject(project), false);
+    assert.equal(isWidgetConfig(widget(project.items, project.styles)), false);
+  }
 });

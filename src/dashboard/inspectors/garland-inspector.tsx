@@ -1,7 +1,5 @@
 import { type DecorEffect, type EffectParams, resolveLightMounting } from "../../shared/index.js";
 import { pointStrandAngle } from "../../shared/widget/light-mounting.js";
-import { AccordionCard } from "../ui/accordion-card.js";
-import { SeedControl } from "../ui/seed-control.js";
 import { AnimationCard } from "./animation-card.js";
 import { readEffectValue } from "./effect-value.js";
 import { GarlandAppearance } from "./garland-appearance.js";
@@ -22,30 +20,6 @@ interface GarlandControlsProps {
   onResetSideKey: (key: keyof EffectParams) => void;
 }
 
-export function AdvancedCard({
-  effect,
-  side,
-  onUpdate,
-  onResetSideKey,
-}: Pick<GarlandControlsProps, "effect" | "side" | "onUpdate" | "onResetSideKey">) {
-  const seed = readEffectValue(effect, side, "seed");
-
-  return (
-    <AccordionCard
-      title="Advanced"
-      defaultOpen={false}
-      summary={seed.value ? `Seed ${seed.value}` : undefined}
-    >
-      <SeedControl
-        value={seed.value ?? 0}
-        overridden={seed.overridden}
-        onCommit={(v) => onUpdate({ seed: v }, true)}
-        onResetOverride={() => onResetSideKey("seed")}
-      />
-    </AccordionCard>
-  );
-}
-
 export function GarlandControls({
   point,
   effect,
@@ -53,31 +27,29 @@ export function GarlandControls({
   contourSectionCount,
   side,
   limits,
-
   onUpdate,
   onResetSideKey,
 }: GarlandControlsProps) {
   const isTinsel =
     effect.type === "tinsel" || readEffectValue(effect, side, "kind").value === "tinsel";
 
-  const strand = point && !isTinsel && resolveLightMounting(effect) === "hanging";
+  const strand = Boolean(point && !isTinsel && resolveLightMounting(effect) === "hanging");
   const props = {
     effect: strand ? { ...effect, blinkAngle: pointStrandAngle(effect) } : effect,
     side,
+    isTinsel,
     limits,
     onUpdate,
     onResetSideKey,
   };
-  const pointSpacing = strand ? "strand" : "point";
-  const pathSpacing =
-    side !== null ? "inherit" : contourSectionCount === undefined ? undefined : "edit";
 
   return (
     <>
       <GarlandAppearance
         {...props}
         contourSectionCount={contourSectionCount}
-        spacingControl={point ? pointSpacing : pathSpacing}
+        point={point}
+        strand={strand}
       />
       {!isTinsel && (
         <MountingCard
@@ -89,8 +61,8 @@ export function GarlandControls({
       )}
       {!point && !(isTinsel && side !== null) && (
         <>
-          <WireCard {...props} isTinsel={isTinsel} />
-          <SagCard {...props} isTinsel={isTinsel} />
+          <WireCard {...props} />
+          <SagCard {...props} />
         </>
       )}
       {!isTinsel && <AnimationCard {...props} />}

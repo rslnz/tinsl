@@ -4,7 +4,9 @@ import {
   strandDirection,
   strandThickness,
 } from "../../shared/index.js";
-import { noise, num, type PoolItem, pick2D, type RenderContext, strokeCurve } from "../math.js";
+import { strokeCurve } from "../canvas.js";
+import { noise, num, pick2D } from "../math.js";
+import type { PoolItem, RenderContext } from "../render-cache.js";
 import { drawLight } from "./bulb-sprites.js";
 import { blinkAlpha } from "./motion.js";
 

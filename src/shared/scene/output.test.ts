@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createCutout } from "../geometry/cutouts.js";
-import { isDecorTrack, isWidgetConfig } from "../widget/schema.js";
+import { isDecorTrack } from "../widget/schema.js";
+import { isWidgetConfig } from "../widget/validation.js";
 import { batchesFor, batchKey, outputFrame, translatedBox } from "./output.js";
-import { place, type Source, screen, styleFor } from "./scene.js";
+import { hiddenSourceKey, place, pruneHidden, type Source, screen, styleFor } from "./scene.js";
+import { isSceneProject } from "./validation.js";
 
 const camera: Source = {
   id: "camera",
@@ -118,4 +120,40 @@ it("fits particle cutouts to cropped OBS sources without modifying the shared st
   assert.ok(isWidgetConfig(config));
   mask.softness = 101;
   assert.equal(isWidgetConfig(config), false);
+});
+
+it("preserves hiddenScenes and hiddenSources on batches and hides them in outputFrame", () => {
+  const srcKey = hiddenSourceKey(lights.scene, lights.target);
+  const byScene = { items: [lights], styles, hiddenScenes: [lights.scene] };
+  const bySource = { items: [lights], styles, hiddenSources: [srcKey] };
+
+  assert.equal(isSceneProject(byScene), true);
+  assert.equal(isSceneProject(bySource), true);
+
+  const sceneBatch = batchesFor(byScene).get(batchKey(lights));
+  const sourceBatch = batchesFor(bySource).get(batchKey(lights));
+  assert.ok(sceneBatch && sourceBatch);
+  assert.equal(sceneBatch.items[0]?.hidden, undefined);
+  assert.deepEqual(sceneBatch.hiddenScenes, [lights.scene]);
+  assert.deepEqual(sourceBatch.hiddenSources, [srcKey]);
+  assert.equal(outputFrame(sceneBatch, video, true).config.layers.length, 0);
+  assert.equal(outputFrame(sourceBatch, video, true).config.layers.length, 0);
+});
+
+it("rejects malformed hiddenSources and prunes hidden flags for empty scenes/sources", () => {
+  assert.equal(isSceneProject({ items: [lights], styles, hiddenSources: [":cam"] }), false);
+  assert.equal(isSceneProject({ items: [lights], styles, hiddenSources: ["0x"] }), false);
+  assert.equal(
+    isSceneProject({ items: [lights], styles, hiddenSources: ["99999999999999999999999:screen"] }),
+    false,
+  );
+
+  const pruned = pruneHidden({
+    items: [{ ...lights, style: "" }],
+    styles: {},
+    hiddenScenes: [0],
+    hiddenSources: ["0:screen"],
+  });
+  assert.equal(pruned.hiddenScenes, undefined);
+  assert.equal(pruned.hiddenSources, undefined);
 });

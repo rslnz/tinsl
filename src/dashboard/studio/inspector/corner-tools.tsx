@@ -1,54 +1,58 @@
 import { useRef } from "react";
 import { smoothHandles } from "../../../shared/geometry/bezier.js";
-import { canRound, setCorners } from "../../../shared/geometry/corners.js";
+import { canRound } from "../../../shared/geometry/corners.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { bounds, H, requiresClosedShape, W } from "../../../shared/scene/scene.js";
-import { selectContour } from "../../frame-selection.js";
+import { bounds, H, type Placement, W } from "../../../shared/scene/scene.js";
+import type { Point2D } from "../../../shared/widget/schema.js";
 import { ScrubBar } from "../../ui/scrub-bar.js";
-import type { Studio } from "../use-studio.js";
+import type { ShapeEditor } from "../shape-editor.js";
 import s from "./panels.module.css";
 import { TransformInput } from "./transform-input.js";
 
-export function useCorners(studio: Studio) {
-  const { item } = studio;
+function patchSmooth(
+  editor: ShapeEditor,
+  item: Placement,
+  points: Point2D[],
+  targets: readonly number[],
+  amount: number,
+  record: boolean,
+) {
+  const closed = Boolean(item.closed);
+  const curves = { ...item.curves };
+  for (const i of targets) {
+    const next = amount > 0 ? smoothHandles(points, i, closed, amount) : undefined;
+    if (next) curves[i] = next;
+    else delete curves[i];
+  }
+
+  editor.patch(
+    {
+      target: item.target,
+      points,
+      ...(amount > 0 && item.rounding ? { rounding: 0 } : undefined),
+      curves: Object.keys(curves).length ? curves : undefined,
+    },
+    record,
+  );
+}
+
+export function useCorners(editor: ShapeEditor) {
+  const { item } = editor;
   const points = item?.points;
-  const chosen = studio.selection?.edit === "contour" ? studio.selection.vertices : [];
+  const chosen = editor.vertices ?? [];
   const last = useRef<{ key: string; index: number; at: number } | undefined>(undefined);
   const key = [item?.id, points?.length, item?.closed, item?.hidden].join(":");
 
   function set(vertices: number[]) {
     if (!item) return;
-    studio.select(selectContour(item.id, vertices));
+    editor.selectVertices(vertices);
   }
 
-  function eligible(i: number) {
-    return !item?.curves?.[i] && canRound(i, points?.length ?? 0, !!item?.closed);
-  }
-
-  const indices = chosen.filter(eligible);
-  const value = (i: number) => item?.corners?.[i] ?? item?.rounding ?? 0;
-
-  function round(amount?: number, record = true, targets = indices) {
-    if (!item || !targets.length) return;
-    studio.patch(
-      item,
-      {
-        target: item.target,
-        points: item.points,
-        corners: setCorners(item.corners, targets, amount),
-      },
-      record,
-    );
-  }
-
-  const minimum = item && requiresClosedShape(item, studio.project) ? 3 : 2;
+  const minimum = editor.minimumPoints;
   const canRemove = (points?.length ?? 0) - Math.max(1, chosen.length) >= minimum;
 
   function remove(index: number) {
-    if (canRemove && points)
-      studio.editPath(
-        points.filter((_, i) => (chosen.length > 1 ? !chosen.includes(i) : i !== index)),
-      );
+    if (canRemove && points) editor.removeVertices(chosen.length > 1 ? chosen : [index]);
   }
 
   function toggle(index: number) {
@@ -57,22 +61,7 @@ export function useCorners(studio: Studio) {
 
   function toggleSmooth(index: number) {
     if (!item || !points || !canRound(index, points.length, !!item.closed)) return;
-    const curves = { ...item.curves };
-    const next = item.curves?.[index]
-      ? undefined
-      : smoothHandles(points, index, !!item.closed, 100);
-    if (next) curves[index] = next;
-    else delete curves[index];
-    studio.patch(
-      item,
-      {
-        target: item.target,
-        points,
-        ...(next && item.rounding ? { rounding: 0 } : undefined),
-        curves: Object.keys(curves).length ? curves : undefined,
-      },
-      true,
-    );
+    patchSmooth(editor, item, points, [index], item.curves?.[index] ? 0 : 100, true);
   }
 
   function choose(index: number, multiple = false) {
@@ -91,24 +80,24 @@ export function useCorners(studio: Studio) {
     set([index]);
   }
 
-  function clear() {
+  function chooseAll() {
     last.current = undefined;
-    if (chosen.length) set([]);
+    if (points?.length) set(points.map((_, i) => i));
   }
 
-  return { chosen, indices, value, round, choose, focus, clear, remove, canRemove };
+  return { editor, chosen, choose, focus, chooseAll, remove, canRemove };
 }
 
 export type CornersControl = ReturnType<typeof useCorners>;
 
 interface Props {
-  studio: Studio;
+  editor: ShapeEditor;
   control: CornersControl;
   size: Video;
 }
 
-function PointPosition({ studio, size, control }: Props) {
-  const points = studio.item?.points;
+function PointPosition({ editor, size, control }: Props) {
+  const points = editor.item?.points;
   if (!points) return null;
 
   const selected = new Set(control.chosen);
@@ -128,18 +117,10 @@ function PointPosition({ studio, size, control }: Props) {
         return copy;
       });
 
-      studio.editPath(moved, undefined, record);
+      editor.setPoints(moved, record);
     };
 
-    return (
-      <TransformInput
-        label={label}
-        value={value}
-        min={-Math.round(extent / 2)}
-        max={Math.round(extent * 1.5)}
-        update={update}
-      />
-    );
+    return <TransformInput label={label} value={value} min={-16384} max={16384} update={update} />;
   };
 
   return (
@@ -150,8 +131,8 @@ function PointPosition({ studio, size, control }: Props) {
   );
 }
 
-function Smoothness({ control, studio }: Props) {
-  const item = studio.item;
+function Smoothness({ control, editor }: Props) {
+  const item = editor.item;
   const points = item?.points;
   if (!item || !points) return null;
 
@@ -162,33 +143,11 @@ function Smoothness({ control, studio }: Props) {
 
   const tensionOf = (i: number) => {
     const h = item.curves?.[i];
-    if (!h) return 0;
-    return Math.round(h.tension ?? 100);
+    return h ? Math.round(h.tension ?? 100) : 0;
   };
 
   const current = tensionOf(first);
   const mixed = valid.some((i) => tensionOf(i) !== current);
-
-  function setSmooth(amount: number, record: boolean) {
-    if (!item || !points) return;
-    const curves = { ...item.curves };
-    for (const i of valid) {
-      const next = smoothHandles(points, i, closed, amount);
-      if (next) curves[i] = next;
-      else delete curves[i];
-    }
-
-    studio.patch(
-      item,
-      {
-        target: item.target,
-        points,
-        ...(amount > 0 && item.rounding ? { rounding: 0 } : undefined),
-        curves: Object.keys(curves).length ? curves : undefined,
-      },
-      record,
-    );
-  }
 
   return (
     <ScrubBar
@@ -199,8 +158,8 @@ function Smoothness({ control, studio }: Props) {
       value={current}
       defaultValue={0}
       formatValue={mixed ? () => "Mixed" : undefined}
-      onChange={(n) => setSmooth(n, false)}
-      onCommit={(n) => setSmooth(n, true)}
+      onChange={(n) => patchSmooth(editor, item, points, valid, n, false)}
+      onCommit={(n) => patchSmooth(editor, item, points, valid, n, true)}
     />
   );
 }

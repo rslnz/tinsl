@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UnsupportedDecorations, versioned } from "../../../shared/decoration-format.js";
 import { batchesFor } from "../../../shared/scene/output.js";
-import { blank, type Project } from "../../../shared/scene/scene.js";
-import { visibleDecoration } from "../../../shared/scene/widget.js";
+import type { Project } from "../../../shared/scene/scene.js";
 import { empty, hasUnsavedChanges, sceneSnapshots, write } from "../persistence/storage.js";
 import type { Session } from "../session.js";
 import { useAutoApply } from "./auto-apply.js";
@@ -15,19 +14,12 @@ export type SyncMode = "edit" | "automatic" | "resume";
 
 export type Output = { project: Project; hidden: boolean; muted?: string[] };
 
-export type Outputs = Record<number, Output>;
+type Outputs = Record<number, Output>;
 
-interface ImportBatch {
-  prepare: () => Promise<void>;
-  check: () => void;
-  pending: Set<number>;
-}
+type OutputCatalog = Pick<Session, "scope" | "obsScenes" | "video" | "publisher">;
 
-function readOutputs(session: Session) {
-  return loadOutputs(
-    { ...session, scenes: session.obsScenes, published: session.video?.published },
-    session.publisher,
-  );
+function readOutputs({ scope, obsScenes, video, publisher }: OutputCatalog) {
+  return loadOutputs({ scope, scenes: obsScenes, published: video?.published }, publisher);
 }
 
 function followScenes(
@@ -38,12 +30,13 @@ function followScenes(
 ) {
   const next = { ...outputs };
   let changed = false;
+  const previous = new Map(old.map((scene) => [scene.key, scene]));
 
   for (const [i, scene] of scenes.entries()) {
     const output = outputs[i];
     if (!output) continue;
 
-    const before = old.find((entry) => entry.key === scene.key);
+    const before = previous.get(scene.key);
     next[i] = followOutput(output, scene, before, video);
 
     if (next[i] !== output) changed = true;
@@ -54,7 +47,7 @@ function followScenes(
 
 function useFollow(
   connected: boolean,
-  { scenes, publisher, video }: Session,
+  { scenes, publisher, video }: Pick<Session, "scenes" | "publisher" | "video">,
   outputs: Outputs,
   saving: boolean,
   commit: (next: Outputs, mode: SyncMode) => Promise<void>,
@@ -104,7 +97,10 @@ function reportSyncError(
   warnSync(error instanceof Error ? error.message : "Unable to update OBS.");
 }
 
-function useCommit(session: Session, connected: boolean) {
+function useCommit(
+  session: OutputCatalog & Pick<Session, "scenes" | "warn" | "warnSync" | "writable" | "connected">,
+  connected: boolean,
+) {
   const { obsScenes: scenes, scope, publisher, warn, warnSync, writable } = session;
 
   const [outputs, store] = useState<Outputs>(() => readOutputs(session));
@@ -119,12 +115,7 @@ function useCommit(session: Session, connected: boolean) {
   }
 
   const send = useCallback(
-    async (
-      next: Outputs,
-      target: NonNullable<Session["publisher"]>,
-      mode: SyncMode,
-      batch?: ImportBatch,
-    ) => {
+    async (next: Outputs, target: NonNullable<Session["publisher"]>, mode: SyncMode) => {
       for (const [i, entry] of scenes.entries()) {
         const value = next[i];
         if (mode === "resume" && value && value === outputs[i]) {
@@ -134,11 +125,9 @@ function useCommit(session: Session, connected: boolean) {
 
         if (value === outputs[i]) continue;
 
-        batch?.check();
         const key = outputKey(i, { scope, scenes });
         await target.sync(entry, value, outputs[i], mode);
 
-        batch?.pending.delete(i);
         const saved = value && (target.restored(entry, value) ?? value);
         store((current) => updateOutput(current, i, saved));
 
@@ -149,26 +138,17 @@ function useCommit(session: Session, connected: boolean) {
   );
 
   const commit = useCallback(
-    async (next: Outputs, mode: SyncMode = "edit", batch?: ImportBatch) => {
-      if (!session.connected || !publisher || publisher.busy || !writable) {
-        if (batch) throw Error("OBS is busy. Try again.");
-        return;
-      }
+    async (next: Outputs, mode: SyncMode = "edit") => {
+      if (!session.connected || !publisher || publisher.busy || !writable) return;
 
       publisher.busy = true;
       publisher.revision++;
       setSaving(true);
 
       try {
-        const apply = async () => {
-          await batch?.prepare();
-          await send(next, publisher, mode, batch);
-        };
-
-        await withLock(scope, apply);
+        await withLock(scope, () => send(next, publisher, mode));
         warnSync("");
       } catch (error) {
-        if (batch) throw error;
         setFailed((n) => n + 1);
 
         reportSyncError(error, warn, warnSync);
@@ -185,23 +165,17 @@ function useCommit(session: Session, connected: boolean) {
   return { saving, commit, outputs, failed };
 }
 
-function useDraftOutput(scene: number, project: Project, session: Session) {
+function useDraftOutput(project: Project, session: Session) {
   const { scenes } = session;
   const connected = session.connected && session.screen === "obs";
 
-  const controls = useCommit(session, connected);
-
-  const { outputs, commit } = controls;
-  const applied = outputs[scene];
+  const { outputs, commit, saving, failed } = useCommit(session, connected);
 
   const drafts = useMemo(() => sceneSnapshots(project, scenes.length), [project, scenes.length]);
   const changes = useMemo(
     () => drafts.flatMap((d, i) => (!sameProject(d, outputs[i]?.project ?? empty) ? [i] : [])),
     [drafts, outputs],
   );
-
-  const draft = scene === blank ? project : (drafts[scene] ?? empty);
-  const visible = draft.items.some(visibleDecoration);
 
   const apply = useCallback(
     (ids: number[]) => {
@@ -221,10 +195,18 @@ function useDraftOutput(scene: number, project: Project, session: Session) {
     [outputs, drafts, commit],
   );
 
-  return { ...controls, connected, changes, applied, draft, scene, visible, apply, session };
+  return { outputs, saving, failed, connected, changes, apply };
 }
 
-function useDraftSave({ draftKey: key, scenes, writable, history }: Session, outputs: Outputs) {
+function useDraftSave(
+  {
+    draftKey: key,
+    scenes,
+    writable,
+    history,
+  }: Pick<Session, "draftKey" | "scenes" | "writable" | "history">,
+  outputs: Outputs,
+) {
   const doc = history?.last;
   const [issue, error] = useState(() => hasUnsavedChanges(key));
 
@@ -246,8 +228,7 @@ function useDraftSave({ draftKey: key, scenes, writable, history }: Session, out
 }
 
 export function useOutput(scene: number, project: Project, edited: string[], session: Session) {
-  const state = useDraftOutput(scene, project, session);
-  const { connected, saving, failed, changes, apply } = state;
+  const { connected, saving, failed, changes, apply, outputs } = useDraftOutput(project, session);
   const { auto, enable, queued, retryOrStop } = useAutoApply({
     notify: session.warn,
     scenes: session.scenes,
@@ -260,7 +241,7 @@ export function useOutput(scene: number, project: Project, edited: string[], ses
     apply,
   });
 
-  const issue = useDraftSave(session, state.outputs);
+  const issue = useDraftSave(session, outputs);
   const syncing = saving || (connected && queued);
   useSyncWarning(syncing, session.pending);
 
@@ -268,7 +249,7 @@ export function useOutput(scene: number, project: Project, edited: string[], ses
     if (failed) retryOrStop();
   }, [failed, retryOrStop]);
 
-  return { ...state, auto, enable, syncing, issue };
+  return { session, scene, connected, outputs, changes, apply, auto, enable, syncing, issue };
 }
 
 export type State = ReturnType<typeof useOutput>;

@@ -1,26 +1,20 @@
-.menu,
-.nav {
+.menu {
+  position: absolute;
+  z-index: var(--z-selection);
   display: flex;
-  background: var(--card);
-
-  border-radius: var(--radius-card);
+  flex-direction: column;
+  width: min(225px, 55%);
+  max-height: min(230px, 100%);
+  overflow: auto;
   padding: 4px;
+  border-radius: var(--radius-card);
+  background: var(--card);
   box-shadow: var(--menu-shadow);
   color: var(--text);
   font-size: var(--font-md);
 }
 
-.menu {
-  position: absolute;
-  z-index: var(--z-selection);
-  width: min(225px, 55%);
-  max-height: min(230px, 100%);
-  overflow: auto;
-  flex-direction: column;
-}
-
-.menu button,
-.nav button {
+.menu button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,30 +25,51 @@
   gap: 4px;
 }
 
+.nav {
+  display: flex;
+  align-items: center;
+  width: min(268px, calc(100vw - 32px));
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: var(--radius-ctrl);
+  background: var(--rail);
+  box-shadow: var(--menu-shadow);
+  color: var(--text);
+  font-size: var(--font-md);
+}
+
+.nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--radius-ctrl);
+  min-height: 26px;
+  padding: 0 6px;
+  gap: 4px;
+}
+
 .menu button[aria-pressed="true"],
 .nav button:hover {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
 
-.nav {
-  gap: 6px;
-  box-shadow: none;
-  background: transparent;
-  align-items: center;
-}
-
 .navName {
-  min-width: 140px;
-  max-width: 240px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: center;
+  padding-inline: 4px;
+  font-size: var(--font-sm);
+  font-weight: 500;
 }
 
 .navCount {
-  min-width: 36px;
+  min-width: 32px;
   text-align: center;
+  font-size: var(--font-xs);
+  color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }

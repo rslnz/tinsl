@@ -1,4 +1,5 @@
 import type { Box } from "../scene/scene.js";
+import { inRange, isRecord } from "../widget/guards.js";
 import type { DecorEffect, Point2D } from "../widget/schema.js";
 
 // Coordinates are percentages of the target, independent of a linked style.
@@ -8,11 +9,7 @@ export interface PointShape {
 }
 
 export function isPointShape(value: unknown): value is PointShape {
-  if (!value || typeof value !== "object") return false;
-  const point = value as Record<string, unknown>;
-  const between = (n: unknown, min: number, max: number) =>
-    typeof n === "number" && n >= min && n <= max;
-  return between(point.x, 0, 100) && between(point.y, 0, 100);
+  return isRecord(value) && inRange(value.x, 0, 100) && inRange(value.y, 0, 100);
 }
 
 export function pointPosition([x, y, w, h]: Box, point: PointShape): Point2D {

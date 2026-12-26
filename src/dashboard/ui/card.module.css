@@ -1,10 +1,10 @@
 .card {
-  padding: var(--card-padding, 8px 12px);
+  padding: var(--card-padding, var(--space-2) var(--space-4));
   border-radius: var(--radius-card);
   background: var(--card);
   display: flex;
   flex-direction: column;
-  gap: var(--card-gap, 8px);
+  gap: var(--card-gap, var(--space-3));
 }
 
 .header {
@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 24px;
+  min-height: var(--ctrl-sm);
 }
 
 .title,
@@ -37,7 +37,7 @@
 }
 
 .titleBtn {
-  min-height: 24px;
+  min-height: var(--ctrl-sm);
   flex: 1;
   text-align: left;
 }
@@ -48,17 +48,13 @@
 .titleWithNote {
   display: flex;
   flex: 1;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
   font-size: var(--font-lg);
 }
 
 .titleWithNote .titleBtn {
   flex: none;
-}
-
-.titleWithNote :is(.title, .titleBtn) > span {
-  align-self: baseline;
 }
 
 .actions,
@@ -67,6 +63,11 @@
   align-items: center;
   gap: 8px;
   flex: none;
+}
+
+.header :is(.actions, .summaryRow) button[aria-expanded] {
+  --button-text: var(--text-2);
+  --button-hover: var(--hover-soft);
 }
 
 .summary {
@@ -79,7 +80,8 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--card-body-gap, 10px);
+  gap: var(--card-body-gap, var(--space-3));
+  padding-bottom: var(--space-1);
 }
 
 .row {
@@ -96,7 +98,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  min-height: 34px;
+  min-height: var(--ctrl-lg);
   flex: 1;
   text-align: left;
 }

@@ -1,12 +1,19 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   custom,
+  hiddenFields,
   type Placement,
   type Project,
+  remapHidden,
   type Scene,
   type Source,
   sourceKey,
 } from "../../../shared/scene/scene.js";
+import {
+  mergeHidden,
+  restoreMissing,
+  transferVisibility,
+} from "../../../shared/scene/visibility.js";
 import { syncProjectDividers } from "../../../shared/zones/dividers.js";
 import { loadDocument } from "../obs/drafts.js";
 import { mergePublished } from "../obs/merge-published.js";
@@ -23,7 +30,12 @@ import {
   serializeWidget,
 } from "./widget-storage.js";
 
-export function obsDocument(session: Session): DocumentState {
+export type ObsWorkspace = Pick<
+  Session,
+  "video" | "obsHistory" | "obsScenes" | "scope" | "program" | "obsDraftKey"
+>;
+
+export function obsDocument(session: ObsWorkspace): DocumentState {
   const { video, obsHistory: history, obsScenes: scenes, scope, program } = session;
   const initial = { project: empty, scene: program, id: "" };
   if (!video || !scenes.length) return initial;
@@ -36,11 +48,27 @@ export function obsDocument(session: Session): DocumentState {
   return reconcileDocument(merged, history.scenes, list);
 }
 
-function usedProject(items: Placement[], styles: Project["styles"]): Project {
+export function obsProject(
+  session: ObsWorkspace & Pick<Session, "screen">,
+  activeProject?: Project,
+): Project {
+  return activeProject && session.screen === "obs" ? activeProject : obsDocument(session).project;
+}
+
+export function hasSceneContent(project: Project): boolean {
+  return project.items.length > 0;
+}
+
+function usedProject(
+  items: Placement[],
+  styles: Project["styles"],
+  hidden?: Pick<Project, "hiddenScenes" | "hiddenSources">,
+): Project {
   const used = new Set(items.map((item) => item.style));
   return {
     items,
     styles: Object.fromEntries(Object.entries(styles).filter(([key]) => used.has(key))),
+    ...hiddenFields(hidden?.hiddenScenes, hidden?.hiddenSources),
   };
 }
 
@@ -49,15 +77,15 @@ export function inventory(data: Contents): Contents {
   const scenes = [...data.scenes];
   const items = data.project.items.map((item) => {
     if (!item.missingScene) return item;
-    const { missingScene, ...rest } = item;
+    const { missingScene } = item;
     let scene = scenes.findIndex((s) => s.key === missingScene);
     if (scene < 0)
       scene = scenes.push({ key: missingScene, name: `Missing scene · ${missingScene}` }) - 1;
-    return { ...rest, scene };
+    return { ...item, scene };
   });
   const used = new Set(items.map((item) => item.scene));
   return subset(
-    { ...data, scenes, project: { items, styles: data.project.styles } },
+    { ...data, scenes, project: restoreMissing({ ...data.project, items }) },
     used,
     new Set(data.widgets?.keys()),
   );
@@ -76,7 +104,11 @@ export function subset(data: Contents, sceneIds: Set<number>, widgetIds: Set<num
   });
   return {
     scenes,
-    project: usedProject(items, data.project.styles),
+    project: usedProject(
+      items,
+      data.project.styles,
+      remapHidden(data.project, (scene) => indices.get(scene)),
+    ),
     widgets: data.widgets?.filter((_, i) => widgetIds.has(i)),
   };
 }
@@ -118,14 +150,74 @@ export function mergeScenes(
   incoming: Project,
   choices: SceneChoice[],
   video?: Video,
+  preserveHiddenFlags = true,
 ): Project {
-  const imported = mapScenes(scenes, incoming, choices);
+  const imported = mapScenes(scenes, incoming, choices, preserveHiddenFlags);
   const mapped = video ? syncProjectDividers(imported, video) : imported;
-  return usedProject([...base.items, ...mapped.items], { ...base.styles, ...mapped.styles });
+  return usedProject(
+    [...base.items, ...mapped.items],
+    { ...base.styles, ...mapped.styles },
+    mergeHidden([base, mapped]),
+  );
 }
 
-function mapScenes(scenes: Scene[], incoming: Project, choices: SceneChoice[]): Project {
-  const items: Placement[] = [];
+function mapLayerAnchor(
+  old: Placement,
+  next: Placement,
+  incoming: Project,
+  scene: Scene,
+  choice: SceneChoice,
+) {
+  if (!old.layerAnchor) return undefined;
+  const manual = choice.sources.get(old.layerAnchor);
+  if (manual) return manual;
+  if (old.layerAnchor === sourceKey(old.target)) return next.target.id;
+  const anchorSource = incoming.items.find(
+    (item) => item.scene === old.scene && sourceKey(item.target) === old.layerAnchor,
+  )?.target;
+  return (anchorSource && matchSource(anchorSource, scene, choice)?.id) ?? old.layerAnchor;
+}
+
+interface ImportContext {
+  incoming: Project;
+  styles: Project["styles"];
+  fresh: (id: string) => string;
+}
+
+function mapImportedItem(
+  old: Placement,
+  target: { scene: Scene; index: number; choice: SceneChoice },
+  ctx: ImportContext,
+): Placement {
+  const { scene, index, choice } = target;
+  const { incoming, styles, fresh } = ctx;
+  const next = redirect(old, scene, choice);
+  const style = fresh(old.style);
+  const source = incoming.styles[old.style];
+  if (style && source) styles[style] = source;
+  if (custom(next.target) && !next.target.input)
+    next.target = { ...next.target, uid: fresh(sourceKey(next.target)) };
+
+  return reattach(
+    {
+      ...next,
+      scene: index,
+      id: fresh(old.id),
+      contour: old.contour && fresh(old.contour),
+      style,
+      layerAnchor: mapLayerAnchor(old, next, incoming, scene, choice),
+    },
+    scene,
+  );
+}
+
+function mapScenes(
+  scenes: Scene[],
+  incoming: Project,
+  choices: SceneChoice[],
+  preserveHiddenFlags = true,
+): Project {
+  const moves: { from: Placement; to: Placement }[] = [];
   const styles: Project["styles"] = {};
   const ids = new Map<string, string>();
   function fresh(id: string) {
@@ -135,35 +227,22 @@ function mapScenes(scenes: Scene[], incoming: Project, choices: SceneChoice[]): 
     return next;
   }
 
+  const ctx: ImportContext = { incoming, styles, fresh };
+  const sceneIndex = new Map(scenes.map((scene, index) => [scene.key, index]));
+
   for (const old of incoming.items) {
     const choice = choices[old.scene];
-    const index = scenes.findIndex((s) => s.key === choice?.key);
-    const scene = scenes[index];
-    if (!choice || !scene) throw Error("Choose a destination scene.");
-    const next = redirect(old, scene, choice);
-    const style = fresh(old.style);
-    const source = incoming.styles[old.style];
-    if (style && source) styles[style] = source;
+    const index = choice ? sceneIndex.get(choice.key) : undefined;
+    const scene = index === undefined ? undefined : scenes[index];
+    if (!choice || index === undefined || !scene) throw Error("Choose a destination scene.");
 
-    if (custom(next.target) && !next.target.input)
-      next.target = { ...next.target, uid: fresh(sourceKey(next.target)) };
-    const layerAnchor = old.layerAnchor && (choice.sources.get(old.layerAnchor) ?? old.layerAnchor);
-    items.push(
-      reattach(
-        {
-          ...next,
-          scene: index,
-          id: fresh(old.id),
-          contour: old.contour && fresh(old.contour),
-          style,
-          layerAnchor,
-        },
-        scene,
-      ),
-    );
+    moves.push({ from: old, to: mapImportedItem(old, { scene, index, choice }, ctx) });
   }
 
-  return usedProject(items, styles);
+  return {
+    styles,
+    ...transferVisibility(incoming, moves, preserveHiddenFlags ? "replace" : "add"),
+  };
 }
 
 export function planWidgets(

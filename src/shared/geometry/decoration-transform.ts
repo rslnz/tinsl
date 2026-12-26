@@ -44,12 +44,8 @@ export function transformBox(
   const { width, height } = dimensions(item, size, field, value, w, h, contain);
   const rawLeft = field === "X" ? value : x + (w - width) / 2;
   const rawTop = field === "Y" ? value : y + (h - height) / 2;
-  const minX = contain ? 0 : -size.width / 2;
-  const maxX = contain ? size.width : size.width * 1.5;
-  const minY = contain ? 0 : -size.height / 2;
-  const maxY = contain ? size.height : size.height * 1.5;
-  const left = clampRange(rawLeft, minX, maxX - width);
-  const top = clampRange(rawTop, minY, maxY - height);
+  const left = contain ? clampRange(rawLeft, 0, size.width - width) : rawLeft;
+  const top = contain ? clampRange(rawTop, 0, size.height - height) : rawTop;
 
   const box: Box = [
     (left * W) / size.width,

@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Project, Style } from "../../shared/scene/scene.js";
 import type { Cutout } from "../../shared/widget/cutouts.js";
-import { coordinate } from "../obs/coordination.js";
 import { resumeCredentials } from "../obs/preferences.js";
 import { useObsConnection } from "../obs/use-obs-connection.js";
 import { writableDraftKey } from "./obs/drafts.js";
-import type { Catalog } from "./obs/scenes.js";
 import { useCatalog } from "./obs/use-catalog.js";
+import { obsBusy, useControl, useCredentials, useProgram } from "./obs/use-obs-session.js";
 import { useWidgets } from "./persistence/use-widgets.js";
 import { widgetChanged } from "./persistence/widget-storage.js";
 import { noScenes } from "./scene-context.js";
@@ -36,13 +35,14 @@ function rememberWorkspace(mode: Workspace) {
   }
 }
 
-function useNavigation(
+function useWorkspaceMode(
   initial: ReturnType<typeof initialWorkspace>,
   hasScenes: boolean,
   dock: boolean,
 ) {
   const [screen, visit] = useState<Workspace>("manual");
   const [dialog, open] = useState(false);
+  const [resuming, setResuming] = useState(initial.resume && !dock);
   const pending = useRef(false);
   const requested = useRef<"resume" | "connect" | null>(initial.resume ? "resume" : null);
   const preferScenes = useRef(initial.resume);
@@ -55,12 +55,14 @@ function useNavigation(
   // Automatic fallback changes the visible workspace only.
   const activate = useCallback((next: Workspace) => {
     requested.current = null;
+    setResuming(false);
     open(false);
     visit(next);
   }, []);
 
   const cancelResume = useCallback(() => {
     if (requested.current === "resume") requested.current = null;
+    setResuming(false);
   }, []);
 
   const editWidget = useCallback(
@@ -96,6 +98,7 @@ function useNavigation(
 
   return {
     screen,
+    resuming,
     go,
     dialog,
     open,
@@ -107,122 +110,12 @@ function useNavigation(
   };
 }
 
-type Connection = ReturnType<typeof useObsConnection>;
-
-type Navigation = ReturnType<typeof useNavigation>;
-
-function useProgram(
-  obs: Connection,
-  catalog: Catalog | undefined,
-  connected: boolean,
-  notify: (message: string) => void,
-) {
-  const [live, setLive] = useState<{ client: Connection["session"]; name: string }>();
-
-  const scenes = catalog?.entries ?? noScenes;
-
-  const name =
-    live?.client === obs.session && scenes.some((scene) => scene.name === live?.name)
-      ? live?.name
-      : catalog?.program;
-  const program = catalog
-    ? Math.max(
-        0,
-        scenes.findIndex((s) => s.name === name),
-      )
-    : 0;
-
-  const { session, sourceVersion } = obs;
-
-  useEffect(() => {
-    if (!connected || !session || !sourceVersion) return;
-
-    let cancelled = false;
-
-    void session.client
-      .request("GetCurrentProgramScene")
-      .then(({ currentProgramSceneName }) => {
-        if (cancelled || typeof currentProgramSceneName !== "string") return;
-
-        setLive({ client: session, name: currentProgramSceneName });
-        notify(`Program · ${currentProgramSceneName}`);
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [connected, session, sourceVersion, notify]);
-
-  return { program, scenes, scope: catalog?.scope ?? "" };
-}
-
-function useCredentials(obs: Connection, nav: Navigation, catalog: ReturnType<typeof useCatalog>) {
-  const { activate, go, open, requested, screen } = nav;
-  const { current, error, connected } = catalog;
-
-  const owner = current?.owner;
-
-  useEffect(() => {
-    if (error || obs.status === "failed") {
-      if (requested.current || (error && screen === "obs")) open(true);
-      return;
-    }
-
-    if (!connected || !owner || !requested.current) return;
-
-    if (requested.current === "resume") activate("obs");
-    else go("obs");
-  }, [connected, owner, error, activate, go, open, requested, screen, obs.status]);
-
-  function stop() {
-    if (!go("manual")) return false;
-
-    if (obs.status !== "idle") obs.disconnect();
-
-    catalog.clearError();
-    return true;
-  }
-
-  function connect(address: URL, password: string, save: boolean) {
-    catalog.clearError();
-    requested.current = "connect";
-
-    void obs.connect(address, password, save);
-  }
-
-  return {
-    connect,
-    stop,
-    server: obs.address,
-    wrong: obs.passwordRejected,
-    retry: obs.retry,
-    reconnecting: obs.status === "reconnecting",
-    waiting:
-      obs.status === "reconnecting" ||
-      (obs.status === "idle" && !!requested.current) ||
-      (obs.status === "connected" && !error),
-  };
-}
-
-function useControl(obs: Connection, active: boolean) {
-  const [writable, setWritable] = useState(true);
-  const owner = active ? obs.session : undefined;
-
-  useEffect(() => {
-    if (!owner) return;
-
-    return coordinate(owner, () => obs.sceneChange.current?.(), setWritable);
-  }, [owner, obs.sceneChange]);
-
-  return writable;
-}
+type WorkspaceMode = ReturnType<typeof useWorkspaceMode>;
 
 function useNotice() {
   const [notice, notify] = useState("");
   const [warning, warn] = useState("");
   const [syncWarning, warnSync] = useState("");
-  const [importFailure, reportImportFailure] = useState("");
 
   useEffect(() => {
     if (!notice) return;
@@ -232,16 +125,7 @@ function useNotice() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  return {
-    syncWarning,
-    warnSync,
-    warning,
-    warn,
-    notice,
-    notify,
-    importFailure,
-    reportImportFailure,
-  };
+  return { alerts: { syncWarning, warning, notice, warnSync, warn }, warnSync, warn, notify };
 }
 
 const dividerKey = "tinsl-navigation-height";
@@ -256,16 +140,14 @@ function savedHeight(): number | undefined {
 }
 
 function useSidebar() {
-  const [height, previewHeight] = useState(savedHeight);
-  const [scenesOpen, showScenes] = useState(true);
-  const [widgetsOpen, showWidgets] = useState(true);
+  const [height, setHeight] = useState(savedHeight);
   const widgetScroll = useRef(0);
   const [cutoutClipboard, copyCutout] = useState<Cutout>();
   const [clipboard, copyStyle] = useState<Style>();
   const requestedScene = useRef<string | undefined>(undefined);
 
   function resize(value?: number) {
-    previewHeight(value);
+    setHeight(value);
 
     try {
       if (value === undefined) localStorage.removeItem(dividerKey);
@@ -277,17 +159,12 @@ function useSidebar() {
 
   return {
     height,
-    previewHeight,
     resize,
-    scenesOpen,
-    showScenes,
     cutoutClipboard,
     copyCutout,
     clipboard,
     copyStyle,
     widgetScroll,
-    widgetsOpen,
-    showWidgets,
     requestedScene,
   };
 }
@@ -298,7 +175,7 @@ interface Transfer {
   commit?: { sceneKey: string; sourceId: string };
 }
 
-function useTransfer(nav: Navigation) {
+function useTransfer(nav: WorkspaceMode) {
   const [transfer, setTransfer] = useState<Transfer>();
 
   return {
@@ -308,10 +185,10 @@ function useTransfer(nav: Navigation) {
       setTransfer({ project, name });
     },
     commitTransfer(sceneKey: string, sourceId: string) {
+      if (!nav.go("obs")) return;
       setTransfer((current) =>
         current ? { ...current, commit: { sceneKey, sourceId } } : current,
       );
-      nav.go("obs");
     },
   };
 }
@@ -326,8 +203,37 @@ function useDraftKeys(scope: string, dock: boolean, offline: boolean) {
   };
 }
 
-function obsBusy(obs: Connection) {
-  return obs.collectionChanging || obs.status === "connecting" || obs.status === "reconnecting";
+function useWidgetFallback(
+  dock: boolean,
+  { screen, requested, activate }: WorkspaceMode,
+  { reconnecting, retry }: ReturnType<typeof useCredentials>,
+  { transfer, dismissTransfer }: ReturnType<typeof useTransfer>,
+) {
+  useLayoutEffect(() => {
+    if (!dock && reconnecting) {
+      // Only a failed resume or a lost connection cancels navigation to OBS.
+      // Loading a scene collection can also make the catalog temporarily unavailable.
+      if (screen === "obs" || (retry && requested.current)) activate("manual");
+      if (transfer) dismissTransfer();
+    }
+  }, [dock, screen, reconnecting, retry, requested, transfer, dismissTransfer, activate]);
+}
+
+function usePreviewFeed({
+  current,
+  connected,
+}: Pick<ReturnType<typeof useCatalog>, "current" | "connected">) {
+  return useMemo(
+    () =>
+      current && connected
+        ? {
+            client: current.owner.client,
+            catalog: current.catalog,
+            frames: current.frames,
+          }
+        : null,
+    [current, connected],
+  );
 }
 
 export function useSession(dock = false) {
@@ -339,13 +245,9 @@ export function useSession(dock = false) {
   const catalog = useCatalog(obs, notify, warn, notices.warnSync);
 
   const { current, connected, loading, refresh } = catalog;
-
-  const nav = useNavigation(initial, !!current, dock);
-
+  const nav = useWorkspaceMode(initial, !!current, dock);
   const auth = useCredentials(obs, nav, catalog);
-
   const list = useProgram(obs, current?.catalog, connected, notify);
-
   const writable = useControl(obs, connected);
 
   const widgets = useWidgets(
@@ -357,24 +259,14 @@ export function useSession(dock = false) {
   const offline = nav.screen === "manual";
   const transfer = useTransfer(nav);
   const sidebar = useSidebar();
-
-  const feed = useMemo(
-    () =>
-      current && connected
-        ? {
-            client: current.owner.client,
-            catalog: current.catalog,
-            frames: current.frames,
-          }
-        : null,
-    [current, connected],
-  );
+  useWidgetFallback(dock, nav, auth, transfer);
 
   const busy = loading || obsBusy(obs);
   const keys = useDraftKeys(list.scope, dock, offline);
 
+  const { requested: _requested, activate: _activate, open: _open, ...workspace } = nav;
   return {
-    ...nav,
+    ...workspace,
     dock,
     obsHistory: current?.history,
     ...keys,
@@ -391,7 +283,7 @@ export function useSession(dock = false) {
     widgets,
     ...transfer,
     scenes: offline ? noScenes : list.scenes,
-    feed,
+    feed: usePreviewFeed(catalog),
     busy,
     connected,
     refresh,

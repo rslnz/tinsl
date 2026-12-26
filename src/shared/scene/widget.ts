@@ -171,6 +171,7 @@ export function widget(
   items: Placement[],
   styles: Record<string, Style>,
   size?: Video,
+  buildLayer: typeof layer = layer,
 ): CanvasWidget {
   return {
     schemaVersion: DECORATION_VERSION,
@@ -178,11 +179,11 @@ export function widget(
     type: "canvas",
     layers: items
       .filter((p) => !isEmptyShape(p) && Boolean(styles[p.style]))
-      .map((p) => layer(p, styles[p.style] as Style, size)),
+      .map((p) => buildLayer(p, styles[p.style] as Style, size)),
   };
 }
 
-export function visibleDecoration(item: Placement): boolean {
+function visibleDecoration(item: Placement): boolean {
   return !item.hidden && !isEmptyShape(item);
 }
 

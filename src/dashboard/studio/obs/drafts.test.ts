@@ -131,10 +131,24 @@ it("never overwrites an unreadable draft and reopens its working copy", () => {
 
 it("saves the format version and leaves newer drafts under their original key", () => {
   const draft = savedDraft({ scene: 0, id: lights.id, project: original }, [scene], {});
-  assert.equal(draft.project.schemaVersion, 1);
-  const future = { ...draft, project: { ...draft.project, schemaVersion: 2 } };
+  assert.equal(draft.project.schemaVersion, 2);
+  const future = { ...draft, project: { ...draft.project, schemaVersion: 3 } };
   assert.equal(
     writableDraftKey("draft", (key) => (key === "draft" ? future : undefined)),
     "draft:1",
   );
+});
+
+it("restores published visibility flags when discarding scene changes", () => {
+  const published = { ...original, hiddenSources: ["0:screen"] };
+  const draft = {
+    items: [lights, { ...lights, id: "other", scene: 1 }],
+    styles: original.styles,
+    hiddenScenes: [0, 1],
+    hiddenSources: ["1:screen"],
+  };
+
+  const result = discardChanges(draft, { 0: { project: published, hidden: false } }, [0]);
+  assert.deepEqual(result.hiddenScenes, [1]);
+  assert.deepEqual(result.hiddenSources, ["1:screen", "0:screen"]);
 });

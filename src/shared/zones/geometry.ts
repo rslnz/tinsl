@@ -30,15 +30,8 @@ export function bands(parts: Part[], key: (p: Part) => string) {
 
 export function slice(points: Point2D[]) {
   const m = measurePath(points, false, 1);
-  return (start: number, end: number) => {
-    const a = start / (m.total || 1),
-      b = end / (m.total || 1);
-    return [
-      m.at(a),
-      ...points.filter((_, i) => (m.stops[i] ?? 0) > a + 1e-10 && (m.stops[i] ?? 0) < b - 1e-10),
-      m.at(Math.min(1, b)),
-    ];
-  };
+  return (start: number, end: number) =>
+    m.slice(start / (m.total || 1), end / (m.total || 1), 1e-10);
 }
 
 function geometry(p: Part) {

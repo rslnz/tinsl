@@ -1,6 +1,7 @@
 import { type FocusEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import {
   custom,
+  isItemHidden,
   needsArea,
   type Placement,
   type Source,
@@ -37,7 +38,7 @@ function useSceneVisits(
   cancel: () => void,
   select: (value: FrameSelection | null) => void,
   target: (value: Source) => void,
-  save: (next: DocumentState) => void,
+  navigate: HistoryControls["navigate"],
 ) {
   const { scenes } = useScenes();
   const visits = useRef(
@@ -55,7 +56,7 @@ function useSceneVisits(
     if (focusFirst && visit?.anchor) restoreAnchor(visit.anchor, items, target);
     if (focusFirst && selected && visit) select(visit.selection);
 
-    save({ ...doc, scene, id: focusFirst ? (selected?.id ?? "") : "" });
+    navigate(focusFirst ? (selected?.id ?? "") : "", scene);
   };
 }
 
@@ -81,17 +82,31 @@ function usePartHover() {
   return { hoveredPart, setHoveredPart, partEvents };
 }
 
-type HistoryControls = ReturnType<typeof useHistory>;
+export type PartHover = ReturnType<typeof usePartHover>;
 
-function useCutouts(item?: Placement, style?: Style) {
-  const [cutoutOwner, setCutoutOwner] = useState<string>();
+export interface SelectionControls {
+  selection: FrameSelection | null;
+  select: (next: FrameSelection | null) => void;
+}
+
+type HistoryControls = Pick<ReturnType<typeof useHistory>, "doc" | "navigate" | "step">;
+
+function useCutouts(item: Placement | undefined, style: Style | undefined, hidden: boolean) {
   const [mask, showCutout] = useState<CutoutFocus | null>(null);
+  const prevHidden = useRef(hidden);
+
+  useEffect(() => {
+    const becameHidden = !prevHidden.current && hidden;
+    prevHidden.current = hidden;
+    if (becameHidden) showCutout(null);
+  }, [hidden]);
+
   const cutout =
     mask &&
     mask.owner === item?.id &&
     style &&
     needsArea(style.kind) &&
-    (mask.draft || item.cutouts?.some((c) => c.id === mask.id))
+    ((mask.draft && !hidden) || item.cutouts?.some((c) => c.id === mask.id))
       ? mask
       : null;
   if (mask && !cutout) showCutout(null);
@@ -99,21 +114,16 @@ function useCutouts(item?: Placement, style?: Style) {
   return {
     cutout,
     showCutout,
-
-    cutoutOwner,
-    setCutoutOwner,
   };
 }
 
 export function useEditing(
-  { doc, save, step }: HistoryControls,
+  { doc, navigate, step }: HistoryControls,
   history: WorkspaceHistory,
   item?: Placement,
   style?: Style,
 ) {
-  const [modal, open] = useState<
-    "transfer" | "export" | "reset" | { backup: Backup | null } | null
-  >(null);
+  const [modal, open] = useState<"transfer" | "export" | "reset" | { backup: Backup } | null>(null);
 
   const [requested, setSelection] = useState<FrameSelection | null>(
     () => history.focus?.selection ?? loadFrameSelection(),
@@ -122,7 +132,8 @@ export function useEditing(
   if (item && selection !== requested) setSelection(selection);
   const [previewRotation, setPreviewRotation] = useState<number>();
   const hover = usePartHover();
-  const masks = useCutouts(item, style);
+  const hidden = Boolean(item && isItemHidden(item, doc.project));
+  const masks = useCutouts(item, style, hidden);
 
   const [selected, target] = useState<Source | undefined>(history.focus?.anchor);
   const { scenes } = useScenes();
@@ -131,10 +142,11 @@ export function useEditing(
       ? scenes[doc.scene]?.sources.find((source) => source.id === selected.id)
       : selected;
 
+  const hasItem = Boolean(item);
   useEffect(() => {
     history.focus = { selection, anchor };
-    if (item) saveFrameSelection(selection);
-  }, [history, selection, anchor, item]);
+    if (hasItem) saveFrameSelection(selection);
+  }, [history, selection, anchor, hasItem]);
 
   function select(next: FrameSelection | null) {
     setSelection(next);
@@ -154,10 +166,10 @@ export function useEditing(
     cancel();
     target(src);
     if (nextSelection) select(nextSelection);
-    save({ ...doc, id });
+    navigate(id);
   }
 
-  const go = useSceneVisits(doc, selection, anchor, cancel, select, target, save);
+  const go = useSceneVisits(doc, selection, anchor, cancel, select, target, navigate);
 
   return {
     modal,

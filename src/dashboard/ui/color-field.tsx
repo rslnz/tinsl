@@ -1,3 +1,4 @@
+import { Button } from "./button.js";
 import styles from "./color-editor.module.css";
 import { ColorPicker, type ColorPickerProps } from "./color-picker.js";
 import { FieldRow } from "./field-row.js";
@@ -32,11 +33,18 @@ export function ColorField({
       }
     >
       <Popover
-        triggerIcon
-        triggerClassName={styles.swatch}
-        triggerTitle={mixed ? "Mixed" : color}
-        triggerLabel={pickerLabel}
-        trigger={<span className={styles.tileColor} style={{ background: color }} />}
+        title={pickerLabel}
+        trigger={(trigger) => (
+          <Button
+            {...trigger}
+            iconOnly
+            className={styles.swatch}
+            title={mixed ? "Mixed" : color}
+            aria-label={pickerLabel}
+          >
+            <span className={styles.tileColor} style={{ background: color }} />
+          </Button>
+        )}
       >
         {(close) => (
           <ColorPicker current={color} shades={shades} onPick={onPick} onPresetPicked={close} />

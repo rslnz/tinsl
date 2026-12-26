@@ -1,13 +1,8 @@
-import { isRecord, type WidgetConfig } from "./schema.js";
+import { isRecord } from "./guards.js";
+import type { WidgetConfig } from "./schema.js";
 
-export function isUrlRef(ref: unknown): ref is string {
+export function isUrlRef(ref: unknown): boolean {
   return typeof ref === "string" && /^https?:\/\//i.test(ref);
-}
-
-function walkOverrides(value: unknown, visit: (rec: Record<string, unknown>) => void): void {
-  if (!isRecord(value)) return;
-
-  for (const entry of Object.values(value)) walkWidgetNodes(entry, visit);
 }
 
 function walkWidgetNodes(node: unknown, visit: (rec: Record<string, unknown>) => void): void {
@@ -23,35 +18,28 @@ function walkWidgetNodes(node: unknown, visit: (rec: Record<string, unknown>) =>
     for (const effect of node.effects) walkWidgetNodes(effect, visit);
   }
 
-  walkOverrides(node.segmentOverrides, visit);
+  if (isRecord(node.segmentOverrides)) {
+    for (const entry of Object.values(node.segmentOverrides)) walkWidgetNodes(entry, visit);
+  }
+}
+
+function collectAssets(widget: WidgetConfig, match: (item: string) => boolean): string[] {
+  const found = new Set<string>();
+
+  walkWidgetNodes(widget, (node) => {
+    if (!Array.isArray(node.assets)) return;
+    for (const item of node.assets) {
+      if (typeof item === "string" && match(item)) found.add(item);
+    }
+  });
+
+  return [...found];
 }
 
 export function collectWidgetUrls(widget: WidgetConfig): string[] {
-  const urls = new Set<string>();
-
-  walkWidgetNodes(widget, (node) => {
-    if (Array.isArray(node.assets)) {
-      for (const item of node.assets) {
-        if (isUrlRef(item)) urls.add(item);
-      }
-    }
-  });
-
-  return [...urls];
+  return collectAssets(widget, isUrlRef);
 }
 
 export function localAssetIds(widget: WidgetConfig): string[] {
-  const ids = new Set<string>();
-
-  walkWidgetNodes(widget, (node) => {
-    if (Array.isArray(node.assets)) {
-      for (const item of node.assets) {
-        if (typeof item === "string" && item && !isUrlRef(item)) {
-          ids.add(item);
-        }
-      }
-    }
-  });
-
-  return [...ids];
+  return collectAssets(widget, (item) => Boolean(item) && !isUrlRef(item));
 }

@@ -1,4 +1,4 @@
-import type { SceneLight } from "../math.js";
+import type { SceneLight } from "../render-cache.js";
 
 type Row = Map<number, SceneLight[]>;
 type Lookup = (x: number, y: number) => readonly SceneLight[];

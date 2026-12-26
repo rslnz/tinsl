@@ -1,5 +1,11 @@
-import { createCutout, cutoutFrame, cutoutName } from "../../shared/geometry/cutouts.js";
 import {
+  createCutout,
+  cutoutFrame,
+  cutoutName,
+  removeCutoutVertices,
+} from "../../shared/geometry/cutouts.js";
+import {
+  aspectOf,
   closedPath,
   decorationName,
   type Placement,
@@ -7,13 +13,34 @@ import {
   screen,
   sourceOutline,
 } from "../../shared/scene/scene.js";
-import { aspectOf } from "../../shared/widget/contour.js";
 import { type Cutout, MAX_CUTOUTS } from "../../shared/widget/cutouts.js";
 import type { Point2D } from "../../shared/widget/schema.js";
-import { selectContour } from "../frame-selection.js";
 import type { CutoutListProps } from "../inspectors/cutout-list.js";
-import { editPath } from "./canvas/path-history.js";
+import { remapContour } from "./canvas/path-history.js";
+import { type ShapeEditor, shapeControls } from "./shape-editor.js";
 import type { Studio } from "./use-studio.js";
+
+export type CutoutControls = Pick<
+  Studio,
+  | "item"
+  | "items"
+  | "project"
+  | "canvasSize"
+  | "sceneSources"
+  | "cutout"
+  | "showCutout"
+  | "cutoutClipboard"
+  | "copyCutout"
+  | "notify"
+  | "selection"
+  | "select"
+  | "patch"
+  | "partEvents"
+  | "hoveredPart"
+  | "setHoveredPart"
+  | "previewRotation"
+  | "setPreviewRotation"
+>;
 
 export interface CutoutFocus {
   owner: string;
@@ -23,7 +50,7 @@ export interface CutoutFocus {
   draft?: Point2D[];
 }
 
-function shapeChoices(studio: Studio, parent: Placement) {
+function shapeChoices(studio: Pick<CutoutControls, "items" | "project">, parent: Placement) {
   const seen = new Set([parent.contour ?? parent.id]);
   return studio.items.flatMap((item) => {
     const key = item.contour ?? item.id;
@@ -49,7 +76,7 @@ function shapeChoices(studio: Studio, parent: Placement) {
 }
 
 function cutoutTransfers(
-  studio: Studio,
+  studio: CutoutControls,
   parent: Placement,
   insert: (cut: Cutout) => void,
 ): Pick<CutoutListProps, "copy" | "clipboard" | "shapes" | "sources" | "importShape"> {
@@ -77,11 +104,23 @@ function cutoutTransfers(
   };
 }
 
-export function cutoutList(studio: Studio, parent: Placement): CutoutListProps {
+export function cutoutList(
+  studio: CutoutControls,
+  parent: Placement,
+): CutoutListProps & { hovered?: string; show: (id: string | null) => void } {
   const items = parent.cutouts ?? [];
-  const change = (cutouts: Cutout[]) => studio.patch(parent, { cutouts });
-  const focus = (id: string, editing: boolean) =>
+  const change = (cutouts: Cutout[]) => {
+    studio.patch(parent, { cutouts });
+    studio.showCutout((current) =>
+      current?.id && !cutouts.some((c) => c.id === current.id) ? null : current,
+    );
+  };
+
+  const focus = (id: string, editing: boolean) => {
+    if (editing && studio.selection) studio.select(null);
     studio.showCutout({ id, owner: parent.id, editing });
+  };
+
   function insert(cut: Cutout) {
     if (items.length >= MAX_CUTOUTS) return;
     change([...items, cut]);
@@ -89,20 +128,21 @@ export function cutoutList(studio: Studio, parent: Placement): CutoutListProps {
   }
 
   return {
-    owner: parent.id,
-    setOwner: studio.setCutoutOwner,
     hovered: studio.cutout?.id,
     ...cutoutTransfers(studio, parent, insert),
     items,
     change,
     edit: (id) => focus(id, true),
     show: (id) => {
-      if (id) focus(id, false);
-      else studio.showCutout((current) => (current?.editing ? current : null));
+      studio.showCutout((current) => {
+        if (current?.editing) return current;
+        return id ? { id, owner: parent.id, editing: false } : null;
+      });
     },
     add: (kind) => {
       if (items.length >= MAX_CUTOUTS) return;
       if (kind === "custom") {
+        if (studio.selection) studio.select(null);
         studio.showCutout({ owner: parent.id, id: "", editing: true, draft: [] });
         return;
       }
@@ -121,7 +161,7 @@ export function canCloseCutout(points: Point2D[]): boolean {
   );
 }
 
-export function completeCutout(studio: Studio) {
+export function completeCutout(studio: CutoutControls) {
   const parent = studio.item,
     draft = studio.cutout?.draft;
   if (!parent || !draft || !canCloseCutout(draft)) return;
@@ -132,7 +172,11 @@ export function completeCutout(studio: Studio) {
   list.edit(cut.id);
 }
 
-export function cutoutShape(studio: Studio, parent: Placement, world: Cutout): Placement {
+export function cutoutShape(
+  canvasSize: { width: number; height: number },
+  parent: Placement,
+  world: Cutout,
+): Placement {
   return {
     ...parent,
     ...world,
@@ -147,73 +191,70 @@ export function cutoutShape(studio: Studio, parent: Placement, world: Cutout): P
     corners: world.corners,
     lockRatio: world.lockRatio,
     target: screen,
-    aspect: aspectOf(studio.canvasSize),
+    aspect: aspectOf(canvasSize),
   };
 }
 
-export function cutoutEditor(studio: Studio) {
+export function applyCutoutDelta(
+  frame: ReturnType<typeof cutoutFrame>,
+  shape: Placement,
+  cut: Cutout,
+  delta: Partial<Placement>,
+): Cutout | undefined {
+  const { points, rotation, rounding, curves, corners, lockRatio } = { ...shape, ...delta };
+  if (!points || points.length < 3) return;
+  const rotationBase =
+    "points" in delta || "curves" in delta ? delta.rotationBase : shape.rotationBase;
+  return frame.toLocal({
+    ...cut,
+    points,
+    rotation,
+    rotationBase,
+    rounding,
+    curves,
+    corners,
+    lockRatio,
+  });
+}
+
+export function cutoutEditor(studio: CutoutControls) {
   const parent = studio.item,
     focus = studio.cutout;
   const cut = parent?.cutouts?.find((c) => c.id === focus?.id);
   if (!cut || !parent || !focus) return;
   const frame = cutoutFrame(parent, studio.canvasSize);
   const world = frame.toWorld(cut);
-  const shape = cutoutShape(studio, parent, world);
+  const shape = cutoutShape(studio.canvasSize, parent, world);
 
   const save = (value: Cutout, record = true) => {
     const cutouts = parent.cutouts?.map((c) => (c.id === cut.id ? value : c));
     studio.patch(parent, { cutouts }, record);
   };
 
-  const convert = (delta: Partial<Placement>) => {
-    const { points, rotation, rounding, curves, corners, lockRatio } = { ...shape, ...delta };
-    if (!points || points.length < 3) return cut;
-    const rotationBase =
-      "points" in delta || "curves" in delta ? delta.rotationBase : shape.rotationBase;
-    return frame.toLocal({
-      ...cut,
-      points,
-      rotation,
-      rotationBase,
-      rounding,
-      curves,
-      corners,
-      lockRatio,
-    });
+  const convert = (delta: Partial<Placement>) => applyCutoutDelta(frame, shape, cut, delta) ?? cut;
+
+  const selectVertices = (vertices?: number[]) => {
+    studio.showCutout({ ...focus, vertices });
   };
 
-  const editor = editingStudio(studio, focus, shape, (delta, record) =>
-    save(convert(delta), record),
-  );
-  return { editor, shape, cut, save, convert, world };
-}
-
-function editingStudio(
-  studio: Studio,
-  focus: CutoutFocus,
-  shape: Placement,
-  patch: (delta: Partial<Placement>, record?: boolean) => void,
-): Studio {
-  const vertices = focus.vertices?.filter((i) => i < (shape.points?.length ?? 0));
-  const editor: Studio = {
-    ...studio,
+  const editor: ShapeEditor = {
+    ...shapeControls(studio),
     item: shape,
-    layout: undefined,
-    selection: vertices ? selectContour(shape.id, vertices) : null,
-    cancel: () => studio.showCutout({ ...focus, vertices: undefined }),
-    select: (next) =>
-      studio.showCutout({
-        ...focus,
-        vertices: next?.edit === "contour" && next.points !== false ? next.vertices : undefined,
-      }),
-    patch: (_, delta, record) => patch(delta, record),
-    editPath: (points, _closed, record) => {
+    minimumPoints: 3,
+    vertices: focus.vertices?.filter((i) => i < world.points.length),
+    selectVertices,
+    patch: (delta, record) => save(convert(delta), record),
+    setPoints(points, record) {
       if (points.length < 3) return;
-      const project = { items: [shape], styles: studio.styles };
-      const result = editPath({ project, id: shape.id, scene: shape.scene }, shape, points, true);
-      const modified = result.project.items[0];
-      if (modified) patch(modified, record);
+      const remapped = remapContour(shape, world.points, points, true, true);
+      save(convert({ points, ...remapped }), record);
+    },
+    removeVertices(indices) {
+      const result = removeCutoutVertices(world, indices);
+      if (!result) return;
+      save(convert(result.cut));
+      selectVertices([result.index]);
     },
   };
-  return editor;
+  return { editor, shape, cut, save };
 }

@@ -1,6 +1,6 @@
 import type { Project } from "../../shared/scene/scene.js";
 import { isUrlRef } from "../../shared/widget/codec.js";
-import type { ImageLibrary } from "./image-library.js";
+import { restoreAssetBlobs } from "./asset-store.js";
 
 export async function imageId(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
@@ -24,7 +24,7 @@ async function validateImage(file: File): Promise<string> {
   }
 }
 
-export async function storeImages(files: File[], library: ImageLibrary): Promise<string[]> {
+export async function storeImages(files: File[]): Promise<string[]> {
   const ids = await Promise.all(files.map(validateImage));
   const blobs = new Map<string, Blob>();
 
@@ -33,7 +33,7 @@ export async function storeImages(files: File[], library: ImageLibrary): Promise
     if (id) blobs.set(id, file);
   });
 
-  await library.save(blobs);
+  await restoreAssetBlobs(blobs);
   return ids;
 }
 

@@ -1,21 +1,12 @@
 import type { AtmosphereLayer } from "../../shared/index.js";
 import { DEFAULT_FOG_COLOR, fogOn, particleDrift } from "../../shared/widget/atmosphere-presets.js";
-import {
-  type AtmoParticle,
-  type AtmoSim,
-  buildItemPool,
-  drawAsset,
-  type PoolItem,
-  paletteOf,
-  pickIndex,
-  type RenderContext,
-  type Sprite,
-} from "../math.js";
+import { buildItemPool, drawAsset, paletteOf, pickIndex } from "../math.js";
+import type { AtmoParticle, AtmoSim, PoolItem, RenderContext, Sprite } from "../render-cache.js";
 import { flakeSprite } from "./flake-sprites.js";
 import { drawFog } from "./fog.js";
 import { drawPowder } from "./powder.js";
-import { advanceAtmoSim, buildAtmoConfig, depthOf } from "./simulation.js";
-import { type AtmoConfig, type Current, windField } from "./wind.js";
+import { type AtmoConfig, advanceAtmoSim, buildAtmoConfig, depthOf } from "./simulation.js";
+import { type Current, windField } from "./wind.js";
 
 const SIM_CACHE_LIMIT = 8;
 const MIN_PARTICLE_ALPHA = 0.32;

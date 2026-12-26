@@ -1,17 +1,16 @@
 import { particleDrift } from "../../shared/widget/atmosphere-presets.js";
 import type { AtmosphereLayer } from "../../shared/widget/schema.js";
+import { noise, smoothstep } from "../math.js";
 import {
   type AtmoParticle,
   type AtmoSim,
   lruGet,
   lruSet,
-  noise,
   type RenderContext,
-  smoothstep,
-} from "../math.js";
+} from "../render-cache.js";
 import { groupStrength, particleGroups } from "./entrainment.js";
-
-import type { AtmoConfig, Current } from "./wind.js";
+import type { AtmoConfig } from "./simulation.js";
+import type { Current } from "./wind.js";
 
 interface Packet {
   width: number;
@@ -68,13 +67,13 @@ function deposit(
 }
 
 function flowGrid(
-  rc: AtmoConfig,
+  cfg: AtmoConfig,
   layer: AtmosphereLayer,
   particles: AtmoParticle[],
   spacing: number,
 ) {
   const cells = new Map<number, Cell>();
-  const { width, height } = rc;
+  const { width, height } = cfg;
   const stride = Math.ceil(width / spacing) + 10;
   const groups = particleGroups(
     particles.filter((p) => p.lift > 0.08),
@@ -190,31 +189,27 @@ function grainAtlas(rc: RenderContext, palette: readonly string[]) {
   const color = palette.join(",");
   const cached = lruGet(rc.cache.grain, color);
   if (cached) return cached;
-  const canvas = atlas(palette);
-  lruSet(rc.cache.grain, color, canvas, 8);
-  return canvas;
-}
 
-function atlas(palette: readonly string[]) {
   const canvas = document.createElement("canvas");
   canvas.width = 128 * 8;
   canvas.height = 64 * 8;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
+  if (ctx) {
+    let i = 0;
+    const rand = () => noise(i++, 831);
+    for (let k = 0; k < 64; k++)
+      for (let j = 0; j < 16; j++) {
+        const x = ((k % 8) + 0.5) * 128 + (rand() + rand() + rand() - 1.5) * 35;
+        const y = (Math.floor(k / 8) + 0.5) * 64 + (rand() + rand() + rand() - 1.5) * 14;
+        ctx.fillStyle = palette[(k * 16 + j) % palette.length] ?? "#ffffff";
+        ctx.globalAlpha = 0.18 + 0.8 * rand() ** 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.82 + 1.12 * rand(), 0, 2 * Math.PI);
+        ctx.fill();
+      }
+  }
 
-  let i = 0;
-  const rand = () => noise(i++, 831);
-  for (let k = 0; k < 64; k++)
-    for (let j = 0; j < 16; j++) {
-      const x = ((k % 8) + 0.5) * 128 + (rand() + rand() + rand() - 1.5) * 35;
-      const y = (Math.floor(k / 8) + 0.5) * 64 + (rand() + rand() + rand() - 1.5) * 14;
-      ctx.fillStyle = palette[(k * 16 + j) % palette.length] ?? "#ffffff";
-      ctx.globalAlpha = 0.18 + 0.8 * rand() ** 2;
-      ctx.beginPath();
-      ctx.arc(x, y, 0.82 + 1.12 * rand(), 0, 2 * Math.PI);
-      ctx.fill();
-    }
-
+  lruSet(rc.cache.grain, color, canvas, 8);
   return canvas;
 }
 

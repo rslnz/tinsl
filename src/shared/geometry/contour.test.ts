@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, changePlacement, H, place, screen, W } from "../scene/scene.js";
-import { aspectOf, preset, rotateContour } from "../widget/contour.js";
+import { aspectOf, blank, changePlacement, H, place, screen, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { measurePath, roundedPath } from "./contour.js";
-import { circleBox } from "./decoration-shape.js";
+import { circleBox, preset } from "./decoration-shape.js";
+import { rotateContour } from "./transform-path.js";
 
 const size = { width: 1024, height: 768 };
 const rect = preset("rectangle", size).points ?? [];

@@ -1,16 +1,18 @@
-import { ellipse } from "../../shared/geometry/bezier.js";
+import { needsContain } from "../../shared/geometry/contain.js";
 import { rebaseCutouts } from "../../shared/geometry/cutouts.js";
 import {
   circleBox,
   duplicateShape,
+  preset,
+  presetInBox,
   widgetPlacement,
 } from "../../shared/geometry/decoration-shape.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import {
+  aspectOf,
   blank,
   changePlacement,
   closedPath,
-  H,
   isEmptyShape,
   type Kind,
   needsArea,
@@ -19,6 +21,7 @@ import {
   type Project,
   place,
   prepareSource,
+  pruneHidden,
   type Source,
   type Style,
   screen,
@@ -27,71 +30,31 @@ import {
   supportsZones,
   W,
 } from "../../shared/scene/scene.js";
-import { aspectOf, preset } from "../../shared/widget/contour.js";
 import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { lineEdge } from "../../shared/widget/layout.js";
+import { isLayoutContained, lineEdge } from "../../shared/widget/layout.js";
 import { cornerStops } from "../../shared/zones/anchors.js";
 import { mapContourStyles, splitCorners } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import type { useEditing } from "./use-editing.js";
 import type { DocumentState, useHistory } from "./use-history.js";
 
-type HistoryControls = ReturnType<typeof useHistory>;
+type HistoryControls = Pick<ReturnType<typeof useHistory>, "doc" | "update">;
 
-type Editing = ReturnType<typeof useEditing>;
-
-function shapeInBox(
-  shape: "line" | "rectangle" | "circle" | "custom",
-  box: [number, number, number, number],
-  size: { width: number; height: number },
-): Partial<Placement> {
-  const [bx, by, bw, bh] = box;
-  if (shape === "line") {
-    const cy = by + bh / 2;
-    return {
-      points: [
-        [bx, cy],
-        [bx + bw, cy],
-      ],
-      closed: false,
-    };
-  }
-
-  if (shape === "circle") {
-    const pxW = (bw / W) * size.width;
-    const pxH = (bh / H) * size.height;
-    const diameter = Math.min(pxW, pxH);
-    const rw = ((diameter / size.width) * W) / 2;
-    const rh = ((diameter / size.height) * H) / 2;
-    const cx = bx + bw / 2;
-    const cy = by + bh / 2;
-    return { ...ellipse([cx - rw, cy - rh, rw * 2, rh * 2]), lockRatio: true };
-  }
-
-  return {
-    points: [
-      [bx, by],
-      [bx + bw, by],
-      [bx + bw, by + bh],
-      [bx, by + bh],
-    ],
-    closed: true,
-  };
-}
+type Editing = Pick<ReturnType<typeof useEditing>, "cancel" | "select">;
 
 function initialShapeGeometry(
   shape: "line" | "rectangle" | "circle" | "custom",
   size: { width: number; height: number },
   dest?: Source,
-) {
-  if (dest && dest.id !== "screen") return shapeInBox(shape, dest.box, size);
-  if (shape === "circle") return { ...ellipse(circleBox(size)), lockRatio: true };
-  if (shape === "rectangle") return preset("rectangle", size);
-  if (shape === "line") return preset("line", size);
-  return {};
+): Partial<Placement> {
+  if (shape === "custom")
+    return dest && dest.id !== "screen" ? presetInBox("rectangle", dest.box, size) : {};
+  const base =
+    dest && dest.id !== "screen" ? presetInBox(shape, dest.box, size) : preset(shape, size);
+  return shape === "circle" ? { ...base, lockRatio: true } : base;
 }
 
-function splitAtCornersIfSupported(
+export function splitAtCornersIfSupported(
   base: Style,
   item: Placement,
   size: { width: number; height: number },
@@ -121,8 +84,8 @@ function copySharedGeometry(next: Placement, shared: Placement) {
     rotationBase: shared.rotationBase,
     lockRatio: shared.lockRatio,
     joinAnchor: shared.joinAnchor,
-    contain: shared.contain,
     level: shared.level,
+    contain: shared.contain,
   });
 }
 
@@ -181,7 +144,7 @@ function removeGroupFromDoc(doc: DocumentState, group: Placement[]): DocumentSta
     ? (remaining.find((entry) => entry.scene === doc.scene && !isEmptyShape(entry))?.id ?? "")
     : doc.id;
 
-  return { ...doc, id: nextId, project: { items: remaining, styles } };
+  return { ...doc, id: nextId, project: pruneHidden({ ...project, items: remaining, styles }) };
 }
 
 function pointCenter(items: Placement[], target: Source): number {
@@ -205,17 +168,12 @@ function buildShapeEntry(
   items: Placement[],
   sources: Source[] | undefined,
   canvasSize: { width: number; height: number },
-  containFor: (src: Source) => boolean,
 ) {
   const { scene, project } = doc;
   const id = crypto.randomUUID();
   const size = doc.layout?.size ?? canvasSize;
   const target = scene === blank ? screen : prepareSource(dest, items);
   const base = place(kind, scene, target, id, id, sources);
-  const sourceContain =
-    scene !== blank &&
-    (containFor(dest) ||
-      items.some((entry) => sourceKey(entry.target) === sourceKey(dest) && entry.contain));
 
   const autoName = nextDecorationName(kind, project.items, project.styles, scene, base.target);
   if (shape === "point") {
@@ -226,7 +184,6 @@ function buildShapeEntry(
       x: pointCenter(items, target),
       y: 50,
     };
-    if (sourceContain) base.contain = true;
     return { id, next: base, nextStyle: styleFor(kind) };
   }
 
@@ -240,7 +197,6 @@ function buildShapeEntry(
     contour: id,
     aspect: aspectOf(size),
     ...(autoName ? { name: autoName } : undefined),
-    ...(sourceContain ? { contain: true } : undefined),
   };
   const nextStyle =
     shape === "rectangle" ? splitAtCornersIfSupported(styleFor(kind), next, size) : styleFor(kind);
@@ -254,9 +210,8 @@ export function drawingCommands(
   items: Placement[],
   sources: Source[] | undefined,
   canvasSize: { width: number; height: number },
-  containFor: (src: Source) => boolean,
 ) {
-  const { focus, cancel } = editing;
+  const { cancel } = editing;
   const { scene, project } = doc;
 
   function attach(shared: Placement, k: Kind) {
@@ -278,6 +233,7 @@ export function drawingCommands(
       scene,
       id,
       project: {
+        ...project,
         items: insertPlacement(project.items, next, shared),
         styles: { ...project.styles, [id]: nextStyle },
       },
@@ -295,22 +251,21 @@ export function drawingCommands(
       items,
       sources,
       canvasSize,
-      containFor,
     );
     update({
       scene,
       id,
-      project: { items: [...project.items, next], styles: { ...project.styles, [id]: nextStyle } },
+      project: {
+        ...project,
+        items: [...project.items, next],
+        styles: { ...project.styles, [id]: nextStyle },
+      },
     });
     cancel();
     if (shape === "custom") editing.select(selectContour(id));
   }
 
-  return {
-    addShape,
-    pick: (src: Source) => focus("", src),
-    attach,
-  };
+  return { addShape, attach };
 }
 
 export function styleCommands(
@@ -359,6 +314,7 @@ export function styleCommands(
         ...doc,
         id: copy.id,
         project: {
+          ...project,
           items: [...project.items, copy],
           styles: { ...project.styles, [copy.id]: structuredClone(style) },
         },
@@ -372,7 +328,7 @@ export function styleCommands(
       update({
         ...doc,
         id: firstSelectable?.id ?? doc.id,
-        project: { items: [...project.items, ...copies], styles },
+        project: { ...project, items: [...project.items, ...copies], styles },
       });
     },
     removeGroup(group: Placement[]) {
@@ -381,8 +337,11 @@ export function styleCommands(
   };
 }
 
-export function resizeCircles(doc: DocumentState, next: WidgetLayout): Project {
-  const { layout, project } = doc;
+export function resizeCircles(
+  project: Project,
+  layout: WidgetLayout | undefined,
+  next: WidgetLayout,
+): Project {
   if (!layout || layout.size === next.size || lineEdge(next.size)) return project;
 
   const items = project.items.map((item) => {
@@ -394,4 +353,13 @@ export function resizeCircles(doc: DocumentState, next: WidgetLayout): Project {
   });
 
   return { ...project, items };
+}
+
+export function willContainAdjust(
+  project: Project,
+  layout: WidgetLayout,
+  next: WidgetLayout,
+): boolean {
+  if (!isLayoutContained(next)) return false;
+  return needsContain(resizeCircles(project, layout, next), next.size);
 }

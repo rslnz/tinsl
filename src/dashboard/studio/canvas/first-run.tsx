@@ -28,8 +28,8 @@ function stepsFor(workspace: Workspace, connected: boolean) {
           "Edits sync to OBS automatically. You can toggle this in the OBS menu or export HTML.",
         ]
       : [
-          "Top bar · Export HTML",
-          "Download a standalone HTML file for OBS Browser Source, or back up via Project.",
+          "Left panel · Export",
+          "Copy a direct Browser Source URL or download an offline HTML file from the sidebar.",
         ],
   ] as const;
 }

@@ -57,7 +57,7 @@ function loadImage(
     ? loadExternalImage(url, loaded)
     : read && !url.startsWith("data:image/")
       ? read(id)
-      : loadDataUrlImage(url, id);
+      : loadDataUrlImage(url);
   pending.then(loaded).catch(() => {
     if (active.get(id) === asset) active.delete(id);
   });

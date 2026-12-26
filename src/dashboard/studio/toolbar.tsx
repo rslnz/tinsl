@@ -1,35 +1,35 @@
-import { type ReactNode, useEffect, useRef } from "react";
-
+import { Fragment, type ReactNode, useEffect, useEffectEvent } from "react";
 import { basePath } from "../../shared/routes.js";
 import { Button } from "../ui/button.js";
 import { IconButton } from "../ui/icon-button.js";
 import {
-  IconDownload,
   IconEye,
   IconEyeOff,
+  IconFeedback,
+  IconGitHub,
   IconKeyboard,
   IconRedo,
   IconUndo,
 } from "../ui/icons.js";
-import { Popover } from "../ui/popover.js";
-import bar from "./bar.module.css";
+import { MenuButton } from "../ui/popover.js";
 import { canUseShortcut } from "./editor-controls.js";
 import type { useOutput } from "./obs/use-output.js";
-import { ProjectMenu } from "./project-menu.js";
-import type { Workspace } from "./session.js";
 import s from "./toolbar.module.css";
 import type { Studio } from "./use-studio.js";
 
 interface ToolbarProps {
   studio: Studio;
-  workspace: Workspace;
   output: ReturnType<typeof useOutput>;
   preview: boolean;
   onTogglePreview: () => void;
 }
 
 export function useUndo(
-  { canUndo, canRedo, step, cutout, showCutout }: Studio,
+  {
+    history: { canUndo, canRedo, step },
+    cutout,
+    showCutout,
+  }: Pick<Studio, "history" | "cutout" | "showCutout">,
   output: ToolbarProps["output"],
 ) {
   const { session } = output;
@@ -46,29 +46,24 @@ export function useUndo(
     if (!available) return;
 
     const next = step(redo);
-
     if (next !== undefined && next !== output.scene)
       session.notify(`${redo ? "Redo" : "Undo"} · ${sceneName(next)}`);
   }
 
-  const latest = useRef(history);
-  latest.current = history;
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    const isUndo = key === "z";
+    const isRedoY = key === "y" && !e.shiftKey && e.ctrlKey && !e.metaKey;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || (!isUndo && !isRedoY)) return;
+    if (!canUseShortcut(e, "history")) return;
+
+    e.preventDefault();
+    history(isRedoY || e.shiftKey);
+  });
 
   useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      const key = e.key.toLowerCase();
-      const isUndo = key === "z";
-      const isRedoY = key === "y" && !e.shiftKey && e.ctrlKey && !e.metaKey;
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || (!isUndo && !isRedoY)) return;
-      if (!canUseShortcut(e, "history")) return;
-
-      e.preventDefault();
-      latest.current(isRedoY || e.shiftKey);
-    }
-
-    document.addEventListener("keydown", keys);
-
-    return () => document.removeEventListener("keydown", keys);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
   return history;
@@ -76,8 +71,7 @@ export function useUndo(
 
 function HistoryButtons({ studio, output }: Pick<ToolbarProps, "studio" | "output">) {
   const history = useUndo(studio, output);
-
-  const { canUndo, canRedo, undoTitle } = studio;
+  const { canUndo, canRedo, undoTitle } = studio.history;
 
   return (
     <>
@@ -102,189 +96,156 @@ function HistoryButtons({ studio, output }: Pick<ToolbarProps, "studio" | "outpu
   );
 }
 
-export function Toolbar({ studio, workspace, output, preview, onTogglePreview }: ToolbarProps) {
-  const { open, issue } = studio;
-  const download = () => open("export");
-
+export function StudioHeader({ children }: { children?: ReactNode }) {
   return (
     <header className={s.header}>
       <a className={s.logo} href={basePath()} translate="no" aria-label="tinsl home">
         <span aria-hidden="true">✦</span>tinsl
       </a>
-
-      <ProjectMenu studio={studio} output={output} workspace={workspace} />
-
       <div className={s.commands}>
-        <Button
-          quiet
-          variant={preview ? "selected" : "neutral"}
-          className={s.previewToggle}
-          aria-pressed={preview}
-          title={preview ? "Hide canvas preview" : "Show canvas preview"}
-          onClick={onTogglePreview}
-        >
-          {preview ? <IconEye size={15} /> : <IconEyeOff size={15} />}
-          <span>Preview</span>
-        </Button>
-        <HistoryButtons studio={studio} output={output} />
-        {(issue || output.issue) && <span role="alert">Changes not saved</span>}
-
-        <Button
-          aria-label="Export HTML"
-          title={output.visible ? "Export standalone HTML file" : "Add a decoration to export"}
-          className={s.export}
-          disabled={!output.visible}
-          onClick={download}
-        >
-          <IconDownload />
-          <span>
-            Export<span className={s.extension}> HTML</span>
-          </span>
-        </Button>
+        {children}
+        <HeaderLinks />
       </div>
     </header>
   );
 }
 
-function Compare({ compare }: { compare: (active: boolean) => void }) {
-  useEffect(() => () => compare(false), [compare]);
+export function Toolbar({ studio, output, preview, onTogglePreview }: ToolbarProps) {
+  const { issue } = studio;
 
   return (
-    <Button
-      quiet
-      aria-label="Compare"
-      title="Hold to view applied decorations"
-      className={s.compare}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-
-        event.currentTarget.setPointerCapture(event.pointerId);
-        compare(true);
-      }}
-      onLostPointerCapture={() => compare(false)}
-      onBlur={() => compare(false)}
-      onKeyDown={(event) => {
-        if (event.key === " " || event.key === "Enter") compare(true);
-        if (event.key === "Escape") compare(false);
-      }}
-      onKeyUp={() => compare(false)}
-    >
-      <IconEye size={16} />
-      <span>Compare</span>
-    </Button>
+    <StudioHeader>
+      <Button
+        quiet
+        variant={preview ? "selected" : "neutral"}
+        className={s.previewToggle}
+        aria-pressed={preview}
+        title={preview ? "Hide canvas preview" : "Show canvas preview"}
+        onClick={onTogglePreview}
+      >
+        {preview ? <IconEye size={15} /> : <IconEyeOff size={15} />}
+        <span>Preview</span>
+      </Button>
+      <HistoryButtons studio={studio} output={output} />
+      {(issue || output.issue) && <span role="alert">Changes not saved</span>}
+      <span className={s.sep} aria-hidden="true" />
+    </StudioHeader>
   );
 }
 
-export function PreviewTools({
-  children,
+function HeaderLinks() {
+  return (
+    <>
+      <a
+        href="https://forms.gle/9G3pxEXWYU4bFF5T8"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Send feedback"
+        title="Send feedback"
+        className={s.headerLink}
+      >
+        <IconFeedback />
+      </a>
+      <a
+        href="https://github.com/rslnz/tinsl"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="GitHub"
+        title="GitHub"
+        className={s.headerLink}
+      >
+        <IconGitHub />
+      </a>
+    </>
+  );
+}
+
+type ShortcutRow = readonly [label: string, keys: string];
+
+function shortcutGroups(manual: boolean): ReadonlyArray<{ title: string; rows: ShortcutRow[] }> {
+  const unit = manual ? "decoration" : "layer";
+  return [
+    {
+      title: "General",
+      rows: [
+        ["Undo / Redo", "Ctrl/⌘ + Z / ⇧ Z"],
+        ["Delete selected", "Backspace / Del"],
+        ["Exit / cancel", "Esc"],
+        ["Cycle preview", "Tab / Shift + Tab"],
+      ],
+    },
+    {
+      title: "Canvas",
+      rows: [
+        ["Keep proportions", "Shift + resize"],
+        ["Resize from center", "Alt + resize"],
+        [`Select / cycle ${unit}`, "Ctrl/⌘ + click"],
+        [`Previous / next ${unit}`, "[ / ]"],
+        [manual ? "Decorations here" : "Layers here", "Right-click"],
+        ["Zoom", "Ctrl/⌘ + scroll, + / - / 0"],
+        ...(manual ? ([["Pan", "Space + drag"]] as ShortcutRow[]) : []),
+      ],
+    },
+    {
+      title: "Contour & segments",
+      rows: [
+        ["Edit points", "C / double-click shape"],
+        ["Edit segments", "S"],
+        ["Edit cutouts", "M"],
+        ["Edit point", "Click point"],
+        ["Select points", "Shift + click"],
+        ["Sharp / rounded", "Double-click point"],
+        ["Add point", "Drag midpoint"],
+        ["Remove point", "Right-click / Backspace"],
+        ["Ignore snapping", "Alt + drag point"],
+        ...(manual ? ([["Extend path", "Shift + click empty space"]] as ShortcutRow[]) : []),
+        ["Select a segment", "Click segment"],
+        ["Select segments", "Shift + click segment"],
+      ],
+    },
+  ];
+}
+
+export function ShortcutsPopover({
   manual,
   replay,
-  compare,
+  align = "left",
 }: {
-  children?: ReactNode;
   manual: boolean;
   replay: () => void;
-  compare?: (active: boolean) => void;
+  align?: "left" | "right";
 }) {
   return (
-    <footer className={bar.footer}>
-      {children}
-      <div className={s.actions}>
-        {compare && <Compare compare={compare} />}
-
-        <Popover
-          triggerIcon
-          triggerQuiet
-          trigger={<IconKeyboard />}
-          triggerLabel="Shortcuts"
-          focusOptions
-        >
-          {(close) => (
-            <>
-              <div className={s.shortcutList}>
-                <section className={s.shortcutGroup}>
-                  <h3>General</h3>
-                  <dl className={s.shortcuts}>
-                    <dt>Undo / Redo</dt>
-                    <dd>Ctrl/⌘ + Z / ⇧ Z</dd>
-                    <dt>Delete selected</dt>
-                    <dd>Backspace / Del</dd>
-                    <dt>Exit / cancel</dt>
-                    <dd>Esc</dd>
-                    <dt>Cycle preview</dt>
-                    <dd>Tab / Shift + Tab</dd>
-                  </dl>
-                </section>
-                <section className={s.shortcutGroup}>
-                  <h3>Canvas</h3>
-                  <dl className={s.shortcuts}>
-                    <dt>Keep proportions</dt>
-                    <dd>Shift + resize</dd>
-                    <dt>Resize from center</dt>
-                    <dd>Alt + resize</dd>
-                    <dt>{manual ? "Next decoration" : "Next layer"}</dt>
-                    <dd>Click again</dd>
-                    <dt>{manual ? "Decorations here" : "Layers here"}</dt>
-                    <dd>Right-click</dd>
-                    {manual ? (
-                      <>
-                        <dt>Zoom</dt>
-                        <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
-                        <dt>Pan</dt>
-                        <dd>Space + drag</dd>
-                      </>
-                    ) : (
-                      <>
-                        <dt>Zoom</dt>
-                        <dd>Ctrl/⌘ + scroll, + / - / 0</dd>
-                      </>
-                    )}
-                  </dl>
-                </section>
-                <section className={s.shortcutGroup}>
-                  <h3>Contour &amp; segments</h3>
-                  <dl className={s.shortcuts}>
-                    <dt>Edit contour</dt>
-                    <dd>C / double-click shape</dd>
-                    <dt>Edit point</dt>
-                    <dd>Click point</dd>
-                    <dt>Select points</dt>
-                    <dd>Shift + click</dd>
-                    <dt>Sharp / rounded</dt>
-                    <dd>Double-click point</dd>
-                    <dt>Add point</dt>
-                    <dd>Drag midpoint</dd>
-                    <dt>Remove point</dt>
-                    <dd>Right-click / Backspace</dd>
-                    <dt>Ignore snapping</dt>
-                    <dd>Alt + drag point</dd>
-                    {manual && (
-                      <>
-                        <dt>Extend path</dt>
-                        <dd>Shift + click empty space</dd>
-                      </>
-                    )}
-                    <dt>Select a segment</dt>
-                    <dd>Click segment</dd>
-                    <dt>Select segments</dt>
-                    <dd>Shift + click segment</dd>
-                  </dl>
-                </section>
-              </div>
-              <button
-                className={s.replay}
-                type="button"
-                onClick={() => {
-                  close();
-                  replay();
-                }}
-              >
-                Show tips
-              </button>
-            </>
-          )}
-        </Popover>
-      </div>
-    </footer>
+    <MenuButton align={align} icon={<IconKeyboard />} label="Shortcuts" focusOptions={false}>
+      {(close) => (
+        <>
+          <div className={s.shortcutList}>
+            {shortcutGroups(manual).map((group) => (
+              <section key={group.title} className={s.shortcutGroup}>
+                <h3>{group.title}</h3>
+                <dl className={s.shortcuts}>
+                  {group.rows.map(([label, keys]) => (
+                    <Fragment key={label}>
+                      <dt>{label}</dt>
+                      <dd>{keys}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
+          <button
+            className={s.replay}
+            type="button"
+            onClick={() => {
+              close();
+              replay();
+            }}
+          >
+            Show tips
+          </button>
+        </>
+      )}
+    </MenuButton>
   );
 }

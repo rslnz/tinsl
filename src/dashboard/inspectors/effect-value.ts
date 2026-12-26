@@ -1,6 +1,20 @@
 import type { DecorEffect, EffectParams } from "../../shared/index.js";
 import type { ShapeLimits } from "./param-limits.js";
 
+export type NumericKey<T> = {
+  [K in keyof T]-?: NonNullable<T[K]> extends number ? K : never;
+}[keyof T];
+
+export function bindSlider<T extends object, K extends NumericKey<T>>(
+  onUpdate: (patch: Partial<T>, record?: boolean) => void,
+  field: K,
+) {
+  return {
+    onChange: (next: number) => onUpdate({ [field]: next } as Partial<T>, false),
+    onCommit: (next: number) => onUpdate({ [field]: next } as Partial<T>, true),
+  };
+}
+
 export function mixedFields<T>(values: readonly T[]) {
   return (field: keyof T) => {
     if (values.length < 2) return false;
@@ -34,25 +48,21 @@ export function readEffectValue<K extends keyof EffectParams>(
   return { value: effect[key], overridden: false };
 }
 
-type NumericField = {
-  [K in keyof EffectParams]-?: NonNullable<EffectParams[K]> extends number ? K : never;
-}[keyof EffectParams];
-
 export function effectSlider(
   { effect, side, onUpdate, onResetSideKey }: GarlandSubCardProps,
-  field: NumericField,
+  field: NumericKey<EffectParams>,
   defaultValue: number,
   formatValue?: (value: number) => string,
+  overrides?: { value?: number; overridden?: boolean },
 ) {
   const { value, overridden } = readEffectValue(effect, side, field);
 
   return {
-    value: value ?? defaultValue,
+    value: overrides?.value ?? value ?? defaultValue,
     formatValue: effect.mixed?.includes(field) ? () => "Mixed" : formatValue,
     defaultValue,
-    overridden,
-    onChange: (next: number) => onUpdate({ [field]: next }, false),
-    onCommit: (next: number) => onUpdate({ [field]: next }, true),
+    overridden: overrides?.overridden ?? overridden,
+    ...bindSlider(onUpdate, field),
     onResetOverride: () => onResetSideKey(field),
   };
 }

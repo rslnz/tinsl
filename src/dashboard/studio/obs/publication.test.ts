@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { batchKey } from "../../../shared/scene/output.js";
+import { batchesFor, batchKey } from "../../../shared/scene/output.js";
 import { place, screen, styleFor } from "../../../shared/scene/scene.js";
+import { requireExisting } from "./channels.js";
 import { planPublication } from "./publication.js";
 
 const first = place("snow", 0, screen, "a");
@@ -44,4 +45,19 @@ it("inherits visibility when splitting a manually disabled source", () => {
   assert.equal(split.enabled, false);
   assert.equal(split.channel, undefined);
   assert.deepEqual(plan.removed, []);
+});
+
+it("skips creating OBS channels for unpublished hidden batches and allows them in requireExisting", () => {
+  const project = {
+    items: [first, second],
+    styles: { a: style, b: style },
+    hiddenSources: ["0:other"],
+  };
+  const active = channels.slice(0, 1);
+  const plan = planPublication("prefix", active, { project, hidden: false }, current);
+  assert.equal(
+    plan.changes.some((entry) => entry.batch.key === batchKey(second)),
+    false,
+  );
+  assert.doesNotThrow(() => requireExisting(active, "prefix", batchesFor(project)));
 });

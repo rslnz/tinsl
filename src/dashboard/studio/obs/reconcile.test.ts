@@ -98,3 +98,38 @@ it("scales handles independently on each axis and drops the old rotation base", 
   assert.deepEqual(next.curves?.[0]?.outgoing, [8, 3]);
   assert.equal(next.rotationBase, undefined);
 });
+
+it("preserves and remaps hiddenScenes and hiddenSources when scenes reorder", () => {
+  const other: Scene = { key: "intro", name: "Intro", sources: [] };
+  const doc = {
+    scene: 0,
+    id: lights.id,
+    project: {
+      ...project,
+      hiddenScenes: [0],
+      hiddenSources: [`0:${camera.id}`],
+    },
+  };
+  const next = reconcileDocument(doc, [game, other], {
+    scenes: [other, game],
+    program: 0,
+    scope: "obs",
+  });
+  assert.deepEqual(next.project.hiddenScenes, [1]);
+  assert.deepEqual(next.project.hiddenSources, [`1:${camera.id}`]);
+});
+
+it("recovers scene and source hiding after a scene disappears, reloads and returns", () => {
+  const hidden = { ...project, hiddenSources: ["0:1"], hiddenScenes: [0] };
+  const without = { scenes: [chat], scope: "", program: 0 };
+  const removed = reconcileDocument({ ...doc, project: hidden }, [game, chat], without);
+  const saved = reconcileDocument(removed, [chat], without);
+  const restored = reconcileDocument(JSON.parse(JSON.stringify(saved)), [chat.key], {
+    ...without,
+    scenes: [chat, game],
+  });
+  assert.deepEqual(restored.project.hiddenScenes, [1]);
+  assert.deepEqual(restored.project.hiddenSources, ["1:1"]);
+  assert.equal(restored.project.items[0]?.hidden, undefined);
+  assert.equal(restored.project.items[0]?.missingScene, undefined);
+});

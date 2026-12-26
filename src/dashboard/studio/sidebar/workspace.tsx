@@ -1,13 +1,27 @@
-import { screen, sourceKey } from "../../../shared/scene/scene.js";
-import { IconFeedback, IconGitHub } from "../../ui/icons.js";
+import type { CSSProperties } from "react";
+import {
+  type Source,
+  screen,
+  setSceneHidden,
+  setSourceHidden,
+  sourceKey,
+} from "../../../shared/scene/scene.js";
+import type { StandaloneOutput } from "../../../shared/widget/standalone-frame.js";
+import { DockSetupPanel } from "../../dock/setup.js";
 import type { State } from "../obs/use-output.js";
+import { WidgetExportBar } from "../persistence/export-bar.js";
 import s from "../studio.module.css";
 import type { Studio } from "../use-studio.js";
-import { Navigation } from "./navigation.js";
+import {
+  Navigation,
+  ObsConnectPanel,
+  type SidebarTab,
+  SidebarTabs,
+  useSidebarTab,
+} from "./navigation.js";
+import { Divider } from "./sidebar-divider.js";
 import { SourceList } from "./source-tree.js";
-import st from "./source-tree.module.css";
 import { WidgetPicker } from "./widget-picker.js";
-import { SourceSettings, WidgetSettings } from "./widget-settings.js";
 import { WidgetTree } from "./widget-tree.js";
 
 interface SourcePanelProps {
@@ -16,86 +30,157 @@ interface SourcePanelProps {
   inspect: () => void;
 }
 
-export function SourcePanel({ output, studio, inspect }: SourcePanelProps) {
-  const { scene, go, items, item, focus, target, anchor } = studio;
+function SidebarContent({
+  tab,
+  obsReady,
+  studio,
+  output,
+  inspect,
+  onToggleSource,
+}: SourcePanelProps & {
+  tab: SidebarTab;
+  obsReady: boolean;
+  onToggleSource: (src: Source, hidden: boolean) => void;
+}) {
+  const { session } = output;
+  const { scene, items, item, focus, target, anchor } = studio;
+  if (tab === "dock") return <DockSetupPanel />;
+  if (tab === "obs" && !obsReady) return <ObsConnectPanel session={session} />;
+  if (studio.layout) {
+    return (
+      <div className={s.widgetContext}>
+        <WidgetTree studio={studio} session={session} inspect={inspect} />
+      </div>
+    );
+  }
+
   const activeSource = item?.target ?? anchor ?? screen;
   const activeKey = sourceKey(activeSource);
   const sourceItems = items.filter((entry) => sourceKey(entry.target) === activeKey);
 
   return (
+    <>
+      <SourceList
+        scene={scene}
+        items={items}
+        project={studio.project}
+        session={session}
+        active={activeSource}
+        onSelect={(src) => {
+          const key = sourceKey(src);
+          const first = window.matchMedia(
+            "(max-width: 639px), (min-width: 880px) and (max-width: 1199px)",
+          ).matches
+            ? undefined
+            : items.find((entry) => sourceKey(entry.target) === key);
+          focus(first?.id ?? "", src);
+        }}
+        onToggle={onToggleSource}
+        onRemove={(src) => {
+          const key = sourceKey(src);
+          studio.removeGroup(items.filter((entry) => sourceKey(entry.target) === key));
+          if (key === activeKey) target(screen);
+        }}
+      />
+      <WidgetTree
+        key={activeKey}
+        studio={studio}
+        session={session}
+        inspect={inspect}
+        target={activeSource}
+        items={sourceItems}
+      />
+    </>
+  );
+}
+
+export function SourcePanel({
+  output,
+  studio,
+  inspect,
+  standalone,
+}: SourcePanelProps & { standalone?: StandaloneOutput }) {
+  const { session } = output;
+  const { scene, go, item } = studio;
+  const { tab, selectTab } = useSidebarTab(session);
+  const obsReady = session.connected && session.screen === "obs";
+
+  function toggleSceneHidden(targetScene: number, hidden: boolean) {
+    if (studio.layout) return;
+    studio.update({
+      scene,
+      id: item?.id ?? "",
+      layout: studio.layout,
+      project: setSceneHidden(studio.project, targetScene, hidden),
+    });
+  }
+
+  function toggleSourceHidden(src: Source, hidden: boolean) {
+    studio.update({
+      scene,
+      id: item?.id ?? "",
+      layout: studio.layout,
+      project: setSourceHidden(studio.project, scene, src, hidden),
+    });
+  }
+
+  return (
     <aside className={s.left}>
-      <Navigation output={output} scene={scene} go={go} />
+      <SidebarTabs tab={tab} session={session} onSelect={selectTab} />
 
-      <div
-        className={s.sourceList}
-        data-view-scroll="sources"
-        data-widget={!!studio.layout}
-        key={scene}
-      >
-        {studio.layout ? (
-          <>
-            <div className={st.sourceSection}>
-              <WidgetPicker session={output.session} />
-            </div>
-            <WidgetSettings studio={studio} layout={studio.layout} />
-            <WidgetTree studio={studio} session={output.session} inspect={inspect} />
-          </>
-        ) : (
-          <>
-            <SourceList
-              scene={scene}
-              items={items}
-              styles={studio.styles}
-              session={output.session}
-              active={activeSource}
-              onSelect={(src) => {
-                const key = sourceKey(src);
-                const first = window.matchMedia("(max-width: 959px)").matches
-                  ? undefined
-                  : items.find((entry) => sourceKey(entry.target) === key);
-                focus(first?.id ?? "", src);
-              }}
-              onRemove={(src) => {
-                const key = sourceKey(src);
-                studio.removeGroup(items.filter((entry) => sourceKey(entry.target) === key));
-                if (key === activeKey) target(screen);
-              }}
-            />
-            <SourceSettings source={activeSource} studio={studio} />
-            <WidgetTree
-              key={activeKey}
+      <div className={s.sidebarPane}>
+        <div className={s.sidebarBody}>
+          {tab === "obs" && obsReady && (
+            <Navigation
+              output={output}
               studio={studio}
-              session={output.session}
-              inspect={inspect}
-              target={activeSource}
-              items={sourceItems}
+              scene={scene}
+              go={go}
+              onExport={() => studio.open("export")}
+              onToggleScene={toggleSceneHidden}
             />
-          </>
-        )}
-      </div>
+          )}
 
-      <footer className={s.sidebarFooter}>
-        <a
-          href="https://github.com/rslnz/tinsl"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub"
-          title="GitHub"
-          className={s.sidebarLink}
-        >
-          <IconGitHub />
-        </a>
-        <a
-          href="https://forms.gle/9G3pxEXWYU4bFF5T8"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Send feedback"
-          title="Send feedback"
-          className={s.sidebarLink}
-        >
-          <IconFeedback />
-        </a>
-      </footer>
+          {tab === "widgets" && studio.layout && (
+            <>
+              <div
+                className={s.sidebarHead}
+                style={
+                  {
+                    "--nav-height": session.sidebar.height
+                      ? `${session.sidebar.height}px`
+                      : undefined,
+                  } as CSSProperties
+                }
+              >
+                <WidgetPicker session={session} studio={studio} />
+              </div>
+              <Divider sidebar={session.sidebar} />
+            </>
+          )}
+
+          <div className={s.sourceList} data-view-scroll="sources" key={scene}>
+            <SidebarContent
+              tab={tab}
+              obsReady={obsReady}
+              output={output}
+              studio={studio}
+              inspect={inspect}
+              onToggleSource={toggleSourceHidden}
+            />
+          </div>
+
+          {tab === "widgets" && studio.layout && standalone && (
+            <WidgetExportBar
+              name={session.widgets.name}
+              layout={studio.layout}
+              output={standalone}
+              project={studio.project}
+              configure={studio.configure}
+            />
+          )}
+        </div>
+      </div>
     </aside>
   );
 }

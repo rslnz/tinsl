@@ -5,7 +5,7 @@
   height: var(--map-height, 112px);
   padding: var(--map-padding, 20px 24px);
   border-radius: var(--radius-ctrl);
-  background: var(--map-bg, var(--rail));
+  background: var(--map-bg, var(--input-bg));
 }
 
 .frame {
@@ -25,33 +25,36 @@
   fill: none;
   stroke: var(--text-3);
   stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
   vector-effect: non-scaling-stroke;
 }
 
 .zonePath {
   fill: none;
   stroke: var(--text-3);
-  stroke-width: 1.5;
-  stroke-linecap: butt;
+  stroke-width: 2;
+  stroke-linecap: round;
   stroke-linejoin: round;
+  opacity: 0.55;
   vector-effect: non-scaling-stroke;
 }
 
 .zonePath[data-hidden="true"] {
   stroke-dasharray: 3 3;
-  opacity: 0.5;
-}
-
-.zonePath[data-hovered="true"] {
-  stroke: var(--accent);
-  stroke-width: 1.75;
-  opacity: 0.7;
+  opacity: 0.35;
 }
 
 .zonePath[data-active="true"] {
   stroke: var(--accent);
-  stroke-width: 2;
   opacity: 1;
+}
+
+.zonePath[data-hovered="true"] {
+  stroke: var(--text);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--accent));
 }
 
 .zoneHitPath {
@@ -159,19 +162,19 @@
 
 .dividerDot {
   position: absolute;
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--text-3);
-  box-shadow: 0 0 0 1px var(--map-bg, var(--rail));
+  background: var(--text-2);
+  box-shadow: 0 0 0 1.5px var(--map-bg, var(--rail));
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 3;
 }
 
 .dividerDot[data-active="true"] {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   background: var(--accent);
 }
 

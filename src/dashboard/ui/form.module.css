@@ -7,12 +7,22 @@
 .field {
   width: 100%;
   min-width: 0;
-  min-height: var(--field-height, 34px);
-  padding: 6px 10px;
-  border: 1px solid var(--line);
+  min-height: var(--field-height, var(--ctrl-md));
+  padding: var(--field-padding, 6px 10px);
+  border: 1px solid var(--field-border, var(--line));
   border-radius: var(--radius-ctrl);
-  background: var(--control);
+  background: var(--input-bg);
   color: var(--text);
+  outline: none;
+  transition: border-color var(--control-transition) ease;
+}
+
+.field:hover {
+  border-color: var(--surface-border);
+}
+
+.field:focus-visible {
+  border-color: var(--accent);
 }
 
 .field[aria-invalid="true"] {

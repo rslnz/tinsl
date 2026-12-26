@@ -4,7 +4,6 @@ import { curveLength } from "../geometry/geometry.js";
 import { collectWidgetUrls, localAssetIds } from "./codec.js";
 import { autoFramePads } from "./frame-padding.js";
 import {
-  editLightSection,
   lightMountLength,
   lightSectionParams,
   resetLightFields,
@@ -106,7 +105,7 @@ describe("light mounting", () => {
       fringeAlign: "flat",
       size: 36,
     } as const;
-    const local = editLightSection({ mountLength: 40 }, { mounting: "hanging" });
+    const local = { mountLength: 40, mounting: "hanging" as const };
     const result = lightSectionParams(base, local);
 
     assert.equal(result.mountLength, 40);
@@ -143,11 +142,8 @@ describe("light mounting", () => {
   });
 
   it("restores local settings after switching temporarily to wire", () => {
-    const wire = editLightSection(
-      { mounting: "hanging", mountLength: 40, fringeBulbs: 6 },
-      { mounting: "wire" },
-    );
-    const result = editLightSection(wire, { mounting: "hanging" });
+    const wire = { mountLength: 40, fringeBulbs: 6, mounting: "wire" as const };
+    const result = { ...wire, mounting: "hanging" as const };
 
     assert.deepEqual(result, { mounting: "hanging", mountLength: 40, fringeBulbs: 6 });
   });

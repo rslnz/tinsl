@@ -16,7 +16,11 @@ function useCountdown(at?: number) {
   return at ? Math.max(1, Math.ceil((at - time) / 1000)) : 0;
 }
 
-export function RetryStatus({ session }: { session: Session }) {
+export function RetryStatus({
+  session,
+}: {
+  session: Pick<Session, "retry" | "reconnecting" | "dock" | "stop">;
+}) {
   const { retry, reconnecting, dock, stop } = session;
   const seconds = useCountdown(retry?.at);
   const label = reconnecting ? "OBS unavailable" : "Connecting to OBS…";

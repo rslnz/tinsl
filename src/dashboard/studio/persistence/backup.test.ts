@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, place, type Source, screen, styleFor } from "../../../shared/scene/scene.js";
+import { versioned } from "../../../shared/decoration-format.js";
+import {
+  blank,
+  place,
+  placementBox,
+  type Source,
+  screen,
+  styleFor,
+} from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
 import { destinations, parseBackup } from "./backup.js";
 import { inventory, matchSource, mergeScenes, planWidgets, subset } from "./project-transfer.js";
@@ -94,6 +102,24 @@ it("makes missing scenes available for manual reassignment", () => {
   assert.equal(data.scenes[0]?.key, "lost");
   assert.equal(data.project.items[0]?.scene, 0);
   assert.equal(data.project.items[0]?.missingScene, undefined);
+});
+
+it("separates the visibility of two missing scenes before remapping a backup", () => {
+  const unavailable = [
+    { ...item, scene: -1, missingScene: "lost", missingVisibility: { scene: true, source: false } },
+    {
+      ...item,
+      scene: -1,
+      id: "second",
+      missingScene: "other",
+      missingVisibility: { scene: false, source: true },
+    },
+  ];
+  const data = inventory({ scenes: [], project: { ...backup.project, items: unavailable } });
+  const parsed = parseBackup({ ...backup, ...data, project: versioned(data.project) });
+  assert.deepEqual(parsed.project.hiddenScenes, [0]);
+  assert.deepEqual(parsed.project.hiddenSources, ["1:old"]);
+  assert.ok(parsed.project.items.every((entry) => !entry.missingVisibility && !entry.missingScene));
 });
 
 it("adds independent copies while preserving the imported style links", () => {
@@ -198,11 +224,11 @@ it("rejects a particle widget without its required colors before saving it", () 
 it("checks the decoration format independently of the backup version", () => {
   assert.equal(parseBackup(backup).project.items.length, 1);
   assert.throws(
-    () => parseBackup({ ...backup, project: { ...backup.project, schemaVersion: 2 } }),
+    () => parseBackup({ ...backup, project: { ...backup.project, schemaVersion: 3 } }),
     /Unsupported decoration format/,
   );
   assert.throws(
-    () => parseBackup({ ...backup, widgets: [{ document: { project: { schemaVersion: 2 } } }] }),
+    () => parseBackup({ ...backup, widgets: [{ document: { project: { schemaVersion: 3 } } }] }),
     /Unsupported decoration format/,
   );
 });
@@ -212,4 +238,63 @@ it("reserves names of protected widgets when importing", () => {
   assert.ok(widget);
   const { entries } = planWidgets([], [widget], new Map(), [{ name: "Camera" }]);
   assert.equal(entries[0]?.name, "Camera (2)");
+});
+
+it("validates and remaps hiddenScenes, hiddenSources, and auto-matched layerAnchor", () => {
+  assert.throws(() =>
+    parseBackup({ ...backup, project: { ...backup.project, hiddenScenes: [5] } }),
+  );
+  assert.throws(() =>
+    parseBackup({ ...backup, project: { ...backup.project, hiddenSources: ["5:old"] } }),
+  );
+
+  const sub = subset(
+    {
+      scenes: [scene, { ...scene, key: "two" }],
+      project: { ...pair, hiddenScenes: [1], hiddenSources: ["1:old"] },
+    },
+    new Set([1]),
+    new Set(),
+  );
+  assert.deepEqual(sub.project.hiddenScenes, [0]);
+  assert.deepEqual(sub.project.hiddenSources, ["0:old"]);
+
+  const anchored = {
+    ...place("snow", 0, screen, "s"),
+    layerAnchor: "old",
+    level: 1,
+  };
+  const merged = mergeScenes(
+    { items: [], styles: {} },
+    [scene],
+    {
+      items: [item, anchored],
+      styles: { ...backup.project.styles, s: styleFor("snow") },
+      hiddenScenes: [0],
+      hiddenSources: ["0:old"],
+    },
+    [choice],
+  );
+  assert.equal(merged.items[1]?.layerAnchor, "new");
+  assert.deepEqual(merged.hiddenScenes, [0]);
+  assert.deepEqual(merged.hiddenSources, ["0:new"]);
+});
+
+it("reads v1 scenes without changing their contained particle insets on a v2 write", () => {
+  const snow = {
+    ...place("snow", 0, target, "snow"),
+    offset: -14,
+    insets: { Left: -2, Top: 9 },
+    contain: true,
+  };
+  const original = { schemaVersion: 1, items: [snow], styles: { snow: styleFor("snow") } };
+  const parsed = parseBackup({ ...backup, project: original });
+  const saved = versioned(parsed.project);
+  assert.equal(original.schemaVersion, 1);
+  assert.equal(saved.schemaVersion, 2);
+  assert.deepEqual(saved.items, [snow]);
+  const first = saved.items[0];
+  assert.ok(first);
+  assert.deepEqual(placementBox(first), [0, 9, 180, 111]);
+  assert.deepEqual(parseBackup({ ...backup, project: saved }).project, saved);
 });

@@ -1,5 +1,5 @@
 import type { Textures } from "../shared/widget/textures.js";
-import { hexToRgb } from "./math.js";
+import { hexToRgb, rgba } from "./math.js";
 
 type Brush = CanvasRenderingContext2D;
 type Random = () => number;
@@ -7,12 +7,12 @@ type Random = () => number;
 const TAU = 2 * Math.PI;
 
 function fog(ctx: Brush, color: string, roughness: number, random: Random): void {
-  const [r, g, b] = hexToRgb(color);
+  const rgb = hexToRgb(color);
   ctx.scale(1, 0.45 + random() * 0.55);
   const mist = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  mist.addColorStop(0, `rgba(${r},${g},${b},${0.26 + roughness * 0.26})`);
-  mist.addColorStop(0.55, `rgba(${r},${g},${b},0.14)`);
-  mist.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  mist.addColorStop(0, rgba(rgb, 0.26 + roughness * 0.26));
+  mist.addColorStop(0.55, rgba(rgb, 0.14));
+  mist.addColorStop(1, rgba(rgb, 0));
   ctx.fillStyle = mist;
   ctx.fillRect(-1, -1, 2, 2);
 }

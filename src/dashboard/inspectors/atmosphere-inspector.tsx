@@ -17,10 +17,10 @@ import { ColorField } from "../ui/color-field.js";
 import { FlakeShapeIcon } from "../ui/flake-shape-icon.js";
 import { ICON_SIZE } from "../ui/icons.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
-import { SeedControl } from "../ui/seed-control.js";
+import { SeedCard } from "../ui/seed-control.js";
 import { useShapePool } from "../ui/shape-pool-editor.js";
 import { Switch } from "../ui/switch.js";
-import { CutoutList, type CutoutListProps } from "./cutout-list.js";
+import { bindSlider } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 import { DEFAULT_LIMITS, formatGlow, type ShapeLimits } from "./param-limits.js";
 import { GustsCard, WindCard } from "./wind-controls.js";
@@ -34,14 +34,16 @@ const HAZE_COLOR_PRESETS = [
   ["Golden glow", "#f5d796"],
 ] as const;
 
-interface AtmosphereControlsProps {
-  cutouts: CutoutListProps;
+export interface AtmoControlsProps {
   weather: AtmosphereLayer;
-  limits?: ShapeLimits;
   onUpdate: (patch: Partial<AtmosphereLayer>, record?: boolean) => void;
 }
 
-function PresetsCard({ onUpdate }: Pick<AtmosphereControlsProps, "onUpdate">) {
+interface AtmosphereControlsProps extends AtmoControlsProps {
+  limits?: ShapeLimits;
+}
+
+function PresetsCard({ onUpdate }: Pick<AtmoControlsProps, "onUpdate">) {
   return (
     <AccordionCard title="Presets" defaultOpen={false}>
       <div className={styles.presetGrid}>
@@ -58,8 +60,8 @@ function PresetsCard({ onUpdate }: Pick<AtmosphereControlsProps, "onUpdate">) {
                   particlesEnabled: true,
                   fogEnabled: undefined,
                   fogMode: "mist",
-                  fogScale: 100,
-                  turbulence: 30,
+                  fogScale: FOG_DEFAULTS.fogScale,
+                  turbulence: FOG_DEFAULTS.turbulence,
                   hazeColor: undefined,
                   ...(preset.patch.particlesEnabled === false
                     ? {}
@@ -79,9 +81,7 @@ function PresetsCard({ onUpdate }: Pick<AtmosphereControlsProps, "onUpdate">) {
   );
 }
 
-type Controls = Pick<AtmosphereControlsProps, "weather" | "onUpdate">;
-
-function FogCard({ weather, onUpdate }: Controls) {
+function FogCard({ weather, onUpdate }: AtmoControlsProps) {
   const enabled = fogOn(weather);
   const color = weather.hazeColor ?? DEFAULT_FOG_COLOR;
   function toggle(on: boolean) {
@@ -128,8 +128,7 @@ function FogCard({ weather, onUpdate }: Controls) {
           min={25}
           max={250}
           unit="%"
-          onChange={(fogScale) => onUpdate({ fogScale }, false)}
-          onCommit={(fogScale) => onUpdate({ fogScale }, true)}
+          {...bindSlider(onUpdate, "fogScale")}
         />
         <ScrubBar
           label="Turbulence"
@@ -138,8 +137,7 @@ function FogCard({ weather, onUpdate }: Controls) {
           min={0}
           max={100}
           unit="%"
-          onChange={(turbulence) => onUpdate({ turbulence }, false)}
-          onCommit={(turbulence) => onUpdate({ turbulence }, true)}
+          {...bindSlider(onUpdate, "turbulence")}
         />
       </div>
       <ColorField
@@ -153,7 +151,7 @@ function FogCard({ weather, onUpdate }: Controls) {
   );
 }
 
-function ParticleMotion({ weather, onUpdate }: Controls) {
+function ParticleMotion({ weather, onUpdate }: AtmoControlsProps) {
   return (
     <>
       <ScrubBar
@@ -164,8 +162,7 @@ function ParticleMotion({ weather, onUpdate }: Controls) {
         step={1}
         unit="px/s"
         defaultValue={45}
-        onChange={(speed) => onUpdate({ speed }, false)}
-        onCommit={(speed) => onUpdate({ speed }, true)}
+        {...bindSlider(onUpdate, "speed")}
       />
       <div className={styles.pairGrid}>
         <ScrubBar
@@ -175,8 +172,7 @@ function ParticleMotion({ weather, onUpdate }: Controls) {
           max={100}
           unit="%"
           defaultValue={50}
-          onChange={(sway) => onUpdate({ sway }, false)}
-          onCommit={(sway) => onUpdate({ sway }, true)}
+          {...bindSlider(onUpdate, "sway")}
         />
         <ScrubBar
           label="Spin"
@@ -185,8 +181,7 @@ function ParticleMotion({ weather, onUpdate }: Controls) {
           max={100}
           unit="%"
           defaultValue={35}
-          onChange={(spin) => onUpdate({ spin }, false)}
-          onCommit={(spin) => onUpdate({ spin }, true)}
+          {...bindSlider(onUpdate, "spin")}
         />
       </div>
       <ScrubBar
@@ -198,14 +193,13 @@ function ParticleMotion({ weather, onUpdate }: Controls) {
         step={20}
         editable={false}
         defaultValue={20}
-        onChange={(glow) => onUpdate({ glow }, false)}
-        onCommit={(glow) => onUpdate({ glow }, true)}
+        {...bindSlider(onUpdate, "glow")}
       />
     </>
   );
 }
 
-function ParticlesCard({ weather, onUpdate, limits }: Controls & { limits: ShapeLimits }) {
+function ParticlesCard({ weather, onUpdate, limits }: AtmoControlsProps & { limits: ShapeLimits }) {
   const pool = useShapePool({
     kind: "flake",
     options: SHARED_FLAKE_OPTIONS,
@@ -222,6 +216,7 @@ function ParticlesCard({ weather, onUpdate, limits }: Controls & { limits: Shape
         },
         true,
       ),
+    onReorderPool: (nextOrder) => onUpdate({ poolOrder: nextOrder }, true),
     onChangeMode: (mode) => onUpdate({ shapeMode: mode }, true),
   });
 
@@ -239,40 +234,35 @@ function ParticlesCard({ weather, onUpdate, limits }: Controls & { limits: Shape
           />
         }
       >
-        <div className={styles.sliderStack}>
-          <div className={styles.pairGrid}>
-            <ScrubBar
-              label="Count"
-              value={weather.density}
-              min={limits.weatherCount.min}
-              max={limits.weatherCount.max}
-              step={1}
-              defaultValue={120}
-              onChange={(density) => onUpdate({ density }, false)}
-              onCommit={(density) => onUpdate({ density }, true)}
-            />
-            <ScrubBar
-              label="Size"
-              value={weather.size}
-              min={limits.weatherSize.min}
-              max={limits.weatherSize.max}
-              unit="px"
-              defaultValue={10}
-              onChange={(size) => onUpdate({ size }, false)}
-              onCommit={(size) => onUpdate({ size }, true)}
-            />
-          </div>
+        <div className={styles.pairGrid}>
           <ScrubBar
-            label="Size variation"
-            value={weather.jitter}
-            min={0}
-            max={100}
-            unit="%"
-            defaultValue={50}
-            onChange={(jitter) => onUpdate({ jitter }, false)}
-            onCommit={(jitter) => onUpdate({ jitter }, true)}
+            label="Count"
+            value={weather.density}
+            min={limits.weatherCount.min}
+            max={limits.weatherCount.max}
+            step={1}
+            defaultValue={120}
+            {...bindSlider(onUpdate, "density")}
+          />
+          <ScrubBar
+            label="Size"
+            value={weather.size}
+            min={limits.weatherSize.min}
+            max={limits.weatherSize.max}
+            unit="px"
+            defaultValue={10}
+            {...bindSlider(onUpdate, "size")}
           />
         </div>
+        <ScrubBar
+          label="Size variation"
+          value={weather.jitter}
+          min={0}
+          max={100}
+          unit="%"
+          defaultValue={50}
+          {...bindSlider(onUpdate, "jitter")}
+        />
 
         {pool.editor}
 
@@ -291,7 +281,6 @@ function ParticlesCard({ weather, onUpdate, limits }: Controls & { limits: Shape
 }
 
 export function AtmosphereControls({
-  cutouts,
   weather,
   limits = DEFAULT_LIMITS,
   onUpdate,
@@ -307,8 +296,7 @@ export function AtmosphereControls({
           max={100}
           unit="%"
           defaultValue={100}
-          onChange={(opacity) => onUpdate({ opacity }, false)}
-          onCommit={(opacity) => onUpdate({ opacity }, true)}
+          {...bindSlider(onUpdate, "opacity")}
         />
       </AccordionCard>
 
@@ -316,15 +304,11 @@ export function AtmosphereControls({
       <FogCard weather={weather} onUpdate={onUpdate} />
       <WindCard weather={weather} onUpdate={onUpdate} />
       <GustsCard weather={weather} onUpdate={onUpdate} />
-      <CutoutList {...cutouts} />
-      <AccordionCard
-        title="Advanced"
+      <SeedCard
+        seed={weather.seed}
         preferenceKey="atmosphere-advanced"
-        defaultOpen={false}
-        summary={weather.seed ? `Seed ${weather.seed}` : undefined}
-      >
-        <SeedControl value={weather.seed ?? 0} onCommit={(seed) => onUpdate({ seed }, true)} />
-      </AccordionCard>
+        onCommit={(seed) => onUpdate({ seed }, true)}
+      />
     </>
   );
 }

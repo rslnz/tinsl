@@ -5,8 +5,8 @@
 }
 
 .row {
-  min-height: 26px;
-  --icon-button-size: 26px;
+  min-height: var(--ctrl-sm);
+  --icon-button-size: var(--ctrl-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,13 +33,14 @@
   gap: 6px;
 }
 
-/* The empty inline box ends at the text baseline. Its height follows the font. */
 .customTag {
   position: relative;
-  display: inline-block;
-  align-self: baseline;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
   width: 20px;
-  height: 1cap;
+  height: 20px;
   flex: none;
   color: var(--accent-text);
   pointer-events: auto;
@@ -55,24 +56,36 @@
   width: 20px;
   height: 22px;
   color: inherit;
-  opacity: 0.75;
   cursor: pointer;
 }
 
-.sharedButton > svg {
-  width: 1em;
-  height: 1em;
+.sharedButton::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: opacity var(--control-transition) ease;
 }
-.sharedButton:is(:hover, :focus-visible) {
+
+.sharedButton > svg {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  opacity: 0;
+  transition: opacity var(--control-transition) ease;
+}
+
+.sharedButton:is(:hover, :focus-visible)::before {
+  opacity: 0;
+}
+
+.sharedButton:is(:hover, :focus-visible) > svg {
   opacity: 1;
 }
 .labelWithNote:has(.customTag) {
-  align-items: baseline;
-}
-.labelWithNote:has(.customTag),
-.labelWithNote:has(.customTag) .label {
-  color: var(--accent-text);
   gap: 0;
+  color: var(--accent-text);
 }
 
 .customTip {

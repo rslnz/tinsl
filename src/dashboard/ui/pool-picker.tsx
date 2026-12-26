@@ -5,6 +5,7 @@ import { useNavigationField } from "../state/navigation.js";
 import { Button } from "./button.js";
 import { ICON_SIZE, IconLink, IconTrash, IconUpload } from "./icons.js";
 import { popoverStyles } from "./popover.js";
+import { SegmentedControl } from "./segmented-control.js";
 import type { ShapePoolEditorProps } from "./shape-pool-editor.js";
 import styles from "./shape-pool-editor.module.css";
 import { ShapeIcon } from "./shape-pool-row.js";
@@ -141,26 +142,17 @@ export function PoolPicker({ canRemove, onRemove, onFile, onUrl, ...choices }: P
         </>
       )}
 
-      <div className={styles.pickerTabs} role="tablist" aria-label="Shape library">
-        <button
-          type="button"
-          role="tab"
-          className={styles.pickerTab}
-          aria-selected={tab === "icons"}
-          onClick={() => setTab("icons")}
-        >
-          Icons
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={styles.pickerTab}
-          aria-selected={tab === "emoji"}
-          onClick={() => setTab("emoji")}
-        >
-          Emoji
-        </button>
-      </div>
+      <SegmentedControl
+        role="tablist"
+        label="Shape library"
+        className={styles.pickerTabs}
+        value={tab}
+        options={[
+          { value: "icons", label: "Icons" },
+          { value: "emoji", label: "Emoji" },
+        ]}
+        onChange={setTab}
+      />
 
       {tab === "icons" ? (
         <ShapeChoices {...choices} />

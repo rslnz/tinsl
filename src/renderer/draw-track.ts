@@ -4,6 +4,8 @@ import {
   contourSections,
   type DecorEffect,
   type DecorTrack,
+  isTinselEffect,
+  type OrnamentType,
   type PathPoint,
   trackPath,
 } from "../shared/index.js";
@@ -12,8 +14,9 @@ import { drawIcicles } from "./decor/icicles.js";
 import { drawTinsel } from "./decor/tinsel.js";
 import { drawLighting } from "./lighting.js";
 import { drawGarland, drawZonedLights } from "./lights/lights.js";
-import { hash, num, type RenderContext, type SmoothCurve } from "./math.js";
+import { hash, num } from "./math.js";
 import { drawNeon } from "./neon.js";
+import type { RenderContext, SmoothCurve } from "./render-cache.js";
 import { drawTextures } from "./textures.js";
 
 export function drawModifiers(
@@ -38,46 +41,68 @@ export function drawModifiers(
     if (effect.visible === false) continue;
     ctx.save();
     const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
-    if (effect.type === "textures" && effect.textures) {
-      const masks = effect.textures.cutouts?.map((c) => ({
-        ...c,
-        points: c.points.map(([x, y]): [number, number] => [pl + x * iw, pt + y * ih]),
-      }));
-      drawTextures(rc, effect.textures, path, masks);
-    } else if (effect.type === "neon")
-      drawNeon(rc, effect, path, !!track.closed, `${index}:${track.id}`);
-    else drawLayer(rc, effect, path, ih, !!track.closed);
+    drawEffect(rc, effect, path, {
+      closed: !!track.closed,
+      slot: `${index}:${track.id}`,
+      pl,
+      pt,
+      iw,
+      ih,
+    });
     ctx.restore();
   }
 
   ctx.restore();
 }
 
-function drawLayer(
+function drawEffect(
   rc: RenderContext,
   effect: DecorEffect,
   pts: SmoothCurve,
-  ih: number,
-  closed: boolean,
+  frame: { closed: boolean; slot: string; pl: number; pt: number; iw: number; ih: number },
 ) {
-  if (effect.type === "lighting") drawLighting(rc, effect, pts, closed);
-  else drawEffect(rc, effect, pts, ih);
-}
+  switch (effect.type) {
+    case "textures": {
+      if (!effect.textures) return;
+      const masks = effect.textures.cutouts?.map((c) => ({
+        ...c,
+        points: c.points.map(([x, y]): [number, number] => [
+          frame.pl + x * frame.iw,
+          frame.pt + y * frame.ih,
+        ]),
+      }));
+      drawTextures(rc, effect.textures, pts, masks);
+      return;
+    }
 
-function drawEffect(rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, height: number) {
+    case "neon":
+      drawNeon(rc, effect, pts, frame.closed, frame.slot);
+      return;
+    case "lighting":
+      drawLighting(rc, effect, pts, frame.closed);
+      return;
+  }
+
   rc.ctx.globalAlpha = 1;
   const seed = hash(`${effect.id || ""}:${effect.seed || 0}`);
 
-  if (effect.type === "tinsel" || (effect.type === "garland" && effect.kind === "tinsel"))
-    drawTinsel(rc, effect, pts, seed);
-  else if (effect.type === "cap") drawCap(rc, effect, pts, seed);
-  else if (effect.type === "icicles") drawIcicles(rc, effect, pts, seed);
-  else if (effect.type === "garland") {
+  const type = isTinselEffect(effect) ? "tinsel" : effect.type;
+  ornamentDrawers[type](rc, effect, pts, seed, frame.ih);
+}
+
+const ornamentDrawers = {
+  tinsel: drawTinsel,
+  cap: drawCap,
+  icicles: drawIcicles,
+  garland(rc, effect, pts, seed, height) {
     const count = effect.itemCount ?? 0;
     const slots = Number.isInteger(count) && count > 0 ? Math.min(400, count) : 0;
     drawGarland(rc, effect, pts, seed, slots, height);
-  }
-}
+  },
+} satisfies Record<
+  OrnamentType,
+  (rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, seed: number, height: number) => void
+>;
 
 export function drawContourLights(
   rc: RenderContext,

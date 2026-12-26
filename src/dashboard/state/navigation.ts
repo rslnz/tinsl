@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { isRecord } from "../../shared/widget/schema.js";
+import { isRecord } from "../../shared/index.js";
 
 const storageKey = "tinsl-navigation-v1";
 const prefix = "screen:";

@@ -1,5 +1,6 @@
 import { type PointerEvent, useRef } from "react";
 import styles from "./color-editor.module.css";
+import { useEditDrag } from "./use-edit-drag.js";
 
 export interface Hsv {
   h: number;
@@ -35,17 +36,61 @@ export function toHex({ h, s, v }: Hsv): string {
   return `#${channel(5)}${channel(3)}${channel(1)}`;
 }
 
-export function ColorPlane({
-  color,
-  change,
-}: {
+interface MixerProps {
   color: Hsv;
-  change: (color: Hsv, record?: boolean) => void;
-}) {
-  const sliding = useRef(false);
+  change: (color: Hsv, record: boolean) => void;
+  reset: (color: Hsv) => void;
+}
+
+function Hue({ color, change, reset }: MixerProps) {
+  // A native range can still emit input after Escape releases pointer capture.
+  const cancelled = useRef(false);
+  const edit = useEditDrag<{ initial: Hsv; changed: boolean }>((state) => {
+    cancelled.current = true;
+    reset(state.initial);
+  });
+
+  return (
+    <input
+      type="range"
+      className={styles.hue}
+      aria-label="Hue"
+      min="0"
+      max="359"
+      value={Math.round(color.h)}
+      onPointerDown={(e) => {
+        if (edit.begin(e, { initial: color, changed: false })) cancelled.current = false;
+      }}
+      onPointerUp={(e) => {
+        const active = edit.take(e);
+        if (!active?.changed) return;
+        change({ ...color, h: Number(e.currentTarget.value) }, true);
+      }}
+      onPointerCancel={edit.cancel}
+      onLostPointerCapture={edit.cancel}
+      onKeyDown={() => {
+        cancelled.current = false;
+      }}
+      onChange={(e) => {
+        if (cancelled.current) return;
+        const active = edit.active.current;
+        if (active) active.changed = true;
+        change({ ...color, h: Number(e.target.value) }, !active);
+      }}
+    />
+  );
+}
+
+export function ColorPlane({ color, change, reset }: MixerProps) {
+  const edit = useEditDrag<{ pointerId: number; rect: DOMRect; initial: Hsv }>((state) =>
+    reset(state.initial),
+  );
+  const drag = edit.active;
 
   function point(e: PointerEvent<HTMLFieldSetElement>, record = false) {
-    const rect = e.currentTarget.getBoundingClientRect();
+    const active = drag.current;
+    if (active?.pointerId !== e.pointerId) return;
+    const { rect } = active;
     if (!rect.width || !rect.height) return;
     const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -66,18 +111,22 @@ export function ColorPlane({
         aria-label="Saturation and brightness"
         style={{ backgroundColor: `hsl(${color.h} 100% 50%)` }}
         onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return;
-
-          e.currentTarget.setPointerCapture(e.pointerId);
-          point(e);
+          if (
+            edit.begin(e, {
+              pointerId: e.pointerId,
+              rect: e.currentTarget.getBoundingClientRect(),
+              initial: color,
+            })
+          )
+            point(e);
         }}
         onPointerUp={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e, true);
+          point(e, true);
+          edit.take(e);
         }}
-        onPointerCancel={() => change(color, false)}
-        onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e);
-        }}
+        onPointerCancel={edit.cancel}
+        onLostPointerCapture={edit.cancel}
+        onPointerMove={(e) => point(e)}
       >
         {(["s", "v"] as const).map((key) => (
           <input
@@ -101,30 +150,7 @@ export function ColorPlane({
         />
       </fieldset>
 
-      <input
-        type="range"
-        className={styles.hue}
-        aria-label="Hue"
-        min="0"
-        max="359"
-        value={Math.round(color.h)}
-        onLostPointerCapture={() => {
-          sliding.current = false;
-        }}
-        onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          sliding.current = true;
-        }}
-        onPointerUp={(e) => {
-          sliding.current = false;
-          change({ ...color, h: Number(e.currentTarget.value) }, true);
-        }}
-        onPointerCancel={() => {
-          sliding.current = false;
-        }}
-        onChange={(e) => change({ ...color, h: Number(e.target.value) }, !sliding.current)}
-      />
+      <Hue color={color} change={change} reset={reset} />
     </div>
   );
 }

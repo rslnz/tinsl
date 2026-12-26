@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { type Placement, place, screen, styleFor } from "../shared/scene/scene.js";
-import {
-  activeSelection,
-  inspectorModes,
-  selectContour,
-  selectZones,
-  toggleZone,
-} from "./frame-selection.js";
+import { activeSelection, selectContour, selectZones, toggleZone } from "./frame-selection.js";
 
 const source = place("lights", 0, screen, "a");
 const path: Placement = {
@@ -22,15 +16,20 @@ const lights = { ...styleFor("lights"), dividers: { closed: false, cuts: [0.5] }
 it("offers zones on contour decorations but not on points or area effects", () => {
   for (const kind of ["lights", "lighting", "neon", "tinsel", "cap", "icicles"] as const) {
     const style = styleFor(kind);
-    assert.deepEqual(inspectorModes(path, style), ["general", "contour", "zones"]);
-    assert.deepEqual(inspectorModes(source, style), ["general", "zones"]);
-    assert.deepEqual(inspectorModes({ ...source, pointShape: { x: 50, y: 50 } }, style), [
-      "general",
-    ]);
+    assert.ok(activeSelection(selectContour("a"), path, style));
+    assert.ok(activeSelection(selectZones("a"), path, style));
+    assert.ok(activeSelection(selectZones("a"), source, style));
+    assert.equal(
+      activeSelection(selectZones("a"), { ...source, pointShape: { x: 50, y: 50 } }, style),
+      null,
+    );
   }
 
-  for (const kind of ["textures", "snow"] as const)
-    assert.deepEqual(inspectorModes(path, styleFor(kind)), ["general", "contour"]);
+  for (const kind of ["textures", "snow"] as const) {
+    const style = styleFor(kind);
+    assert.ok(activeSelection(selectContour("a"), path, style));
+    assert.equal(activeSelection(selectZones("a"), path, style), null);
+  }
 });
 
 it("selects zones independently from editing one zone's boundaries", () => {

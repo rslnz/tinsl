@@ -1,6 +1,6 @@
 import { curveLength, type DecorEffect, type Point2D } from "../../shared/index.js";
 import { bands, type Part, slice, zoneGeometry } from "../../shared/zones/geometry.js";
-import { shapeCurve } from "../math.js";
+import { shapeCurve } from "../canvas.js";
 import { garlandBulbLayout } from "./frame-runs.js";
 
 interface Slot {

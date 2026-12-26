@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { blank, H, type Source, W } from "../../../shared/scene/scene.js";
 import type { ObsClient } from "../../obs/client.js";
 import type { Catalog } from "../obs/scenes.js";
@@ -32,13 +32,22 @@ export function SceneLayer({ src, scene }: { src: Source; scene: number }) {
   const [image, set] = useState(frame?.url ?? "");
 
   useEffect(() => {
-    if (!feed || !frame || !src.input) return;
+    if (!feed || !frame || !src.input) {
+      set("");
+      return;
+    }
 
+    const input = src.input;
     let active = true;
-    const task = feed.frames.get(src.input) ?? screenshot(feed.client, src.input).catch(() => "");
-    feed.frames.set(src.input, task);
+    let task = feed.frames.get(input);
+    if (!task) {
+      task = screenshot(feed.client, input).catch(() => "");
+      feed.frames.set(input, task);
+    }
 
-    void task.then((url) => {
+    const currentTask = task;
+    void currentTask.then((url) => {
+      if (!url && feed.frames.get(input) === currentTask) feed.frames.delete(input);
       frame.url = url;
 
       if (active) set(url);
@@ -84,7 +93,7 @@ export function SceneLayer({ src, scene }: { src: Source; scene: number }) {
   );
 }
 
-export function SceneView({ scene }: { scene: number }) {
+function SceneView({ scene }: { scene: number }) {
   const { scenes } = useScenes();
 
   return (
@@ -92,5 +101,31 @@ export function SceneView({ scene }: { scene: number }) {
       {scene !== blank &&
         scenes[scene]?.sources.map((src) => <SceneLayer key={src.id} src={src} scene={scene} />)}
     </div>
+  );
+}
+
+export function LazySceneView({ scene, className }: { scene: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <span ref={ref} className={className}>
+      {visible && <SceneView scene={scene} />}
+    </span>
   );
 }

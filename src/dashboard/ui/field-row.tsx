@@ -2,18 +2,18 @@ import type { ReactNode } from "react";
 import styles from "./field-row.module.css";
 
 interface FieldRowProps {
-  label: string;
+  label: ReactNode;
   labelNote?: ReactNode;
   children?: ReactNode;
 }
 
 export function FieldRow({ label, labelNote, children }: FieldRowProps) {
   return (
-    <div data-path-field="" className={styles.row}>
-      <span className={styles.label}>
+    <div className={styles.row}>
+      <div className={styles.label}>
         {label}
         {labelNote}
-      </span>
+      </div>
       {children}
     </div>
   );

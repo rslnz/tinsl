@@ -44,6 +44,18 @@ export function initialLayout(size: Video): WidgetLayout {
   };
 }
 
+export function isLayoutContained(layout?: WidgetLayout): boolean {
+  return Boolean(layout && !layout.auto && layout.contain && layout.shape !== "line");
+}
+
+export function isPlacementContained(layout?: WidgetLayout, item?: Placement): boolean {
+  return layout ? isLayoutContained(layout) : !!item?.contain;
+}
+
+export function clipsLayout(layout: WidgetLayout): boolean {
+  return !layout.auto && (layout.crop || isLayoutContained(layout));
+}
+
 export function resizeLayout(layout: WidgetLayout, size: Video): WidgetLayout {
   if (lineEdge(size)) return { ...layout, shape: "line", size, crop: false };
   return { ...layout, shape: "frame", size, frameSize: size };

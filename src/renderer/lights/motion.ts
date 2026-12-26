@@ -1,7 +1,7 @@
 import type { EffectParams } from "../../shared/index.js";
 import { noise, num } from "../math.js";
 
-// Blink wave & wire visual tuning constants
+// Blink wave tuning constants
 const WAVE_PHASE_STRAND_STEP = 0.7; // Radians per strand along a wave
 const WAVE_PHASE_SPATIAL_PX = 30; // Pixels per radian for angled curtain waves
 const BLINK_SHARPNESS_EXP = 2.2; // Non-linear curve from soft sine to hard square pulse

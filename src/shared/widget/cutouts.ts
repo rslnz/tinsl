@@ -1,5 +1,7 @@
 import type { Curves } from "../geometry/bezier.js";
 import type { Corners } from "../geometry/corners.js";
+import type { RotationBase } from "../geometry/transform-path.js";
+import { inRange, isRecord, isTuple } from "./guards.js";
 import type { Point2D } from "./schema.js";
 
 export const MAX_CUTOUTS = 16;
@@ -13,7 +15,7 @@ export interface Cutout {
   corners?: Corners;
   rounding?: number;
   rotation?: number;
-  rotationBase?: import("../geometry/transform-path.js").RotationBase;
+  rotationBase?: RotationBase;
   lockRatio?: boolean;
   softness: number;
 }
@@ -24,15 +26,12 @@ export interface CutoutMask {
 }
 
 function isMask(value: unknown): value is CutoutMask {
-  if (!value || typeof value !== "object") return false;
-  const mask = value as Record<string, unknown>;
   return (
-    typeof mask.softness === "number" &&
-    mask.softness >= 0 &&
-    mask.softness <= 100 &&
-    Array.isArray(mask.points) &&
-    mask.points.length >= 3 &&
-    mask.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
+    isRecord(value) &&
+    inRange(value.softness, 0, 100) &&
+    Array.isArray(value.points) &&
+    value.points.length >= 3 &&
+    value.points.every((p) => isTuple(p, 2))
   );
 }
 

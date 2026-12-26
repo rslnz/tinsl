@@ -1,13 +1,12 @@
 import { isRecord } from "../../shared/index.js";
 import type { ObsClient } from "./client.js";
-import { requests } from "./features.js";
+import { requests, supportsPersistentData } from "./features.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
 const realm = "OBS_WEBSOCKET_DATA_REALM_GLOBAL";
 
 export async function readVersion(client: ObsClient, group: string): Promise<string> {
-  const available = await requests(client);
-  if (!available.has("GetPersistentData") || !available.has("SetPersistentData")) return "";
+  if (!supportsPersistentData(await requests(client))) return "";
 
   const { slotValue } = await client.request("GetPersistentData", {
     realm,
@@ -26,10 +25,9 @@ async function broadcast(client: ObsClient, action: "claim" | "release" | "publi
 }
 
 export async function commitVersion(client: ObsClient, group: string): Promise<string> {
-  const available = await requests(client);
   let version = "";
 
-  if (available.has("GetPersistentData") && available.has("SetPersistentData")) {
+  if (supportsPersistentData(await requests(client))) {
     version = crypto.randomUUID();
     await client.request("SetPersistentData", {
       realm,

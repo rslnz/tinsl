@@ -1,6 +1,9 @@
-import { measurePath, type StyleRange } from "../geometry/contour.js";
+import { measurePath } from "../geometry/contour.js";
 import type { Video } from "../geometry/obs-geometry.js";
+import { aspectOf, H } from "../scene/geometry.js";
 import type { Point2D, SegmentParams } from "../widget/schema.js";
+
+type StyleRange = [number, number];
 
 export interface Zone {
   start: number;
@@ -8,18 +11,13 @@ export interface Zone {
 }
 
 export function ruler(path: Point2D[], closed: boolean, size: Video) {
-  const aspect = (size.width * 720) / (size.height * 1280);
+  const aspect = aspectOf(size);
   const measure = measurePath(path, closed, aspect);
-  const total = (measure.total * size.height) / 720;
+  const total = (measure.total * size.height) / H;
   const at = (n: number) => measure.at(n / (total || 1));
   const stops = measure.stops.map((n) => n * total);
-  function slice([start, end]: StyleRange) {
-    return [
-      at(start),
-      ...path.filter((_, i) => (stops[i] ?? 0) > start && (stops[i] ?? 0) < end),
-      at(end),
-    ];
-  }
+  const slice = ([start, end]: StyleRange) =>
+    measure.slice(start / (total || 1), end / (total || 1));
 
   return {
     total,
@@ -117,11 +115,8 @@ export function styledRuns(
     let from = 0;
     function append(to: number, id?: number) {
       if (to <= from) return;
-      const part = curve.filter(
-        (_, j) => (measure.stops[j] ?? 0) > from && (measure.stops[j] ?? 0) < to,
-      );
       result.push({
-        curve: [measure.at(from), ...part, measure.at(to)],
+        curve: measure.slice(from, to),
         zone: id,
         override: id === undefined ? undefined : overrides?.[id],
       });

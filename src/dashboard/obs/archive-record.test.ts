@@ -3,13 +3,13 @@ import { it } from "node:test";
 import { place, type Source, screen, styleFor } from "../../shared/scene/scene.js";
 import {
   type Archive,
+  applyOverlayPosition,
   archiveDelta,
   archiveImages,
+  hasNewerBinding,
   parseArchive,
   recoverPosition,
 } from "./archive-record.js";
-import { applyOverlayPosition, hasNewerBinding } from "./scene-archive.js";
-import { missingAssets } from "./widget-publisher.js";
 
 it("ignores a stale archive after an interrupted layer move within the same scene", () => {
   const original = { id: "source", key: "test", revision: 1 };
@@ -32,13 +32,6 @@ const record: Archive = {
 };
 
 const image = "data:image/png;base64,AA==";
-
-it("only sends added files when images are reordered or replaced", () => {
-  const previous = new Set(["b", "a"]);
-
-  assert.deepEqual(missingAssets(["a", "b"], previous), []);
-  assert.deepEqual(missingAssets(["a", "c"], previous), ["c"]);
-});
 
 it("updates the archive without resending existing files and clears removed ones", () => {
   const patch = archiveDelta(record, new Set(["a", "c"]), { b: image });
@@ -122,7 +115,24 @@ it("does not fall back to stale OBS data on an unsupported decoration version", 
   assert.ok(parseArchive(JSON.stringify(record)));
   assert.throws(
     () =>
-      parseArchive(JSON.stringify({ ...record, project: { ...record.project, schemaVersion: 2 } })),
+      parseArchive(JSON.stringify({ ...record, project: { ...record.project, schemaVersion: 3 } })),
     /Unsupported decoration format/,
   );
+});
+
+it("opens v1 archives and reads v2 group visibility independently of the archive revision", () => {
+  const legacy = parseArchive(
+    JSON.stringify({ ...record, project: { ...record.project, schemaVersion: 1 } }),
+  );
+  assert.ok(legacy);
+  const project = {
+    ...legacy.project,
+    schemaVersion: 2,
+    hiddenScenes: [0],
+    hiddenSources: ["0:screen"],
+  };
+  const next = parseArchive(JSON.stringify({ ...legacy, project }));
+  assert.deepEqual(next?.project, project);
+  assert.equal(next?.revision, record.revision);
+  assert.equal(next?.version, 1);
 });

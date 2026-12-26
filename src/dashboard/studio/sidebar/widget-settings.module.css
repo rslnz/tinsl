@@ -1,43 +1,39 @@
-.settings {
+.confirmBox {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 0 4px var(--group-gap);
-  margin-bottom: var(--group-gap);
-  border-bottom: 1px solid var(--line);
-}
-
-.header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.header h2 {
-  padding: 0;
-}
-
-.options {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  margin: 0;
-  border: 0;
-  padding: 2px;
+  gap: var(--space-2);
+  padding: 8px 10px;
   border-radius: var(--radius-ctrl);
-  background: var(--card);
-  --button-height: 24px;
-  --button-padding: 0 8px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--font-sm);
+  line-height: 1.4;
 }
 
-.options button[aria-pressed="true"] {
-  color: var(--accent-text);
-  background: var(--accent-soft);
+.confirmText {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.confirmIcon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
+  --button-height: var(--ctrl-sm);
+  --button-padding: 0 8px;
+  --button-font-size: var(--font-sm);
+}
+
+.confirmPrimary {
+  --button-background: color-mix(in srgb, var(--warning) 18%, transparent);
+  --button-hover: color-mix(in srgb, var(--warning) 28%, transparent);
+  --button-active: color-mix(in srgb, var(--warning) 14%, transparent);
+  --button-text: var(--warning);
+  --button-hover-text: var(--warning);
 }

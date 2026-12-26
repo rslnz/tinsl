@@ -5,13 +5,20 @@
 .trigger {
   width: 100%;
   --button-justify: space-between;
-  --button-height: 32px;
+  --button-height: var(--ctrl-lg);
   --button-padding: 0 10px 0 12px;
   --button-font-size: var(--font-md);
   --button-text: var(--text);
-  --button-background: transparent;
-  --button-hover: var(--control);
-  border: 1px solid transparent;
+  --button-background: var(--input-bg);
+  --button-hover: var(--input-bg);
+  --button-active: var(--input-bg);
+  border: 1px solid var(--line);
+  transition: border-color var(--control-transition) ease;
+}
+
+.trigger:hover:not(:disabled, [data-attached]),
+.trigger[aria-expanded="true"]:not([data-attached]) {
+  border-color: var(--surface-border);
 }
 
 .trigger[aria-invalid="true"] {
@@ -31,7 +38,7 @@
 
 @media (pointer: coarse) {
   .trigger {
-    --button-height: 40px;
+    --button-height: var(--ctrl-touch);
   }
 }
 

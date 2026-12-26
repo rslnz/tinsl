@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import type { AtmosphereLayer, DecorEffect } from "../../../shared/index.js";
+import { type AtmosphereLayer, type DecorEffect, toggleMotion } from "../../../shared/index.js";
 import {
   closedPath,
   isWeather,
@@ -8,12 +8,11 @@ import {
   type Style,
   supportsZones,
 } from "../../../shared/scene/scene.js";
-import { toggleLightingMotion } from "../../../shared/widget/lighting.js";
 import { lineColors } from "../../../shared/widget/neon.js";
+import { overflowZonesOf } from "../../../shared/zones/overflow.js";
 import { type SectionScope, selectZones, zoneCount } from "../../frame-selection.js";
 import { AtmosphereControls } from "../../inspectors/atmosphere-inspector.js";
 import { ContourInspector } from "../../inspectors/contour-section.js";
-import type { CutoutListProps } from "../../inspectors/cutout-list.js";
 import { mixedFields } from "../../inspectors/effect-value.js";
 import { GarlandControls } from "../../inspectors/garland-inspector.js";
 import { LightingControls } from "../../inspectors/lighting-controls.js";
@@ -21,13 +20,10 @@ import { NeonControls } from "../../inspectors/neon-controls.js";
 import { DEFAULT_LIMITS, shapeLimits } from "../../inspectors/param-limits.js";
 import { TextureControls } from "../../inspectors/texture-controls.js";
 import { WinterControls } from "../../inspectors/winter-inspector.js";
-import { overflowZonesOf } from "../canvas/zone-editor.js";
-import type { Studio } from "../use-studio.js";
+import type { PartHover, SelectionControls } from "../use-editing.js";
 
 interface Props {
-  hover: Studio["setHoveredPart"];
-  discard: Studio["discardPreview"];
-  cutouts: CutoutListProps;
+  hover: PartHover["setHoveredPart"];
   item: Placement;
   style: Style;
   change: (style: Style, record?: boolean) => void;
@@ -36,7 +32,7 @@ interface Props {
 export function styleScope(
   item: Placement,
   style: Style,
-  { selection, select }: Pick<Studio, "selection" | "select">,
+  { selection, select }: SelectionControls,
 ): SectionScope | undefined {
   if (item.pointShape || !supportsZones(style)) return;
   const count = zoneCount(style);
@@ -45,6 +41,13 @@ export function styleScope(
   const selected = selection?.edit === "zones" ? selection.zones : [];
   return { count, selected, select: (zone) => select(selectZones(item.id, [zone])) };
 }
+
+const ornamentControls = {
+  cap: WinterControls,
+  icicles: WinterControls,
+  lights: GarlandControls,
+  tinsel: GarlandControls,
+};
 
 export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Video }) {
   const { item, style, scope, canvasSize } = props;
@@ -64,7 +67,6 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
     return (
       <AtmosphereControls
         key={item.id}
-        cutouts={props.cutouts}
         weather={style.weather}
         limits={limits}
         onUpdate={(patch: Partial<AtmosphereLayer>, record = true) =>
@@ -79,21 +81,26 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
 
   const fields = { item, effect, scope, update };
   if (kind === "neon" || kind === "lighting")
-    return <ScopedLight {...fields} kind={kind} hover={props.hover} discard={props.discard} />;
-  const textures = effect.textures;
-  if (kind === "textures" && textures)
     return (
+      <ScopedLight
+        key={scope?.selected.join("-") ?? ""}
+        {...fields}
+        kind={kind}
+        hover={props.hover}
+      />
+    );
+  const textures = effect.textures;
+  if (kind === "textures")
+    return !textures ? null : (
       <TextureControls
         key={item.id}
-        cutouts={props.cutouts}
         value={textures}
         onUpdate={(patch, record) => update({ textures: { ...textures, ...patch } }, record)}
       />
     );
   const shared = { effect, side: null, limits, onUpdate: update, onResetSideKey: () => undefined };
-  const winter = kind === "cap" || kind === "icicles";
-  if (item.pointShape)
-    return winter ? <WinterControls {...shared} point /> : <GarlandControls {...shared} point />;
+  const Controls = ornamentControls[kind];
+  if (item.pointShape) return <Controls {...shared} point />;
 
   const closed = closedPath(item);
 
@@ -106,21 +113,17 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
       scope={scope}
       overflow={overflow}
     >
-      {winter ? (
-        <WinterControls {...shared} />
-      ) : (
-        <GarlandControls
-          {...shared}
-          contourSectionCount={style.kind === "lights" ? (scope?.count ?? 0) : undefined}
-          closed={closed}
-        />
-      )}
+      <Controls
+        {...shared}
+        contourSectionCount={kind === "lights" ? (scope?.count ?? 0) : undefined}
+        closed={closed}
+      />
     </ContourInspector>
   );
 }
 
 type LightKind = "lighting" | "neon";
-type LightProps = Pick<Props, "item" | "hover" | "discard"> & {
+type LightProps = Pick<Props, "item" | "hover"> & {
   kind: LightKind;
   effect: DecorEffect;
   scope?: SectionScope;
@@ -162,7 +165,7 @@ function lightFields<K extends LightKind>(key: K, { effect, scope, update }: Lig
 }
 
 function ScopedLight(props: LightProps) {
-  const { item, kind, effect, scope, hover, discard } = props;
+  const { item, kind, effect, scope, hover } = props;
   const closed = closedPath(item);
   const point = !!item.pointShape;
   if (kind === "neon") {
@@ -202,11 +205,10 @@ function ScopedLight(props: LightProps) {
         (hidden > 0 && hidden < count)
       }
       mixed={mixed}
-      discard={discard}
       mixedEnabled={values.some((v) => (v.motion === "off") !== (value.motion === "off"))}
       toggle={(on) =>
         change((current) =>
-          on && current.motion !== "off" ? {} : toggleLightingMotion(current, on),
+          on && current.motion !== "off" ? {} : toggleMotion(current, on, "pulse"),
         )
       }
       onUpdate={onUpdate}

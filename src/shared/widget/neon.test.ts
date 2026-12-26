@@ -12,8 +12,8 @@ import {
   neonRate,
   neonReach,
   sectionBlend,
-  toggleNeonMotion,
 } from "./neon.js";
+import { toggleMotion } from "./schema.js";
 
 it("widens a transition equally on both sides of the same color boundary", () => {
   for (const width of [10, 60, 100]) {
@@ -97,16 +97,16 @@ it("requires a valid duration and frequency in saved settings", () => {
 
 it("starts with pulse and restores the last chosen motion after saving while off", () => {
   const value = defaultNeon();
-  assert.equal(toggleNeonMotion(value, true).motion, "pulse");
+  assert.equal(toggleMotion(value, true, "pulse").motion, "pulse");
   value.motion = "chase";
   value.reverse = true;
   value.duration = 4;
   const saved: unknown = JSON.parse(
-    JSON.stringify({ ...value, ...toggleNeonMotion(value, false) }),
+    JSON.stringify({ ...value, ...toggleMotion(value, false, "pulse") }),
   );
   assert.ok(isNeon(saved));
   assert.equal(saved.motion, "off");
-  const restored = { ...saved, ...toggleNeonMotion(saved, true) };
+  const restored = { ...saved, ...toggleMotion(saved, true, "pulse") };
   assert.equal(restored.motion, "chase");
   assert.equal(restored.duration, 4);
   assert.equal(restored.reverse, true);

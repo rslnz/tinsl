@@ -1,3 +1,4 @@
+import { bounds } from "../scene/geometry.js";
 import type { Point2D } from "../widget/schema.js";
 
 function clearance(points: Point2D[], x: number, y: number): number {
@@ -20,19 +21,9 @@ function clearance(points: Point2D[], x: number, y: number): number {
 // Estimate the largest inscribed radius on the full contour, independent of raster clipping.
 export function featherWidth(points: Point2D[], percent: number): number {
   if (!percent || points.length < 3) return 0;
-  let left = Infinity,
-    right = -Infinity,
-    top = Infinity,
-    bottom = -Infinity;
-  for (const [x, y] of points) {
-    left = Math.min(left, x);
-    right = Math.max(right, x);
-    top = Math.min(top, y);
-    bottom = Math.max(bottom, y);
-  }
-
-  const w = (right - left) / 2;
-  const h = (bottom - top) / 2;
+  const [left, top, bw, bh] = bounds(points);
+  const w = bw / 2;
+  const h = bh / 2;
   const limit = Math.min(w, h);
   let best = 0;
 

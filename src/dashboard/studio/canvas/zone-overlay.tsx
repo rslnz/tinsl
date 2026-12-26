@@ -1,21 +1,18 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { pathVertices } from "../../../shared/geometry/path-edit.js";
 import { H, W } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
+import { sideOf } from "../../../shared/zones/dividers.js";
 import { multiSelect } from "../../frame-selection.js";
-import { hoveredIndex } from "../use-editing.js";
-import type { Studio } from "../use-studio.js";
+import { hoveredIndex, type PartHover } from "../use-editing.js";
+import { canvasDistancePx, clientToCanvas, position } from "./coords.js";
 import s from "./geometry.module.css";
-import { position } from "./transform-box.js";
-import { type ZoneEditor, zoneAt } from "./zone-editor.js";
+import { useCapturedDrag } from "./raf-drag.js";
+import type { ZoneEditor } from "./zone-editor.js";
 
 function pointerDistance(e: PointerEvent, rect: DOMRect, m: ZoneEditor) {
-  return (
-    m.metric.nearest([
-      ((e.clientX - rect.left) * W) / rect.width,
-      ((e.clientY - rect.top) * H) / rect.height,
-    ]) / m.metric.total
-  );
+  if (rect.width <= 0 || rect.height <= 0 || !m.metric.total) return 0;
+  return m.metric.nearest(clientToCanvas(e.clientX, e.clientY, rect)) / m.metric.total;
 }
 
 interface Drag {
@@ -29,95 +26,152 @@ interface Drag {
   model: ZoneEditor;
 }
 
+function advanceDrag(d: Drag, e: PointerEvent): boolean {
+  const { rect, model } = d;
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  const n = pointerDistance(e, rect, model);
+  let delta = n - d.last;
+  if (model.closed && Math.abs(delta) > 0.5) delta -= Math.sign(delta);
+  if (!d.changed && Math.abs(delta) < 1e-6) return false;
+  d.changed = true;
+  d.last = n;
+  d.offset += delta;
+  return true;
+}
+
+function dragStep(d: Drag, e: PointerEvent) {
+  const pixel = d.model.width / d.rect.width / d.model.metric.total;
+  return {
+    target: d.at + d.offset,
+    snap: e.altKey ? 0 : 6 * pixel,
+    min: 12 * pixel,
+  };
+}
+
 function useDivider(m: ZoneEditor) {
-  const root = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag | null>(null);
   const [moving, setMoving] = useState<number>();
+  const drag = useCapturedDrag<Drag>({
+    onMove(d, e, schedule) {
+      if (!advanceDrag(d, e)) return;
+      const { target, snap, min } = dragStep(d, e);
+      schedule(() => d.model.move(d.index, target, false, snap, min));
+    },
+    onEnd(d, e) {
+      setMoving(undefined);
+      if (!advanceDrag(d, e)) return;
+      const { target, snap, min } = dragStep(d, e);
+      d.model.move(d.index, target, true, snap, min);
+    },
+    onCancel() {
+      setMoving(undefined);
+    },
+  });
+
   function start(e: PointerEvent, index: number) {
     e.stopPropagation();
     const at = m.cuts[index];
-    if (
-      !root.current ||
-      at === undefined ||
-      !m.metric.total ||
-      drag.current ||
-      !e.isPrimary ||
-      e.button !== 0
-    )
-      return;
-    const rect = root.current.getBoundingClientRect();
-    const last = pointerDistance(e, rect, m);
-    drag.current = {
-      pointerId: e.pointerId,
-      index,
-      rect,
-      at,
-      last,
-      offset: 0,
-      changed: false,
-      model: m,
-    };
-    setMoving(index);
-    root.current.setPointerCapture(e.pointerId);
+    if (at === undefined || !m.metric.total) return;
+    drag.begin(e, (rect) => {
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      setMoving(index);
+      return {
+        pointerId: e.pointerId,
+        index,
+        rect,
+        at,
+        last: pointerDistance(e, rect, m),
+        offset: 0,
+        changed: false,
+        model: m,
+      };
+    });
   }
 
-  function move(e: PointerEvent, finish = false) {
-    if (drag.current?.pointerId !== e.pointerId) return;
-    const d = drag.current;
-    e.stopPropagation();
-    if (finish) {
-      drag.current = null;
-      setMoving(undefined);
-    }
+  return { root: drag.root, events: drag.events, start, moving };
+}
 
-    const { rect, model } = d;
-    const n = pointerDistance(e, rect, model);
-    let delta = n - d.last;
-    if (model.closed && Math.abs(delta) > 0.5) delta -= Math.sign(delta);
-    if (!d.changed && Math.abs(delta) < 1e-6) return;
-    d.changed = true;
-    d.last = n;
-    d.offset += delta;
-    const pixel = model.width / rect.width / model.metric.total;
-    model.move(d.index, d.at + d.offset, finish, e.altKey ? 0 : 6 * pixel, 12 * pixel);
-  }
+function CornerStops({ model: m }: { model: ZoneEditor }) {
+  if (!m.editing || m.metric.total <= 0) return null;
+  const seen = new Map<number, number>();
+  const pinned = new Set(m.pins);
+  return m.stops.map((stop, idx) => {
+    if (stop < 0 || pinned.has(idx)) return null;
+    const dup = seen.get(stop) ?? 0;
+    seen.set(stop, dup + 1);
+    return (
+      <span
+        key={`${stop}:${dup}`}
+        className={s.stopDot}
+        style={position(m.metric.at(stop * m.metric.total))}
+        aria-hidden="true"
+      />
+    );
+  });
+}
 
-  function cancel(event: PointerEvent) {
-    if (drag.current?.pointerId !== event.pointerId) return;
-    drag.current = null;
-    setMoving(undefined);
-  }
-
-  return { root, start, move, cancel, moving };
+function DividerHandle({
+  model: m,
+  index,
+  selected,
+  moving,
+  highlighted,
+  onStart,
+}: {
+  model: ZoneEditor;
+  index: number;
+  selected: boolean;
+  moving: boolean;
+  highlighted: boolean;
+  onStart: (e: PointerEvent, index: number) => void;
+}) {
+  if (!m.units) return null;
+  const n = m.cuts[index];
+  if (n === undefined) return null;
+  const label = `Divider ${index + 1}`;
+  return (
+    <button
+      type="button"
+      className={s.handle}
+      aria-label={label}
+      aria-pressed={selected}
+      title={label}
+      data-moving={moving || selected}
+      data-highlight={highlighted}
+      style={position(m.metric.at(n * m.metric.total))}
+      onPointerDown={(e) => onStart(e, index)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          m.move(index, n + (e.key === "ArrowLeft" ? -1 : 1) / m.units);
+        }
+      }}
+    />
+  );
 }
 
 interface Props {
   model: ZoneEditor;
-  studio: Studio;
+  studio: PartHover;
   contourClick: (event: PointerEvent) => boolean;
-  cursor: Point2D | null;
+  cursorRef: RefObject<Point2D | null>;
 }
 
-export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
-  const { root, start, move, cancel, moving } = useDivider(m);
+export function ZoneOverlay({ model: m, studio, contourClick, cursorRef }: Props) {
+  const { root, events, start, moving } = useDivider(m);
   const contour = pathVertices(m.path, m.closed).join(" ");
-  const mountRef = useRef({ cursor, m, studio });
-  mountRef.current = { cursor, m, studio };
+  const hoverUnderCursor = useEffectEvent(() => {
+    const pos = cursorRef.current;
+    const rect = root.current?.getBoundingClientRect();
+    if (!pos || !rect?.width || !m.metric.total || !m.rows.length) return;
+    const dist = m.metric.nearest(pos);
+    if (canvasDistancePx(m.metric.at(dist), pos, rect) > 8) return;
+    const seg = sideOf(m.rows, Math.min(1 - 1e-8, dist / m.metric.total));
+    if (seg >= 0) studio.setHoveredPart(seg);
+  });
 
   useEffect(() => {
-    const { cursor: pos, m: model, studio: current } = mountRef.current;
-    const rect = root.current?.getBoundingClientRect();
-    if (!pos || !rect?.width || !model.metric.total || !current.item || !current.style?.dividers)
-      return;
-    const nearest = model.metric.at(model.metric.nearest(pos));
-    const dist = Math.hypot(
-      ((nearest[0] - pos[0]) * rect.width) / W,
-      ((nearest[1] - pos[1]) * rect.height) / H,
-    );
-    if (dist > 8) return;
-    const seg = zoneAt(current.item, current.style, current.canvasSize, pos);
-    if (seg !== undefined) current.setHoveredPart(seg);
-  }, [root]);
+    hoverUnderCursor();
+  }, []);
 
   function hit(points: string, index?: number) {
     return (
@@ -126,6 +180,7 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
         className={s.hit}
         {...studio.partEvents(index ?? "entire")}
         onPointerDown={(e) => {
+          if (e.metaKey || e.ctrlKey) return;
           e.stopPropagation();
           if (e.button === 0 && !contourClick(e)) m.pick(index, multiSelect(e));
         }}
@@ -134,7 +189,7 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
   }
 
   function mark(i: number) {
-    const selected = m.selected.includes(i);
+    const selected = m.isSelected(i);
     const hover = moving === undefined && studio.hoveredPart === i;
     return m.visible(i).map((part) => {
       const points = part.join(" ");
@@ -152,53 +207,11 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
   const activeZone = m.selected.length === 1 ? m.selected[0] : undefined;
   const focusBounds = activeZone !== undefined ? m.boundaries(activeZone) : undefined;
   const hoveredCut = hoveredIndex(studio.hoveredPart, "cut:");
-
-  function marker(index: number, label: string) {
-    if (!m.units) return null;
-    const n = m.cuts[index];
-    if (n === undefined) return null;
-    const isStart = focusBounds?.start === index;
-    const isEnd = focusBounds?.end === index;
-    const isSelected = isStart || isEnd;
-    return (
-      <button
-        type="button"
-        key={index}
-        className={s.handle}
-        aria-label={label}
-        aria-pressed={isSelected}
-        title={label}
-        data-boundary={isStart ? "start" : "end"}
-        data-moving={moving === index || isSelected}
-        data-highlight={hoveredCut === index}
-        style={position(m.metric.at(n * m.metric.total))}
-        onPointerDown={(e) => {
-          studio.setHoveredPart(null);
-          start(e, index);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-            e.preventDefault();
-            m.move(index, n + (e.key === "ArrowLeft" ? -1 : 1) / m.units);
-          }
-        }}
-      />
-    );
-  }
-
   const hoveredStopIdx = hoveredIndex(studio.hoveredPart, "stop:");
   const hoveredStop = hoveredStopIdx !== undefined ? m.stops[hoveredStopIdx] : undefined;
 
   return (
-    <div
-      ref={root}
-      className={s.overlay}
-      data-zones=""
-      onPointerMove={(e) => move(e)}
-      onPointerUp={(e) => move(e, true)}
-      onPointerCancel={cancel}
-      onLostPointerCapture={cancel}
-    >
+    <div ref={root} className={s.overlay} data-zones="" {...events}>
       <svg aria-hidden="true" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         {contour && (
           <polyline
@@ -209,23 +222,26 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursor }: Props) {
         {contour && !m.rows.length && hit(contour)}
         {m.rows.map((_, i) => mark(i))}
       </svg>
+      <CornerStops model={m} />
       {m.editing &&
-        m.metric.total > 0 &&
-        m.stops.map((stop, idx) =>
-          stop >= 0 && !m.pins.includes(idx) ? (
-            <span
-              key={stop}
-              className={s.stopDot}
-              style={position(m.metric.at(stop * m.metric.total))}
-              aria-hidden="true"
-            />
-          ) : null,
-        )}
-      {m.editing && m.cuts.map((_, i) => marker(i, `Divider ${i + 1}`))}
+        m.cuts.map((_, i) => (
+          <DividerHandle
+            // biome-ignore lint/suspicious/noArrayIndexKey: cut values change while dragging; ordinal key preserves pointer capture
+            key={i}
+            model={m}
+            index={i}
+            selected={focusBounds?.start === i || focusBounds?.end === i}
+            moving={moving === i}
+            highlighted={hoveredCut === i}
+            onStart={(e, index) => {
+              studio.setHoveredPart(null);
+              start(e, index);
+            }}
+          />
+        ))}
       {hoveredStop !== undefined && hoveredStop >= 0 && m.metric.total > 0 && (
         <span
           className={s.handle}
-          data-boundary="start"
           style={position(m.metric.at(hoveredStop * m.metric.total))}
           aria-hidden="true"
         />

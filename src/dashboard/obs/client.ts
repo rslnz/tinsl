@@ -1,3 +1,4 @@
+import { isRecord } from "../../shared/index.js";
 import { type NetworkIssue, requestObsNetworkAccess } from "./network.js";
 
 const OBS_EVENTS = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 19); // Include scene item transforms.
@@ -23,7 +24,7 @@ interface PendingRequest {
 }
 
 function asObject(value: unknown): ObsObject {
-  return value !== null && typeof value === "object" ? (value as ObsObject) : {};
+  return isRecord(value) ? value : {};
 }
 
 async function sha256(value: string): Promise<string> {

@@ -1,8 +1,8 @@
 import type { Box } from "../../shared/scene/scene.js";
 import type { CutoutMask } from "../../shared/widget/cutouts.js";
 import type { AtmosphereLayer, Point2D } from "../../shared/widget/schema.js";
-import { cachedCutoutMask, MAX_RASTER_PIXELS } from "../cutout-mask.js";
-import type { RenderContext } from "../math.js";
+import { drawCutoutMask, SOFT_MASK_PIXELS } from "../cutout-mask.js";
+import type { RenderContext } from "../render-cache.js";
 import { drawAtmosphere } from "./renderer.js";
 
 function exclude({ ctx, width, height }: RenderContext, cutout: CutoutMask, bounds: Box) {
@@ -18,7 +18,8 @@ function exclude({ ctx, width, height }: RenderContext, cutout: CutoutMask, boun
   ctx.clip("evenodd");
 }
 
-function softMask(
+function eraseSoftCutouts(
+  brush: CanvasRenderingContext2D,
   { cache, width: innerWidth, height: innerHeight, ctx }: RenderContext,
   cutouts: CutoutMask[],
   bounds: Box,
@@ -28,19 +29,17 @@ function softMask(
   const scale = Math.min(
     Math.hypot(a, b) || 1,
     Math.hypot(c, d) || 1,
-    Math.sqrt(MAX_RASTER_PIXELS / (width * height)),
+    Math.sqrt(SOFT_MASK_PIXELS / (width * height)),
   );
   const size = {
     width: Math.max(1, Math.ceil(width * scale)),
     height: Math.max(1, Math.ceil(height * scale)),
   };
-  const key = JSON.stringify(["particles", bounds, innerWidth, innerHeight, size, cutouts]);
-  const masks = () =>
-    cutouts.map(({ points, softness }) => ({
-      softness,
-      points: points.map(([x, y]): Point2D => [x * innerWidth - x0, y * innerHeight - y0]),
-    }));
-  return cachedCutoutMask(cache, key, masks, size, { width, height });
+  const masks = cutouts.map(({ points, softness }) => ({
+    softness,
+    points: points.map(([x, y]): Point2D => [x * innerWidth - x0, y * innerHeight - y0]),
+  }));
+  drawCutoutMask(brush, cache, masks, size, { width, height }, bounds);
 }
 
 export function drawMaskedAtmosphere(
@@ -64,15 +63,14 @@ export function drawMaskedAtmosphere(
   if (buffer.width !== ctx.canvas.width) buffer.width = ctx.canvas.width;
   if (buffer.height !== ctx.canvas.height) buffer.height = ctx.canvas.height;
   const brush = buffer.getContext("2d");
-  const mask = softMask(rc, soft, bounds);
-  if (!brush || !mask) return drawAtmosphere(rc, layer, count);
+  if (!brush) return drawAtmosphere(rc, layer, count);
 
   brush.clearRect(0, 0, buffer.width, buffer.height);
   brush.save();
   brush.setTransform(ctx.getTransform());
   drawAtmosphere({ ...rc, ctx: brush }, layer, count);
   brush.globalCompositeOperation = "destination-out";
-  brush.drawImage(mask, ...bounds);
+  eraseSoftCutouts(brush, rc, soft, bounds);
   brush.restore();
   ctx.resetTransform();
   ctx.drawImage(buffer, 0, 0);

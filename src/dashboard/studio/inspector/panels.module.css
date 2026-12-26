@@ -5,13 +5,11 @@
   width: 48px;
   aspect-ratio: var(--scene-ratio, 1.77777778);
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .destination {
   composes: line from "../bar.module.css";
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   min-height: 44px;
   padding: 4px 0;
@@ -54,7 +52,7 @@
   color: var(--text-2);
 }
 
-@media (max-width: 1190px) {
+@media (max-width: 1199px) {
   .mini {
     width: 32px;
   }
@@ -74,7 +72,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  height: var(--ctrl-xs);
   color: inherit;
   pointer-events: auto;
   border-radius: var(--radius-ctrl);

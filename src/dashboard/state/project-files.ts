@@ -21,13 +21,22 @@ export async function snapshotImages(ids: string[]): Promise<Record<string, stri
   return images;
 }
 
-export async function packImages(project: Project): Promise<Record<string, string>> {
-  const images: Record<string, string> = {};
-  for (const id of projectImageIds(project)) images[id] = await readImage(id);
-  return images;
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export async function decodeImages(
+export async function packImages(projects: Project | Project[]): Promise<Record<string, string>> {
+  const list = Array.isArray(projects) ? projects : [projects];
+  const ids = [...new Set(list.flatMap((project) => [...projectImageIds(project)]))];
+  return (await snapshotImages(ids)) ?? {};
+}
+
+async function decodeImages(
   projects: Project[],
   images: unknown,
   cached = false,
@@ -54,6 +63,11 @@ export async function decodeImages(
   return blobs;
 }
 
-export async function unpackImages(project: Project, images: unknown): Promise<void> {
-  await restoreAssetBlobs(await decodeImages([project], images, true));
+export async function unpackImages(
+  projects: Project | Project[],
+  images: unknown,
+  cached = true,
+): Promise<void> {
+  const list = Array.isArray(projects) ? projects : [projects];
+  await restoreAssetBlobs(await decodeImages(list, images, cached));
 }

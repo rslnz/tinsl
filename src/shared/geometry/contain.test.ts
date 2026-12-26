@@ -6,7 +6,6 @@ import {
   type Placement,
   place,
   placementBox,
-  placementInsets,
   type Source,
   screen,
   styleFor,
@@ -14,7 +13,7 @@ import {
 } from "../scene/scene.js";
 import { layer } from "../scene/widget.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
-import { containProject, containProjectItems, contourLimits } from "./contain.js";
+import { containProject, containProjectItems, contourLimits, needsContain } from "./contain.js";
 
 const size = { width: 1920, height: 1080 };
 const styles = { lights: styleFor("lights"), ice: styleFor("icicles") };
@@ -31,7 +30,6 @@ function frame(source: Source, scene = 0): Placement {
     ],
     contour: "frame",
     closed: true,
-    contain: true,
   };
 }
 
@@ -48,27 +46,8 @@ it("uses one transform for all effects sharing a canvas contour", () => {
   assert.notDeepEqual(a.points, item.points);
   assert.deepEqual(standaloneFrame(size, result.items, styles).pads, [0, 0, 0, 0]);
   assert.equal(containProject(result, size), result);
-});
-
-it("fits linked curves to the source independently of other scenes and sources", () => {
-  const camera: Source = { ...screen, id: "cam", box: [100, 50, W / 2, H / 2] };
-  const item = frame(camera);
-  item.curves = { 0: { outgoing: [40, 12] } };
-  const otherScene = { ...frame(camera, 1), id: "other", contain: false };
-  const otherSource = { ...frame(screen), id: "screen", contain: false };
-  const result = containProjectItems(
-    { items: [item, icicles(item), otherScene, otherSource], styles },
-    size,
-  );
-  const [a, b] = result.items;
-  assert.ok(a && b);
-  assert.deepEqual(a.points, b.points);
-  assert.deepEqual(a.curves, b.curves);
-  assert.notDeepEqual(a.curves, item.curves);
-  assert.ok(contourLimits(a, result, size, camera.box).fits({}));
-  assert.equal(result.items[2], otherScene);
-  assert.equal(result.items[3], otherSource);
-  assert.equal(containProjectItems(result, size), result);
+  assert.equal(needsContain({ items: [item], styles }, size), true);
+  assert.equal(needsContain(result, size), false);
 });
 
 it("moves hidden layers with the shape without reserving space for them", () => {
@@ -79,18 +58,6 @@ it("moves hidden layers with the shape without reserving space for them", () => 
     size,
   );
   for (const layer of result.items) assert.deepEqual(layer.points, alone.items[0]?.points);
-});
-
-it("does not refit a different scene unless a shared style was edited", () => {
-  const original = frame(screen);
-  const other = { ...frame(screen, 1), id: "other" };
-  const before = { items: [original, other], styles };
-  const edit = { ...before, items: [{ ...original, offset: 10 }, other] };
-  const placed = containProjectItems(edit, size, before);
-  assert.equal(placed.items[1], other);
-
-  const restyled = { ...before, styles: { ...styles, lights: styles.ice } };
-  assert.notEqual(containProjectItems(restyled, size, before).items[1], other);
 });
 
 it("checks the whole contour when a user moves or rotates one effect", () => {
@@ -112,21 +79,17 @@ it("checks the whole contour when a user moves or rotates one effect", () => {
   assert.notEqual(patch.rotation, 0);
 });
 
-it("restores signed particle insets when source containment is turned off", () => {
-  const snow = {
+it("allows signed particle insets on OBS sources and clamps entire-scene insets to 0", () => {
+  const camera = {
     ...place("snow", 0, { ...screen, id: "camera" }, "snow"),
     offset: -14,
     insets: { Top: 9, Left: -2 },
-    contain: true,
   };
-  const project = { items: [snow], styles: { snow: styleFor("snow") } };
-  assert.equal(containProjectItems(project, size), project);
-  assert.deepEqual(insetRange(snow), { min: 0, max: 80, value: 0 });
-  assert.deepEqual(placementInsets(snow), { Left: 0, Right: 0, Top: 9, Bottom: 0 });
-  assert.deepEqual(placementBox(snow), [0, 9, W, H - 9]);
-  const free = { ...snow, contain: false };
-  assert.deepEqual(insetRange(free), { min: -40, max: 80, value: -14 });
-  assert.deepEqual(placementBox(free), [-2, 9, W + 16, H + 5]);
+  assert.deepEqual(insetRange(camera), { min: -40, max: 80, value: -14 });
+  assert.deepEqual(placementBox(camera), [-2, 9, W + 16, H + 5]);
+
+  const wholeScene = { ...camera, target: screen };
+  assert.deepEqual(insetRange(wholeScene), { min: 0, max: 80, value: 0 });
 });
 
 it("uses insets for a source and preserves polygon clipping", () => {
@@ -143,4 +106,39 @@ it("uses insets for a source and preserves polygon clipping", () => {
   const triangle = layer(item, snow);
   assert.ok("clipPath" in triangle);
   assert.deepEqual(triangle.clipPath?.[0], [40 / W, 40 / H]);
+});
+
+it("fits linked curves to the source independently of other scenes and sources", () => {
+  const camera: Source = { ...screen, id: "cam", box: [100, 50, W / 2, H / 2] };
+  const item = frame(camera);
+  item.contain = true;
+  item.curves = { 0: { outgoing: [40, 12] } };
+  const otherScene = { ...frame(camera, 1), id: "other", contain: false };
+  const otherSource = { ...frame(screen), id: "screen", contain: false };
+  const result = containProjectItems(
+    { items: [item, icicles(item), otherScene, otherSource], styles },
+    size,
+  );
+  const [a, b] = result.items;
+  assert.ok(a && b);
+  assert.deepEqual(a.points, b.points);
+  assert.deepEqual(a.curves, b.curves);
+  assert.notDeepEqual(a.curves, item.curves);
+  assert.ok(contourLimits(a, result, size, camera.box).fits({}));
+  assert.equal(result.items[2], otherScene);
+  assert.equal(result.items[3], otherSource);
+  assert.equal(containProjectItems(result, size), result);
+});
+
+it("does not refit a different scene unless a shared style was edited", () => {
+  const original = frame(screen);
+  original.contain = true;
+  const other = { ...frame(screen, 1), id: "other", contain: true };
+  const before = { items: [original, other], styles };
+  const edit = { ...before, items: [{ ...original, offset: 10 }, other] };
+  const placed = containProjectItems(edit, size, before);
+  assert.equal(placed.items[1], other);
+
+  const restyled = { ...before, styles: { ...styles, lights: styles.ice } };
+  assert.notEqual(containProjectItems(restyled, size, before).items[1], other);
 });

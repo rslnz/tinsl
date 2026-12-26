@@ -4,6 +4,9 @@ import {
   type DecorEffect,
   type EffectParams,
   isDecorTrack,
+  isLightsEffect,
+  isTinselEffect,
+  type OrnamentType,
   type WidgetConfig,
 } from "../shared/index.js";
 import {
@@ -13,14 +16,14 @@ import {
   windChances,
   windSettings,
 } from "../shared/widget/atmosphere-presets.js";
+import { hasNeonMotion } from "../shared/widget/neon.js";
 import { atmosphereArea } from "./atmosphere/area.js";
 import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
-import { createRenderCache, num, type RenderCache, type RenderContext } from "./math.js";
-
-const DEFAULT_CACHE = createRenderCache();
+import { num } from "./math.js";
+import type { RenderCache, RenderContext } from "./render-cache.js";
 
 export function resolvePads(
   pads: readonly number[] | undefined,
@@ -106,16 +109,19 @@ function drawLayers(
       rc.tinselReflections.length = 0;
       rc.sceneLights.length = 0;
       drawAtmosphereLayer(rc, layer, pl, pt, iw, ih, visibleAtmospheres);
-    } else if (
-      layer.editableContour &&
-      layer.kind === "path" &&
-      layer.effects.length === 1 &&
-      layer.effects[0]?.type === "garland" &&
-      layer.effects[0].kind !== "tinsel"
-    ) {
-      drawContourLights(rc, layer, pl, pt, iw, ih);
     } else {
-      drawModifiers(rc, layer, pl, pt, iw, ih);
+      rc.cache.effects.track(layer.id);
+      if (
+        layer.editableContour &&
+        layer.kind === "path" &&
+        layer.effects.length === 1 &&
+        layer.effects[0] &&
+        isLightsEffect(layer.effects[0])
+      ) {
+        drawContourLights(rc, layer, pl, pt, iw, ih);
+      } else {
+        drawModifiers(rc, layer, pl, pt, iw, ih);
+      }
     }
   }
 }
@@ -125,9 +131,9 @@ export function drawWidget(
   widget: WidgetConfig,
   width: number,
   height: number,
-  time = 0,
-  images: ImageMap = {},
-  cache: RenderCache = DEFAULT_CACHE,
+  time: number,
+  images: ImageMap,
+  cache: RenderCache,
 ): void {
   cache.effects.begin(widget, ctx.canvas);
 
@@ -154,47 +160,11 @@ function hasAnimatedAsset(assets: readonly string[] | undefined, images: ImageMa
   return Array.isArray(assets) && assets.some((id) => Boolean(images[id]?._gif));
 }
 
-function hasAnimatedOverride(
-  eff: DecorEffect,
-  overrides: Record<string, EffectParams> | undefined,
-  images: ImageMap,
-): boolean {
-  if (!overrides) return false;
-
-  return Object.values(overrides).some((ov) => {
-    if (ov.visible === false) return false;
-
-    const kind = ov.kind ?? eff.kind;
-    const isTinsel = eff.type === "tinsel" || kind === "tinsel";
-    if (isTinsel && (ov.sparkle ?? eff.sparkle ?? 40) > 0) return true;
-    if (eff.type === "icicles" && (ov.sparkle ?? eff.sparkle ?? 30) > 0) return true;
-    if (ov.blinkMode && ov.blinkMode !== "off") return true;
-
-    return hasAnimatedAsset(ov.assets, images);
-  });
-}
-
-function hasNeonMotion(eff: DecorEffect, point: boolean) {
-  const base = eff.neon;
-  if (!base) return false;
-  if (neonAnimated(base, point)) return true;
-  return (
-    !point &&
-    Object.values(eff.segmentOverrides ?? {}).some(
-      (p) => p.visible !== false && p.neon && neonAnimated({ ...base, ...p.neon }, false),
-    )
-  );
-}
-
-function neonAnimated(value: NonNullable<DecorEffect["neon"]>, point: boolean) {
-  if (point && (value.motion === "segment" || (value.motion === "flow" && !value.depth)))
-    return false;
-
-  if (value.motion === "off") return false;
-  const movingColors =
-    value.motion === "flow" && value.colorMode !== "single" && value.colors.length > 1;
-  if (value.motion !== "segment" && !movingColors && !value.depth) return false;
-  return value.brightness > 0;
+function paramsAnimated(type: OrnamentType, params: EffectParams, images: ImageMap): boolean {
+  if (isTinselEffect({ type, kind: params.kind }) && (params.sparkle ?? 40) > 0) return true;
+  if (type === "icicles" && (params.sparkle ?? 30) > 0) return true;
+  if (params.blinkMode && params.blinkMode !== "off") return true;
+  return hasAnimatedAsset(params.assets, images);
 }
 
 function hasLightingMotion(effect: DecorEffect): boolean {
@@ -222,13 +192,11 @@ function isEffectAnimated(eff: DecorEffect, images: ImageMap, point: boolean): b
       return hasLightingMotion(eff);
   }
 
-  const isTinsel = eff.type === "tinsel" || eff.kind === "tinsel";
-  if (isTinsel && (eff.sparkle ?? 40) > 0) return true;
-  if (eff.type === "icicles" && (eff.sparkle ?? 30) > 0) return true;
-  if (eff.blinkMode && eff.blinkMode !== "off") return true;
-  if (hasAnimatedAsset(eff.assets, images)) return true;
-
-  return hasAnimatedOverride(eff, eff.segmentOverrides, images);
+  const type = eff.type;
+  if (paramsAnimated(type, eff, images)) return true;
+  return Object.values(eff.segmentOverrides ?? {}).some(
+    (ov) => ov.visible !== false && paramsAnimated(type, { ...eff, ...ov }, images),
+  );
 }
 
 export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): boolean {

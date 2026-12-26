@@ -1,5 +1,5 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { isRecord } from "../../../shared/widget/schema.js";
+import { isRecord } from "../../../shared/index.js";
 
 export type Zoom = number | "fit";
 

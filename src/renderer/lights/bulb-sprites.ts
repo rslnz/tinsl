@@ -1,16 +1,17 @@
 import { emojiGlyph } from "../../shared/index.js";
 import { FLAKE_DRAWERS } from "../atmosphere/flake-sprites.js";
-import { type LoadedImage, resolveImageFrame } from "../images/animated-image.js";
+import { createCanvas } from "../canvas.js";
+import { frameSize, type LoadedImage, resolveImageFrame } from "../images/animated-image.js";
+import { hexToRgb, rgba } from "../math.js";
 import {
-  hexToRgb,
   type ImageSprite,
   lruGet,
   lruSet,
   type RenderCache,
   type RenderContext,
   type Sprite,
-} from "../math.js";
-import { BULB_DRAWERS, drawClassicBulb } from "./bulb-shapes.js";
+} from "../render-cache.js";
+import { BULB_DRAWERS } from "./bulb-shapes.js";
 
 function bulbSprite(
   cache: RenderCache,
@@ -54,7 +55,7 @@ function bulbSprite(
       c.strokeStyle = color;
       FLAKE_DRAWERS[shape](c, size, size * 0.48, color, glow, blur);
     } else {
-      drawClassicBulb(c, size, color, blur, scale);
+      BULB_DRAWERS.classic?.(c, size, color, blur, scale);
     }
   }
 
@@ -91,53 +92,48 @@ function renderImageBulb(
     scale: number;
   },
 ): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.ceil(w * scale));
-  canvas.height = Math.max(1, Math.ceil(h * scale));
-  const c = canvas.getContext("2d");
+  const surface = createCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+  if (!surface) return document.createElement("canvas");
+  const { canvas, ctx: c } = surface;
 
-  const tint = document.createElement("canvas");
-  tint.width = Math.max(1, Math.ceil(iw * scale));
-  tint.height = Math.max(1, Math.ceil(ih * scale));
-  const tc = tint.getContext("2d");
+  c.scale(scale, scale);
+  if (glow <= 0) {
+    c.drawImage(frameImg, pad, pad, iw, ih);
+    return canvas;
+  }
 
-  if (tc && c) {
+  const tint = createCanvas(Math.ceil(iw * scale), Math.ceil(ih * scale));
+  if (tint) {
+    const { canvas: tintCanvas, ctx: tc } = tint;
     tc.scale(scale, scale);
     tc.drawImage(frameImg, 0, 0, iw, ih);
-    if (glow > 0) {
-      tc.globalCompositeOperation = "source-atop";
-      tc.globalAlpha = Math.min(0.6, 0.16 + (glow / 200) * 0.44);
-      tc.fillStyle = color;
-      tc.fillRect(0, 0, iw, ih);
-    }
+    tc.globalCompositeOperation = "source-atop";
+    tc.globalAlpha = Math.min(0.6, 0.16 + (glow / 200) * 0.44);
+    tc.fillStyle = color;
+    tc.fillRect(0, 0, iw, ih);
 
-    c.scale(scale, scale);
-    if (glow > 0) {
-      c.save();
-      c.shadowColor = color;
-      c.shadowBlur = blur * scale;
-      c.drawImage(tint, 0, 0, tint.width, tint.height, pad, pad, iw, ih);
-      c.restore();
+    c.save();
+    c.shadowColor = color;
+    c.shadowBlur = blur * scale;
+    c.drawImage(tintCanvas, 0, 0, tintCanvas.width, tintCanvas.height, pad, pad, iw, ih);
+    c.restore();
 
-      const cx = pad + iw / 2;
-      const cy = pad + ih / 2;
-      const rad = Math.max(iw, ih) * 0.52 + blur * 0.65;
-      c.save();
-      c.globalCompositeOperation = "screen";
-      c.globalAlpha = Math.min(0.68, (glow / 100) * 0.55);
-      const [r, g, b] = hexToRgb(color, [255, 210, 140]);
-      const grad = c.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      grad.addColorStop(0, `rgba(${r},${g},${b},1)`);
-      grad.addColorStop(0.55, `rgba(${r},${g},${b},0.4)`);
-      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-      c.fillStyle = grad;
-      c.beginPath();
-      c.arc(cx, cy, rad, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    } else {
-      c.drawImage(tint, 0, 0, tint.width, tint.height, pad, pad, iw, ih);
-    }
+    const cx = pad + iw / 2;
+    const cy = pad + ih / 2;
+    const rad = Math.max(iw, ih) * 0.52 + blur * 0.65;
+    c.save();
+    c.globalCompositeOperation = "screen";
+    c.globalAlpha = Math.min(0.68, (glow / 100) * 0.55);
+    const rgb = hexToRgb(color, [255, 210, 140]);
+    const grad = c.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    grad.addColorStop(0, rgba(rgb, 1));
+    grad.addColorStop(0.55, rgba(rgb, 0.4));
+    grad.addColorStop(1, rgba(rgb, 0));
+    c.fillStyle = grad;
+    c.beginPath();
+    c.arc(cx, cy, rad, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
   }
 
   return canvas;
@@ -171,14 +167,7 @@ function imageBulbSprite(
   const existing = lruGet(cache.imgBulbs, key);
   if (existing && existing.image === frameImg) return existing;
 
-  const dims = frameImg as {
-    naturalWidth?: number;
-    naturalHeight?: number;
-    width?: number;
-    height?: number;
-  };
-  const natW = dims.naturalWidth || dims.width || 1;
-  const natH = dims.naturalHeight || dims.height || 1;
+  const { width: natW, height: natH } = frameSize(frameImg);
   const iw = (size * natW) / natH;
   const ih = size;
   const blur = (size * glow) / 160;

@@ -6,17 +6,10 @@ import {
   type JoinedRun,
   joinedRuns,
 } from "../../shared/zones/contour-runs.js";
+import { drawGlintCross } from "../canvas.js";
 import { type EffectPlan, pointsKey } from "../effect-cache.js";
-import {
-  hexToRgb,
-  mixRgb,
-  noise,
-  num,
-  paletteOf,
-  type RenderContext,
-  smooth1D,
-  smoothstep,
-} from "../math.js";
+import { hexToRgb, mixRgb, noise, num, paletteOf, smooth1D, smoothstep } from "../math.js";
+import type { RenderContext } from "../render-cache.js";
 
 interface IcicleRawPt {
   x: number;
@@ -435,32 +428,29 @@ function buildIcicleContour(
   return { topPts, botPts };
 }
 
-function traceUnifiedIciclePath(
-  ctx: CanvasRenderingContext2D,
-  topPts: readonly Point2D[],
-  botPts: readonly Point2D[],
-): void {
+function unifiedIciclePath(topPts: readonly Point2D[], botPts: readonly Point2D[]): Path2D {
+  const path = new Path2D();
   const t0 = topPts[0];
-  if (!t0) return;
-  ctx.beginPath();
-  ctx.moveTo(t0[0], t0[1]);
+  if (!t0) return path;
+  path.moveTo(t0[0], t0[1]);
   for (let i = 1; i < topPts.length; i++) {
     const tp = topPts[i];
-    if (tp) ctx.lineTo(tp[0], tp[1]);
+    if (tp) path.lineTo(tp[0], tp[1]);
   }
 
-  const rev = botPts.slice().reverse();
-  const r0 = rev[0];
-  if (r0) ctx.lineTo(r0[0], r0[1]);
-  for (let i = 1; i < rev.length - 1; i++) {
-    const p = rev[i];
-    const n = rev[i + 1];
-    if (p && n) ctx.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) * 0.5, (p[1] + n[1]) * 0.5);
+  const last = botPts.length - 1;
+  const bLast = botPts[last];
+  if (bLast) path.lineTo(bLast[0], bLast[1]);
+  for (let i = last - 1; i > 0; i--) {
+    const p = botPts[i];
+    const n = botPts[i - 1];
+    if (p && n) path.quadraticCurveTo(p[0], p[1], (p[0] + n[0]) * 0.5, (p[1] + n[1]) * 0.5);
   }
 
-  const rLast = rev[rev.length - 1];
-  if (rLast) ctx.lineTo(rLast[0], rLast[1]);
-  ctx.closePath();
+  const b0 = botPts[0];
+  if (b0) path.lineTo(b0[0], b0[1]);
+  path.closePath();
+  return path;
 }
 
 function drawIcicleFacets(
@@ -551,17 +541,7 @@ function drawIcicleSparkles(
     const gy = ic.y + ic.botH + ic.len * (0.18 + ic.phase * 0.58);
     const gx = ic.x - ic.hw * 0.22 + ic.bend * (0.18 + ic.phase * 0.58);
     const sr = Math.min(5.5, Math.max(2, ic.hw * 0.82)) * (0.55 + sparkle * 0.45);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 0.95;
-    ctx.beginPath();
-    ctx.moveTo(gx - sr, gy);
-    ctx.lineTo(gx + sr, gy);
-    ctx.moveTo(gx, gy - sr);
-    ctx.lineTo(gx, gy + sr);
-    ctx.stroke();
-    ctx.restore();
+    drawGlintCross(ctx, gx, gy, sr, alpha, "#ffffff", 0.95);
   }
 }
 
@@ -584,19 +564,19 @@ function paintIciclePatch(
   grad.addColorStop(0.75, pal.baseHex);
   grad.addColorStop(1, pal.tipCol);
 
+  const path = unifiedIciclePath(topPts, botPts);
+
   ctx.save();
   ctx.globalAlpha = ICICLE_FILL_ALPHA;
   ctx.shadowColor = "rgba(16, 40, 72, 0.24)";
   ctx.shadowBlur = Math.max(2.5, rimBaseH * 0.55);
   ctx.shadowOffsetY = 1;
   ctx.fillStyle = grad;
-  traceUnifiedIciclePath(ctx, topPts, botPts);
-  ctx.fill();
+  ctx.fill(path);
   ctx.restore();
 
   ctx.save();
-  traceUnifiedIciclePath(ctx, topPts, botPts);
-  ctx.clip();
+  ctx.clip(path);
   ctx.globalAlpha = 0.72;
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = Math.max(1.2, rimBaseH * 0.26);
@@ -619,8 +599,7 @@ function paintIciclePatch(
   ctx.globalAlpha = 0.26;
   ctx.strokeStyle = pal.deepCol;
   ctx.lineWidth = 0.85;
-  traceUnifiedIciclePath(ctx, topPts, botPts);
-  ctx.stroke();
+  ctx.stroke(path);
   ctx.restore();
 }
 

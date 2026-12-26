@@ -63,6 +63,7 @@ function cache({ projects }: Storage, key: string, value: unknown) {
 }
 
 async function openStorage() {
+  if (storage) return storage;
   await prepareStorage();
   if (!storage) throw Error("Project storage is unavailable.");
   return storage;
@@ -70,7 +71,7 @@ async function openStorage() {
 
 export async function write(key: string, value: unknown): Promise<boolean> {
   try {
-    const store = storage ?? (await openStorage());
+    const store = await openStorage();
     await persist(store.db, new Map([[key, value]]));
     cache(store, key, value);
     unsaved.delete(key);
@@ -87,15 +88,6 @@ function addItem(target: Project, item: Placement, styles: Project["styles"]) {
   if (style) target.styles[item.style] = style;
 }
 
-export function snapshot(project: Project, scene: number): Project {
-  const result: Project = { items: [], styles: {} };
-  for (const item of project.items) {
-    if (item.scene === scene) addItem(result, item, project.styles);
-  }
-
-  return result;
-}
-
 export function sceneSnapshots(project: Project, count: number): Project[] {
   const result = Array.from({ length: count }, (): Project => ({ items: [], styles: {} }));
   for (const item of project.items) {
@@ -103,11 +95,20 @@ export function sceneSnapshots(project: Project, count: number): Project[] {
     if (scene) addItem(scene, item, project.styles);
   }
 
+  for (let i = 0; i < count; i++) {
+    const snapshot = result[i];
+    if (!snapshot) continue;
+    if (project.hiddenScenes?.includes(i)) snapshot.hiddenScenes = [i];
+    const prefix = `${i}:`;
+    const hiddenSources = project.hiddenSources?.filter((k) => k.startsWith(prefix));
+    if (hiddenSources?.length) snapshot.hiddenSources = hiddenSources;
+  }
+
   return result;
 }
 
 export async function commitImport(changes: ReadonlyMap<string, unknown>): Promise<void> {
-  const store = storage ?? (await openStorage());
+  const store = await openStorage();
   await persist(store.db, changes);
   for (const [key, value] of changes) {
     cache(store, key, value);
@@ -117,7 +118,7 @@ export async function commitImport(changes: ReadonlyMap<string, unknown>): Promi
 
 export async function updateStored(file: { key: string }, edit: Edit) {
   try {
-    const store = storage ?? (await openStorage());
+    const store = await openStorage();
     const change = await editProject(store, file, edit);
     if (change) {
       if (change.key !== file.key) cache(store, file.key, change.stored ?? null);
@@ -133,7 +134,7 @@ export async function updateStored(file: { key: string }, edit: Edit) {
 }
 
 export async function updateRange(first: string, last: string, edit?: RowEdit) {
-  const store = storage ?? (await openStorage());
+  const store = await openStorage();
   const range = IDBKeyRange.bound(first, last);
   const rows = await editRows(store.db, range, edit);
   if (first === last && !rows.size) store.projects.delete(first);

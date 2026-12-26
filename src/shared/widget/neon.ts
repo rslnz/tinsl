@@ -1,3 +1,6 @@
+import { inRange, isHexColor, isRecord } from "./guards.js";
+import type { DecorEffect } from "./schema.js";
+
 export const MAX_NEON_LINES = 16;
 
 const motions = ["segment", "pulse", "flow", "chase", "flicker", "ignition"] as const;
@@ -49,9 +52,7 @@ export function neonSection(value: Neon): NeonSection {
 
 export function isNeonSection(value: unknown): value is NeonSection {
   return (
-    !!value &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
+    isRecord(value) &&
     Object.keys(value).every((key) => sectionFields.some((field) => key === field)) &&
     isNeon({ ...defaultNeon(), ...value })
   );
@@ -78,14 +79,6 @@ export function defaultNeon(): Neon {
   };
 }
 
-function inRange(value: unknown, min: number, max: number): value is number {
-  return typeof value === "number" && value >= min && value <= max;
-}
-
-function isColor(value: unknown): value is string {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-}
-
 function validMotion(neon: Record<string, unknown>): boolean {
   return (
     (neon.motion === "off" || motions.some((mode) => mode === neon.motion)) &&
@@ -93,15 +86,10 @@ function validMotion(neon: Record<string, unknown>): boolean {
   );
 }
 
-export function toggleNeonMotion(value: Neon, enabled: boolean): Partial<Neon> {
-  if (enabled) return { motion: value.savedMotion ?? "pulse" };
-  return { motion: "off", savedMotion: value.motion === "off" ? value.savedMotion : value.motion };
-}
-
 export function isNeon(value: unknown): value is Neon {
-  if (!value || typeof value !== "object") return false;
+  if (!isRecord(value)) return false;
 
-  const neon = value as Record<string, unknown>;
+  const neon = value;
   return (
     inRange(neon.gap, 0, 100) &&
     inRange(neon.phase, 0, 99) &&
@@ -111,15 +99,15 @@ export function isNeon(value: unknown): value is Neon {
     (neon.lineColors === undefined ||
       (Array.isArray(neon.lineColors) &&
         neon.lineColors.length <= MAX_NEON_LINES &&
-        neon.lineColors.every(isColor))) &&
+        neon.lineColors.every(isHexColor))) &&
     (neon.colorMode === "single" ||
       neon.colorMode === "sections" ||
       neon.colorMode === "gradient") &&
-    isColor(neon.color) &&
+    isHexColor(neon.color) &&
     Array.isArray(neon.colors) &&
     neon.colors.length >= 1 &&
     neon.colors.length <= 8 &&
-    neon.colors.every(isColor) &&
+    neon.colors.every(isHexColor) &&
     inRange(neon.sectionLength, 4, 1000) &&
     inRange(neon.transition, 0, 100) &&
     inRange(neon.width, 1, 80) &&
@@ -208,6 +196,29 @@ export function ignitionDistance(neon: Neon, at: number, closed: boolean): numbe
 export function neonRate(value: Neon): number {
   if (value.motion === "off") return 0;
   return value.motion === "flicker" ? value.frequency : 1 / value.duration;
+}
+
+function isNeonAnimated(value: Neon, point: boolean): boolean {
+  if (point && (value.motion === "segment" || (value.motion === "flow" && !value.depth)))
+    return false;
+  if (value.motion === "off") return false;
+  const movingColors =
+    value.motion === "flow" && value.colorMode !== "single" && value.colors.length > 1;
+  if (value.motion !== "segment" && !movingColors && !value.depth) return false;
+  return value.brightness > 0;
+}
+
+export function hasNeonMotion(effect: DecorEffect, point: boolean): boolean {
+  const base = effect.neon;
+  if (!base) return false;
+  if (isNeonAnimated(base, point)) return true;
+  return (
+    !point &&
+    Object.values(effect.segmentOverrides ?? {}).some(
+      (part) =>
+        part.visible !== false && part.neon && isNeonAnimated({ ...base, ...part.neon }, false),
+    )
+  );
 }
 
 export function pointNeon(value: Neon): Neon {

@@ -5,6 +5,7 @@ import { ColorField } from "../ui/color-field.js";
 import { ScrubBar } from "../ui/scrub-bar.js";
 import { Switch } from "../ui/switch.js";
 import { AngleDial } from "./angle-dial.js";
+import { bindSlider, type NumericKey } from "./effect-value.js";
 import styles from "./inspectors.module.css";
 
 const SIDES = [
@@ -22,16 +23,71 @@ interface LightingControlsProps {
   mixed: (field: keyof Lighting) => boolean;
   mixedEnabled: boolean;
   toggle: (on: boolean) => void;
-  discard: () => void;
   value: Lighting;
   closed: boolean;
   freeEnds: boolean;
   onUpdate: (patch: Partial<Lighting>, record?: boolean) => void;
 }
 
-type NumericField = {
-  [K in keyof Lighting]-?: Lighting[K] extends number ? K : never;
-}[keyof Lighting];
+type LightSlider = (
+  field: NumericKey<Lighting>,
+  label: string,
+  min?: number,
+  max?: number,
+  unit?: string,
+  override?: number,
+) => React.ReactNode;
+
+function LightGeometry({
+  point,
+  closed,
+  freeEnds,
+  value,
+  mixed,
+  onUpdate,
+  slider,
+}: Pick<LightingControlsProps, "point" | "closed" | "freeEnds" | "value" | "mixed" | "onUpdate"> & {
+  slider: LightSlider;
+}) {
+  if (point) {
+    return (
+      <>
+        <AngleDial
+          label="Direction"
+          value={value.angle}
+          disabled={value.beamAngle === 360}
+          update={(angle, record) => onUpdate({ angle }, record)}
+        />
+        {slider("beamAngle", "Beam angle", 5, MAX_BEAM_ANGLE, "°")}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {closed ? (
+        <>
+          <ChoiceSelect<Lighting["side"]>
+            label="Glow side"
+            options={SIDES}
+            mixed={mixed("side")}
+            value={value.side}
+            onChange={(side) => onUpdate({ side }, true)}
+          />
+          {freeEnds && slider("tilt", "Tilt", -90, 90, "°", localTilt(value.tilt))}
+        </>
+      ) : (
+        <AngleDial
+          label="Tilt"
+          mixed={mixed("tilt")}
+          value={value.tilt}
+          update={(tilt, record) => onUpdate({ tilt }, record)}
+        />
+      )}
+      {freeEnds && slider("spread", "Spread", -100, 100)}
+    </>
+  );
+}
 
 export function LightingControls({
   value,
@@ -42,25 +98,21 @@ export function LightingControls({
   mixed,
   mixedEnabled,
   toggle,
-  discard,
 }: LightingControlsProps) {
   const motionEnabled = !mixedEnabled && value.motion !== "off";
   const motionLabel = MOTIONS.find((option) => option.value === value.motion)?.label;
 
-  function slider(field: NumericField, label: string, min = 0, max = 100, unit = "%") {
-    return (
-      <ScrubBar
-        label={label}
-        formatValue={mixed(field) ? () => "Mixed" : undefined}
-        min={min}
-        max={max}
-        unit={unit}
-        value={field === "tilt" ? localTilt(value.tilt) : value[field]}
-        onChange={(next) => onUpdate({ [field]: next }, false)}
-        onCommit={(next) => onUpdate({ [field]: next }, true)}
-      />
-    );
-  }
+  const slider: LightSlider = (field, label, min = 0, max = 100, unit = "%", override) => (
+    <ScrubBar
+      label={label}
+      formatValue={mixed(field) ? () => "Mixed" : undefined}
+      min={min}
+      max={max}
+      unit={unit}
+      value={override ?? value[field]}
+      {...bindSlider(onUpdate, field)}
+    />
+  );
 
   return (
     <>
@@ -78,42 +130,15 @@ export function LightingControls({
 
       <AccordionCard title="Geometry" preferenceKey="lighting-geometry">
         {slider("distance", "Reach", 1, 1000, "px")}
-        {point ? (
-          <>
-            <AngleDial
-              label="Direction"
-              discard={discard}
-              value={value.angle}
-              disabled={value.beamAngle === 360}
-              update={(angle, record) => onUpdate({ angle }, record)}
-            />
-            {slider("beamAngle", "Beam angle", 5, MAX_BEAM_ANGLE, "°")}
-          </>
-        ) : (
-          <>
-            {closed ? (
-              <>
-                <ChoiceSelect<Lighting["side"]>
-                  label="Glow side"
-                  options={SIDES}
-                  mixed={mixed("side")}
-                  value={value.side}
-                  onChange={(side) => onUpdate({ side }, true)}
-                />
-                {freeEnds && slider("tilt", "Tilt", -90, 90, "°")}
-              </>
-            ) : (
-              <AngleDial
-                label="Tilt"
-                mixed={mixed("tilt")}
-                discard={discard}
-                value={value.tilt}
-                update={(tilt, record) => onUpdate({ tilt }, record)}
-              />
-            )}
-            {freeEnds && slider("spread", "Spread", -100, 100)}
-          </>
-        )}
+        <LightGeometry
+          point={point}
+          closed={closed}
+          freeEnds={freeEnds}
+          value={value}
+          mixed={mixed}
+          onUpdate={onUpdate}
+          slider={slider}
+        />
       </AccordionCard>
       <AccordionCard
         title="Motion"

@@ -1,10 +1,19 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { screen, sourceKey, sourceName } from "../../shared/scene/scene.js";
-import { NavigationContext, useNavigationField } from "../state/navigation.js";
-import { Notices, useDeleteKey } from "../studio/editor-controls.js";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  isEmptyShape,
+  isItemHidden,
+  screen,
+  setSceneHidden,
+  setSourceHidden,
+  sourceKey,
+  sourceName,
+} from "../../shared/scene/scene.js";
+import { useNavigationField } from "../state/navigation.js";
+import { EditorScope, Notices, useDeleteKey } from "../studio/editor-controls.js";
 import { useCorners } from "../studio/inspector/corner-tools.js";
 import { Inspector } from "../studio/inspector/inspector.js";
 import { Transfer } from "../studio/inspector/panels.js";
+import { sceneLabel, sceneSummaries, sourceSummaries } from "../studio/layer-summary.js";
 import { Connect } from "../studio/obs/connect.js";
 import { DraftWarning, SceneWarning } from "../studio/obs/publish.js";
 import { RetryStatus } from "../studio/obs/retry-status.js";
@@ -12,7 +21,9 @@ import { SyncSpinner } from "../studio/obs/sync-status.js";
 import { type State, useOutput } from "../studio/obs/use-output.js";
 import { BackupDialog } from "../studio/persistence/backup-dialog.js";
 import { ProjectMenu } from "../studio/project-menu.js";
+import { SceneThumb, SceneTitle, scenePickerStyles } from "../studio/scene-picker-grid.js";
 import { type Session, useSession } from "../studio/session.js";
+import { shapeEditor } from "../studio/shape-editor.js";
 import { availableSources } from "../studio/sidebar/source-tree.js";
 import { WidgetTree } from "../studio/sidebar/widget-tree.js";
 import layout from "../studio/studio.module.css";
@@ -20,15 +31,16 @@ import { useUndo } from "../studio/toolbar.js";
 import type { WorkspaceHistory } from "../studio/use-history.js";
 import { type Studio, useStudio } from "../studio/use-studio.js";
 import { Button } from "../ui/button.js";
+import { IconButton } from "../ui/icon-button.js";
+import { IconEye, IconEyeOff } from "../ui/icons.js";
 import { Modal } from "../ui/modal.js";
-import { Select } from "../ui/select.js";
-import { Switch } from "../ui/switch.js";
-import { SheetContext } from "../ui/use-sheet.js";
+import { Select, SelectItem, SelectPopover } from "../ui/select.js";
+import selectStyles from "../ui/select.module.css";
 import { ProjectStorage, Scenes } from "../workspace.js";
 import s from "./dock.module.css";
 
 function ScenePicker({ studio, output }: { studio: Studio; output: State }) {
-  const { scenes, program, onAir } = output.session;
+  const { scenes, program, onAir, ratio } = output.session;
   const { scene, go } = studio;
   const programKey = scenes[program]?.key;
   const previous = useRef(studio.navigation.initial?.get("program"));
@@ -42,23 +54,53 @@ function ScenePicker({ studio, output }: { studio: Studio; output: State }) {
     if (!last || scenes[scene]?.key === last) go(program);
   }, [programKey, program, scene, scenes, go]);
 
-  return (
-    <Select
-      className={s.scene}
-      label="Scene"
-      value={scenes[scene]?.key ?? ""}
-      options={scenes.map(({ name, key }, i) => {
-        const label = output.changes.includes(i) ? `• ${name}` : name;
-        if (program !== i) return { value: key, label };
+  const current = scenes[scene];
+  const currentName = current?.name ?? "";
+  const currentLabel = output.changes.includes(scene) ? `• ${currentName}` : currentName;
+  const triggerText = scene === program && onAir ? `On air · ${currentLabel}` : currentLabel;
+  const summaries = sceneSummaries(studio.project, scenes.length);
 
-        return {
-          value: key,
-          label: `${label} · ${onAir ? "On air" : "Program"}`,
-          shortLabel: onAir ? `On air · ${label}` : label,
-        };
-      })}
-      onChange={(key) => go(scenes.findIndex((entry) => entry.key === key))}
-    />
+  function meta(index: number) {
+    const base = sceneLabel(summaries[index]);
+    if (index !== program) return base;
+    return `${base} · ${onAir ? "On air" : "Program"}`;
+  }
+
+  return (
+    <SelectPopover
+      title="Scene"
+      label={`Scene: ${currentName}`}
+      className={s.scene}
+      trigger={<span className={selectStyles.value}>{triggerText}</span>}
+    >
+      {(close) => (
+        <div className={s.sceneList} style={{ "--obs-ratio": ratio } as CSSProperties}>
+          {scenes.map(({ name, key }, i) => {
+            const hidden = summaries[i]?.hidden;
+            const changed = output.changes.includes(i);
+            return (
+              <SelectItem
+                key={key}
+                className={s.sceneOption}
+                selected={i === scene}
+                choose={() => go(i)}
+                close={close}
+              >
+                <SceneThumb
+                  index={i}
+                  live={i === program}
+                  liveTitle={onAir ? "On air" : "Active scene in OBS"}
+                />
+                <span className={scenePickerStyles.meta} data-hidden={hidden || undefined}>
+                  <SceneTitle name={name} changed={changed} hidden={hidden} />
+                  <small>{meta(i)}</small>
+                </span>
+              </SelectItem>
+            );
+          })}
+        </div>
+      )}
+    </SelectPopover>
   );
 }
 
@@ -73,9 +115,22 @@ function Layers({
 }) {
   const { items, item, anchor, scene } = studio;
   const sources = availableSources(session.scenes[scene]?.sources ?? [], items);
-  const active = item?.target ?? anchor ?? items.find((entry) => !entry.hidden)?.target ?? screen;
+  const active =
+    item?.target ??
+    anchor ??
+    items.find((entry) => !isItemHidden(entry, studio.project))?.target ??
+    screen;
   const key = sourceKey(active);
-  const owned = items.filter((entry) => sourceKey(entry.target) === key);
+  const summary = sourceSummaries(items, scene, studio.project);
+  const { items: owned, count, hidden: sourceHidden, toggleDisabled } = summary(active);
+
+  function toggleSource() {
+    studio.update({
+      scene,
+      id: item?.id ?? "",
+      project: setSourceHidden(studio.project, scene, active, !sourceHidden),
+    });
+  }
 
   return (
     <aside className={s.layers} data-view-scroll="sources">
@@ -84,12 +139,12 @@ function Layers({
           label="Source"
           value={key}
           options={sources.map((src) => {
-            const count = items.filter((p) => sourceKey(p.target) === sourceKey(src)).length;
+            const srcCount = summary(src).count;
             const name = sourceName(src, scene);
             return {
               value: sourceKey(src),
               shortLabel: name,
-              label: count ? `${name} (${count})` : name,
+              label: srcCount ? `${name} (${srcCount})` : name,
             };
           })}
           onChange={(id) =>
@@ -99,15 +154,22 @@ function Layers({
             )
           }
         />
-        <label htmlFor="contain">
-          Keep inside
-          <Switch
-            id="contain"
-            label="Keep decorations inside source bounds"
-            checked={studio.containFor(active)}
-            onChange={(next) => studio.setSourceContain(active, next)}
-          />
-        </label>
+        {(count > 0 || sourceHidden) && (
+          <IconButton
+            quiet
+            disabled={toggleDisabled}
+            title={
+              toggleDisabled
+                ? "Hidden in OBS"
+                : sourceHidden
+                  ? `Show ${sourceName(active, scene)} decorations`
+                  : `Hide ${sourceName(active, scene)} decorations`
+            }
+            onClick={toggleSource}
+          >
+            {sourceHidden ? <IconEyeOff size={14} /> : <IconEye size={14} />}
+          </IconButton>
+        )}
       </div>
       <WidgetTree
         key={key}
@@ -132,7 +194,9 @@ function DockPanel({
 }) {
   const [editing, inspect] = useState(false);
   const inspecting = editing && !!studio.item && !!studio.style;
-  if (editing && !inspecting) inspect(false);
+  useEffect(() => {
+    if (editing && !inspecting) inspect(false);
+  }, [editing, inspecting]);
   useNavigationField("sidebar", inspecting ? "inspector" : "layers", (saved) => {
     inspect(saved === "inspector" && !!studio.style);
   });
@@ -177,16 +241,27 @@ function PendingChanges({ output }: { output: State }) {
 
 function DockEditor({ session, history }: { session: Session; history: WorkspaceHistory }) {
   const studio = useStudio(session, history);
-  const output = useOutput(studio.scene, studio.project, studio.edited, session);
-  const corners = useCorners(studio);
+  const output = useOutput(studio.scene, studio.project, studio.history.edited, session);
+  const corners = useCorners(shapeEditor(studio));
 
   const { item, style, modal, scene } = studio;
   const close = () => studio.open(null);
   useDeleteKey(studio, corners);
   const undo = useUndo(studio, output);
 
+  const hasSceneItems = studio.items.some((entry) => !isEmptyShape(entry));
+  const sceneHidden = Boolean(studio.project.hiddenScenes?.includes(scene));
+
+  function toggleScene() {
+    studio.update({
+      scene,
+      id: item?.id ?? "",
+      project: setSceneHidden(studio.project, scene, !sceneHidden),
+    });
+  }
+
   return (
-    <NavigationContext.Provider value={studio.navigation}>
+    <EditorScope studio={studio}>
       <main className={`${layout.shell} ${s.dock}`}>
         <header className={s.bar}>
           {output.syncing ? (
@@ -203,9 +278,18 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
             />
           )}
           <ScenePicker studio={studio} output={output} />
+          {(hasSceneItems || sceneHidden) && (
+            <IconButton
+              quiet
+              title={sceneHidden ? "Show scene decorations" : "Hide scene decorations"}
+              onClick={toggleScene}
+            >
+              {sceneHidden ? <IconEyeOff size={14} /> : <IconEye size={14} />}
+            </IconButton>
+          )}
           <SceneWarning session={session} name={session.scenes[scene]?.name} />
           <DraftWarning session={session} />
-          <ProjectMenu studio={studio} output={output} workspace="obs" history={undo} />
+          <ProjectMenu studio={studio} output={output} history={undo} />
         </header>
         {output.issue && (
           <div role="alert" className={s.warning}>
@@ -222,7 +306,7 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
 
         <PendingChanges output={output} />
 
-        <Notices session={session}>{studio.message}</Notices>
+        <Notices alerts={session.alerts}>{studio.message}</Notices>
         {modal === "transfer" && item && style && (
           <Modal title="Copy to scenes" close={close}>
             <Transfer close={close} item={item} done={studio.copy} />
@@ -234,12 +318,11 @@ function DockEditor({ session, history }: { session: Session; history: Workspace
             backup={modal.backup}
             studio={studio}
             session={session}
-            workspace="obs"
             close={close}
           />
         )}
       </main>
-    </NavigationContext.Provider>
+    </EditorScope>
   );
 }
 
@@ -262,10 +345,8 @@ function Dock() {
 
 export function DockPage() {
   return (
-    <ProjectStorage>
-      <SheetContext.Provider value={true}>
-        <Dock />
-      </SheetContext.Provider>
+    <ProjectStorage sheet={true}>
+      <Dock />
     </ProjectStorage>
   );
 }

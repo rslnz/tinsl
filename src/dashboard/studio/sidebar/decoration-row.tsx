@@ -1,21 +1,14 @@
 import { useState } from "react";
 import { decorationName, type Placement } from "../../../shared/scene/scene.js";
 import { IconButton } from "../../ui/icon-button.js";
-import {
-  IconArrowDown,
-  IconArrowUp,
-  IconEye,
-  IconEyeOff,
-  IconMore,
-  IconTrash,
-} from "../../ui/icons.js";
-import { popoverStyles as menu, Popover } from "../../ui/popover.js";
+import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff, IconTrash } from "../../ui/icons.js";
+import { MenuButton, popoverStyles as menu } from "../../ui/popover.js";
 import { Action } from "../action.js";
 import { DecorationNameInput } from "../decoration-name.js";
 import { icons } from "../inspector/panels.js";
 import { useScenes } from "../scene-context.js";
-import type { Session } from "../session.js";
 import type { Studio } from "../use-studio.js";
+import type { DecorationSession } from "./decoration-actions.js";
 import { DecorationActions } from "./decoration-actions.js";
 import { LevelMenu } from "./level-menu.js";
 import s from "./source-tree.module.css";
@@ -69,7 +62,7 @@ function DecorationOptions({
   item: Placement;
   name: string;
   studio: Studio;
-  session: Session;
+  session: DecorationSession;
   onRename: () => void;
   order?: OrderActions;
 }) {
@@ -80,16 +73,12 @@ function DecorationOptions({
   if (!style) return null;
 
   return (
-    <Popover
-      triggerQuiet
-      triggerIcon
-      trigger={<IconMore size={15} />}
+    <MenuButton
       screenKey={`decoration:${item.id}`}
-      triggerLabel={`Options for ${name}`}
-      triggerTitle="Decoration options"
+      label={`Options for ${name}`}
+      title="Decoration options"
       onBack={submenu ? () => showSubmenu(null) : undefined}
       onDismiss={() => showSubmenu(null)}
-      focusOptions
     >
       {(close) => {
         const dismiss = () => {
@@ -129,7 +118,7 @@ function DecorationOptions({
           </div>
         );
       }}
-    </Popover>
+    </MenuButton>
   );
 }
 
@@ -143,7 +132,7 @@ export function DecorationRow({
 }: {
   item: Placement;
   studio: Studio;
-  session: Session;
+  session: DecorationSession;
   inspect: () => void;
   order?: OrderActions;
   drag?: DragHandlers;
@@ -195,6 +184,7 @@ export function DecorationRow({
       )}
       <IconButton
         quiet
+        data-visibility="true"
         disabled={item.suspended !== undefined}
         title={
           item.suspended !== undefined

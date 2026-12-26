@@ -1,12 +1,6 @@
-import { type PointerEvent, useRef } from "react";
-import {
-  type Curves,
-  divide,
-  refreshSmoothCurves,
-  remapCurves,
-} from "../../../shared/geometry/bezier.js";
+import type { PointerEvent } from "react";
+import { type Curves, divide } from "../../../shared/geometry/bezier.js";
 import { contourGeometry } from "../../../shared/geometry/contour.js";
-import { type Corners, remapCorners } from "../../../shared/geometry/corners.js";
 import {
   endsMeet,
   joinPath,
@@ -14,13 +8,14 @@ import {
   movePath,
   pathVertices,
 } from "../../../shared/geometry/path-edit.js";
-import { type Box, H, W } from "../../../shared/scene/scene.js";
+import { H, type Placement, W } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { multiSelect } from "../../frame-selection.js";
 import type { CornersControl } from "../inspector/corner-tools.js";
-import type { Studio } from "../use-studio.js";
+import { canvasDistancePx, deltaToCanvas, position } from "./coords.js";
 import s from "./path-editor.module.css";
-import { position } from "./transform-box.js";
+import { remapContour, remapContourCurves } from "./path-history.js";
+import { useCapturedDrag } from "./raf-drag.js";
 
 export interface PathPreview {
   curves?: Curves;
@@ -29,13 +24,8 @@ export interface PathPreview {
 }
 
 interface Props {
-  curves?: Curves;
+  item: Placement;
   control: CornersControl;
-  corners?: Corners;
-  rounding?: number;
-  aspect?: number;
-  closed: boolean;
-  studio: Studio;
   points: Point2D[];
   draft?: PathPreview;
   preview: (draft?: PathPreview) => void;
@@ -54,21 +44,12 @@ interface Drag {
   canSnap: boolean;
 }
 
-function dragPoints(state: Drag, event: PointerEvent, contain: boolean, limitBox?: Box) {
-  if (!state.moved) return state.points;
+function dragPoints(state: Drag, event: PointerEvent, contain: boolean) {
+  if (!state.moved || state.rect.width <= 0 || state.rect.height <= 0) return state.points;
 
-  const dx = Math.round(((event.clientX - state.x) * W) / state.rect.width);
-  const dy = Math.round(((event.clientY - state.y) * H) / state.rect.height);
-
-  const moved = movePath(state.points, state.index, dx, dy, contain);
-  const clampPoint = (p: Point2D) => {
-    if (!limitBox) return;
-    p[0] = Math.max(limitBox[0], Math.min(limitBox[0] + limitBox[2], p[0]));
-    p[1] = Math.max(limitBox[1], Math.min(limitBox[1] + limitBox[3], p[1]));
-  };
-
+  const [dx, dy] = deltaToCanvas(event.clientX - state.x, event.clientY - state.y, state.rect);
+  const moved = movePath(state.points, state.index, Math.round(dx), Math.round(dy), contain);
   const point = moved[state.index];
-  if (point) clampPoint(point);
   if (event.altKey || !point) return moved;
 
   for (const axis of [0, 1] as const) {
@@ -86,22 +67,16 @@ function dragPoints(state: Drag, event: PointerEvent, contain: boolean, limitBox
     if (Math.abs(closest - point[axis]) <= limit) point[axis] = closest;
   }
 
-  clampPoint(point);
-
   return moved;
 }
 
 function joinEnds(state: Drag, points: Point2D[], closed: boolean): Point2D[] | undefined {
-  if (closed || !state.moved) return;
-  const a = points[0],
-    b = points.at(-1);
+  if (closed || !state.moved || state.rect.width <= 0 || state.rect.height <= 0) return;
+  const a = points[0];
+  const b = points.at(-1);
   if (!a || !b || points.length < 4 || (state.index !== 0 && state.index !== points.length - 1))
     return;
-  const distance = Math.hypot(
-    ((a[0] - b[0]) * state.rect.width) / W,
-    ((a[1] - b[1]) * state.rect.height) / H,
-  );
-  if (distance > 12) {
+  if (canvasDistancePx(a, b, state.rect) > 12) {
     state.canSnap = true;
     return;
   }
@@ -110,89 +85,76 @@ function joinEnds(state: Drag, points: Point2D[], closed: boolean): Point2D[] | 
   return joinPath(points, state.index === 0 ? "end" : "start");
 }
 
-function useDrag({ points, curves, preview, commit, closed, control, studio }: Props) {
-  const root = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag | null>(null);
-  const contain = Boolean(
-    (studio.layout && !studio.layout.auto && studio.layout.contain) ||
-      (!studio.layout && studio.item?.contain),
-  );
-  const limitBox = !studio.layout && studio.item?.contain ? studio.item.target.box : undefined;
+function useDrag({ item, points, preview, commit, control }: Props) {
+  const closed = !!item.closed;
+  const contain = !!control.editor.limits;
 
   function draftOf(nextPoints: Point2D[], nextClosed: boolean): PathPreview {
-    const nextCurves = refreshSmoothCurves(
-      remapCurves(curves, points, nextPoints, closed, nextClosed !== closed),
-      nextPoints,
-      nextClosed,
-    );
-    return { points: nextPoints, closed: nextClosed, curves: nextCurves };
+    return {
+      points: nextPoints,
+      closed: nextClosed,
+      curves: remapContourCurves(item.curves, points, nextPoints, closed, nextClosed),
+    };
   }
 
+  function stepDraft(state: Drag, event: PointerEvent) {
+    const moved = dragPoints(state, event, contain);
+    const joined = joinEnds(state, moved, closed);
+    return { next: draftOf(joined ?? moved, closed || !!joined), joined: !!joined };
+  }
+
+  const drag = useCapturedDrag<Drag>({
+    onMove(state, event, schedule) {
+      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;
+      if (!state.moved) return;
+      const { next } = stepDraft(state, event);
+      schedule(() => preview(next));
+    },
+    onEnd(state, event) {
+      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;
+      const { next, joined } = stepDraft(state, event);
+      preview();
+      if (!state.inserted && !state.moved) return control.choose(state.index);
+      commit(next.points, next.closed);
+      if (!joined) control.focus(state.index);
+    },
+    onCancel() {
+      preview();
+    },
+  });
+
   function start(event: PointerEvent, index: number, insert?: Point2D) {
-    const node = root.current;
-    if (!node || drag.current || !event.isPrimary || event.button !== 0) return;
     if (multiSelect(event) && !insert) {
-      event.stopPropagation();
-      control.choose(index, true);
+      if (event.isPrimary && event.button === 0) {
+        event.stopPropagation();
+        control.choose(index, true);
+      }
+
       return;
     }
 
-    event.stopPropagation();
+    drag.begin(event, (rect) => {
+      const initial = points.slice();
+      if (insert) {
+        initial.splice(index, 0, insert);
+        preview(draftOf(initial, closed));
+      }
 
-    const initial = points.slice();
-    if (insert) {
-      initial.splice(index, 0, insert);
-      preview(draftOf(initial, closed));
-    }
-
-    drag.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      rect: node.getBoundingClientRect(),
-      points: initial,
-      index,
-      inserted: !!insert,
-      moved: false,
-      canSnap: !endsMeet(initial),
-    };
-    node.setPointerCapture(event.pointerId);
+      return {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        rect,
+        points: initial,
+        index,
+        inserted: !!insert,
+        moved: false,
+        canSnap: !endsMeet(initial),
+      };
+    });
   }
 
-  function move(event: PointerEvent, finish = false) {
-    event.stopPropagation();
-    if (drag.current?.pointerId !== event.pointerId) return;
-    const state = drag.current;
-    if (!state) return;
-
-    const { x, y } = state;
-    if (Math.hypot(event.clientX - x, event.clientY - y) > 2) state.moved = true;
-    if (!state.moved && !finish) return;
-
-    const moved = dragPoints(state, event, contain, limitBox);
-    const joined = joinEnds(state, moved, closed);
-    const next = draftOf(joined ?? moved, closed || !!joined);
-    if (!finish) return preview(next);
-
-    drag.current = null;
-    preview();
-    finishPoint(state, next, !!joined);
-  }
-
-  function finishPoint(state: Drag, next: PathPreview, joined: boolean) {
-    if (!state.inserted && !state.moved) return control.choose(state.index);
-    commit(next.points, next.closed);
-    if (!joined) control.focus(state.index);
-  }
-
-  function reset(event: PointerEvent) {
-    if (drag.current?.pointerId !== event.pointerId) return;
-    if (!drag.current) return;
-    drag.current = null;
-    preview();
-  }
-
-  return { root, start, move, reset };
+  return { root: drag.root, events: drag.events, start };
 }
 
 function endpoint(index: number, length: number) {
@@ -201,42 +163,28 @@ function endpoint(index: number, length: number) {
 }
 
 export function PathEditor(props: Props) {
-  const { commit, studio } = props;
-  const { points, closed } = props.draft ?? props;
+  const { item, commit, control } = props;
+  const itemClosed = !!item.closed;
+  const { points, closed } = props.draft ?? { points: props.points, closed: itemClosed };
   const loop = pathVertices(points, closed);
-  const corners = remapCorners(props.corners, props.points, points, {
-    closed: props.closed,
-    rounding: props.rounding,
-    seam: props.closed !== closed,
-  });
-  const curves = refreshSmoothCurves(
-    remapCurves(props.curves, props.points, points, props.closed, closed !== props.closed),
-    points,
-    closed,
-  );
+  const remapped = remapContour(item, props.points, points, itemClosed, closed);
+  const curves = props.draft && "curves" in props.draft ? props.draft.curves : remapped.curves;
   const geometry = contourGeometry(
     points,
     closed,
-    props.rounding ?? 0,
-    props.aspect ?? 1,
-    corners,
+    item.rounding ?? 0,
+    item.aspect ?? 1,
+    remapped.corners,
     curves,
   );
   const curve = pathVertices(geometry.points, closed);
   const split = !closed && endsMeet(points);
-  const { root, start, move, reset } = useDrag(props);
+  const { root, events, start } = useDrag(props);
 
   return (
-    <div
-      ref={root}
-      className={s.editor}
-      onPointerMove={(event) => move(event)}
-      onPointerUp={(event) => move(event, true)}
-      onPointerCancel={reset}
-      onLostPointerCapture={reset}
-    >
+    <div ref={root} className={s.editor} {...events}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        {(!!props.rounding || !!corners) && (
+        {(!!item.rounding || !!remapped.corners) && (
           <polyline
             className={s.controls}
             points={loop.join(" ")}
@@ -274,7 +222,7 @@ export function PathEditor(props: Props) {
           key={`point-${index}`}
           type="button"
           className={s.point}
-          {...studio.partEvents(index)}
+          {...control.editor.partEvents(index)}
           aria-pressed={props.control.chosen.includes(index)}
           onClick={(event) => {
             if (event.detail === 0) props.control.choose(index, multiSelect(event));
@@ -291,7 +239,6 @@ export function PathEditor(props: Props) {
           onKeyDown={(event) => {
             if (event.key !== "Backspace" && event.key !== "Delete") return;
             if (event.metaKey || event.ctrlKey || event.altKey) return;
-            if (studio.cutout?.editing && props.control.chosen.includes(index)) return;
             event.preventDefault();
             props.control.remove(index);
           }}

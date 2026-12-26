@@ -1,19 +1,16 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import type { Point2D } from "../../../shared/index.js";
 import {
   blank,
+  custom,
   defaultTarget,
-  type Edge,
-  isWeather,
+  type Kind,
   type Placement,
-  type Style,
   screen,
   sourceName,
-  usesParticleInsets,
 } from "../../../shared/scene/scene.js";
 import { AccordionCard } from "../../ui/accordion-card.js";
 import { Button } from "../../ui/button.js";
-import { ChoiceSelect } from "../../ui/choice-select.js";
 import {
   IconBulb,
   IconDuplicate,
@@ -27,7 +24,7 @@ import {
 } from "../../ui/icons.js";
 import { Actions } from "../../ui/modal.js";
 import { Select } from "../../ui/select.js";
-import { SceneView } from "../canvas/sources.js";
+import { LazySceneView } from "../canvas/sources.js";
 import { useScenes } from "../scene-context.js";
 import { copyToScene } from "../sidebar/placement.js";
 import { InsetFields } from "./inset-fields.js";
@@ -43,7 +40,7 @@ export const icons = {
   neon: IconNeon,
   textures: IconTextures,
   lighting: IconSun,
-};
+} satisfies Record<Kind, typeof IconBulb>;
 
 function AreaFields({
   item,
@@ -85,61 +82,15 @@ function AreaFields({
 }
 
 interface Props {
-  children?: ReactNode;
-  line: boolean;
   item: Placement;
-  style: Style;
   patch: (p: Partial<Placement>, record?: boolean) => void;
 }
 
-export function PlacementPanel({ children, line, item, style, patch }: Props) {
-  const custom = ["area", "path"].includes(item.target.id);
-  const inset = !item.points || usesParticleInsets(item, style.kind);
-
-  const edges: Edge[] =
-    style.kind === "lights" ||
-    style.kind === "tinsel" ||
-    style.kind === "lighting" ||
-    style.kind === "neon"
-      ? ["Around", "Top", "Bottom", "Left", "Right"]
-      : ["Top", "Bottom"];
-
-  if (line) return null;
-  if (custom && !inset)
-    return (
-      <AccordionCard title="Transform" defaultOpen={false}>
-        <AreaFields item={item} patch={patch} />
-      </AccordionCard>
-    );
-
+export function PlacementPanel({ item, patch }: Props) {
   return (
-    <AccordionCard title="Placement" defaultOpen summary={inset ? item.edge : undefined}>
-      {custom && <AreaFields item={item} patch={patch} />}
-      {!item.points && !isWeather(style.kind) && (
-        <>
-          <ChoiceSelect<"rect" | "round">
-            label="Frame"
-            value={item.target.shape === "round" ? "round" : "rect"}
-            options={[
-              { label: "Rectangle", value: "rect" },
-              { label: "Round", value: "round" },
-            ]}
-            onChange={(shape) =>
-              patch({
-                target: { ...item.target, shape: shape === "round" ? "round" : undefined },
-              })
-            }
-          />
-          <ChoiceSelect<Edge>
-            label="Edge"
-            value={item.edge}
-            options={edges.map((value) => ({ label: value, value }))}
-            onChange={(edge) => patch({ edge })}
-          />
-        </>
-      )}
-      {inset && <InsetFields item={item} patch={patch} />}
-      {children}
+    <AccordionCard title="Placement" defaultOpen summary={item.edge}>
+      {custom(item.target) && <AreaFields item={item} patch={patch} />}
+      <InsetFields item={item} patch={patch} />
     </AccordionCard>
   );
 }
@@ -157,7 +108,7 @@ export function Transfer({
 
   const [linked, link] = useState(true);
   const [choices, set] = useState<Record<string, { id: string; checked: boolean }>>({});
-  const free = ["area", "path"].includes(item.target.id);
+  const free = custom(item.target);
   const rows = scenes.flatMap((scene, index) => {
     if (index === item.scene || index === blank) return [];
     const choice = choices[scene.key];
@@ -191,9 +142,7 @@ export function Transfer({
               checked={checked}
               onChange={(e) => change(id, e.target.checked)}
             />
-            <span aria-hidden="true" className={s.mini}>
-              <SceneView scene={index} />
-            </span>
+            <LazySceneView scene={index} className={s.mini} />
             <span className={s.sceneName}>{scene.name}</span>
           </label>
           <Select

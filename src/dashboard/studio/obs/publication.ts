@@ -1,5 +1,5 @@
 import { batchesFor, type OutputBatch } from "../../../shared/scene/output.js";
-import { sourceKey } from "../../../shared/scene/scene.js";
+import { isItemHidden, sourceKey } from "../../../shared/scene/scene.js";
 import type { Channel } from "./channels.js";
 import type { Output } from "./use-output.js";
 
@@ -73,7 +73,7 @@ export function planPublication(
       removed.delete(from.key);
     }
 
-    if (!channel && batch.items.every((item) => item.hidden)) continue;
+    if (!channel && batch.items.every((item) => isItemHidden(item, batch))) continue;
 
     const muted = isMuted(previous, from);
     changes.push({ batch, channel, before: from, move, enabled: !muted });

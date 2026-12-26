@@ -22,9 +22,25 @@ import { Submenu } from "../submenu.js";
 import type { Studio } from "../use-studio.js";
 import { pasteZones } from "../widget-copy.js";
 
+export type DecorationSession = Pick<Session, "scenes" | "sidebar" | "notify">;
+
 interface DecorationActionsProps {
-  studio: Studio;
-  session: Session;
+  studio: Pick<
+    Studio,
+    | "item"
+    | "items"
+    | "project"
+    | "styles"
+    | "selection"
+    | "select"
+    | "patch"
+    | "change"
+    | "applyStyle"
+    | "duplicate"
+    | "open"
+    | "focus"
+  >;
+  session: DecorationSession;
 }
 
 interface Props extends DecorationActionsProps {
@@ -71,6 +87,48 @@ function CopySection({
   );
 }
 
+function CopyShapeSubmenu({
+  studio,
+  item,
+  others,
+  shapeOpen,
+  showShape,
+  run,
+}: {
+  studio: Pick<Studio, "item" | "select" | "patch" | "project">;
+  item: Placement;
+  others: Placement[];
+  shapeOpen: boolean;
+  showShape: (open: boolean) => void;
+  run: (action: () => void) => void;
+}) {
+  if (!others.length) return null;
+  return (
+    <Submenu
+      label="Copy shape from"
+      icon={<IconTransform />}
+      active={shapeOpen}
+      setActive={showShape}
+    >
+      {others.map((other) => (
+        <Action
+          key={other.id}
+          aria-pressed={false}
+          icon={<IconTransform />}
+          onClick={() =>
+            run(() => {
+              if (studio.item?.id === item.id) studio.select(null);
+              studio.patch(item, { ...copyShape(other), contour: item.contour ?? item.id });
+            })
+          }
+        >
+          {decorationName(other, studio.project)}
+        </Action>
+      ))}
+    </Submenu>
+  );
+}
+
 export function DecorationActions({
   studio,
   session,
@@ -91,13 +149,15 @@ export function DecorationActions({
   const widget = item.scene === blank;
   const linked = studio.project.items.some((p) => p.id !== item.id && p.style === item.style);
   const closedOnly = requiresClosedShape(item, studio.project);
-  const others = studio.items.filter(
-    (other) =>
-      other.id !== item.id &&
-      other.contour &&
-      other.contour !== item.contour &&
-      (!closedOnly || closedPath(other)),
-  );
+  const others = widget
+    ? studio.items.filter(
+        (other) =>
+          other.id !== item.id &&
+          other.contour &&
+          other.contour !== item.contour &&
+          (!closedOnly || closedPath(other)),
+      )
+    : [];
   const shared =
     item.contour &&
     studio.items.some((other) => other.id !== item.id && other.contour === item.contour);
@@ -182,30 +242,14 @@ export function DecorationActions({
           Unlink style
         </Action>
       )}
-      {widget && others.length > 0 && (
-        <Submenu
-          label="Copy shape from"
-          icon={<IconTransform />}
-          active={shapeOpen}
-          setActive={showShape}
-        >
-          {others.map((other) => (
-            <Action
-              key={other.id}
-              aria-pressed={false}
-              icon={<IconTransform />}
-              onClick={() =>
-                run(() => {
-                  if (studio.item?.id === item.id) studio.select(null);
-                  studio.patch(item, { ...copyShape(other), contour: item.contour ?? item.id });
-                })
-              }
-            >
-              {decorationName(other, studio.project)}
-            </Action>
-          ))}
-        </Submenu>
-      )}
+      <CopyShapeSubmenu
+        studio={studio}
+        item={item}
+        others={others}
+        shapeOpen={shapeOpen}
+        showShape={showShape}
+        run={run}
+      />
     </>
   );
 }

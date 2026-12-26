@@ -3,8 +3,6 @@ import { add, type Curves, cubic, diff, handles, scale } from "./bezier.js";
 import { circleGeometry } from "./circle.js";
 import type { Corners } from "./corners.js";
 
-export type StyleRange = [number, number];
-
 function arc(a: Point2D, b: Point2D, c: Point2D, amount: number): Point2D[] {
   const incoming = Math.hypot(a[0] - b[0], a[1] - b[1]);
   const outgoing = Math.hypot(c[0] - b[0], c[1] - b[1]);
@@ -30,16 +28,16 @@ function arc(a: Point2D, b: Point2D, c: Point2D, amount: number): Point2D[] {
   });
 }
 
-function coincident(a?: Point2D, b?: Point2D) {
-  return a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+export function samePoint(a?: Point2D, b?: Point2D): boolean {
+  return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 }
 
 function appendVertex(points: Point2D[], next: Point2D) {
-  if (!coincident(points.at(-1), next)) points.push(next);
+  if (!samePoint(points.at(-1), next)) points.push(next);
 }
 
 function splitLoop(points: Point2D[], closed: boolean) {
-  return !closed && points.length >= 4 && coincident(points[0], points.at(-1));
+  return !closed && points.length >= 4 && samePoint(points[0], points.at(-1));
 }
 
 function roundedVertices(
@@ -127,7 +125,15 @@ export function measurePath(points: Point2D[], closed: boolean, aspect: number) 
     return value;
   }
 
-  return { stops, at, nearest, total };
+  function slice(from: number, to: number, eps = 0): Point2D[] {
+    return [
+      at(from),
+      ...points.filter((_, i) => (stops[i] ?? 0) > from + eps && (stops[i] ?? 0) < to - eps),
+      at(Math.min(1, to)),
+    ];
+  }
+
+  return { stops, at, nearest, slice, total };
 }
 
 function sampleContour(
@@ -156,7 +162,7 @@ function sampleContour(
     appendCurve(edges[i], i, result, indices);
   }
 
-  if (closed && result.length > 2 && coincident(result[0], result.at(-1))) result.pop();
+  if (closed && result.length > 2 && samePoint(result[0], result.at(-1))) result.pop();
   indices.length = Math.max(0, result.length - Number(!closed));
   return { points: result, indices };
 }

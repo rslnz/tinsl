@@ -1,3 +1,4 @@
+import { pointBounds } from "../../shared/geometry/points.js";
 import {
   DYNAMIC_DEFAULTS,
   GUST_RANGES,
@@ -22,24 +23,6 @@ export interface Wind {
   ranges: ReturnType<typeof gustRanges>;
 }
 
-export interface AtmoConfig {
-  width: number;
-  height: number;
-  seed: number;
-  count: number;
-  size: number;
-  speed: number;
-  wind: Wind;
-  jitter: number;
-  sway: number;
-  spin: number;
-  glow: number;
-  baseOpacity: number;
-  margin: number;
-  spanX: number;
-  spanY: number;
-}
-
 export interface Current {
   period: number;
   x: number;
@@ -53,29 +36,14 @@ export interface Current {
   rolls: { x: number; y: number; radius: number; spin: number }[];
 }
 
-export function wrapRange(value: number, span: number, offset: number) {
-  return (((value % span) + span) % span) - offset;
-}
-
 export function windOf(layer: AtmosphereLayer, width: number, height: number, seed: number): Wind {
   const { gusts, swirl } = windSettings(layer);
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
-  for (const [x, y] of layer.clipPath ?? []) {
-    left = Math.min(left, x);
-    right = Math.max(right, x);
-    top = Math.min(top, y);
-    bottom = Math.max(bottom, y);
-  }
-
-  const clip = !!layer.clipPath?.length;
+  const clip = layer.clipPath?.length ? pointBounds(layer.clipPath) : undefined;
   return {
-    left: clip ? left * width : 0,
-    top: clip ? top * height : 0,
-    width: clip ? Math.max(1, (right - left) * width) : width,
-    height: clip ? Math.max(1, (bottom - top) * height) : height,
+    left: clip ? clip.left * width : 0,
+    top: clip ? clip.top * height : 0,
+    width: clip ? Math.max(1, (clip.right - clip.left) * width) : width,
+    height: clip ? Math.max(1, (clip.bottom - clip.top) * height) : height,
     seed,
     speed: num(layer.wind, 0, -1200, 1200),
     range: layer.dynamicWind

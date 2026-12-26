@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -13,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { useScreenNavigation } from "../state/navigation.js";
 import { Button } from "./button.js";
+import { type MenuSide, positionMenu } from "./floating.js";
 import { ICON_SIZE, IconChevronDown, IconMore } from "./icons.js";
 import styles from "./popover.module.css";
 import { Screen } from "./screen.js";
@@ -47,155 +47,8 @@ interface MenuButtonProps
   icon?: ReactNode;
 }
 
-const VIEWPORT_MARGIN = 8;
-
-const MENU_GAP = 4;
-
-type MenuRef = React.RefObject<HTMLDivElement | null>;
-
-type TriggerRef = React.RefObject<HTMLButtonElement | null>;
-
-interface MenuPos {
-  visible: boolean;
-  top?: number;
-  left?: number;
-  maxHeight?: number;
-  maxWidth?: number;
-  minWidth?: number;
-  side: "top" | "bottom";
-  flush: boolean;
-}
-
-const HIDDEN_POS: MenuPos = { visible: false, side: "bottom", flush: false };
-
-function computeMenuPos(
-  rect: DOMRect,
-  rawW: number,
-  rawH: number,
-  align: "left" | "right",
-  matchWidth: boolean,
-): MenuPos {
-  const menuW = matchWidth ? Math.max(rawW, rect.width) : rawW || 168;
-  const menuH = rawH || 160;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const flush = matchWidth && menuW <= rect.width + 1;
-  const gap = flush ? -1 : MENU_GAP;
-
-  const preferredLeft = align === "left" ? rect.left : rect.right - menuW;
-  const left = Math.max(VIEWPORT_MARGIN, Math.min(vw - menuW - VIEWPORT_MARGIN, preferredLeft));
-  const spaceBelow = vh - rect.bottom - gap - VIEWPORT_MARGIN;
-  const spaceAbove = rect.top - gap - VIEWPORT_MARGIN;
-  const openAbove = spaceBelow < menuH && spaceAbove > spaceBelow;
-  const maxHeight = Math.min(
-    vh - 2 * VIEWPORT_MARGIN,
-    Math.max(120, openAbove ? spaceAbove : spaceBelow),
-  );
-  const clampedH = Math.min(menuH, maxHeight);
-  const top = openAbove
-    ? Math.max(VIEWPORT_MARGIN, rect.top - clampedH - gap)
-    : Math.max(VIEWPORT_MARGIN, Math.min(vh - clampedH - VIEWPORT_MARGIN, rect.bottom + gap));
-
-  return {
-    visible: true,
-    side: openAbove ? "top" : "bottom",
-    flush,
-    top,
-    left,
-    maxHeight,
-    maxWidth: vw - 2 * VIEWPORT_MARGIN,
-    minWidth: matchWidth ? rect.width : undefined,
-  };
-}
-
-function samePos(a: MenuPos, b: MenuPos) {
-  return (
-    a.visible === b.visible &&
-    a.side === b.side &&
-    a.flush === b.flush &&
-    a.top === b.top &&
-    a.left === b.left &&
-    a.maxHeight === b.maxHeight &&
-    a.maxWidth === b.maxWidth &&
-    a.minWidth === b.minWidth
-  );
-}
-
-function toMenuStyle(pos: MenuPos): CSSProperties {
-  if (!pos.visible) return { visibility: "hidden" };
-  return {
-    top: pos.top,
-    left: pos.left,
-    maxHeight: pos.maxHeight,
-    maxWidth: pos.maxWidth,
-    minWidth: pos.minWidth,
-    visibility: "visible",
-  };
-}
-
-function useMenuPosition(
-  open: boolean,
-  align: "left" | "right",
-  matchWidth: boolean,
-  triggerRef: TriggerRef,
-  menuRef: MenuRef,
-  close: () => void,
-) {
-  const [pos, setPos] = useState(HIDDEN_POS);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setPos(HIDDEN_POS);
-      return;
-    }
-
-    let raf = 0;
-
-    const updatePosition = () => {
-      const btn = triggerRef.current;
-      const menu = menuRef.current;
-      if (!btn || !menu) return;
-      if (!btn.getClientRects().length) return close();
-
-      const next = computeMenuPos(
-        btn.getBoundingClientRect(),
-        menu.offsetWidth,
-        Math.max(menu.offsetHeight, menu.scrollHeight + 2),
-        align,
-        matchWidth,
-      );
-      setPos((prev) => (samePos(prev, next) ? prev : next));
-    };
-
-    const onScroll = (e: Event) => {
-      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
-      if (!raf) {
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          updatePosition();
-        });
-      }
-    };
-
-    updatePosition();
-
-    const resize = new ResizeObserver(updatePosition);
-    if (menuRef.current) resize.observe(menuRef.current);
-    if (triggerRef.current) resize.observe(triggerRef.current);
-
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", onScroll, true);
-
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      resize.disconnect();
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open, align, matchWidth, menuRef, triggerRef, close]);
-
-  return open ? pos : HIDDEN_POS;
-}
+type MenuRef = RefObject<HTMLDivElement | null>;
+type TriggerRef = RefObject<HTMLButtonElement | null>;
 
 function useMenuHost(floating: boolean, triggerRef: TriggerRef) {
   const [host, setHost] = useState<Element | null>(null);
@@ -297,10 +150,16 @@ export function Popover({
     [host, setOpen],
   );
 
-  const pos = useMenuPosition(!!host, align, matchWidth, triggerRef, menuRef, closeMenu);
-  const attached = pos.flush && pos.visible ? pos.side : undefined;
+  const [side, setSide] = useState<MenuSide>();
+  useLayoutEffect(() => {
+    const anchor = triggerRef.current;
+    const menu = menuRef.current;
+    if (!host || !floating || !anchor || !menu) return setSide(undefined);
+    return positionMenu(anchor, menu, align, matchWidth, setSide, closeMenu);
+  }, [host, floating, align, matchWidth, closeMenu]);
 
-  useMenuFocus(focusMenu, sheet || pos.visible, menuRef);
+  const attached = side === "detached" ? undefined : side;
+  useMenuFocus(focusMenu, sheet || !!side, menuRef);
   useOutsideDismiss(floating, [triggerRef, menuRef], () => closeMenu(false), {
     focusin: focusMenu,
     onEscape: () => handlePopoverEscape(menuRef.current, onBack, closeMenu),
@@ -312,7 +171,6 @@ export function Popover({
       data-popover-menu=""
       data-attached={attached}
       className={sheet ? styles.sheetMenu : styles.menu}
-      style={sheet ? undefined : toMenuStyle(pos)}
     >
       {children(closeMenu)}
     </div>

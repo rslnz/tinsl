@@ -1,21 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { positionHint } from "./floating.js";
 import s from "./help.module.css";
 import { IconHelp, IconWarning } from "./icons.js";
 import { useOutsideDismiss } from "./use-outside-dismiss.js";
-
-function positionHint(node: HTMLElement, rect: DOMRect) {
-  const margin = 8;
-  const right = window.innerWidth - node.offsetWidth - margin;
-  const bottom = window.innerHeight - node.offsetHeight - margin;
-  const above = rect.top - node.offsetHeight - margin;
-  let left = rect.right - node.offsetWidth;
-  const top = above >= margin ? above : rect.bottom + margin;
-  if (top > bottom && rect.right + margin <= right) left = rect.right + margin;
-  else if (top > bottom && left - rect.width >= 2 * margin)
-    left = rect.left - node.offsetWidth - margin;
-  node.style.left = `${Math.max(margin, Math.min(left, right))}px`;
-  node.style.top = `${Math.max(margin, Math.min(top, bottom))}px`;
-}
 
 export function Help({
   label,
@@ -35,28 +22,7 @@ export function Help({
     const node = tip.current;
     const anchor = root.current;
     if (!warning || !mode || !node || !anchor) return;
-    // Fixed positioning keeps the hint outside the scrollable widget list.
-    const place = () => positionHint(node, anchor.getBoundingClientRect());
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(node);
-    const close = (event: Event) => {
-      if (event.target === node) return;
-      if (event.type === "scroll" && mode === "pinned") {
-        place();
-        return;
-      }
-
-      set(null);
-    };
-
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
-    };
+    return positionHint(anchor, node, "warning", () => set(null), mode === "pinned");
   }, [warning, mode]);
 
   useOutsideDismiss(Boolean(mode), [root], () => set(null), { captureEscape: true });

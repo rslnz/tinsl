@@ -30,6 +30,8 @@
 .menu {
   position: fixed;
   min-width: 168px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   background: var(--input-bg);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-ctrl);

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { useScreenNavigation } from "../state/navigation.js";
+import { positionSubmenu } from "../ui/floating.js";
 import { IconChevronLeft, IconChevronRight } from "../ui/icons.js";
 import { Screen } from "../ui/screen.js";
 import { useSheet } from "../ui/use-sheet.js";
@@ -55,44 +56,14 @@ function useSubmenuPosition(active: boolean) {
 
   useLayoutEffect(() => {
     window.clearTimeout(timer.current);
-    if (!active) return;
-
-    function position() {
-      const parent = trigger.current;
-      const child = list.current;
-      if (!parent || !child) return;
-
-      const r = parent.getBoundingClientRect();
-      const margin = 8;
-      const width = child.offsetWidth;
-      const right = r.right + 4 + width <= window.innerWidth - margin;
-      const left = r.left - 4 - width >= margin;
-      setBack(!right && !left);
-
-      const x = right
-        ? r.right + 4
-        : left
-          ? r.left - 4 - width
-          : Math.min(r.left, window.innerWidth - margin - width);
-      const y = Math.min(r.top - 4, window.innerHeight - margin - child.offsetHeight);
-      child.style.left = `${Math.max(margin, x)}px`;
-      child.style.top = `${Math.max(margin, y)}px`;
-    }
-
-    position();
-    if (focus.current) focusFirstButton(list.current);
-
-    const resize = new ResizeObserver(position);
-    if (list.current) resize.observe(list.current);
-
-    window.addEventListener("resize", position);
-    window.addEventListener("scroll", position, true);
-
-    return () => {
-      resize.disconnect();
-      window.removeEventListener("resize", position);
-      window.removeEventListener("scroll", position, true);
-    };
+    const parent = trigger.current;
+    const child = list.current;
+    if (!active || !parent || !child) return;
+    return positionSubmenu(parent, child, (covered) => {
+      setBack(covered);
+      if (focus.current) focusFirstButton(child);
+      focus.current = false;
+    });
   }, [active]);
 
   return { trigger, list, timer, focus, back };
@@ -109,7 +80,7 @@ export function Submenu({ label, icon, children, active, setActive }: Props) {
 
   function open(keyboard: boolean) {
     window.clearTimeout(timer.current);
-    focus.current = keyboard;
+    focus.current = keyboard && !active;
     setActive(true);
     if (active && keyboard) focusFirstButton(list.current);
   }

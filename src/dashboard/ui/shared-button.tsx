@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useId, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { positionHint } from "./floating.js";
 import { IconReset } from "./icons.js";
 import styles from "./section-header.module.css";
 
@@ -19,20 +20,12 @@ export function SharedButton({ label, onClick }: { label: string; onClick: () =>
 
   const id = useId();
 
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const tip = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    if (!anchor) return;
-
-    const hide = () => setAnchor(null);
-
-    window.addEventListener("scroll", hide, true);
-    window.addEventListener("resize", hide);
-
-    return () => {
-      window.removeEventListener("scroll", hide, true);
-      window.removeEventListener("resize", hide);
-    };
+  useLayoutEffect(() => {
+    if (!anchor || !tip.current) return;
+    return positionHint(anchor, tip.current, "shared", () => setAnchor(null));
   }, [anchor]);
 
   return (
@@ -42,8 +35,8 @@ export function SharedButton({ label, onClick }: { label: string; onClick: () =>
         className={styles.sharedButton}
         aria-label={scope === "inset" ? `Reset ${label} inset` : `Use ${scope} ${label}`}
         aria-describedby={anchor ? id : undefined}
-        onMouseEnter={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
-        onFocus={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
+        onMouseEnter={(event) => setAnchor(event.currentTarget)}
+        onFocus={(event) => setAnchor(event.currentTarget)}
         onMouseLeave={() => setAnchor(null)}
         onBlur={() => setAnchor(null)}
         onKeyDown={(event) => {
@@ -58,19 +51,12 @@ export function SharedButton({ label, onClick }: { label: string; onClick: () =>
       </button>
       {anchor &&
         createPortal(
-          <span
-            id={id}
-            role="tooltip"
-            className={styles.customTip}
-            style={{
-              left: Math.max(8, Math.min(anchor.left, window.innerWidth - 232)),
-              top: anchor.top > 72 ? anchor.top - 6 : anchor.bottom + 6,
-              transform: anchor.top > 72 ? "translateY(-100%)" : undefined,
-            }}
-          >
-            {hint}
+          <span className={styles.tipArea} ref={tip}>
+            <span id={id} role="tooltip" className={styles.customTip}>
+              {hint}
+            </span>
           </span>,
-          document.body,
+          anchor.closest("dialog") ?? document.body,
         )}
     </span>
   );

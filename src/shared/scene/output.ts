@@ -1,6 +1,12 @@
 import type { Video } from "../geometry/obs-geometry.js";
 import { autoFramePads, expandPads } from "../widget/frame-padding.js";
-import { type CanvasWidget, type FramePads, isDecorTrack } from "../widget/schema.js";
+import {
+  type CanvasLayer,
+  type CanvasWidget,
+  type DecorEffect,
+  type FramePads,
+  isDecorTrack,
+} from "../widget/schema.js";
 import {
   type Box,
   custom,
@@ -9,6 +15,7 @@ import {
   isItemHidden,
   type Placement,
   type Project,
+  type Source,
   sourceKey,
   W,
 } from "./scene.js";
@@ -92,31 +99,62 @@ export function sourcePads(
   return pads;
 }
 
-export function outputFrame(batch: OutputBatch, video: Video, crop: boolean) {
-  const target = batch.items[0]?.target;
-  const config = widget(
-    batch.items.filter((item) => !isItemHidden(item, batch)),
-    batch.styles,
-    video,
+function measureEffect(effect: DecorEffect): DecorEffect {
+  const parts = effect.segmentOverrides;
+  if (!parts || !Object.values(parts).some((part) => part.visible === false))
+    return effect.visible === false ? { ...effect, visible: true } : effect;
+
+  const overrides = Object.fromEntries(
+    Object.entries(parts).map(([i, part]) => [
+      i,
+      part.visible === false ? { ...part, visible: true } : part,
+    ]),
   );
+  return { ...effect, visible: true, segmentOverrides: overrides };
+}
+
+function measureLayer(layer: CanvasLayer): CanvasLayer {
+  return isDecorTrack(layer)
+    ? { ...layer, visible: true, effects: layer.effects.map(measureEffect) }
+    : layer;
+}
+
+function cropToTarget(config: CanvasWidget, target: Source, video: Video, scale: number): Box {
+  const [x, y, w, h] = target.box;
+  const width = Math.max(1, Math.round((w * video.width) / W));
+  const height = Math.max(1, Math.round((h * video.height) / H));
+  const left = Math.round((x * video.width) / W);
+  const top = Math.round((y * video.height) / H);
+  fitWidget(config, [left, top, width, height], video);
+
+  // A visibility change must not resize the OBS browser surface. Reserve
+  // space for every decoration and segment, including the ones currently hidden.
+  const layers = config.layers.map(measureLayer);
+  const [t, r, b, l] = sourcePads({ layers }, width, height, scale);
+  const box: Box = [left - l, top - t, width + l + r, height + t + b];
+  fitWidget(config, [-l, -t, box[2], box[3]], { width, height });
+  return box;
+}
+
+export function outputFrame(batch: OutputBatch, video: Video, crop: boolean, publishedBox?: Box) {
+  const target = batch.items[0]?.target;
+  const local = crop && target && target.id !== "screen";
+  const visible = batch.items.filter((item) => !isItemHidden(item, batch));
+  const saved = local && publishedBox && publishedBox[2] > 0 && publishedBox[3] > 0;
+  const config = widget(local && !saved ? batch.items : visible, batch.styles, video);
   const scale = Math.min(video.width / W, video.height / H);
-  const box: Box = [0, 0, video.width, video.height];
+  let box: Box = [0, 0, video.width, video.height];
 
-  if (crop && target && target.id !== "screen") {
-    const [x, y, w, h] = target.box;
-    const width = Math.max(1, Math.round((w * video.width) / W));
-    const height = Math.max(1, Math.round((h * video.height) / H));
-    const left = Math.round((x * video.width) / W);
-    const top = Math.round((y * video.height) / H);
-
-    fitWidget(config, [left, top, width, height], video);
-    const [t, r, b, l] = sourcePads(config, width, height, scale);
-
-    box[0] = left - l;
-    box[1] = top - t;
-    box[2] = width + l + r;
-    box[3] = height + t + b;
-    fitWidget(config, [-l, -t, box[2], box[3]], { width, height });
+  if (saved) {
+    // On reconnect the existing source still uses its last published bounds.
+    box = publishedBox;
+    fitWidget(config, box, video);
+  } else if (local) {
+    box = cropToTarget(config, target, video, scale);
+    if (visible.length !== batch.items.length) {
+      const ids = new Set(visible.map((item) => item.id));
+      config.layers = config.layers.filter((layer) => ids.has(layer.id));
+    }
   }
 
   config.referenceSize = { w: box[2] / scale, h: box[3] / scale };

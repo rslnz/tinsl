@@ -190,7 +190,7 @@ export class StudioOutput {
       try {
         if (!(await this.target(scene, { key, binding }))) continue;
 
-        const { config } = outputFrame(batch, this.catalog, crop);
+        const { config } = outputFrame(batch, this.catalog, crop, archive.box);
         await this.sender(binding.id).restore(binding, config);
       } catch {
         this.check();

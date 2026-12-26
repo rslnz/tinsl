@@ -1,4 +1,5 @@
 import type { AnimatedFrames, AnimFrame } from "./animated-image.js";
+import { frameDuration } from "./frame-time.js";
 
 interface GifReader {
   bytes: Uint8Array;
@@ -198,7 +199,7 @@ function readGifExtension(reader: GifReader, gce: GifGceState): void {
     const pk = reader.bytes[reader.pos++] ?? 0;
     gce.disposal = (pk >> 2) & 7;
     const hasT = pk & 1;
-    gce.delay = Math.max(2, readU16(reader.bytes, reader.pos)) * 0.01;
+    gce.delay = frameDuration(readU16(reader.bytes, reader.pos) * 10_000);
     reader.pos += 2;
     if (hasT) {
       gce.trans = reader.bytes[reader.pos++] ?? -1;
@@ -220,7 +221,8 @@ function readGifImageFrame(
   comp: HTMLCanvasElement,
   cc: CanvasRenderingContext2D,
   gce: GifGceState,
-): HTMLCanvasElement | null {
+  retain: boolean,
+): HTMLCanvasElement | null | undefined {
   const { bytes } = reader;
   const fx = readU16(bytes, reader.pos);
   const fy = readU16(bytes, reader.pos + 2);
@@ -254,14 +256,20 @@ function readGifImageFrame(
   const prevSnap = gce.disposal === 3 ? cc.getImageData(0, 0, comp.width, comp.height) : null;
   paintGifPatch(cc, fx, fy, fw, fh, indices, ct, gce.trans, !!(pk & 0x40));
 
+  const snap = retain ? snapshot(comp) : undefined;
+
+  if (gce.disposal === 2) cc.clearRect(fx, fy, fw, fh);
+  else if (gce.disposal === 3 && prevSnap) cc.putImageData(prevSnap, 0, 0);
+
+  return snap;
+}
+
+function snapshot(comp: HTMLCanvasElement) {
   const scale = comp.height > 128 ? 128 / comp.height : 1;
   const snap = document.createElement("canvas");
   snap.width = Math.max(1, Math.round(comp.width * scale));
   snap.height = Math.max(1, Math.round(comp.height * scale));
   snap.getContext("2d")?.drawImage(comp, 0, 0, snap.width, snap.height);
-
-  if (gce.disposal === 2) cc.clearRect(fx, fy, fw, fh);
-  else if (gce.disposal === 3 && prevSnap) cc.putImageData(prevSnap, 0, 0);
 
   return snap;
 }
@@ -289,6 +297,45 @@ function parseGifHeader(
   return { sw, sh, gct, pos };
 }
 
+function compactFrames(frames: AnimFrame[]) {
+  for (let i = 0; i < frames.length; i += 2) {
+    const first = frames[i],
+      second = frames[i + 1];
+    if (first && second) frames[i / 2] = { bitmap: first.bitmap, endSec: second.endSec };
+  }
+
+  frames.length /= 2;
+}
+
+function gifSamples() {
+  const frames: AnimFrame[] = [];
+  let micros = 0;
+  let stride = 1;
+  let index = 0;
+  return {
+    retain() {
+      // A streaming GIF has no frame count. Compact pairs when the bitmap budget fills.
+      if (frames.length === 120 && index % stride === 0) {
+        compactFrames(frames);
+        stride *= 2;
+      }
+
+      return index % stride === 0;
+    },
+    append(bitmap: HTMLCanvasElement | undefined, duration: number) {
+      index++;
+      micros += duration;
+      const endSec = micros / 1e6;
+      const last = frames.at(-1);
+      if (bitmap) frames.push({ bitmap, endSec });
+      else if (last) last.endSec = endSec;
+    },
+    result() {
+      return frames.length > 1 ? { frames, totalSec: micros / 1e6 } : null;
+    },
+  };
+}
+
 export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
   const bytes = new Uint8Array(buf);
   const hdr = parseGifHeader(bytes);
@@ -301,11 +348,10 @@ export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
   if (!cc) return null;
 
   const reader: GifReader = { bytes, pos: hdr.pos };
-  const frames: AnimFrame[] = [];
-  let acc = 0;
-  const gce: GifGceState = { disposal: 0, trans: -1, delay: 0.1 };
+  const gce: GifGceState = { disposal: 0, trans: -1, delay: frameDuration() };
+  const frames = gifSamples();
 
-  while (reader.pos < bytes.length && frames.length < 120) {
+  while (reader.pos < bytes.length) {
     const blk = bytes[reader.pos++] ?? 0;
     if (blk === 0x3b) break;
     if (blk === 0x21) {
@@ -315,16 +361,13 @@ export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
 
     if (blk !== 0x2c) break;
 
-    const snap = readGifImageFrame(reader, hdr.gct, comp, cc, gce);
-    if (snap) {
-      acc += gce.delay;
-      frames.push({ bitmap: snap, endSec: acc });
-    }
+    const snap = readGifImageFrame(reader, hdr.gct, comp, cc, gce, frames.retain());
+    if (snap !== null) frames.append(snap, gce.delay);
 
     gce.disposal = 0;
     gce.trans = -1;
-    gce.delay = 0.1;
+    gce.delay = frameDuration();
   }
 
-  return frames.length > 1 ? { frames, totalSec: acc } : null;
+  return frames.result();
 }

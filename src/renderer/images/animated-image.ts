@@ -1,3 +1,4 @@
+import { frameDuration, frameIndex, sampleIndices } from "./frame-time.js";
 import { decodeGifJs } from "./gif-decoder.js";
 
 export interface AnimFrame {
@@ -36,7 +37,7 @@ interface ImageDecoderTrack {
 interface ImageDecoderFrame {
   displayHeight?: number;
   codedHeight?: number;
-  duration?: number;
+  duration?: number | null;
   close(): void;
 }
 
@@ -97,24 +98,37 @@ export function disposeImage(image: LoadedImage | undefined): void {
   image._gif = null;
 }
 
-async function decodeFrame(
-  dec: InstanceType<ImageDecoderCtor>,
-  frameIndex: number,
-  step: number,
-): Promise<{ bitmap: ImageBitmap; dur: number }> {
-  const { image: vf } = await dec.decode({ frameIndex });
-  try {
-    const h = vf.displayHeight || vf.codedHeight || 0;
-    const opts: ImageBitmapOptions | undefined =
-      h > 128 ? { resizeHeight: 128, resizeQuality: "medium" } : undefined;
-    const bitmap = opts
-      ? await createImageBitmap(vf as unknown as ImageBitmapSource, opts)
-      : await createImageBitmap(vf as unknown as ImageBitmapSource);
-    const dur = Math.max(0.02, ((vf.duration || 100000) / 1e6) * step);
-    return { bitmap, dur };
-  } finally {
-    vf.close();
+function frameBitmap(frame: ImageDecoderFrame): Promise<ImageBitmap> {
+  const height = frame.displayHeight || frame.codedHeight || 0;
+  const source = frame as unknown as ImageBitmapSource;
+  return height > 128
+    ? createImageBitmap(source, { resizeHeight: 128, resizeQuality: "medium" })
+    : createImageBitmap(source);
+}
+
+async function decodeFrames(
+  decoder: ImageDecoderLike,
+  count: number,
+  frames: AnimFrame[],
+): Promise<number> {
+  const samples = new Set(sampleIndices(count, 64));
+  let micros = 0;
+
+  // Timestamps omit zero-delay frames. Read every duration, but retain only sampled bitmaps.
+  for (let index = 0; index < count; index++) {
+    const { image } = await decoder.decode({ frameIndex: index });
+    try {
+      micros += frameDuration(image.duration);
+      const endSec = micros / 1e6;
+      const last = frames.at(-1);
+      if (samples.has(index)) frames.push({ bitmap: await frameBitmap(image), endSec });
+      else if (last) last.endSec = endSec;
+    } finally {
+      image.close();
+    }
   }
+
+  return micros / 1e6;
 }
 
 async function decodeWithImageDecoder(
@@ -134,17 +148,8 @@ async function decodeWithImageDecoder(
     const count = dec.tracks.selectedTrack?.frameCount ?? 0;
     if (count <= 1) return null;
 
-    let acc = 0;
-    const step = count > 64 ? Math.ceil(count / 64) : 1;
-    for (let i = 0; i < count; i += step) {
-      const { bitmap, dur } = await decodeFrame(dec, i, step);
-      acc += dur;
-      frames.push({ bitmap, endSec: acc });
-    }
-
-    if (frames.length > 1) return { frames, totalSec: acc };
-    closeFrames(frames);
-    return null;
+    const totalSec = await decodeFrames(dec, count, frames);
+    return { frames, totalSec };
   } catch {
     closeFrames(frames);
     return null;
@@ -235,13 +240,6 @@ export function resolveImageFrame(
 ): { img: CanvasImageSource; idx: number } {
   const g = image._gif;
   if (!g?.frames.length) return { img: image, idx: 0 };
-  const t = ((seconds % g.totalSec) + g.totalSec) % g.totalSec;
-  for (let i = 0; i < g.frames.length; i++) {
-    const frame = g.frames[i];
-    if (frame && t <= frame.endSec) return { img: frame.bitmap, idx: i };
-  }
-
-  const lastIdx = g.frames.length - 1;
-  const last = g.frames[lastIdx];
-  return { img: last ? last.bitmap : image, idx: lastIdx };
+  const idx = frameIndex(g.frames, seconds);
+  return { img: g.frames[idx]?.bitmap ?? image, idx };
 }

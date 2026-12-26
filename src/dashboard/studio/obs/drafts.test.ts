@@ -152,3 +152,22 @@ it("restores published visibility flags when discarding scene changes", () => {
   assert.deepEqual(result.hiddenScenes, [1]);
   assert.deepEqual(result.hiddenSources, ["1:screen", "0:screen"]);
 });
+
+it("keeps draft and project extensions while refreshing published scenes and visibility", () => {
+  const data = {
+    ...saved,
+    layout: undefined,
+    audio: false,
+    clean: ["a"],
+    project: { ...original, future: "local" },
+  };
+  const remote = { ...updated, future: "other", hiddenScenes: [0] };
+  const doc = resumeDraft(data, { ...list, published: new Map([["a", remote]]) });
+  const result = savedDraft(doc, list.scenes, {});
+  assert.ok("audio" in result && result.audio === false);
+  assert.ok(!("layout" in doc));
+  assert.ok("future" in result.project && result.project.future === "local");
+  assert.deepEqual(result.keys, ["b", "a"]);
+  assert.deepEqual(result.project.hiddenScenes, [1]);
+  assert.equal(result.project.items[0]?.offset, 20);
+});

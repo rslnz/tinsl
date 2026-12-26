@@ -102,14 +102,15 @@ export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
     published.set(key, next);
   });
 
+  const { keys: _keys, clean: _clean, removed: _removed, layout: _layout, ...doc } = saved;
   const merged = mergePublished(
-    saved,
+    doc,
     keys.map((key) => ({ key })),
     previous,
     { ...list, published },
   );
   const project = additions.length
-    ? combineProjects([...additions, merged.project])
+    ? combineProjects([...additions, merged.project], undefined, merged.project)
     : merged.project;
   return reconcileDocument({ ...merged, project }, keys, list);
 }
@@ -176,8 +177,9 @@ export function discardChanges(
   const items = draft.items.filter(
     (item) => !changed.has(item.scene) || (isEmptyShape(item) && !ids.has(item.id)),
   );
-  return combineProjects([
-    { items, styles: draft.styles, ...stripSceneHidden(draft, changed) },
-    ...restored,
-  ]);
+  return combineProjects(
+    [{ items, styles: draft.styles, ...stripSceneHidden(draft, changed) }, ...restored],
+    undefined,
+    draft,
+  );
 }

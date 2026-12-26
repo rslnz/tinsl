@@ -1,5 +1,10 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { type Project, type Scene, stripSceneHidden } from "../../../shared/scene/scene.js";
+import {
+  type Project,
+  projectMetadata,
+  type Scene,
+  stripSceneHidden,
+} from "../../../shared/scene/scene.js";
 import type { Contents } from "./backup.js";
 import { mergeScenes, type SceneChoice, subset } from "./project-transfer.js";
 
@@ -30,6 +35,7 @@ function targetIndices(scenes: Scene[], choices: SceneChoice[]) {
 
 function stripTargets(project: Project, targets: ReadonlySet<number>): Project {
   return {
+    ...projectMetadata(project),
     items: project.items.filter((item) => !targets.has(item.scene)),
     styles: project.styles,
     ...stripSceneHidden(project, targets),

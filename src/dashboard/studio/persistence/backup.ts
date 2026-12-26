@@ -17,23 +17,40 @@ export interface Backup {
 
 export type Contents = Omit<Backup, "images" | "version">;
 
+function destination({
+  sources: _sources,
+  disabled: _disabled,
+  ...fields
+}: Destination & Partial<Scene>): Destination {
+  return fields;
+}
+
+export function encodeBackup(
+  { project, scenes, widgets = [], ...fields }: Contents,
+  images: Backup["images"],
+): Backup {
+  return {
+    ...fields,
+    version: 1,
+    // Live OBS scenes may carry private catalog data outside the backup.
+    scenes: scenes.map((scene) =>
+      "sources" in scene ? { name: scene.name, key: scene.key } : scene,
+    ),
+    project: versioned(project),
+    ...(widgets.length ? { widgets: widgets.map(savedWidget) } : undefined),
+    images,
+  };
+}
+
 export async function downloadBackup(
-  { project, scenes, widgets: savedWidgets = [] }: Contents,
+  data: Contents,
   filename = "tinsl-project.json",
 ): Promise<void> {
   const images = await packImages([
-    project,
-    ...savedWidgets.map((entry) => entry.document.project),
+    data.project,
+    ...(data.widgets ?? []).map((entry) => entry.document.project),
   ]);
-
-  const backup: Backup = {
-    version: 1,
-    scenes: scenes.map(({ name, key }) => ({ name, key })),
-    project: versioned(project),
-    ...(savedWidgets.length ? { widgets: savedWidgets.map(savedWidget) } : undefined),
-    images,
-  };
-
+  const backup = encodeBackup(data, images);
   downloadBlob(new Blob([JSON.stringify(backup)], { type: "application/json" }), filename);
 }
 
@@ -52,7 +69,7 @@ export function parseBackup(value: unknown): Backup {
     if (!isRecord(entry) || typeof entry.name !== "string" || typeof entry.key !== "string")
       throw Error("Invalid scene.");
 
-    return { name: entry.name, key: entry.key };
+    return destination({ ...entry, name: entry.name, key: entry.key });
   });
 
   if (value.project.items.some((item) => !item.missingScene && !scenes[item.scene]))
@@ -77,6 +94,7 @@ export function parseBackup(value: unknown): Backup {
   });
 
   return {
+    ...value,
     version: 1,
     scenes,
     project: value.project,

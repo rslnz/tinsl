@@ -4,6 +4,7 @@ import {
   isEmptyShape,
   isItemHidden,
   type Project,
+  projectMetadata,
   remapHidden,
   type Scene,
   type Style,
@@ -64,8 +65,9 @@ function preferredStyles(preferred: Project[]) {
 
 // A style can have a local draft and a different published value under the
 // same ID. Keep identical versions linked, but never overwrite a retained one.
-export function combineProjects(parts: Project[], preferred = parts): Project {
+export function combineProjects(parts: Project[], preferred = parts, owner?: Project): Project {
   const result: Project = {
+    ...(owner && projectMetadata(owner)),
     items: [],
     styles: preferredStyles(preferred),
     ...mergeHidden(parts),
@@ -209,5 +211,5 @@ export function mergePublished(
       sources: keptHiddenSources,
     }),
   };
-  return { ...doc, project: combineProjects([rest, ...incoming], incoming) };
+  return { ...doc, project: combineProjects([rest, ...incoming], incoming, doc.project) };
 }

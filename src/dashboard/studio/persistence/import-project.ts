@@ -4,10 +4,11 @@ import { unpackImages } from "../../state/project-files.js";
 import { savedDraft } from "../obs/drafts.js";
 import type { State } from "../obs/use-output.js";
 import type { Session } from "../session.js";
+import { documentEdit } from "../use-history.js";
 import type { Studio } from "../use-studio.js";
 import { type Backup, type Contents, parseBackup } from "./backup.js";
 import { applyImportedScenes, type ImportMode } from "./import-scenes.js";
-import { hasSceneContent, obsProject, planWidgets, type SceneChoice } from "./project-transfer.js";
+import { hasSceneContent, obsDocument, planWidgets, type SceneChoice } from "./project-transfer.js";
 import { commitImport, empty } from "./storage.js";
 
 function projects(data: Contents): Project[] {
@@ -46,23 +47,24 @@ export async function importProject(
   await importImages(file, selected);
   if (!current()) throw Error("The project changed. Reopen the import.");
 
-  const local = obsProject(session, studio.project);
+  const inactive = session.screen === "obs" ? undefined : obsDocument(session);
   const project = applyImportedScenes(
-    local,
+    inactive?.project ?? studio.project,
     scenes,
     selected.project,
-    choices,
+    choices.map((choice, i) => ({ ...choice, origin: selected.scenes[i]?.key })),
     mode,
     session.video,
   );
   const firstScene = scenes.findIndex((scene) => scene.key === choices[0]?.key);
   const nextScene = firstScene >= 0 ? firstScene : studio.scene;
 
-  if (session.screen === "obs") {
+  const next = { scene: nextScene, id: "", project };
+  if (!inactive) {
     studio.cancel();
-    studio.update({ scene: nextScene, id: "", project });
+    studio.update(next);
   } else {
-    const draft = { scene: nextScene, id: "", project };
+    const draft = documentEdit(inactive, next);
     await commitImport(new Map([[session.obsDraftKey, savedDraft(draft, scenes, outputs)]]));
     if (!current()) throw Error("The project changed. Reopen the import.");
     history.last = draft;

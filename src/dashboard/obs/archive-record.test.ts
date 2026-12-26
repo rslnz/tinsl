@@ -8,6 +8,7 @@ import {
   archiveImages,
   hasNewerBinding,
   parseArchive,
+  preserveArchiveFields,
   recoverPosition,
 } from "./archive-record.js";
 
@@ -135,4 +136,20 @@ it("opens v1 archives and reads v2 group visibility independently of the archive
   assert.deepEqual(next?.project, project);
   assert.equal(next?.revision, record.revision);
   assert.equal(next?.version, 1);
+});
+
+it("keeps extensions only for the same archive binding and never restores old visibility", () => {
+  const old = parseArchive(
+    JSON.stringify({
+      ...record,
+      custom: { a: 1 },
+      project: { ...record.project, future: 3, hiddenScenes: [0], hiddenSources: ["0:screen"] },
+    }),
+  );
+  assert.ok(old);
+  const next = { ...record, revision: 9 };
+  const saved = preserveArchiveFields(next, old);
+  assert.deepEqual(saved, { ...next, custom: { a: 1 }, project: { ...record.project, future: 3 } });
+  assert.deepEqual(preserveArchiveFields(next, { ...old, id: "other" }), next);
+  assert.deepEqual(preserveArchiveFields(next, { ...old, scene: "other" }), next);
 });

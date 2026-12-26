@@ -9,6 +9,7 @@ import {
   type Placement,
   type Project,
   pathOf,
+  projectMetadata,
   type Scene,
   W,
 } from "../../shared/scene/scene.js";
@@ -56,12 +57,22 @@ export function parseArchive(json: unknown): Archive | undefined {
   if (!first || project.items.some((item) => batchKey(item) !== batchKey(first))) return;
 
   return {
+    ...entry,
     version: 1,
     id: entry.id,
     revision: Number(entry.revision),
     scene: entry.scene,
     project,
     box: entry.box as Box,
+  };
+}
+
+export function preserveArchiveFields(next: Archive, previous?: Archive): Archive {
+  if (!previous || previous.id !== next.id || previous.scene !== next.scene) return next;
+  return {
+    ...previous,
+    ...next,
+    project: { ...projectMetadata(previous.project), ...next.project },
   };
 }
 

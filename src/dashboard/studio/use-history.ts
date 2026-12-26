@@ -167,6 +167,15 @@ function useWorkspaceDocument(
   return { doc, last, transition, navigate, discardPreview, edited, historyRevision, advance };
 }
 
+// Commands often provide only the selection and project. Editor instances
+// are scoped to one widget or OBS workspace.
+export function documentEdit(current: DocumentState, next: DocumentState): DocumentState {
+  if (current.scene !== next.scene) return next;
+  const { scene: _scene, id: _id, project: _project, layout, ...fields } = current;
+  if (layout && !next.layout) return { ...fields, ...next, layout };
+  return Object.keys(fields).length ? { ...fields, ...next } : next;
+}
+
 export function useHistory(
   { screen, draftKey: key, editWidget }: Pick<Session, "screen" | "draftKey" | "editWidget">,
   history: WorkspaceHistory,
@@ -177,7 +186,7 @@ export function useHistory(
     useWorkspaceDocument(screen, key, history, list);
 
   function update(next: DocumentState, record = true, publish = true) {
-    if (doc.layout && !next.layout) next = { ...next, layout: doc.layout };
+    next = documentEdit(doc, next);
 
     if (record) {
       if (!key) editWidget({ before: last.current, after: next });

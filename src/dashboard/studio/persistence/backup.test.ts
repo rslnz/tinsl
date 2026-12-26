@@ -10,7 +10,8 @@ import {
   styleFor,
 } from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
-import { destinations, parseBackup } from "./backup.js";
+import { appendProject, parseArchive } from "../../obs/archive-record.js";
+import { destinations, encodeBackup, parseBackup } from "./backup.js";
 import { inventory, matchSource, mergeScenes, planWidgets, subset } from "./project-transfer.js";
 
 import { createWidget, serializeWidget } from "./widget-storage.js";
@@ -297,4 +298,73 @@ it("reads v1 scenes without changing their contained particle insets on a v2 wri
   assert.ok(first);
   assert.deepEqual(placementBox(first), [0, 9, 180, 111]);
   assert.deepEqual(parseBackup({ ...backup, project: saved }).project, saved);
+});
+
+it("preserves backup, scene and project extensions while rebuilding image and visibility indexes", () => {
+  const data = {
+    ...backup,
+    custom: { format: 5 },
+    scenes: [
+      { key: "unused", name: "Empty" },
+      { ...scene, disabled: ["Camera"], future: "scene" },
+    ],
+    project: {
+      ...backup.project,
+      items: [{ ...item, scene: 1 }],
+      custom: { zoom: 2 },
+      hiddenScenes: [0],
+      hiddenSources: ["1:old"],
+    },
+    images: { old: "outdated" },
+  };
+  const contents = inventory(parseBackup(data));
+  assert.ok(!("images" in contents));
+  const result = encodeBackup(contents, { fresh: "new" });
+  assert.deepEqual(result, {
+    ...data,
+    scenes: [{ name: scene.name, key: scene.key, future: "scene" }],
+    project: { ...versioned(backup.project), custom: { zoom: 2 }, hiddenSources: ["0:old"] },
+    images: { fresh: "new" },
+  });
+});
+
+it("only reuses source extensions with the original OBS scene and input", () => {
+  const old = { ...item, target: { ...target, device: "unknown" } };
+  const data = { ...backup.project, items: [old] };
+  const source = (origin: string, id: string) => {
+    const active = { ...scene, sources: [{ ...target, id }] };
+    const result = mergeScenes({ items: [], styles: {} }, [active], data, [{ ...choice, origin }]);
+    return result.items[0]?.target;
+  };
+
+  const unchanged = source(scene.key, target.id);
+  assert.ok(unchanged && "device" in unchanged && unchanged.device === "unknown");
+  const moved = source("another", target.id);
+  assert.ok(moved && !("device" in moved));
+  const replaced = source(scene.key, "new");
+  assert.ok(replaced && replaced.id === "new" && !("device" in replaced));
+});
+
+it("exports only project data and scene identifiers from a live OBS catalog", () => {
+  const archive = parseArchive(
+    JSON.stringify({
+      id: "input",
+      revision: 2,
+      version: 1,
+      scene: scene.key,
+      box: target.box,
+      extra: "private input",
+      project: { ...backup.project, extra: "private batch" },
+    }),
+  );
+  assert.ok(archive);
+  const project = { items: [], styles: {} };
+  appendProject(project, archive.project);
+  const live = { ...scene, disabled: ["Mic"], extra: "private catalog" };
+  const result = encodeBackup({ project, scenes: [live] }, {});
+  assert.deepEqual(result, {
+    ...backup,
+    project: versioned({ items: archive.project.items, styles: archive.project.styles }),
+    scenes: [{ name: scene.name, key: scene.key }],
+  });
 });

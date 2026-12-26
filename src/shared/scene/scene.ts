@@ -3,7 +3,6 @@ import type { AtmosphereLayer, DecorEffect } from "../widget/schema.js";
 import type { Dividers } from "../zones/dividers.js";
 import { blank, H, screen, W } from "./geometry.js";
 import { type Kind, kinds, needsArea, placementDefaults } from "./kinds.js";
-
 import type { PlacementFields, ProjectFields, SourceFields } from "./validation.js";
 
 export { isWeather, type Kind, kinds, needsArea, styleFor, supportsZones } from "./kinds.js";
@@ -34,6 +33,19 @@ export type Style = {
 };
 
 export type Project = DecorationFormat & ProjectFields;
+
+// Scene remapping rebuilds both visibility indexes. Only carry metadata
+// from the project that owns the resulting document.
+export function projectMetadata(project: Project) {
+  const {
+    items: _items,
+    styles: _styles,
+    hiddenScenes: _scenes,
+    hiddenSources: _sources,
+    ...fields
+  } = project;
+  return fields;
+}
 
 export {
   hiddenFields,

@@ -18,6 +18,7 @@ export interface LocalWidget {
   file: { key: string };
   name: string;
   created: number;
+  extensions?: Record<string, unknown>;
   history: WorkspaceHistory;
   view: WidgetView;
 }
@@ -72,12 +73,13 @@ export function isSavedWidget(value: unknown): value is SavedWidget {
   );
 }
 
-function restore(id: string, { name, created, document }: SavedWidget): LocalWidget {
+function restore(id: string, { name, created, document, ...extensions }: SavedWidget): LocalWidget {
   return {
     id: crypto.randomUUID(),
     file: { key: id },
     name,
     created,
+    extensions,
     history: { last: document, back: [], forward: [] },
     view: initialView(),
   };
@@ -94,15 +96,19 @@ export function widgetChanged(before: DocumentState, after: DocumentState): bool
   );
 }
 
-export function savedWidget({ name, created, document }: SavedWidget): SavedWidget {
-  return { name, created, document: { ...document, project: versioned(document.project) } };
+export function savedWidget({ document, ...fields }: SavedWidget): SavedWidget {
+  return { ...fields, document: { ...document, project: versioned(document.project) } };
+}
+
+function widgetHeader({ name, created, extensions }: LocalWidget) {
+  return { ...extensions, name, created };
 }
 
 export function serializeWidget(widget: LocalWidget): SavedWidget | null {
   const document = widget.history.last;
   if (!document) return null;
 
-  return savedWidget({ name: widget.name, created: widget.created, document });
+  return savedWidget({ ...widgetHeader(widget), document });
 }
 
 export function restoreWidget(saved: SavedWidget): LocalWidget {
@@ -113,7 +119,9 @@ export function duplicateWidget(widget: LocalWidget, name: string): LocalWidget 
   const document = widget.history.last;
   if (!document) return;
 
-  return restoreWidget({ name, created: Date.now(), document: structuredClone(document) });
+  return restoreWidget(
+    structuredClone({ ...widget.extensions, name, created: Date.now(), document }),
+  );
 }
 
 export function createWidget(name: string, size: Video, project: Project = empty): LocalWidget {
@@ -178,10 +186,18 @@ export function rememberSelection(widget?: LocalWidget) {
   void write(selectionKey, widget?.file.key ?? null);
 }
 
+// Concurrent edits can change fields the current editor doesn't understand.
+// Only a selection change or a format stamp is safe to ignore on write.
+function widgetContent({ name, created, document, ...extensions }: SavedWidget) {
+  const { id: _selection, project, ...fields } = document;
+  const { schemaVersion: _version, ...settings } = project;
+  return JSON.stringify([name, created, extensions, fields, settings]);
+}
+
 function sameWidget(a: unknown, b: unknown) {
   if (a === b) return true;
   if (!isSavedWidget(a) || !isSavedWidget(b)) return JSON.stringify(a) === JSON.stringify(b);
-  return a.name === b.name && a.created === b.created && !widgetChanged(a.document, b.document);
+  return widgetContent(a) === widgetContent(b);
 }
 
 export function widgetWrite(
@@ -212,8 +228,8 @@ async function saveWidget(widget: LocalWidget, document: DocumentState, onConfli
   const { file } = widget;
   const start = file.key;
   const result = await updateStored(file, (key, expected, stored) => {
-    const { name, created } = key !== start && isSavedWidget(expected) ? expected : widget;
-    return widgetWrite(key, expected, stored, savedWidget({ name, created, document }));
+    const header = key !== start && isSavedWidget(expected) ? expected : widgetHeader(widget);
+    return widgetWrite(key, expected, stored, savedWidget({ ...header, document }));
   });
 
   if (!result || result.key === file.key || !isSavedWidget(result.value)) return;

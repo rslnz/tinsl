@@ -95,3 +95,18 @@ it("keeps visibility per decoration when two old sources map to one camera", () 
     [true, false],
   );
 });
+
+it("keeps the local project extension on a mixed import and restores it on an empty destination", () => {
+  const file = { ...incoming, settings: "incoming" };
+  const base = { ...local, settings: "local" };
+  const mixed = applyImportedScenes(base, scenes, file, [choiceA], "replace");
+  assert.ok("settings" in mixed && mixed.settings === "local");
+  const restored = applyImportedScenes(
+    { schemaVersion: 2, items: [], styles: {} },
+    scenes,
+    file,
+    [choiceA],
+    "replace",
+  );
+  assert.ok("settings" in restored && restored.settings === "incoming");
+});

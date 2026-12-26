@@ -4,6 +4,7 @@ import {
   custom,
   foreground,
   type Placement,
+  projectMetadata,
   remapHidden,
   type Scene,
   sourceKey,
@@ -54,10 +55,11 @@ export function reattach(item: Placement, scene: Scene, old?: Scene): Placement 
   const offset = level - target.z;
   const position = !item.layerAnchor && Math.abs(offset) === 1 ? source.z + offset : next;
 
+  const { uid: _uid, input: _input, kind: _kind, ...original } = target;
   const result = {
     ...item,
     ...remapGeometry(item, target.box, source.box),
-    target: { ...source, shape: target.shape },
+    target: { ...original, ...source, shape: target.shape },
     level: position,
   };
 
@@ -97,9 +99,11 @@ export function reconcileDocument(
   const id = items.some((item) => item.scene === scene && item.id === doc.id) ? doc.id : "";
 
   return {
+    ...doc,
     scene,
     id,
     project: restoreMissing({
+      ...projectMetadata(doc.project),
       items,
       styles: doc.project.styles,
       ...remapHidden(doc.project, (oldIndex) => ids.get(keys[oldIndex] ?? "")),

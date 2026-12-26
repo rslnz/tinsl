@@ -133,3 +133,10 @@ it("recovers scene and source hiding after a scene disappears, reloads and retur
   assert.equal(restored.project.items[0]?.hidden, undefined);
   assert.equal(restored.project.items[0]?.missingScene, undefined);
 });
+
+it("keeps target extensions for a reconnected source and refreshes OBS metadata", () => {
+  const original = { ...camera, uid: camera.id, kind: "former", custom: "test" };
+  const source: Source = { id: camera.id, name: "New", z: 1, box: camera.box };
+  const next = reattach({ ...lights, target: original }, { ...game, sources: [source] });
+  assert.deepEqual(next.target, { ...source, custom: "test", shape: undefined });
+});

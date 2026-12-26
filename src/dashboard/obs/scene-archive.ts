@@ -13,6 +13,7 @@ import {
   archiveImages,
   hasNewerBinding,
   parseArchive,
+  preserveArchiveFields,
   recoverPosition,
 } from "./archive-record.js";
 import { type Binding, loadBindings, parseLiveUrl, saveBinding, widgetUrl } from "./bindings.js";
@@ -81,14 +82,17 @@ export async function saveArchive(
     styles: batch.styles,
     ...hiddenFields(batch.hiddenScenes, batch.hiddenSources),
   });
-  const archive: Archive = {
-    version: 1,
-    id: binding.id,
-    revision: binding.revision,
-    scene: scene.key,
-    project,
-    box,
-  };
+  const archive = preserveArchiveFields(
+    {
+      version: 1,
+      id: binding.id,
+      revision: binding.revision,
+      scene: scene.key,
+      project,
+      box,
+    },
+    previous?.archive,
+  );
 
   if (moved && previous && (await canCheckpoint(session.client))) {
     await checkpoint(session.client, binding.id, archive);

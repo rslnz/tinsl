@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
+import { documentEdit } from "../use-history.js";
 import {
   duplicateWidget,
   isSavedWidget,
@@ -117,4 +118,60 @@ it("keeps a newer widget intact when another tab edits its old copy", () => {
   assert.equal(isSavedWidget(future), false);
   const change = widgetWrite("widget:a", saved, future, { ...saved, name: "Changed" });
   assert.ok(change && change.key !== "widget:a");
+});
+
+it("keeps widget extensions separate from editor state when renaming and duplicating", () => {
+  const extra = { id: "external", file: { owner: "test" }, future: { mode: "night" } };
+  const savedWithExtras = { ...saved, ...extra };
+  const original = restoreWidget(savedWithExtras);
+  original.name = "Renamed";
+  assert.notEqual(original.id, extra.id);
+  const encoded = serializeWidget(original);
+  assert.ok(encoded);
+  assert.deepEqual(encoded, {
+    ...savedWithExtras,
+    name: "Renamed",
+    document: { ...saved.document, project: { ...project, schemaVersion: 2 } },
+  });
+  const copy = duplicateWidget(original, "New");
+  assert.ok(copy);
+  const duplicate = serializeWidget(copy);
+  assert.ok(duplicate && "future" in duplicate);
+  assert.deepEqual(duplicate.future, extra.future);
+  assert.notEqual(duplicate.future, extra.future);
+});
+
+it("protects extension-only writes from a stale tab", () => {
+  const remote = { ...saved, future: { value: 1 } };
+  assert.equal(
+    widgetWrite("widget:a", saved, remote, serializeWidget(restoreWidget(saved))),
+    undefined,
+  );
+  const changed = { ...saved, name: "Local" };
+  for (const stored of [
+    remote,
+    { ...saved, document: { ...saved.document, future: 2 } },
+    { ...saved, document: { ...saved.document, project: { ...project, future: 3 } } },
+  ]) {
+    const copy = widgetWrite("widget:a", saved, stored, changed);
+    assert.ok(copy && copy.key !== "widget:a");
+    assert.equal(widgetWrite("widget:a", saved, stored, null), undefined);
+  }
+});
+
+it("keeps document fields on an edit while allowing a selection reset and a scene change", () => {
+  const extra = { custom: { gamma: 2 } };
+  const widget = restoreWidget({ ...saved, document: { ...saved.document, ...extra } });
+  const doc = widget.history.last;
+  assert.ok(doc);
+  const edit = { scene: blank, id: "", project: { items: [], styles: {} } };
+  widget.history.last = documentEdit(doc, edit);
+  assert.deepEqual(serializeWidget(widget)?.document, {
+    ...extra,
+    ...edit,
+    layout,
+    project: { ...edit.project, schemaVersion: 2 },
+  });
+  const scene = { ...edit, scene: 0 };
+  assert.deepEqual(documentEdit(doc, scene), scene);
 });

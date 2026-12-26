@@ -1,9 +1,9 @@
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   custom,
-  hiddenFields,
   type Placement,
   type Project,
+  projectMetadata,
   remapHidden,
   type Scene,
   type Source,
@@ -20,7 +20,7 @@ import { mergePublished } from "../obs/merge-published.js";
 import { reattach, reconcileDocument } from "../obs/reconcile.js";
 import type { Session } from "../session.js";
 import type { DocumentState } from "../use-history.js";
-import type { Contents } from "./backup.js";
+import type { Backup, Contents } from "./backup.js";
 import { empty } from "./storage.js";
 import {
   type LocalWidget,
@@ -59,16 +59,11 @@ export function hasSceneContent(project: Project): boolean {
   return project.items.length > 0;
 }
 
-function usedProject(
-  items: Placement[],
-  styles: Project["styles"],
-  hidden?: Pick<Project, "hiddenScenes" | "hiddenSources">,
-): Project {
-  const used = new Set(items.map((item) => item.style));
+function usedProject(project: Project): Project {
+  const used = new Set(project.items.map((item) => item.style));
   return {
-    items,
-    styles: Object.fromEntries(Object.entries(styles).filter(([key]) => used.has(key))),
-    ...hiddenFields(hidden?.hiddenScenes, hidden?.hiddenSources),
+    ...project,
+    styles: Object.fromEntries(Object.entries(project.styles).filter(([key]) => used.has(key))),
   };
 }
 
@@ -102,19 +97,23 @@ export function subset(data: Contents, sceneIds: Set<number>, widgetIds: Set<num
     const scene = indices.get(item.scene);
     return scene === undefined ? [] : [{ ...item, scene }];
   });
+  const { version: _version, images: _images, ...contents }: Partial<Backup> = data;
   return {
+    ...contents,
     scenes,
-    project: usedProject(
+    project: usedProject({
+      ...projectMetadata(data.project),
       items,
-      data.project.styles,
-      remapHidden(data.project, (scene) => indices.get(scene)),
-    ),
+      styles: data.project.styles,
+      ...remapHidden(data.project, (scene) => indices.get(scene)),
+    }),
     widgets: data.widgets?.filter((_, i) => widgetIds.has(i)),
   };
 }
 
 export interface SceneChoice {
   key: string;
+  origin?: string;
   sources: Map<string, string>;
 }
 
@@ -141,7 +140,11 @@ function redirect(item: Placement, scene: Scene, choice: SceneChoice): Placement
   if (!target.input) return { ...item };
   const match = matchSource(target, scene, choice);
   if (!match) throw Error("Choose a source for each decoration.");
-  return { ...item, target: { ...target, id: match.id, uid: undefined } };
+  if (choice.origin === scene.key && match.id === sourceKey(target))
+    return { ...item, target: { ...target, id: match.id, uid: undefined } };
+  // A different OBS input needs the old geometry only for remapping.
+  const { name, input, z, box, shape } = target;
+  return { ...item, target: { id: match.id, name, input, z, box, shape } };
 }
 
 export function mergeScenes(
@@ -154,11 +157,15 @@ export function mergeScenes(
 ): Project {
   const imported = mapScenes(scenes, incoming, choices, preserveHiddenFlags);
   const mapped = video ? syncProjectDividers(imported, video) : imported;
-  return usedProject(
-    [...base.items, ...mapped.items],
-    { ...base.styles, ...mapped.styles },
-    mergeHidden([base, mapped]),
-  );
+  const metadata = projectMetadata(base);
+  const keepLocal =
+    base.items.length || Object.keys(metadata).some((key) => key !== "schemaVersion");
+  return usedProject({
+    ...(keepLocal ? metadata : projectMetadata(incoming)),
+    items: [...base.items, ...mapped.items],
+    styles: { ...base.styles, ...mapped.styles },
+    ...mergeHidden([base, mapped]),
+  });
 }
 
 function mapLayerAnchor(

@@ -1,6 +1,7 @@
 import type { DecorationFormat } from "../decoration-format.js";
 import type { ZoneRuns } from "../zones/zones.js";
 import type { CutoutMask } from "./cutouts.js";
+import type { EffectFields, WeatherFields } from "./effect-fields.js";
 import { defaultLighting, type Lighting } from "./lighting.js";
 import { defaultNeon, type Neon, type NeonSection } from "./neon.js";
 import { defaultTextures, type Textures } from "./textures.js";
@@ -91,53 +92,19 @@ export type BulbOrientation =
   | "alternating"
   | "mixed";
 
-export interface EffectParams {
+export interface EffectParams extends EffectFields {
   textures?: Textures;
   waveOrigin?: "contour" | "zone";
-  savedSag?: number;
-  savedMotion?: BlinkMode;
-  kind?: "bulbs" | "tinsel";
-
-  visible?: boolean;
-  size?: number;
-  overhang?: number;
   mounting?: LightMounting;
   mountDirection?: StrandDirection;
-  mountLength?: number;
-  mountHeight?: number;
-  strandWidth?: number;
   bulbOrientation?: BulbOrientation;
-  spacing?: number;
-  fringeBulbs?: number;
   fringeMix?: FringeMix;
   fringeAlign?: FringeAlign;
-  bulbShapes?: string[];
   shapeMode?: ColorOrderMode;
-  poolOrder?: string[];
-  glow?: number;
-  spansCount?: number;
-  sag?: number;
-  interval?: number;
   wireStyle?: WireStyle;
   wireShape?: WireShape;
-  wireColor?: string;
-  wireOpacity?: number;
-  itemCount?: number;
-  jitter?: number;
-  blinkMode?: BlinkMode;
-  blinkSmooth?: number;
-  blinkDuty?: number;
-  blinkDir?: BlinkDir;
-  blinkAngle?: number;
   blinkTarget?: BlinkTarget;
-  cycles?: number;
-  depth?: number;
-  fullness?: number;
-  sparkle?: number;
-  colors?: string[];
   colorMode?: ColorOrderMode;
-  assets?: string[];
-  seed?: number;
 }
 
 export interface SegmentParams extends EffectParams {
@@ -168,54 +135,13 @@ export interface DecorTrack {
   effects: DecorEffect[];
 }
 
-export interface AtmosphereLayer {
+export interface AtmosphereLayer extends WeatherFields {
   id: string;
-  type: "snow";
-  density: number;
-  size: number;
-  speed: number;
-  wind: number;
-  dynamicWind?: boolean;
-  windLimit?: number;
-  windPeriod?: number;
-  windHold?: number;
-  windCalm?: number;
-  windStrong?: number;
-  variableWind?: boolean;
-  gustMin?: number;
-  swirlMin?: number;
-  windScaleMin?: number;
-  gustDurationMin?: number;
-  gustDuration?: number;
-  gustIntervalMin?: number;
-  gustInterval?: number;
-  windScale?: number;
-  gusts?: number;
-  swirl?: number;
-  sway?: number;
-  spin?: number;
-  particlesEnabled?: boolean;
-  fogEnabled?: boolean;
-  fogMode?: "mist" | "fog";
-  fogScale?: number;
-  turbulence?: number;
-  haze?: number;
-  drift?: number;
-  hazeColor?: string;
-  glow?: number;
-  opacity?: number;
-  jitter: number;
-  flakeShapes?: string[];
   shapeMode?: ColorOrderMode;
-  poolOrder?: string[];
-  colors: string[];
   colorMode?: ColorOrderMode;
-  assets?: string[];
-  seed?: number;
   clipPath?: Point2D[];
   cutouts?: CutoutMask[];
   name?: string;
-  visible?: boolean;
 }
 
 export type CanvasLayer = DecorTrack | AtmosphereLayer;

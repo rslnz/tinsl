@@ -1,79 +1,13 @@
 import { supportsDecorations } from "../decoration-format.js";
 import { validMasks } from "./cutouts.js";
+import { validEffectFields, validParticles } from "./effect-fields.js";
 import { isRecord } from "./guards.js";
 import { isLighting, isLightingPatch } from "./lighting.js";
 import { isNeon, isNeonSection } from "./neon.js";
-import { blinkModes, type DecorEffect, type WidgetConfig } from "./schema.js";
+import type { DecorEffect, WidgetConfig } from "./schema.js";
 import { isTextures } from "./textures.js";
 
-const POOL_KEYS = ["colors", "assets", "bulbShapes", "flakeShapes", "poolOrder"] as const;
-const EFFECT_STRING_KEYS = [
-  "wireColor",
-  "hazeColor",
-  "mountDirection",
-  "fringeMix",
-  "fringeAlign",
-  "bulbOrientation",
-  "blinkTarget",
-  "waveOrigin",
-  "mounting",
-  "wireStyle",
-  "wireShape",
-  "shapeMode",
-  "colorMode",
-] as const;
-
-const EFFECT_NUMBER_KEYS = [
-  "seed",
-  "size",
-  "spacing",
-  "savedSag",
-  "mountHeight",
-  "mountLength",
-  "strandWidth",
-  "overhang",
-  "fringeBulbs",
-  "glow",
-  "spansCount",
-  "sag",
-  "interval",
-  "wireOpacity",
-  "itemCount",
-  "jitter",
-  "cycles",
-  "depth",
-  "fullness",
-  "sparkle",
-  "blinkSmooth",
-  "blinkDuty",
-  "blinkAngle",
-  "opacity",
-] as const;
-const PARTICLE_OPT_NUMBERS = [
-  "windLimit",
-  "windPeriod",
-  "windHold",
-  "windCalm",
-  "windStrong",
-  "gustMin",
-  "swirlMin",
-  "windScaleMin",
-  "gustDurationMin",
-  "gustDuration",
-  "gustIntervalMin",
-  "gustInterval",
-  "windScale",
-  "gusts",
-  "swirl",
-  "sway",
-  "spin",
-  "haze",
-  "fogScale",
-  "turbulence",
-  "drift",
-] as const;
-
-export { isRecord };
+export { isRecord, validEffectFields, validParticles };
 
 function validZoneRuns(value: unknown): boolean {
   if (value === undefined) return true;
@@ -96,45 +30,6 @@ function validZoneRuns(value: unknown): boolean {
         );
       }),
   );
-}
-
-function validLightOptions(value: Record<string, unknown>): boolean {
-  return (
-    (value.kind === undefined || value.kind === "bulbs" || value.kind === "tinsel") &&
-    (value.blinkDir === undefined || value.blinkDir === "left" || value.blinkDir === "right") &&
-    [value.blinkMode, value.savedMotion].every(
-      (mode) => mode === undefined || blinkModes.some((entry) => entry === mode),
-    )
-  );
-}
-
-function validPools(value: Record<string, unknown>): boolean {
-  for (const key of POOL_KEYS) {
-    const list = value[key];
-    if (
-      list !== undefined &&
-      (!Array.isArray(list) || !list.every((item) => typeof item === "string"))
-    )
-      return false;
-  }
-
-  return true;
-}
-
-function validEffectParams(value: Record<string, unknown>): boolean {
-  for (const key of EFFECT_STRING_KEYS) {
-    if (value[key] !== undefined && typeof value[key] !== "string") return false;
-  }
-
-  for (const key of EFFECT_NUMBER_KEYS) {
-    if (value[key] !== undefined && !Number.isFinite(value[key])) return false;
-  }
-
-  return value.visible === undefined || typeof value.visible === "boolean";
-}
-
-export function validEffectFields(value: Record<string, unknown>): boolean {
-  return validLightOptions(value) && validPools(value) && validEffectParams(value);
 }
 
 function validSections({ zoneRuns, segmentOverrides }: Record<string, unknown>): boolean {
@@ -175,24 +70,6 @@ export function validDecoration(value: unknown): boolean {
     validEffectFields(value) &&
     validSections(value) &&
     validDecorationType(value)
-  );
-}
-
-export function validParticles(weather: Record<string, unknown>): boolean {
-  return (
-    weather.type === "snow" &&
-    PARTICLE_OPT_NUMBERS.every(
-      (key) => weather[key] === undefined || Number.isFinite(weather[key]),
-    ) &&
-    [weather.dynamicWind, weather.variableWind, weather.particlesEnabled, weather.fogEnabled].every(
-      (v) => v === undefined || typeof v === "boolean",
-    ) &&
-    (weather.fogMode === undefined || weather.fogMode === "fog" || weather.fogMode === "mist") &&
-    validEffectFields(weather) &&
-    Array.isArray(weather.colors) &&
-    [weather.density, weather.size, weather.speed, weather.wind, weather.jitter].every(
-      Number.isFinite,
-    )
   );
 }
 

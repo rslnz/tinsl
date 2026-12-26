@@ -1,7 +1,8 @@
+import * as v from "valibot";
 import type { Curves } from "../geometry/bezier.js";
 import type { Corners } from "../geometry/corners.js";
 import type { RotationBase } from "../geometry/transform-path.js";
-import { inRange, isRecord, isTuple } from "./guards.js";
+import { bounded, isRecord, isTuple } from "./guards.js";
 import type { Point2D } from "./schema.js";
 
 export const MAX_CUTOUTS = 16;
@@ -20,24 +21,25 @@ export interface Cutout {
   softness: number;
 }
 
-export interface CutoutMask {
-  points: Point2D[];
-  softness: number;
-}
+const mask = v.object({
+  points: v.custom<Point2D[]>(
+    (value) =>
+      Array.isArray(value) && value.length >= 3 && value.every((point) => isTuple(point, 2)),
+  ),
+  softness: bounded(0, 100),
+});
 
-function isMask(value: unknown): value is CutoutMask {
-  return (
-    isRecord(value) &&
-    inRange(value.softness, 0, 100) &&
-    Array.isArray(value.points) &&
-    value.points.length >= 3 &&
-    value.points.every((p) => isTuple(p, 2))
-  );
-}
+export type CutoutMask = v.InferOutput<typeof mask>;
+
+export const masks = v.optional(
+  v.custom<CutoutMask[]>(
+    (value) =>
+      Array.isArray(value) &&
+      value.length <= MAX_CUTOUTS &&
+      value.every((item) => isRecord(item) && v.is(mask, item)),
+  ),
+);
 
 export function validMasks(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) && value.length <= MAX_CUTOUTS && value.every(isMask))
-  );
+  return v.is(masks, value);
 }

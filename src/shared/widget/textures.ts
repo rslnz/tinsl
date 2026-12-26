@@ -1,5 +1,6 @@
-import { type CutoutMask, validMasks } from "./cutouts.js";
-import { inRange, isHexColor, isRecord } from "./guards.js";
+import * as v from "valibot";
+import { masks } from "./cutouts.js";
+import { bounded, hexColor, isRecord } from "./guards.js";
 
 export const TEXTURE_PROFILES = [
   { value: "frost", label: "Frost crystals", color: "#cbeaf6" },
@@ -19,18 +20,21 @@ export const TEXTURE_COVERAGE = [
   { value: "corners", label: "Corners" },
 ] as const;
 
-export interface Textures {
-  profile: (typeof TEXTURE_PROFILES)[number]["value"];
-  coverage: (typeof TEXTURE_COVERAGE)[number]["value"];
-  scale: number;
-  opacity: number;
-  density: number;
-  depth: number;
-  roughness: number;
-  color: string;
-  seed: number;
-  cutouts?: CutoutMask[];
-}
+const percent = bounded(0, 100);
+const textures = v.object({
+  profile: v.picklist(TEXTURE_PROFILES.map(({ value }) => value)),
+  coverage: v.picklist(TEXTURE_COVERAGE.map(({ value }) => value)),
+  scale: bounded(25, 300),
+  opacity: percent,
+  density: percent,
+  depth: percent,
+  roughness: percent,
+  color: hexColor,
+  seed: v.pipe(bounded(0, 99999), v.integer()),
+  cutouts: masks,
+});
+
+export type Textures = v.InferOutput<typeof textures>;
 
 export function defaultTextures(): Textures {
   return {
@@ -47,19 +51,5 @@ export function defaultTextures(): Textures {
 }
 
 export function isTextures(value: unknown): value is Textures {
-  if (!isRecord(value)) return false;
-
-  return (
-    TEXTURE_PROFILES.some(({ value: profile }) => profile === value.profile) &&
-    TEXTURE_COVERAGE.some(({ value: coverage }) => coverage === value.coverage) &&
-    inRange(value.scale, 25, 300) &&
-    inRange(value.opacity, 0, 100) &&
-    inRange(value.density, 0, 100) &&
-    inRange(value.depth, 0, 100) &&
-    inRange(value.roughness, 0, 100) &&
-    inRange(value.seed, 0, 99999) &&
-    Number.isInteger(value.seed) &&
-    isHexColor(value.color) &&
-    validMasks(value.cutouts)
-  );
+  return isRecord(value) && v.is(textures, value);
 }

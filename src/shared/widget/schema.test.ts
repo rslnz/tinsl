@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { isLightingPatch } from "./lighting.js";
+import { isNeonSection } from "./neon.js";
 import { createAtmosphereLayer } from "./schema.js";
-import { isWidgetConfig } from "./validation.js";
+import { isWidgetConfig, validDecoration } from "./validation.js";
 
 it("rejects malformed frame and layer geometry before rendering", () => {
   const layer = createAtmosphereLayer("snow");
@@ -29,4 +31,29 @@ it("accepts unmarked canvas data but rejects invalid and newer schema versions",
 it("accepts a structured clone with an undefined decoration version", () => {
   const clone = structuredClone({ schemaVersion: undefined, id: "id", type: "canvas", layers: [] });
   assert.ok(isWidgetConfig(clone));
+});
+
+it("applies field rules only to supplied overrides and keeps the neon section allowlist", () => {
+  assert.ok(isLightingPatch({ savedMotion: undefined, extension: true }));
+  assert.ok(!isLightingPatch({ distance: undefined }));
+  assert.ok(isNeonSection({ width: 4, lineColors: undefined }));
+  assert.ok(!isNeonSection({ width: 4, extension: true }));
+});
+
+it("validates effect settings inherited from a custom prototype", () => {
+  const effect = { id: "a", type: "garland" };
+  Object.setPrototypeOf(effect, { size: "large" });
+  assert.ok(!validDecoration(effect));
+});
+
+it("accepts legacy string settings and rejects non-finite values on the same effect", () => {
+  const effect = { id: "line", type: "garland", mounting: "legacy", custom: { scale: 1 } };
+  const canvas = {
+    id: "w",
+    type: "canvas",
+    layers: [{ id: "track", kind: "path", effects: [effect] }],
+  };
+  assert.ok(isWidgetConfig(canvas));
+  Object.assign(effect, { size: Infinity });
+  assert.ok(!isWidgetConfig(canvas));
 });

@@ -1,34 +1,37 @@
-import { inRange, isHexColor, isRecord } from "./guards.js";
+import * as v from "valibot";
+import { bounded, hexColor, isRecord, validPatch } from "./guards.js";
 import type { DecorEffect } from "./schema.js";
 
 export const MAX_NEON_LINES = 16;
 
 const motions = ["segment", "pulse", "flow", "chase", "flicker", "ignition"] as const;
-type Motion = (typeof motions)[number];
+const percent = bounded(0, 100);
+const phase = bounded(0, 99);
+const neon = v.object({
+  gap: percent,
+  phase,
+  colorShift: phase,
+  reverse: v.optional(v.boolean()),
+  start: v.optional(phase),
+  lineColors: v.optional(v.pipe(v.array(hexColor), v.maxLength(MAX_NEON_LINES))),
+  colorMode: v.picklist(["single", "sections", "gradient"]),
+  color: hexColor,
+  colors: v.pipe(v.array(hexColor), v.minLength(1), v.maxLength(8)),
+  sectionLength: bounded(4, 1000),
+  transition: percent,
+  width: bounded(1, 80),
+  glow: percent,
+  brightness: percent,
+  strips: v.pipe(bounded(1, MAX_NEON_LINES), v.integer()),
+  segmentLength: v.optional(bounded(1, 99)),
+  motion: v.picklist(["off", ...motions]),
+  savedMotion: v.optional(v.picklist(motions)),
+  duration: bounded(0.1, 30),
+  frequency: bounded(1, 40),
+  depth: percent,
+});
 
-export interface Neon {
-  gap: number;
-  phase: number;
-  colorShift: number;
-  reverse?: boolean;
-  start?: number;
-  lineColors?: string[];
-  colorMode: "single" | "sections" | "gradient";
-  color: string;
-  colors: string[];
-  sectionLength: number;
-  transition: number;
-  width: number;
-  glow: number;
-  brightness: number;
-  strips: number;
-  segmentLength?: number;
-  motion: Motion | "off";
-  savedMotion?: Motion;
-  duration: number;
-  frequency: number;
-  depth: number;
-}
+export type Neon = v.InferOutput<typeof neon>;
 
 const sectionFields = [
   "width",
@@ -42,7 +45,8 @@ const sectionFields = [
   "transition",
   "colorShift",
 ] as const;
-export type NeonSection = Partial<Pick<Neon, (typeof sectionFields)[number]>>;
+const section = v.pick(neon, sectionFields);
+export type NeonSection = Partial<v.InferOutput<typeof section>>;
 
 export function neonSection(value: Neon): NeonSection {
   return Object.fromEntries(
@@ -51,11 +55,7 @@ export function neonSection(value: Neon): NeonSection {
 }
 
 export function isNeonSection(value: unknown): value is NeonSection {
-  return (
-    isRecord(value) &&
-    Object.keys(value).every((key) => sectionFields.some((field) => key === field)) &&
-    isNeon({ ...defaultNeon(), ...value })
-  );
+  return validPatch(value, section.entries, false);
 }
 
 export function defaultNeon(): Neon {
@@ -79,48 +79,8 @@ export function defaultNeon(): Neon {
   };
 }
 
-function validMotion(neon: Record<string, unknown>): boolean {
-  return (
-    (neon.motion === "off" || motions.some((mode) => mode === neon.motion)) &&
-    (neon.savedMotion === undefined || motions.some((mode) => mode === neon.savedMotion))
-  );
-}
-
 export function isNeon(value: unknown): value is Neon {
-  if (!isRecord(value)) return false;
-
-  const neon = value;
-  return (
-    inRange(neon.gap, 0, 100) &&
-    inRange(neon.phase, 0, 99) &&
-    (neon.reverse === undefined || typeof neon.reverse === "boolean") &&
-    (neon.start === undefined || inRange(neon.start, 0, 99)) &&
-    inRange(neon.colorShift, 0, 99) &&
-    (neon.lineColors === undefined ||
-      (Array.isArray(neon.lineColors) &&
-        neon.lineColors.length <= MAX_NEON_LINES &&
-        neon.lineColors.every(isHexColor))) &&
-    (neon.colorMode === "single" ||
-      neon.colorMode === "sections" ||
-      neon.colorMode === "gradient") &&
-    isHexColor(neon.color) &&
-    Array.isArray(neon.colors) &&
-    neon.colors.length >= 1 &&
-    neon.colors.length <= 8 &&
-    neon.colors.every(isHexColor) &&
-    inRange(neon.sectionLength, 4, 1000) &&
-    inRange(neon.transition, 0, 100) &&
-    inRange(neon.width, 1, 80) &&
-    inRange(neon.glow, 0, 100) &&
-    inRange(neon.brightness, 0, 100) &&
-    inRange(neon.strips, 1, MAX_NEON_LINES) &&
-    Number.isInteger(neon.strips) &&
-    (neon.segmentLength === undefined || inRange(neon.segmentLength, 1, 99)) &&
-    validMotion(neon) &&
-    inRange(neon.duration, 0.1, 30) &&
-    inRange(neon.frequency, 1, 40) &&
-    inRange(neon.depth, 0, 100)
-  );
+  return isRecord(value) && v.is(neon, value);
 }
 
 export function neonRadius(value: Neon): number {

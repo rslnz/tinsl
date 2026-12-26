@@ -1,22 +1,27 @@
-import { inRange, isHexColor, isRecord } from "./guards.js";
+import * as v from "valibot";
+import { bounded, hexColor, isRecord, validPatch } from "./guards.js";
 
-type LightMotion = "pulse" | "flicker";
+export const MAX_BEAM_ANGLE = 360;
 
-export interface Lighting {
-  color: string;
-  intensity: number;
-  angle: number;
-  beamAngle: number;
-  softness: number;
-  distance: number;
-  spread: number;
-  tilt: number;
-  side: "inside" | "outside";
-  motion: "off" | LightMotion;
-  savedMotion?: LightMotion;
-  speed: number;
-  depth: number;
-}
+const motions = ["pulse", "flicker"] as const;
+const percent = bounded(0, 100);
+const lighting = v.object({
+  color: hexColor,
+  intensity: percent,
+  angle: bounded(0, 359),
+  beamAngle: bounded(5, MAX_BEAM_ANGLE),
+  softness: percent,
+  distance: bounded(1, 1000),
+  spread: bounded(-100, 100),
+  tilt: bounded(-180, 180),
+  side: v.picklist(["inside", "outside"]),
+  motion: v.picklist(["off", ...motions]),
+  savedMotion: v.optional(v.picklist(motions)),
+  speed: percent,
+  depth: percent,
+});
+
+export type Lighting = v.InferOutput<typeof lighting>;
 
 export function defaultLighting(): Lighting {
   return {
@@ -39,45 +44,14 @@ export function localTilt(tilt: number): number {
   return Math.abs(tilt) <= 90 ? tilt : Math.sign(tilt) * (180 - Math.abs(tilt));
 }
 
-function validField(key: string, value: unknown): boolean {
-  switch (key) {
-    case "color":
-      return isHexColor(value);
-    case "side":
-      return value === "inside" || value === "outside";
-    case "motion":
-      return value === "off" || value === "pulse" || value === "flicker";
-    case "savedMotion":
-      return value === undefined || value === "pulse" || value === "flicker";
-    case "distance":
-      return inRange(value, 1, 1000);
-    case "spread":
-      return inRange(value, -100, 100);
-    case "tilt":
-      return inRange(value, -180, 180);
-    case "angle":
-      return inRange(value, 0, 359);
-    case "beamAngle":
-      return inRange(value, 5, MAX_BEAM_ANGLE);
-    case "intensity":
-    case "softness":
-    case "speed":
-    case "depth":
-      return inRange(value, 0, 100);
-    default:
-      return true;
-  }
+export function isLightingPatch(value: unknown): value is Partial<Lighting> {
+  return validPatch(value, lighting.entries, true);
 }
 
-export function isLightingPatch(value: unknown): value is Partial<Lighting> {
-  return isRecord(value) && Object.entries(value).every(([key, field]) => validField(key, field));
-}
+const required = Object.keys(defaultLighting());
 
 export function isLighting(value: unknown): value is Lighting {
   return (
-    isLightingPatch(value) &&
-    Object.keys(defaultLighting()).every((key) => Object.hasOwn(value, key))
+    isRecord(value) && required.every((key) => Object.hasOwn(value, key)) && v.is(lighting, value)
   );
 }
-
-export const MAX_BEAM_ANGLE = 360;

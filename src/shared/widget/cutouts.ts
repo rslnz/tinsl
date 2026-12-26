@@ -36,7 +36,3 @@ export const masks = v.optional(
       value.every((item) => v.is(mask, item)),
   ),
 );
-
-export function validMasks(value: unknown): boolean {
-  return v.is(masks, value);
-}

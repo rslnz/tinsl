@@ -1,7 +1,7 @@
 import { frameIndex, frameTimeline, type TimedFrame } from "./frame-time.js";
 import { decodeGifJs } from "./gif-decoder.js";
 
-export type AnimFrame = TimedFrame<CanvasImageSource>;
+type AnimFrame = TimedFrame<CanvasImageSource>;
 
 export interface AnimatedFrames {
   frames: AnimFrame[];

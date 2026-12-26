@@ -28,7 +28,7 @@ export function pointList(min: number) {
   );
 }
 
-export function isHexColor(value: unknown): boolean {
+function isHexColor(value: unknown): boolean {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
 

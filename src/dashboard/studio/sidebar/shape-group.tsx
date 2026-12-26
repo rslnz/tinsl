@@ -29,10 +29,10 @@ import { useScenes } from "../scene-context.js";
 import type { NewShape } from "../studio-commands.js";
 import type { Studio } from "../use-studio.js";
 import type { DecorationSession } from "./decoration-actions.js";
-import { DecorationRow, type OrderActions, OrderMenu } from "./decoration-row.js";
+import { DecorationRow, OrderMenu } from "./decoration-row.js";
 import { LevelMenu } from "./level-menu.js";
 import s from "./source-tree.module.css";
-import type { DragHandlers } from "./use-list-reorder.js";
+import { type LayerOrder, useLayerDrag } from "./use-list-reorder.js";
 
 const ALL_KINDS = Object.keys(kinds) as Kind[];
 
@@ -130,7 +130,7 @@ function ShapeHeaderMenus({
   sources: Source[];
   studio: Pick<Studio, "layout" | "attach" | "patchGroup" | "duplicateGroup" | "removeGroup">;
   inspect: () => void;
-  order: OrderActions;
+  order: LayerOrder;
 }) {
   const lead = items[0];
   if (!lead) return null;
@@ -219,9 +219,7 @@ export function ShapeGroup({
   session,
   inspect,
   order,
-  drag,
   childOrder,
-  childDrag,
 }: {
   studio: Studio;
   session: DecorationSession;
@@ -229,11 +227,10 @@ export function ShapeGroup({
   items: Placement[];
   label: string;
   icon: typeof IconFrame;
-  order: OrderActions;
-  drag: DragHandlers;
-  childOrder: (index: number) => OrderActions;
-  childDrag: (item: Placement, index: number) => DragHandlers;
+  order: LayerOrder;
+  childOrder: (item: Placement, index: number) => LayerOrder;
 }) {
+  const drag = useLayerDrag(order);
   const lead = items[0];
   const sources = useScenes().scenes[lead?.scene ?? 0]?.sources ?? [];
   if (!lead) return null;
@@ -242,19 +239,9 @@ export function ShapeGroup({
   const active = decorations.some((entry) => entry.id === studio.item?.id);
 
   return (
-    <li
-      className={s.shapeGroup}
-      data-active={active}
-      data-dragging={drag.dragging || undefined}
-      data-drop={drag.dropEdge}
-      draggable
-      onDragStart={drag.onDragStart}
-      onDragOver={drag.onDragOver}
-      onDrop={drag.onDrop}
-      onDragEnd={drag.onDragEnd}
-    >
+    <li className={s.shapeGroup} data-active={active} {...drag}>
       <div className={s.shapeHead}>
-        <span className={s.shapeName}>
+        <span className={s.shapeName} data-layer-grip>
           <ShapeIcon size={14} />
           <span>{label}</span>
         </span>
@@ -277,8 +264,7 @@ export function ShapeGroup({
               studio={studio}
               session={session}
               inspect={inspect}
-              order={childOrder(idx)}
-              drag={childDrag(item, idx)}
+              order={childOrder(item, idx)}
             />
           ))}
         </ul>

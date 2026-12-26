@@ -196,9 +196,34 @@
   color: var(--text-3);
 }
 
-.shapeGroup[data-dragging="true"],
-.effect[data-dragging="true"] {
+.treeList [data-dnd-placeholder="clone"] {
   opacity: 0.4;
+}
+
+.treeList [data-dnd-dragging] {
+  border-radius: var(--radius-ctrl);
+  outline: 2px solid var(--accent);
+  background: var(--card);
+}
+
+/* Keep the insertion edge and destination readable under the pointer. */
+.treeList:has([data-dnd-placeholder="clone"]) [data-dnd-dragging] {
+  visibility: hidden;
+
+  > .name,
+  > .shapeHead > .shapeName {
+    visibility: visible;
+    position: absolute;
+    top: calc(-1 * var(--row-height) - 4px);
+    left: 0;
+    height: var(--row-height);
+    max-width: 100%;
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-ctrl);
+    box-shadow: var(--tip-shadow);
+  }
 }
 
 .effect[data-drop] {

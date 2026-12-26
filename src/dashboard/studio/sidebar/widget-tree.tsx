@@ -1,3 +1,4 @@
+import { DragDropProvider } from "@dnd-kit/react";
 import { useState } from "react";
 import {
   custom,
@@ -19,11 +20,11 @@ import { Action } from "../action.js";
 import type { Session } from "../session.js";
 import type { Studio } from "../use-studio.js";
 import type { DecorationSession } from "./decoration-actions.js";
-import { DecorationRow, type OrderActions } from "./decoration-row.js";
+import { DecorationRow } from "./decoration-row.js";
 import { layerEntries, reorderEntries, reorderWithinShape } from "./layer-order.js";
 import { DecorationPicker, ShapeGroup, shapeMeta } from "./shape-group.js";
 import s from "./source-tree.module.css";
-import { useListReorder } from "./use-list-reorder.js";
+import { type LayerOrder, useListReorder } from "./use-list-reorder.js";
 
 interface WidgetTreeProps {
   studio: Studio;
@@ -33,24 +34,14 @@ interface WidgetTreeProps {
   items?: Placement[];
 }
 
-function orderActions(index: number, count: number, move: (to: number) => void): OrderActions {
-  return {
-    canMoveUp: index > 0,
-    canMoveDown: index < count - 1,
-    onMoveUp: () => move(index - 1),
-    onMoveDown: () => move(index + 1),
-  };
-}
-
 function DecorationEntries({
   list,
   studio,
   session,
   inspect,
 }: Pick<WidgetTreeProps, "studio" | "session" | "inspect"> & { list: Placement[] }) {
-  const { makeDrag, makeEndDrop } = useListReorder();
+  const { order, provider } = useListReorder();
   const entries = layerEntries(list);
-  const topIds = entries.map((entry) => entry.id);
 
   function commitOrder(next: Placement[] | null) {
     if (!next) return;
@@ -77,60 +68,54 @@ function DecorationEntries({
     });
   }
 
-  const moveTop = (fromId: string, toIndex: number) =>
-    commitOrder(reorderEntries(studio.project.items, entries, fromId, toIndex));
-
-  const endDrop = makeEndDrop("top", topIds, moveTop);
-
   return (
-    <ul className={s.treeList} {...endDrop}>
-      {entries.map((entry, entryIndex) => {
-        const topOrder = orderActions(entryIndex, entries.length, (to) => moveTop(entry.id, to));
-        const topDrag = makeDrag("top", entry.id, entryIndex, moveTop, topIds);
+    <DragDropProvider<LayerOrder> {...provider}>
+      <ul className={s.treeList}>
+        {entries.map((entry, entryIndex) => {
+          const topOrder = order(entry.id, entryIndex, entries.length, (to) =>
+            commitOrder(reorderEntries(studio.project.items, entries, entry.id, to)),
+          );
 
-        if (entry.kind === "weather")
+          if (entry.kind === "weather")
+            return (
+              <DecorationRow
+                key={entry.id}
+                item={entry.items[0]}
+                studio={studio}
+                session={session}
+                inspect={inspect}
+                order={topOrder}
+              />
+            );
+
+          const meta = shapeMeta(entry.items[0]);
+          const moveChild = (id: string, to: number) =>
+            commitOrder(reorderWithinShape(studio.project.items, entries, entry.contour, id, to));
+
           return (
-            <DecorationRow
-              key={entry.id}
-              item={entry.items[0]}
+            <ShapeGroup
+              key={entry.contour}
+              items={entry.items}
+              label={meta.label}
+              icon={meta.icon}
               studio={studio}
               session={session}
               inspect={inspect}
               order={topOrder}
-              drag={topDrag}
+              childOrder={(child, index) =>
+                order(
+                  child.id,
+                  index,
+                  entry.items.length,
+                  (to) => moveChild(child.id, to),
+                  entry.contour,
+                )
+              }
             />
           );
-
-        const meta = shapeMeta(entry.items[0]);
-        const childIds = entry.items.map((child) => child.id);
-        const moveChild = (fromId: string, toIndex: number) =>
-          commitOrder(
-            reorderWithinShape(studio.project.items, entries, entry.contour, fromId, toIndex),
-          );
-
-        return (
-          <ShapeGroup
-            key={entry.contour}
-            items={entry.items}
-            label={meta.label}
-            icon={meta.icon}
-            studio={studio}
-            session={session}
-            inspect={inspect}
-            order={topOrder}
-            drag={topDrag}
-            childOrder={(childIdx) =>
-              orderActions(childIdx, entry.items.length, (to) =>
-                moveChild(entry.items[childIdx]?.id ?? "", to),
-              )
-            }
-            childDrag={(child, childIdx) =>
-              makeDrag(entry.contour, child.id, childIdx, moveChild, childIds)
-            }
-          />
-        );
-      })}
-    </ul>
+        })}
+      </ul>
+    </DragDropProvider>
   );
 }
 

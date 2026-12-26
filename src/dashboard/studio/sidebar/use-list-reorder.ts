@@ -1,113 +1,150 @@
-import { type DragEvent, useState } from "react";
+import { defaultPreset, Feedback, PointerActivationConstraints } from "@dnd-kit/dom";
+import { type DragDropEventHandlers, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
+import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { useState } from "react";
+import { sortableItem } from "../../ui/sortable-item.js";
 
-export interface DragHandlers {
-  dragging: boolean;
-  dropEdge?: "before" | "after";
-  onDragStart: (e: DragEvent) => void;
-  onDragOver: (e: DragEvent) => void;
-  onDrop: (e: DragEvent) => void;
-  onDragEnd: () => void;
+type Drop = { group: string; index: number; edge: "before" | "after" };
+export interface LayerOrder {
+  id: string;
+  group: string;
+  index: number;
+  count: number;
+  move: (index: number) => void;
+  drop?: Drop["edge"];
 }
 
-type DragItem = { scope: string; id: string };
-type DropTarget = DragItem & { edge: "before" | "after" };
-type Move = (fromId: string, toIndex: number) => void;
+type Events = DragDropEventHandlers<LayerOrder>;
+type Operation = Parameters<Events["onDragEnd"]>[0]["operation"];
 
-function dropEdgeFor(
-  from: number,
-  index: number,
-  clientY: number,
-  rect: DOMRect,
-): "before" | "after" {
-  if (index === from + 1) return "after";
-  if (index === from - 1) return "before";
+const plugins = defaultPreset.plugins.map((plugin) =>
+  plugin === Feedback
+    ? Feedback.configure({
+        feedback: (_, manager) =>
+          manager.dragOperation.activatorEvent instanceof KeyboardEvent ? "default" : "clone",
+        dropAnimation: null,
+      })
+    : plugin,
+);
 
-  return clientY < rect.top + rect.height / 2 ? "before" : "after";
+const sensors = [
+  KeyboardSensor,
+  PointerSensor.configure({
+    activationConstraints: ({ pointerType }) => [
+      pointerType === "touch"
+        ? new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })
+        : new PointerActivationConstraints.Distance({ value: 5 }),
+    ],
+    preventActivation({ target }, source) {
+      if (!(target instanceof Element) || target.closest("li") !== source.element) return true;
+      return !target.closest("[data-layer-grip]");
+    },
+  }),
+];
+
+export function useLayerDrag(order: LayerOrder, renaming = false) {
+  const { id, index, group, count, drop } = order;
+  const disabled = count < 2 || renaming;
+  const { ref } = useSortable({
+    id,
+    index,
+    group,
+    type: group,
+    accept: group,
+    data: order,
+    disabled,
+  });
+
+  return { ...sortableItem(ref, !disabled), "data-drop": drop };
 }
 
-function targetDropIndex(from: number, over: number, edge: "before" | "after") {
-  if (edge === "before") return from < over ? over - 1 : over;
-  return from < over ? over : over + 1;
+function pointerDrop(
+  { source, target, position }: Operation,
+  point = position.current,
+): Drop | undefined {
+  if (!source) return;
+  const { group, index: from, count } = source.data;
+  const { x, y } = point;
+  const hit = document.elementFromPoint(x, y);
+  const list = source.element?.parentElement;
+  // The blank area below the last root entry is also a drop target.
+  if (group === "top" && list && hit === list && from !== count - 1) {
+    const last = list.lastElementChild?.getBoundingClientRect();
+    if (last && y >= last.bottom) return { group, index: count - 1, edge: "after" };
+  }
+
+  if (!target?.element?.contains(hit) || source.id === target.id || target.data.group !== group)
+    return;
+  const { index } = target.data;
+  const { top, height } = target.element.getBoundingClientRect();
+  const after = index === from + 1 || (index !== from - 1 && y >= top + height / 2);
+  return { group, index, edge: after ? "after" : "before" };
 }
 
-function dropEdge(e: DragEvent, from: number, index?: number) {
-  if (index !== undefined)
-    return dropEdgeFor(from, index, e.clientY, e.currentTarget.getBoundingClientRect());
+function commitDrop({ operation, canceled, nativeEvent }: Parameters<Events["onDragEnd"]>[0]) {
+  const { source, activatorEvent } = operation;
+  if (canceled || !source) return;
+  if (activatorEvent instanceof KeyboardEvent) {
+    if (isSortable(source)) source.data.move(source.index);
+    return;
+  }
 
-  const last = e.currentTarget.lastElementChild?.getBoundingClientRect();
-  return last && e.clientY >= last.bottom ? "after" : undefined;
+  const point =
+    nativeEvent instanceof PointerEvent
+      ? { x: nativeEvent.clientX, y: nativeEvent.clientY }
+      : undefined;
+  const next = pointerDrop(operation, point);
+  if (next)
+    source.data.move(
+      next.index + Number(next.edge === "after") - Number(source.data.index < next.index),
+    );
 }
 
 export function useListReorder() {
-  const [drag, setDrag] = useState<DragItem | null>(null);
-  const [drop, setDrop] = useState<DropTarget | null>(null);
+  const [drop, setDrop] = useState<Drop>();
 
-  function clear() {
-    setDrop(null);
-    setDrag(null);
+  function show(next?: Drop) {
+    setDrop((prev) =>
+      prev?.group === next?.group && prev?.index === next?.index && prev?.edge === next?.edge
+        ? prev
+        : next,
+    );
   }
 
-  function target(scope: string, ids: string[], move: Move, index?: number) {
-    function handle(e: DragEvent) {
-      if (drag?.scope !== scope) {
-        if (index === undefined) setDrop(null);
-        return;
-      }
+  const events: Pick<Events, "onDragMove" | "onDragOver" | "onDragEnd"> = {
+    onDragMove({ operation, to }) {
+      if (to) show(pointerDrop(operation, to));
+    },
+    onDragOver(event) {
+      if (event.operation.activatorEvent instanceof KeyboardEvent) return;
+      // Pointer drops use insertion edges. Keep the rows stationary until release.
+      event.preventDefault();
+      show(pointerDrop(event.operation));
+    },
+    onDragEnd(event) {
+      setDrop(undefined);
+      commitDrop(event);
+    },
+  };
 
-      const from = ids.indexOf(drag.id);
-      const over = index ?? ids.length - 1;
-      const id = ids[over];
-      const edge = dropEdge(e, from, index);
-      if (!id || from < 0 || from === over || !edge) return setDrop(null);
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (e.type === "drop") {
-        clear();
-        move(drag.id, targetDropIndex(from, over, edge));
-        return;
-      }
-
-      e.dataTransfer.dropEffect = "move";
-      setDrop((prev) =>
-        prev?.scope === scope && prev.id === id && prev.edge === edge ? prev : { scope, id, edge },
-      );
-    }
-
-    return { onDragOver: handle, onDrop: handle };
-  }
-
-  function makeDrag(
-    scope: string,
+  function order(
     id: string,
     index: number,
-    move: Move,
-    ids: string[],
-  ): DragHandlers {
+    count: number,
+    move: LayerOrder["move"],
+    contour?: string,
+  ): LayerOrder {
+    const group = contour === undefined ? "top" : `shape:${contour}`;
     return {
-      ...target(scope, ids, move, index),
-      dragging: drag?.scope === scope && drag.id === id,
-      dropEdge: drop?.scope === scope && drop.id === id ? drop.edge : undefined,
-      onDragStart(e) {
-        e.stopPropagation();
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("application/x-tinsl-layer", id);
-        setDrag({ scope, id });
-      },
-      onDragEnd: clear,
+      // A contour and its first decoration can share the same persisted id.
+      id: contour === undefined ? `entry:${id}` : `layer:${id}`,
+      group,
+      index,
+      count,
+      move,
+      drop: drop?.group === group && drop.index === index ? drop.edge : undefined,
     };
   }
 
-  function makeEndDrop(scope: string, ids: string[], move: Move) {
-    return {
-      ...target(scope, ids, move),
-      onDragLeave(e: DragEvent) {
-        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
-          setDrop(null);
-      },
-    };
-  }
-
-  return { makeDrag, makeEndDrop };
+  return { order, provider: { sensors, plugins, ...events } };
 }

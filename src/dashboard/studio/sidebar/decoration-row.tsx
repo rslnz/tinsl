@@ -12,36 +12,29 @@ import type { DecorationSession } from "./decoration-actions.js";
 import { DecorationActions } from "./decoration-actions.js";
 import { LevelMenu } from "./level-menu.js";
 import s from "./source-tree.module.css";
-import type { DragHandlers } from "./use-list-reorder.js";
+import { type LayerOrder, useLayerDrag } from "./use-list-reorder.js";
 
-export interface OrderActions {
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-}
-
-export function OrderMenu({ order, close }: { order: OrderActions; close: () => void }) {
-  if (!order.canMoveUp && !order.canMoveDown) return null;
+export function OrderMenu({ order, close }: { order: LayerOrder; close: () => void }) {
+  if (order.count < 2) return null;
 
   return (
     <>
       <Action
         icon={<IconArrowUp size={15} />}
-        disabled={!order.canMoveUp}
+        disabled={order.index === 0}
         onClick={() => {
           close();
-          order.onMoveUp();
+          order.move(order.index - 1);
         }}
       >
         Move up
       </Action>
       <Action
         icon={<IconArrowDown size={15} />}
-        disabled={!order.canMoveDown}
+        disabled={order.index === order.count - 1}
         onClick={() => {
           close();
-          order.onMoveDown();
+          order.move(order.index + 1);
         }}
       >
         Move down
@@ -64,7 +57,7 @@ function DecorationOptions({
   studio: Studio;
   session: DecorationSession;
   onRename: () => void;
-  order?: OrderActions;
+  order: LayerOrder;
 }) {
   const [submenu, showSubmenu] = useState<"shape" | null>(null);
   const style = studio.styles[item.style];
@@ -94,7 +87,7 @@ function DecorationOptions({
                 <div className={menu.divider} />
               </>
             )}
-            {order && <OrderMenu order={order} close={dismiss} />}
+            <OrderMenu order={order} close={dismiss} />
             <DecorationActions
               studio={studio}
               session={session}
@@ -128,16 +121,15 @@ export function DecorationRow({
   session,
   inspect,
   order,
-  drag,
 }: {
   item: Placement;
   studio: Studio;
   session: DecorationSession;
   inspect: () => void;
-  order?: OrderActions;
-  drag?: DragHandlers;
+  order: LayerOrder;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const drag = useLayerDrag(order, renaming);
   const style = studio.styles[item.style];
   const kind = style?.kind ?? "lights";
   const Icon = icons[kind];
@@ -145,18 +137,7 @@ export function DecorationRow({
   const active = studio.item?.id === item.id;
 
   return (
-    <li
-      className={s.effect}
-      data-active={active}
-      data-hidden={item.hidden}
-      data-dragging={drag?.dragging || undefined}
-      data-drop={drag?.dropEdge}
-      draggable={Boolean(drag) && !renaming}
-      onDragStart={drag?.onDragStart}
-      onDragOver={drag?.onDragOver}
-      onDrop={drag?.onDrop}
-      onDragEnd={drag?.onDragEnd}
-    >
+    <li className={s.effect} data-active={active} data-hidden={item.hidden} {...drag}>
       {renaming ? (
         <div className={s.name}>
           <Icon size={14} />
@@ -170,6 +151,7 @@ export function DecorationRow({
       ) : (
         <button
           type="button"
+          data-layer-grip
           aria-pressed={active}
           className={s.name}
           onDoubleClick={() => setRenaming(true)}

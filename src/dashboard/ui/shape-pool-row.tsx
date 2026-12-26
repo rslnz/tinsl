@@ -10,6 +10,7 @@ import { ICON_SIZE } from "./icons.js";
 import type { PopoverProps } from "./popover.js";
 import { Popover } from "./popover.js";
 import styles from "./shape-pool-editor.module.css";
+import { PoolSlot } from "./sortable-pool.js";
 
 const BULB_IDS = new Set(BULB_SHAPE_OPTIONS.map((opt) => opt.id));
 const FLAKE_IDS = new Set(FLAKE_SHAPE_OPTIONS.map((opt) => opt.id));
@@ -96,7 +97,7 @@ export function ShapePoolRow({
   const previewUrl = usePreview(isAsset ? id : undefined);
 
   return (
-    <li data-move={draggable ? index : undefined} className={palette.swatchSlot}>
+    <PoolSlot enabled={draggable} index={index}>
       {arrow}
 
       <Popover
@@ -127,6 +128,6 @@ export function ShapePoolRow({
       >
         {children}
       </Popover>
-    </li>
+    </PoolSlot>
   );
 }

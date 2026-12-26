@@ -1,14 +1,15 @@
-import { type ReactNode, type SyntheticEvent, useEffect } from "react";
+import { type ReactNode, type SyntheticEvent, useEffect, useState } from "react";
 import type { ColorOrderMode, ColorPreset } from "../../shared/index.js";
 import { Button } from "./button.js";
 import styles from "./color-editor.module.css";
 import { ColorPicker } from "./color-picker.js";
 import { toHex } from "./color-plane.js";
 import { ICON_SIZE, IconDice, IconPlus } from "./icons.js";
+import { moveItem } from "./move-item.js";
 import { OrderToggle, SequenceArrow } from "./order-toggle.js";
 import { Popover, PopoverChevron, popoverStyles } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
-import { reorderArray, usePoolReorder } from "./use-pool-reorder.js";
+import { PoolList, PoolSlot } from "./sortable-pool.js";
 
 interface ColorEditorProps {
   colors: readonly string[];
@@ -141,9 +142,18 @@ export function ColorEditor({
   useEffect(() => () => onLineHover?.(null), [onLineHover]);
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
 
-  const reorder = usePoolReorder(colorMode === "seq" && safeColors.length > 1, (from, to) => {
-    onChangeColors(reorderArray(safeColors, from, to));
-  });
+  // Slot identity follows a drag even when colors repeat or an open picker edits its value.
+  const [keys, setKeys] = useState<number[]>([]);
+  const move = (from: number, to: number) => {
+    const next = moveItem(safeColors, from, to);
+    if (!next) return;
+    const ids = Array.from(
+      { length: Math.max(safeColors.length, keys.length) },
+      (_, index) => keys[index] ?? index,
+    );
+    setKeys(moveItem(ids, from, to) ?? ids);
+    onChangeColors(next);
+  };
 
   const updateColorAt = (idx: number, hex: string, record?: boolean) => {
     const next = [...safeColors];
@@ -161,7 +171,7 @@ export function ColorEditor({
   // Keep the picker mounted when a slot changes color or the add slot becomes a swatch.
   const slotCount = safeColors.length + Number(!fixedCount && safeColors.length < maxColors);
   const slots = Array.from({ length: slotCount }, (_, index) => ({
-    key: `slot-${index}`,
+    key: keys[index] ?? index,
     index,
     hex: safeColors[index],
   }));
@@ -192,19 +202,19 @@ export function ColorEditor({
       </div>
 
       <div className={styles.poolStack}>
-        <ul className={styles.swatches} {...reorder}>
+        <PoolList onMove={move}>
           {slots.map(({ hex, index: idx, key }) => {
             const canReorder = !!hex && safeColors.length > 1 && colorMode === "seq";
             const meta = colorLabels(onLineHover, hex, idx);
 
             return (
-              <li
+              <PoolSlot
                 key={key}
-                data-move={canReorder ? idx : undefined}
-                className={styles.swatchSlot}
+                index={idx}
+                enabled={canReorder}
                 {...lineEvents(hex ? onLineHover : undefined, idx)}
               >
-                {!onLineHover && colorMode === "seq" && idx % 7 !== 0 && <SequenceArrow />}
+                {!onLineHover && colorMode === "seq" && <SequenceArrow />}
 
                 <Popover
                   title={meta.screenTitle}
@@ -248,10 +258,10 @@ export function ColorEditor({
                     />
                   )}
                 </Popover>
-              </li>
+              </PoolSlot>
             );
           })}
-        </ul>
+        </PoolList>
       </div>
     </div>
   );

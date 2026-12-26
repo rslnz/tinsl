@@ -1,4 +1,5 @@
 import type { Placement } from "../../../shared/scene/scene.js";
+import { moveItem } from "../../ui/move-item.js";
 
 type ShapeEntry = { kind: "shape"; id: string; contour: string; items: Placement[] };
 
@@ -48,17 +49,6 @@ function applyOrder(all: Placement[], entries: LayerEntry[]): Placement[] {
   });
 }
 
-function moveInArray<T>(list: T[], from: number, to: number): T[] | null {
-  if (from < 0 || to < 0 || from >= list.length || to >= list.length || from === to) return null;
-
-  const next = list.slice();
-  const [moved] = next.splice(from, 1);
-  if (!moved) return null;
-  next.splice(to, 0, moved);
-
-  return next;
-}
-
 export function reorderEntries(
   all: Placement[],
   entries: LayerEntry[],
@@ -66,7 +56,7 @@ export function reorderEntries(
   toIndex: number,
 ): Placement[] | null {
   const from = entries.findIndex((entry) => entry.id === fromId);
-  const next = moveInArray(entries, from, toIndex);
+  const next = moveItem(entries, from, toIndex);
   if (!next) return null;
 
   return applyOrder(all, next);
@@ -86,7 +76,7 @@ export function reorderWithinShape(
   if (group?.kind !== "shape") return null;
 
   const from = group.items.findIndex((item) => item.id === fromItemId);
-  const nextItems = moveInArray(group.items, from, toIndex);
+  const nextItems = moveItem(group.items, from, toIndex);
   if (!nextItems) return null;
 
   const nextEntries = entries.map((entry, idx) =>

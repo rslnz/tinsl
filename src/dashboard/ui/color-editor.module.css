@@ -87,6 +87,7 @@
 }
 
 .seqArrow {
+  visibility: visible;
   color: var(--text-3);
   font-size: var(--font-sm);
   line-height: 1;
@@ -246,26 +247,16 @@
     0 0 0 2px var(--text);
 }
 
-.floatingTile {
-  position: fixed;
-  z-index: var(--z-tooltip);
-  pointer-events: none;
-  margin: 0;
+.swatchSlot[data-dnd-dragging] .swatch {
   box-shadow: 0 3px 9px rgb(0 0 0 / 35%);
 }
-.swatchSlot[data-lifted] > div {
+
+/* Count the placeholder as a cell, excluding the floating copy during a drag. */
+.swatchSlot:nth-child(7n + 1 of :not([data-dnd-dragging])) .seqArrow,
+.swatchSlot[data-dnd-dragging] .seqArrow {
   visibility: hidden;
 }
-.swatches[data-reordering] .swatchSlot[data-move] > div {
-  transform: translate(var(--slot-x, 0px), var(--slot-y, 0px));
-  transition: transform 100ms ease-out;
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .swatches[data-reordering] .swatchSlot[data-move] > div {
-    transition: none;
-  }
-}
 .hexInput[aria-invalid="true"] {
   color: var(--danger);
 }

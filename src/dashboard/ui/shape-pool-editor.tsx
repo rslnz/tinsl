@@ -8,12 +8,13 @@ import { AddImageUrlModal } from "./add-image-url-modal.js";
 import { Button } from "./button.js";
 import palette from "./color-editor.module.css";
 import { ICON_SIZE, IconPlus } from "./icons.js";
+import { moveItem } from "./move-item.js";
 import { OrderToggle, SequenceArrow } from "./order-toggle.js";
 import { PoolPicker } from "./pool-picker.js";
 import { Popover } from "./popover.js";
 import sectionStyles from "./section-header.module.css";
 import { ShapePoolRow } from "./shape-pool-row.js";
-import { reorderArray, usePoolReorder } from "./use-pool-reorder.js";
+import { PoolList } from "./sortable-pool.js";
 
 function resolveOrderedTokens(
   shapes: readonly string[],
@@ -160,16 +161,12 @@ function poolActions(props: ShapePoolEditorProps, all: string[], remaining: numb
 }
 
 function usePool(props: ShapePoolEditorProps) {
-  const { selectedShapes, assets, options, shapeMode = "seq", poolOrder, onReorderPool } = props;
+  const { selectedShapes, assets, options, poolOrder } = props;
 
   const [urlTarget, setUrlTarget] = useState<string | null>(null);
 
   const all = resolveOrderedTokens(selectedShapes, assets, poolOrder);
   const tokens = props.single ? all.slice(0, 1) : all;
-
-  const reorder = usePoolReorder(shapeMode === "seq" && !!onReorderPool, (from, to) => {
-    onReorderPool?.(reorderArray(tokens, from, to));
-  });
 
   const remaining = Math.max(0, (props.single ? 1 : MAX_POOL_ITEMS) - tokens.length);
   const labelMap = new Map(options.map((o) => [o.id, o.label]));
@@ -183,7 +180,7 @@ function usePool(props: ShapePoolEditorProps) {
 
   const files = useImageFiles(actions.addImages);
 
-  return { tokens, remaining, reorder, nameOf, files, urlTarget, setUrlTarget, ...actions };
+  return { tokens, remaining, nameOf, files, urlTarget, setUrlTarget, ...actions };
 }
 
 type Pool = ReturnType<typeof usePool>;
@@ -227,12 +224,18 @@ function picker(props: ShapePoolEditorProps, pool: Pool, close: () => void, toke
 }
 
 function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
-  const { tokens, remaining, reorder, nameOf } = pool;
+  const { tokens, remaining, nameOf } = pool;
   const { shapeMode = "seq", onReorderPool, kind } = props;
 
   return (
     <div className={palette.poolStack}>
-      <ul className={palette.swatches} aria-label="Shapes & images" {...reorder}>
+      <PoolList
+        label="Shapes & images"
+        onMove={(from, to) => {
+          const next = moveItem(tokens, from, to);
+          if (next) onReorderPool?.(next);
+        }}
+      >
         {tokens.map((tok, index) => {
           return (
             <ShapePoolRow
@@ -240,7 +243,7 @@ function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
               kind={kind}
               token={tok}
               name={nameOf(tok)}
-              arrow={shapeMode === "seq" && index % 7 !== 0 && <SequenceArrow />}
+              arrow={shapeMode === "seq" && <SequenceArrow />}
               draggable={Boolean(onReorderPool && tokens.length > 1 && shapeMode === "seq")}
               index={index}
             >
@@ -250,7 +253,7 @@ function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
         })}
         {remaining > 0 && (
           <li className={palette.swatchSlot}>
-            {shapeMode === "seq" && tokens.length % 7 !== 0 && <SequenceArrow />}
+            {shapeMode === "seq" && <SequenceArrow />}
 
             <Popover
               title="Add shape or image"
@@ -270,7 +273,7 @@ function Slots({ props, pool }: { props: ShapePoolEditorProps; pool: Pool }) {
             </Popover>
           </li>
         )}
-      </ul>
+      </PoolList>
     </div>
   );
 }

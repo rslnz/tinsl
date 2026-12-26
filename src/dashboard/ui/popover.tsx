@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -165,14 +166,16 @@ export function Popover({
     onEscape: () => handlePopoverEscape(menuRef.current, onBack, closeMenu),
   });
 
-  const panel = open && (
+  const ready = open && (sheet || !!host);
+  const content = useMemo(() => (ready ? children(closeMenu) : null), [ready, children, closeMenu]);
+  const panel = ready && (
     <div
       ref={menuRef}
       data-popover-menu=""
       data-attached={attached}
       className={sheet ? styles.sheetMenu : styles.menu}
     >
-      {children(closeMenu)}
+      {content}
     </div>
   );
 

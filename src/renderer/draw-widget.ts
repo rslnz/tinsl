@@ -9,16 +9,10 @@ import {
   type OrnamentType,
   type WidgetConfig,
 } from "../shared/index.js";
-import {
-  DYNAMIC_DEFAULTS,
-  FOG_DEFAULTS,
-  fogOn,
-  windChances,
-  windSettings,
-} from "../shared/widget/atmosphere-presets.js";
 import { hasNeonMotion } from "../shared/widget/neon.js";
 import { atmosphereArea } from "./atmosphere/area.js";
 import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
+import { hasFogMotion } from "./atmosphere/fog.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
@@ -212,15 +206,5 @@ export function isWidgetAnimated(widget: WidgetConfig, images: ImageMap = {}): b
 }
 
 function atmosphereAnimated(layer: AtmosphereLayer) {
-  if (layer.particlesEnabled !== false && layer.density > 0) return true;
-  const { gusts, swirl } = windSettings(layer);
-  const base = layer.dynamicWind
-    ? windChances(layer).calm < 100 && (layer.windLimit ?? DYNAMIC_DEFAULTS.windLimit)
-    : layer.wind;
-  const wind = !!(base || gusts || swirl);
-  return (
-    fogOn(layer) &&
-    (layer.haze ?? FOG_DEFAULTS.haze) > 0 &&
-    !!(wind || (layer.turbulence ?? FOG_DEFAULTS.turbulence))
-  );
+  return (layer.particlesEnabled !== false && layer.density > 0) || hasFogMotion(layer);
 }

@@ -1,13 +1,36 @@
 import type { AtmosphereLayer } from "../../shared/index.js";
-import { FOG_DEFAULTS } from "../../shared/widget/atmosphere-presets.js";
+import {
+  DYNAMIC_DEFAULTS,
+  FOG_DEFAULTS,
+  fogOn,
+  windChances,
+  windSettings,
+} from "../../shared/widget/atmosphere-presets.js";
 import { createCanvas } from "../canvas.js";
 import { hexToRgb, noise, num } from "../math.js";
 import { type FogBuffer, lruGet, lruSet, type RenderContext } from "../render-cache.js";
 import type { AtmoConfig } from "./simulation.js";
 import { background, type Current, velocity } from "./wind.js";
 
-const FOG_STEP = 1 / 30;
 const fogFields = new Map<boolean, Uint8ClampedArray>();
+
+export function hasFogMotion(layer: AtmosphereLayer): boolean {
+  const { gusts, swirl } = windSettings(layer);
+  const base = layer.dynamicWind
+    ? windChances(layer).calm < 100 && (layer.windLimit ?? DYNAMIC_DEFAULTS.windLimit)
+    : layer.wind;
+  const wind = !!(base || gusts || swirl);
+  return (
+    fogOn(layer) &&
+    (layer.haze ?? FOG_DEFAULTS.haze) > 0 &&
+    !!(wind || (layer.turbulence ?? FOG_DEFAULTS.turbulence))
+  );
+}
+
+// A still mask can outlive many particle frames. A moving mask follows the actual timestamp.
+export function fogSampleTime(layer: AtmosphereLayer, seconds: number): number {
+  return hasFogMotion(layer) ? seconds : 0;
+}
 
 // Wrap the noise lattice so the edges of a drifting tile always meet.
 function tileNoise(x: number, y: number, n: number) {
@@ -173,11 +196,8 @@ export function drawFog(
   if (!buffer) return;
 
   const key = fogCacheKey(cfg, w);
-  const alphaFresh =
-    buffer.key === key &&
-    buffer.time !== undefined &&
-    rc.seconds >= buffer.time &&
-    rc.seconds - buffer.time < FOG_STEP - 0.002;
+  const time = fogSampleTime(w, rc.seconds);
+  const alphaFresh = buffer.key === key && buffer.time === time;
   const colorFresh = buffer.color === color;
   if (!alphaFresh || !colorFresh) {
     if (!colorFresh) {
@@ -186,9 +206,9 @@ export function drawFog(
     }
 
     if (!alphaFresh) {
-      paintFog(buffer.pixels, cfg, w, rc.seconds, field);
+      paintFog(buffer.pixels, cfg, w, time, field);
       buffer.key = key;
-      buffer.time = rc.seconds;
+      buffer.time = time;
     }
 
     buffer.ctx.putImageData(buffer.pixels, 0, 0);

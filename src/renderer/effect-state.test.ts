@@ -3,6 +3,7 @@ import { it } from "node:test";
 import { defaultLighting } from "../shared/widget/lighting.js";
 import { createAtmosphereLayer, type DecorEffect } from "../shared/widget/schema.js";
 import { defaultTextures } from "../shared/widget/textures.js";
+import { fogSampleTime } from "./atmosphere/fog.js";
 import { isWidgetAnimated, resolvePads } from "./draw-widget.js";
 import { trackSignaturesOf } from "./effect-bounds.js";
 import { EffectCache } from "./effect-cache.js";
@@ -84,6 +85,18 @@ it("stops still fog and resumes when an atmosphere component moves", () => {
   assert.equal(active(), false);
   layer.drift = 70;
   assert.equal(active(), false);
+});
+
+it("samples moving fog at the supplied time even on high refresh displays", () => {
+  const layer = { ...createAtmosphereLayer("fog"), haze: 50, turbulence: 20 };
+  const time = 3 + 1 / 144;
+  assert.equal(fogSampleTime(layer, time), time);
+});
+
+it("keeps a fixed fog sample while particles animate", () => {
+  const layer = { ...createAtmosphereLayer("snow"), haze: 50, turbulence: 0, wind: 0 };
+  assert.ok(isWidgetAnimated({ type: "canvas", id: "w", layers: [layer] }));
+  assert.equal(fogSampleTime(layer, 0), fogSampleTime(layer, 10));
 });
 
 it("never renders wind without particles or fog", () => {

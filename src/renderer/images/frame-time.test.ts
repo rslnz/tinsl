@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { frameDuration, frameIndex, sampleIndices } from "./frame-time.js";
+import { frameDuration, frameIndex, frameTimeline, sampleIndices } from "./frame-time.js";
 
 it("preserves short frame delays and distinguishes zero from absent durations", () => {
   assert.equal(frameDuration(8_333), 8_333);
@@ -18,4 +18,20 @@ it("selects the next frame at a boundary and wraps at the end", () => {
   assert.equal(frameIndex(frames, 0.01), 1);
   assert.equal(frameIndex(frames, 0.08), 0);
   assert.equal(frameIndex(frames, -0.01), 2);
+});
+
+it("charges skipped delays to the previous bitmap without shortening the loop", () => {
+  const timeline = frameTimeline<number>(5, 3);
+  for (const [index, delay] of [12_000, 0, 36_000, 15_000, 10_000].entries()) {
+    timeline.append(timeline.retain(index) ? index : null, delay);
+  }
+
+  assert.deepEqual(timeline.result(), {
+    frames: [
+      { bitmap: 0, endSec: 0.032 },
+      { bitmap: 2, endSec: 0.083 },
+      { bitmap: 4, endSec: 0.093 },
+    ],
+    totalSec: 0.093,
+  });
 });

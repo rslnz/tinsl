@@ -1,373 +1,175 @@
-import type { AnimatedFrames, AnimFrame } from "./animated-image.js";
-import { frameDuration } from "./frame-time.js";
+import { decompressFrame, type ParsedFrameWithoutPatch, type ParsedGif, parseGIF } from "gifuct-js";
+import { createCanvas } from "../surface.js";
+import type { AnimatedFrames } from "./animated-image.js";
+import { frameTimeline } from "./frame-time.js";
 
-interface GifReader {
-  bytes: Uint8Array;
-  pos: number;
+type GifFrame = Parameters<typeof decompressFrame>[0];
+
+interface Composition {
+  ctx: CanvasRenderingContext2D;
+  strip: CanvasRenderingContext2D;
+  patch: ImageData;
 }
 
-function readU16(bytes: Uint8Array, offset: number): number {
-  return (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8);
+const MAX_HEIGHT = 128;
+
+function validImage(frame: GifFrame, gif: ParsedGif): boolean {
+  const { left, top, width, height, lct } = frame.image.descriptor;
+  const { minCodeSize, blocks } = frame.image.data;
+  return (
+    width > 0 &&
+    height > 0 &&
+    left + width <= gif.lsd.width &&
+    top + height <= gif.lsd.height &&
+    (lct.exists || !!gif.gct) &&
+    minCodeSize >= 2 &&
+    minCodeSize <= 11 &&
+    blocks.length > 0
+  );
 }
 
-function readSubBlocks(reader: GifReader): Uint8Array {
-  const { bytes } = reader;
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (reader.pos < bytes.length) {
-    const len = bytes[reader.pos++] ?? 0;
-    if (!len) break;
-    const end = Math.min(bytes.length, reader.pos + len);
-    chunks.push(bytes.subarray(reader.pos, end));
-    total += end - reader.pos;
-    reader.pos = end;
+function imageFrames(gif: ParsedGif): GifFrame[] {
+  const frames: GifFrame[] = [];
+  let control: GifFrame["gce"] | undefined;
+  for (const block of gif.frames) {
+    // Comments between a control extension and its image can split them into different blocks.
+    if ("gce" in block) control = block.gce;
+    if (!("image" in block)) continue;
+    if (control) block.gce = control;
+    control = undefined;
+    if (validImage(block, gif)) frames.push(block);
   }
 
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    out.set(c, off);
-    off += c.length;
-  }
-
-  return out;
+  return frames;
 }
 
-function lzwReadCode(
-  data: Uint8Array,
-  bitPos: number,
-  codeSize: number,
-  eoi: number,
-): { val: number; nextBitPos: number } {
-  let val = 0;
-  let pos = bitPos;
+const PASSES = [
+  [0, 8],
+  [4, 8],
+  [2, 4],
+  [1, 2],
+] as const;
 
-  for (let i = 0; i < codeSize; i++) {
-    const bp = pos >> 3;
-    if (bp >= data.length) return { val: eoi, nextBitPos: pos };
-    if (((data[bp] ?? 0) >> (pos & 7)) & 1) val |= 1 << i;
-    pos++;
+function interlacedRows(height: number): Uint16Array {
+  const rows = new Uint16Array(height);
+  let source = 0;
+  for (const [first, step] of PASSES) {
+    for (let y = first; y < height; y += step) rows[y] = source++;
   }
 
-  return { val, nextBitPos: pos };
+  return rows;
 }
 
-interface LzwState {
-  clear: number;
-  eoi: number;
-  codeSize: number;
-  nextCode: number;
-  prev: number;
-  first: number;
-  outPos: number;
-  prefix: Int32Array;
-  suffix: Uint8Array;
-  stack: Uint8Array;
-  out: Uint8Array;
+function palette(colors: ParsedGif["gct"]): Uint32Array {
+  const bytes = new Uint8Array(256 * 4);
+  for (let i = 3; i < bytes.length; i += 4) bytes[i] = 255;
+  for (const [index, color] of colors.entries()) bytes.set(color, index * 4);
+  return new Uint32Array(bytes.buffer);
 }
 
-function lzwRecordCode(st: LzwState): void {
-  if (st.prev < 0 || st.nextCode >= 4096) return;
-  st.prefix[st.nextCode] = st.prev;
-  st.suffix[st.nextCode] = st.first;
-  st.nextCode++;
-  if (st.nextCode === 1 << st.codeSize && st.codeSize < 12) st.codeSize++;
+function composition(width: number, height: number): Composition | null {
+  const rows = Math.min(MAX_HEIGHT, height);
+  const ctx = createCanvas(width, height, { willReadFrequently: true })?.ctx;
+  const strip = createCanvas(width, rows, { willReadFrequently: true })?.ctx;
+  if (!ctx || !strip) return null;
+
+  // Reuse a short RGBA strip alongside gifuct's full frame of palette indices.
+  return { ctx, strip, patch: strip.createImageData(width, rows) };
 }
 
-function lzwStep(st: LzwState, code: number): boolean {
-  let c = code;
-  let sp = 0;
-  if (c >= st.nextCode) {
-    if (st.prev < 0) return false;
-    st.stack[sp++] = st.first;
-    c = st.prev;
-  }
-
-  while (c >= st.clear && sp < 4096) {
-    st.stack[sp++] = st.suffix[c] ?? 0;
-    c = st.prefix[c] ?? 0;
-  }
-
-  st.first = st.suffix[c] ?? 0;
-  st.stack[sp++] = st.first;
-
-  while (sp > 0 && st.outPos < st.out.length) {
-    st.out[st.outPos++] = st.stack[--sp] ?? 0;
-  }
-
-  lzwRecordCode(st);
-  st.prev = code;
-  return true;
-}
-
-function lzwDecode(minCode: number, data: Uint8Array, pixels: number): Uint8Array {
-  const clear = 1 << minCode;
-  const eoi = clear + 1;
-  const st: LzwState = {
-    clear,
-    eoi,
-    codeSize: minCode + 1,
-    nextCode: eoi + 1,
-    prev: -1,
-    first: 0,
-    outPos: 0,
-    prefix: new Int32Array(4096),
-    suffix: new Uint8Array(4096),
-    stack: new Uint8Array(4096),
-    out: new Uint8Array(pixels),
-  };
-
-  for (let i = 0; i < clear; i++) st.suffix[i] = i;
-
-  let bitPos = 0;
-  while (st.outPos < pixels) {
-    const read = lzwReadCode(data, bitPos, st.codeSize, eoi);
-    bitPos = read.nextBitPos;
-    if (read.val === eoi) break;
-    if (read.val === clear) {
-      st.codeSize = minCode + 1;
-      st.nextCode = eoi + 1;
-      st.prev = -1;
-      continue;
-    }
-
-    if (!lzwStep(st, read.val)) break;
-  }
-
-  return st.out;
-}
-
-function paintGifPatch(
-  cc: CanvasRenderingContext2D,
-  fx: number,
-  fy: number,
-  fw: number,
-  fh: number,
-  indices: Uint8Array,
-  ct: Uint8Array,
-  trans: number,
-  interlaced: boolean,
+function paint(
+  { ctx, strip, patch }: Composition,
+  frame: ParsedFrameWithoutPatch,
+  rows?: Uint16Array,
 ): void {
-  const patch = cc.getImageData(fx, fy, fw, fh);
-  const pd = patch.data;
-  const passes: ReadonlyArray<readonly [number, number]> = interlaced
-    ? [
-        [0, 8],
-        [4, 8],
-        [2, 4],
-        [1, 2],
-      ]
-    : [[0, 1]];
-  let srcRow = 0;
+  const { left, top, width, height } = frame.dims;
+  const { pixels, colorTable, transparentIndex } = frame;
+  const colors = palette(colorTable);
+  const transparent = transparentIndex !== undefined && pixels.includes(transparentIndex);
+  if (transparent) colors[transparentIndex] = 0;
 
-  for (const [startY, stepY] of passes) {
-    for (let y = startY; y < fh; y += stepY) {
-      for (let x = 0; x < fw; x++) {
-        const ci = indices[srcRow * fw + x] ?? 0;
-        if (ci === trans) continue;
-        const o = (y * fw + x) * 4;
-        pd[o] = ct[ci * 3] ?? 0;
-        pd[o + 1] = ct[ci * 3 + 1] ?? 0;
-        pd[o + 2] = ct[ci * 3 + 2] ?? 0;
-        pd[o + 3] = 255;
-      }
-
-      srcRow++;
+  const data = new Uint32Array(patch.data.buffer);
+  for (let start = 0; start < height; start += patch.height) {
+    const lines = Math.min(height - start, patch.height);
+    for (let y = start; y < start + lines; y++) {
+      let dest = (y - start) * patch.width;
+      let src = (rows?.[y] ?? y) * width;
+      for (let x = 0; x < width; x++) data[dest++] = colors[pixels[src++] ?? 0] ?? 0;
     }
+
+    if (transparent) {
+      strip.putImageData(patch, 0, 0, 0, 0, width, lines);
+      ctx.drawImage(strip.canvas, 0, 0, width, lines, left, top + start, width, lines);
+    } else ctx.putImageData(patch, left, top + start, 0, 0, width, lines);
   }
-
-  cc.putImageData(patch, fx, fy);
 }
 
-interface GifGceState {
-  disposal: number;
-  trans: number;
-  delay: number;
+function snapshot(comp: HTMLCanvasElement): HTMLCanvasElement | null {
+  const scale = Math.min(1, MAX_HEIGHT / comp.height);
+  const snap = createCanvas(Math.round(comp.width * scale), Math.round(comp.height * scale), {
+    willReadFrequently: true,
+  });
+  if (!snap) return null;
+
+  const { ctx, canvas } = snap;
+  ctx.drawImage(comp, 0, 0, canvas.width, canvas.height);
+  // Flush the scaled draw so Chromium doesn't retain a full-size source for every snapshot.
+  if (scale < 1) ctx.getImageData(0, 0, 1, 1);
+  return canvas;
 }
 
-function readGifExtension(reader: GifReader, gce: GifGceState): void {
-  if (reader.pos >= reader.bytes.length) return;
-  const ext = reader.bytes[reader.pos++] ?? 0;
-  if (ext === 0xf9) {
-    if (reader.pos + 6 > reader.bytes.length) {
-      reader.pos = reader.bytes.length;
-      return;
-    }
-
-    reader.pos++; // block size (4)
-    const pk = reader.bytes[reader.pos++] ?? 0;
-    gce.disposal = (pk >> 2) & 7;
-    const hasT = pk & 1;
-    gce.delay = frameDuration(readU16(reader.bytes, reader.pos) * 10_000);
-    reader.pos += 2;
-    if (hasT) {
-      gce.trans = reader.bytes[reader.pos++] ?? -1;
-    } else {
-      reader.pos++;
-      gce.trans = -1;
-    }
-
-    reader.pos++; // terminator
-    return;
-  }
-
-  readSubBlocks(reader);
-}
-
-function readGifImageFrame(
-  reader: GifReader,
-  gct: Uint8Array | null,
-  comp: HTMLCanvasElement,
-  cc: CanvasRenderingContext2D,
-  gce: GifGceState,
+function composite(
+  surface: Composition,
+  block: GifFrame,
+  gct: ParsedGif["gct"],
   retain: boolean,
-): HTMLCanvasElement | null | undefined {
-  const { bytes } = reader;
-  const fx = readU16(bytes, reader.pos);
-  const fy = readU16(bytes, reader.pos + 2);
-  const fw = readU16(bytes, reader.pos + 4);
-  const fh = readU16(bytes, reader.pos + 6);
-  const pk = bytes[reader.pos + 8] ?? 0;
-  reader.pos += 9;
-
-  let ct = gct;
-  if (pk & 0x80) {
-    const n = 1 << ((pk & 7) + 1);
-    ct = bytes.subarray(reader.pos, reader.pos + n * 3);
-    reader.pos += n * 3;
-  }
-
-  const minCode = bytes[reader.pos++] ?? 0;
-  const data = readSubBlocks(reader);
-  if (
-    !ct ||
-    !fw ||
-    !fh ||
-    fx + fw > comp.width ||
-    fy + fh > comp.height ||
-    minCode < 2 ||
-    minCode > 11
-  ) {
+): HTMLCanvasElement | null {
+  const { ctx } = surface;
+  const { left, top, width, height, lct } = block.image.descriptor;
+  const disposal = block.gce?.extras.disposal;
+  if (!retain && (disposal === 2 || disposal === 3)) {
+    if (disposal === 2) ctx.clearRect(left, top, width, height);
     return null;
   }
 
-  const indices = lzwDecode(minCode, data, fw * fh);
-  const prevSnap = gce.disposal === 3 ? cc.getImageData(0, 0, comp.width, comp.height) : null;
-  paintGifPatch(cc, fx, fy, fw, fh, indices, ct, gce.trans, !!(pk & 0x40));
+  // Map rows while compositing instead of allocating a second full-sized array in gifuct.
+  const rows = lct.interlaced ? interlacedRows(height) : undefined;
+  lct.interlaced = false;
+  const frame = decompressFrame(block, gct, false);
+  const previous = disposal === 3 ? ctx.getImageData(left, top, width, height) : null;
 
-  const snap = retain ? snapshot(comp) : undefined;
+  paint(surface, frame, rows);
+  const bitmap = retain ? snapshot(ctx.canvas) : null;
+  if (disposal === 2) ctx.clearRect(left, top, width, height);
+  else if (previous) ctx.putImageData(previous, left, top);
 
-  if (gce.disposal === 2) cc.clearRect(fx, fy, fw, fh);
-  else if (gce.disposal === 3 && prevSnap) cc.putImageData(prevSnap, 0, 0);
-
-  return snap;
-}
-
-function snapshot(comp: HTMLCanvasElement) {
-  const scale = comp.height > 128 ? 128 / comp.height : 1;
-  const snap = document.createElement("canvas");
-  snap.width = Math.max(1, Math.round(comp.width * scale));
-  snap.height = Math.max(1, Math.round(comp.height * scale));
-  snap.getContext("2d")?.drawImage(comp, 0, 0, snap.width, snap.height);
-
-  return snap;
-}
-
-function parseGifHeader(
-  bytes: Uint8Array,
-): { sw: number; sh: number; gct: Uint8Array | null; pos: number } | null {
-  if (bytes.length < 14 || bytes[0] !== 0x47 || bytes[1] !== 0x49 || bytes[2] !== 0x46) {
-    return null;
-  }
-
-  const sw = readU16(bytes, 6);
-  const sh = readU16(bytes, 8);
-  if (!sw || !sh || sw > 4096 || sh > 4096) return null;
-
-  const gPack = bytes[10] ?? 0;
-  let pos = 13;
-  let gct: Uint8Array | null = null;
-  if (gPack & 0x80) {
-    const n = 1 << ((gPack & 7) + 1);
-    gct = bytes.subarray(pos, pos + n * 3);
-    pos += n * 3;
-  }
-
-  return { sw, sh, gct, pos };
-}
-
-function compactFrames(frames: AnimFrame[]) {
-  for (let i = 0; i < frames.length; i += 2) {
-    const first = frames[i],
-      second = frames[i + 1];
-    if (first && second) frames[i / 2] = { bitmap: first.bitmap, endSec: second.endSec };
-  }
-
-  frames.length /= 2;
-}
-
-function gifSamples() {
-  const frames: AnimFrame[] = [];
-  let micros = 0;
-  let stride = 1;
-  let index = 0;
-  return {
-    retain() {
-      // A streaming GIF has no frame count. Compact pairs when the bitmap budget fills.
-      if (frames.length === 120 && index % stride === 0) {
-        compactFrames(frames);
-        stride *= 2;
-      }
-
-      return index % stride === 0;
-    },
-    append(bitmap: HTMLCanvasElement | undefined, duration: number) {
-      index++;
-      micros += duration;
-      const endSec = micros / 1e6;
-      const last = frames.at(-1);
-      if (bitmap) frames.push({ bitmap, endSec });
-      else if (last) last.endSec = endSec;
-    },
-    result() {
-      return frames.length > 1 ? { frames, totalSec: micros / 1e6 } : null;
-    },
-  };
+  return bitmap;
 }
 
 export function decodeGifJs(buf: ArrayBuffer): AnimatedFrames | null {
-  const bytes = new Uint8Array(buf);
-  const hdr = parseGifHeader(bytes);
-  if (!hdr) return null;
-
-  const comp = document.createElement("canvas");
-  comp.width = hdr.sw;
-  comp.height = hdr.sh;
-  const cc = comp.getContext("2d", { willReadFrequently: true });
-  if (!cc) return null;
-
-  const reader: GifReader = { bytes, pos: hdr.pos };
-  const gce: GifGceState = { disposal: 0, trans: -1, delay: frameDuration() };
-  const frames = gifSamples();
-
-  while (reader.pos < bytes.length) {
-    const blk = bytes[reader.pos++] ?? 0;
-    if (blk === 0x3b) break;
-    if (blk === 0x21) {
-      readGifExtension(reader, gce);
-      continue;
-    }
-
-    if (blk !== 0x2c) break;
-
-    const snap = readGifImageFrame(reader, hdr.gct, comp, cc, gce, frames.retain());
-    if (snap !== null) frames.append(snap, gce.delay);
-
-    gce.disposal = 0;
-    gce.trans = -1;
-    gce.delay = frameDuration();
+  if (buf.byteLength < 14) return null;
+  const gif = parseGIF(buf);
+  const { width, height } = gif.lsd;
+  if (gif.header.signature !== "GIF" || !width || !height || width > 4096 || height > 4096) {
+    return null;
   }
 
-  return frames.result();
+  const images = imageFrames(gif);
+  if (images.length < 2) return null;
+
+  const surface = composition(width, height);
+  if (!surface) return null;
+
+  const timeline = frameTimeline<HTMLCanvasElement>(images.length, 120);
+  for (const [index, image] of images.entries()) {
+    const retain = timeline.retain(index);
+    const bitmap = composite(surface, image, gif.gct, retain);
+    if (retain && !bitmap) return null;
+
+    // gifuct substitutes 100 ms for zero; preserve explicit zeros and missing delays separately.
+    const delay = image.gce?.delay;
+    timeline.append(bitmap, delay === undefined ? undefined : delay * 10_000);
+  }
+
+  return timeline.result();
 }

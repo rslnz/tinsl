@@ -28,6 +28,7 @@
     "@dnd-kit/dom": "^0.5.4",
     "@dnd-kit/react": "^0.5.4",
     "@floating-ui/dom": "^1.8.1",
+    "gifuct-js": "^2.1.2",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
     "react": "^19.1.0",

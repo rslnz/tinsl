@@ -1,10 +1,7 @@
-import { frameDuration, frameIndex, sampleIndices } from "./frame-time.js";
+import { frameIndex, frameTimeline, type TimedFrame } from "./frame-time.js";
 import { decodeGifJs } from "./gif-decoder.js";
 
-export interface AnimFrame {
-  bitmap: CanvasImageSource;
-  endSec: number;
-}
+export type AnimFrame = TimedFrame<CanvasImageSource>;
 
 export interface AnimatedFrames {
   frames: AnimFrame[];
@@ -109,26 +106,25 @@ function frameBitmap(frame: ImageDecoderFrame): Promise<ImageBitmap> {
 async function decodeFrames(
   decoder: ImageDecoderLike,
   count: number,
-  frames: AnimFrame[],
-): Promise<number> {
-  const samples = new Set(sampleIndices(count, 64));
-  let micros = 0;
-
-  // Timestamps omit zero-delay frames. Read every duration, but retain only sampled bitmaps.
-  for (let index = 0; index < count; index++) {
-    const { image } = await decoder.decode({ frameIndex: index });
-    try {
-      micros += frameDuration(image.duration);
-      const endSec = micros / 1e6;
-      const last = frames.at(-1);
-      if (samples.has(index)) frames.push({ bitmap: await frameBitmap(image), endSec });
-      else if (last) last.endSec = endSec;
-    } finally {
-      image.close();
+): Promise<AnimatedFrames | null> {
+  const timeline = frameTimeline<ImageBitmap>(count, 64);
+  try {
+    // Timestamps omit zero-delay frames. Read every duration, but retain only sampled bitmaps.
+    for (let index = 0; index < count; index++) {
+      const { image } = await decoder.decode({ frameIndex: index });
+      try {
+        const bitmap = timeline.retain(index) ? await frameBitmap(image) : null;
+        timeline.append(bitmap, image.duration);
+      } finally {
+        image.close();
+      }
     }
-  }
 
-  return micros / 1e6;
+    return timeline.result();
+  } catch {
+    closeFrames(timeline.frames);
+    return null;
+  }
 }
 
 async function decodeWithImageDecoder(
@@ -138,7 +134,6 @@ async function decodeWithImageDecoder(
   const g = globalThis as { ImageDecoder?: ImageDecoderCtor };
   if (typeof g.ImageDecoder !== "function") return null;
 
-  const frames: AnimFrame[] = [];
   let dec: InstanceType<ImageDecoderCtor> | null = null;
 
   try {
@@ -148,10 +143,8 @@ async function decodeWithImageDecoder(
     const count = dec.tracks.selectedTrack?.frameCount ?? 0;
     if (count <= 1) return null;
 
-    const totalSec = await decodeFrames(dec, count, frames);
-    return { frames, totalSec };
+    return await decodeFrames(dec, count);
   } catch {
-    closeFrames(frames);
     return null;
   } finally {
     dec?.close();

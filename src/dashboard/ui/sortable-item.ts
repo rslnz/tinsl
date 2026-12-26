@@ -1,6 +1,6 @@
 import { Sortable, type SortableTransition } from "@dnd-kit/dom/sortable";
 import { useDragDropManager } from "@dnd-kit/react";
-import { type RefObject, useCallback } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 
 // dnd-kit leaves accessibility attributes on detached activators. An inactive row still
 // contains working buttons and must not announce dragging or disable its descendants.
@@ -23,13 +23,35 @@ interface Item {
 // The list uses drag events only. Register active rows without subscribing each one to drag state.
 export function useSortableItem({ id, index, enabled, group, data, transition }: Item) {
   const manager = useDragDropManager();
+  const slot = useRef<{ index: number; item?: Sortable }>({ index });
+
+  // Re-registering each shifted row makes the accessibility plugin rescan the list for every row.
+  useLayoutEffect(() => {
+    slot.current.index = index;
+    if (slot.current.item) slot.current.item.index = index;
+  }, [index]);
+
   const ref = useCallback(
     (element: Element | null) => {
       if (!manager || !element) return;
-      const input = { id, index, group, element, data, transition, register: false };
-      return new Sortable({ ...input, type: group, accept: group }, manager).register();
+      const input = {
+        id,
+        index: slot.current.index,
+        group,
+        element,
+        data,
+        transition,
+        register: false,
+      };
+      const item = new Sortable({ ...input, type: group, accept: group }, manager);
+      slot.current.item = item;
+      const unregister = item.register();
+      return () => {
+        slot.current.item = undefined;
+        unregister();
+      };
     },
-    [manager, id, index, group, data, transition],
+    [manager, id, group, data, transition],
   );
 
   return {

@@ -297,6 +297,7 @@ export function useStudio(session: StudioSession, history: WorkspaceHistory) {
       undoTitle,
       step,
       edited: controls.edited,
+      previewing: controls.previewing,
       revision: controls.historyRevision,
       discardPreview: controls.discardPreview,
     },

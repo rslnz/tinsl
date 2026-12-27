@@ -5,11 +5,14 @@ import type { ImageMap } from "./images/animated-image.js";
 import { canvasPixelRatio } from "./math.js";
 import { createRenderCache, disposeRenderCache } from "./render-cache.js";
 
+type UpdateMode = "immediate" | "current-frame" | "next-frame";
+
 interface WidgetCanvasProps {
   widget: WidgetConfig;
   images: ImageMap;
   maxResolution?: number;
   fixedResolution?: boolean;
+  updateMode?: UpdateMode;
 }
 
 function validReference(widget: WidgetConfig): { w: number; h: number } | undefined {
@@ -26,7 +29,8 @@ function widgetScale(widget: WidgetConfig, width: number, height: number): numbe
   return Number.isFinite(raw) ? Math.max(1e-4, Math.min(1000, raw)) : 1;
 }
 
-function imagesChanged(prev: ImageMap, next: ImageMap): boolean {
+function imagesChanged(prev: ImageMap | undefined, next: ImageMap): boolean {
+  if (!prev || prev === next) return false;
   const prevKeys = Object.keys(prev);
   const nextKeys = Object.keys(next);
   if (prevKeys.length !== nextKeys.length) return true;
@@ -71,18 +75,24 @@ function player(ctx: CanvasRenderingContext2D) {
   let animated = false;
   let suspended = !ctx.canvas.getClientRects().length;
 
-  function render(now: number) {
+  function render(now: number, starting = false) {
     if (!active || suspended) return;
-    elapsed += Math.min(0.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    if (!starting && now > last) {
+      elapsed += Math.min(0.1, (now - last) / 1000);
+      last = now;
+    }
+
     ctx.resetTransform();
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
     drawWidget(ctx, active.widget, width / scale, height / scale, elapsed, active.images, cache);
+    // Start playback after the synchronous paint, including particle warmup.
+    if (starting) last = performance.now();
   }
 
   function tick(now: number) {
-    render(now);
+    // OBS can deliver a frame timestamp from before the synchronous paint.
+    render(now < last ? performance.now() : now);
     frame = animated ? requestAnimationFrame(tick) : 0;
   }
 
@@ -118,27 +128,33 @@ function player(ctx: CanvasRenderingContext2D) {
     if (resize() || resume) sync(active);
   });
 
+  function updatePlayback(play: boolean, mode: UpdateMode = "immediate") {
+    const starting = !animated;
+    animated = play;
+    if (!animated && frame) pause();
+
+    // Repaint geometry immediately without advancing fog or particles twice in one frame.
+    if (frame && mode === "next-frame") return;
+    render(frame && mode === "current-frame" ? last : performance.now(), starting);
+    if (animated && !frame) frame = requestAnimationFrame(tick);
+  }
+
   function sync(next: WidgetCanvasProps) {
     // Cached bulb sprites retain the source image or a decoded animation frame.
-    const previous = active?.images;
-    if (previous && previous !== next.images && imagesChanged(previous, next.images)) {
+    if (imagesChanged(active?.images, next.images)) {
       cache.imgBulbs.clear();
       cache.effects.clearStamps();
     }
 
     const measure = needsResize(active, next);
+    // ResizeObserver resubmits the active props after resizing the backing store.
+    const mode =
+      !measure && active !== next && active?.images === next.images ? next.updateMode : "immediate";
     active = next;
     if (suspended) return;
     if (measure) resize();
     scale = widgetScale(next.widget, width, height);
-    const running = animated;
-    animated = isWidgetAnimated(next.widget, next.images);
-    if (!animated && frame) pause();
-
-    const now = performance.now();
-    if (!running) last = now;
-    render(now);
-    if (animated && !frame) frame = requestAnimationFrame(tick);
+    updatePlayback(isWidgetAnimated(next.widget, next.images), mode);
   }
 
   return {
@@ -157,6 +173,7 @@ export function WidgetCanvas({
   images,
   maxResolution = Infinity,
   fixedResolution = false,
+  updateMode,
 }: WidgetCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const current = useRef<ReturnType<typeof player>>(undefined);
@@ -174,8 +191,8 @@ export function WidgetCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    current.current?.sync({ widget, images, maxResolution, fixedResolution });
-  }, [widget, images, maxResolution, fixedResolution]);
+    current.current?.sync({ widget, images, maxResolution, fixedResolution, updateMode });
+  }, [widget, images, maxResolution, fixedResolution, updateMode]);
 
   return (
     <canvas

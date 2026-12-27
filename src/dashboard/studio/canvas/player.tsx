@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { useWidgetImages } from "../../../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../../../renderer/widget-canvas.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
@@ -7,7 +7,10 @@ import { H, type Project, W } from "../../../shared/scene/scene.js";
 import { visibleByLevel } from "../../../shared/scene/widget.js";
 import { framedWidget, type StandaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import { decodeBlobToImage, getAssetBlob } from "../../state/asset-store.js";
+import { EditContext } from "../../ui/use-edit-drag.js";
 import s from "./stage.module.css";
+
+export const PathPreviewActive = createContext(false);
 
 async function loadFile(id: string) {
   const blob = await getAssetBlob(id);
@@ -17,10 +20,21 @@ async function loadFile(id: string) {
 
 function Layer({ config }: { config: WidgetConfig }) {
   const { images, sync } = useWidgetImages(loadFile);
+  const previewing = useContext(EditContext)?.previewing;
+  // Reusing the previous tick for a rate edit would backdate the new speed.
+  const updateMode = useContext(PathPreviewActive) ? "current-frame" : "immediate";
   useEffect(() => sync(config), [config, sync]);
 
   // Keep the studio backing buffer fixed to the widget frame so zoom never reallocates or wipes caches.
-  return <WidgetCanvas widget={config} images={images} maxResolution={2048} fixedResolution />;
+  return (
+    <WidgetCanvas
+      widget={config}
+      images={images}
+      maxResolution={2048}
+      fixedResolution
+      updateMode={previewing ? "next-frame" : updateMode}
+    />
+  );
 }
 
 function referenceFor(frame?: StandaloneFrame, size?: Video) {

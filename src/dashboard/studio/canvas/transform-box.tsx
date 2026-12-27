@@ -130,7 +130,7 @@ function useTransform(props: Props) {
     onMove(d, e, schedule) {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true;
       if (!d.moved) return;
-      schedule(() => applyDrag(d, e, false));
+      schedule.geometry(() => applyDrag(d, e, false));
     },
     onEnd(d, e) {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true;

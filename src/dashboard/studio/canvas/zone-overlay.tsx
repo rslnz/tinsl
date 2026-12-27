@@ -54,7 +54,7 @@ function useDivider(m: ZoneEditor) {
     onMove(d, e, schedule) {
       if (!advanceDrag(d, e)) return;
       const { target, snap, min } = dragStep(d, e);
-      schedule(() => d.model.move(d.index, target, false, snap, min));
+      schedule.document(() => d.model.move(d.index, target, false, snap, min));
     },
     onEnd(d, e) {
       setMoving(undefined);

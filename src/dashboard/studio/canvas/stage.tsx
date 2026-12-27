@@ -21,6 +21,7 @@ import { useCanvasGesture } from "./gesture.js";
 import { CanvasGuides } from "./guides.js";
 import { CanvasModeBar } from "./mode-bar.js";
 import type { PathPreview } from "./path-editor.js";
+import { PathPreviewActive } from "./player.js";
 import { type StartCanvasDrag, useWindowDrag } from "./raf-drag.js";
 import { StackNav, useSelection } from "./selection.js";
 import s from "./stage.module.css";
@@ -339,13 +340,15 @@ export function Stage(props: StageProps) {
         data-empty-line={empty ? line : undefined}
         {...events}
       >
-        <SceneSurface
-          studio={studio}
-          rendered={rendered}
-          frames={frames}
-          canvasBg={canvasBg}
-          isoKey={isoKey}
-        />
+        <PathPreviewActive.Provider value={!!preview}>
+          <SceneSurface
+            studio={studio}
+            rendered={rendered}
+            frames={frames}
+            canvasBg={canvasBg}
+            isoKey={isoKey}
+          />
+        </PathPreviewActive.Provider>
 
         <CanvasGuides
           startDrag={startDrag}

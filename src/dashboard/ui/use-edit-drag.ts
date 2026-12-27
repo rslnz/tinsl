@@ -9,6 +9,7 @@ import {
 
 interface EditHistory {
   revision: number;
+  previewing: boolean;
   discardPreview: () => void;
 }
 

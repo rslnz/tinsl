@@ -106,10 +106,10 @@ function useWorkspaceDocument(
 ) {
   const { scenes, program } = list;
 
-  const [doc, set] = useState<DocumentState>(() => {
+  const [{ doc, previewing }, set] = useState(() => {
     const initial = initialDocument(workspace, program);
-
-    return history.last ?? (key ? loadDocument(key, initial, list) : initial);
+    const doc = history.last ?? (key ? loadDocument(key, initial, list) : initial);
+    return { doc, previewing: false };
   });
   const last = useRef(doc);
   const preview = useRef<DocumentState | null>(null);
@@ -133,7 +133,7 @@ function useWorkspaceDocument(
       preview.current = null;
       advance();
     } else if (preview.current) preview.current = next;
-    set(preview.current ?? last.current);
+    set({ doc: preview.current ?? last.current, previewing: preview.current !== null });
   }, [history, list, scenes, workspace]);
 
   function transition(
@@ -152,7 +152,7 @@ function useWorkspaceDocument(
       history.last = next;
     }
 
-    set(next);
+    set({ doc: next, previewing: action === "preview" });
   }
 
   function discardPreview() {
@@ -164,7 +164,17 @@ function useWorkspaceDocument(
     transition({ ...last.current, scene, id }, "navigate");
   }
 
-  return { doc, last, transition, navigate, discardPreview, edited, historyRevision, advance };
+  return {
+    doc,
+    previewing,
+    last,
+    transition,
+    navigate,
+    discardPreview,
+    edited,
+    historyRevision,
+    advance,
+  };
 }
 
 // Commands often provide only the selection and project. Editor instances
@@ -182,8 +192,17 @@ export function useHistory(
 ) {
   const list = useScenes();
   const { scenes } = list;
-  const { doc, last, transition, navigate, discardPreview, edited, historyRevision, advance } =
-    useWorkspaceDocument(screen, key, history, list);
+  const {
+    doc,
+    previewing,
+    last,
+    transition,
+    navigate,
+    discardPreview,
+    edited,
+    historyRevision,
+    advance,
+  } = useWorkspaceDocument(screen, key, history, list);
 
   function update(next: DocumentState, record = true, publish = true) {
     next = documentEdit(doc, next);
@@ -212,6 +231,7 @@ export function useHistory(
 
   return {
     doc,
+    previewing,
     historyRevision,
     edited,
     navigate,

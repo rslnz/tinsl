@@ -1,48 +1,58 @@
-import { type PointerEvent, useCallback, useLayoutEffect, useRef } from "react";
+import { type PointerEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useEditDrag } from "../../ui/use-edit-drag.js";
+
+type Schedule = (run: () => void) => void;
+
+interface DragPreview {
+  geometry: Schedule;
+  document: Schedule;
+}
+
+function createDragPreview() {
+  let frame: number | null = null;
+  let pending: (() => void) | null = null;
+
+  function paint() {
+    frame = null;
+    const run = pending;
+    pending = null;
+    run?.();
+  }
+
+  function enqueue(run: () => void) {
+    pending = run;
+    frame ??= window.requestAnimationFrame(paint);
+  }
+
+  return {
+    // Local geometry must reach the canvas and its handles in the same paint.
+    geometry: (run: () => void) => enqueue(() => flushSync(run)),
+    document: enqueue,
+    cancel() {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = null;
+      pending = null;
+    },
+  };
+}
 
 export function useCapturedDrag<S extends { pointerId: number }>({
   onMove,
   onEnd,
   onCancel,
 }: {
-  onMove: (state: S, event: PointerEvent, schedule: (run: () => void) => void) => void;
+  onMove: (state: S, event: PointerEvent, schedule: DragPreview) => void;
   onEnd: (state: S, event: PointerEvent) => void;
   onCancel: (state: S) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const raf = useRef(0);
-  const pending = useRef<(() => void) | null>(null);
-
-  const cancelRaf = () => {
-    if (raf.current) {
-      window.cancelAnimationFrame(raf.current);
-      raf.current = 0;
-    }
-
-    pending.current = null;
-  };
-
+  const [schedule] = useState(createDragPreview);
   const edit = useEditDrag<S>((active) => {
-    cancelRaf();
+    schedule.cancel();
     onCancel(active);
   });
   const drag = edit.active;
-
-  function schedule(run: () => void) {
-    const active = drag.current;
-    pending.current = () => {
-      if (drag.current === active) run();
-    };
-
-    if (raf.current) return;
-    raf.current = window.requestAnimationFrame(() => {
-      raf.current = 0;
-      const fn = pending.current;
-      pending.current = null;
-      fn?.();
-    });
-  }
 
   function begin(event: PointerEvent, init: (rect: DOMRect) => S | null): boolean {
     const node = root.current;
@@ -67,7 +77,7 @@ export function useCapturedDrag<S extends { pointerId: number }>({
         const active = edit.take(event);
         if (!active) return;
         event.stopPropagation();
-        cancelRaf();
+        schedule.cancel();
         onEnd(active, event);
       },
       onPointerCancel: edit.cancel,
@@ -93,21 +103,17 @@ export function startWindowDrag({
   onCleanup: () => void;
   onEnd?: () => void;
 }): () => void {
+  const schedule = createDragPreview();
   let moved = false;
-  let raf = 0;
-  let latest: globalThis.PointerEvent | null = null;
   let active = true;
 
-  const flush = () => {
-    raf = 0;
-    if (active && latest) onMove(latest);
-  };
+  const hasMoved = (ev: globalThis.PointerEvent) =>
+    moved || Math.hypot(ev.clientX - startX, ev.clientY - startY) > 3;
 
   const cleanup = () => {
     if (!active) return;
     active = false;
-    if (raf) window.cancelAnimationFrame(raf);
-    raf = 0;
+    schedule.cancel();
     window.removeEventListener("pointermove", handleMove);
     window.removeEventListener("pointerup", handleUp);
     window.removeEventListener("pointercancel", handleCancel);
@@ -123,17 +129,16 @@ export function startWindowDrag({
       return;
     }
 
-    if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) <= 3) return;
+    if (!hasMoved(ev)) return;
     moved = true;
-    latest = ev;
-    if (!raf) raf = window.requestAnimationFrame(flush);
+    schedule.geometry(() => onMove(ev));
   };
 
   const stop = (ev: globalThis.PointerEvent, apply: boolean) => {
     if (ev.pointerId !== pointerId) return;
-    const didMove = moved;
+    const shouldCommit = apply && hasMoved(ev);
     cleanup();
-    if (apply && didMove) onCommit(ev);
+    if (shouldCommit) onCommit(ev);
   };
 
   const handleUp = (ev: globalThis.PointerEvent) => stop(ev, true);

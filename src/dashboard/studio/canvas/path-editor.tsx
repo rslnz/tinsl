@@ -108,7 +108,7 @@ function useDrag({ item, points, preview, commit, control }: Props) {
       if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;
       if (!state.moved) return;
       const { next } = stepDraft(state, event);
-      schedule(() => preview(next));
+      schedule.geometry(() => preview(next));
     },
     onEnd(state, event) {
       if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;

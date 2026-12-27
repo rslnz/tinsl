@@ -25,6 +25,7 @@ export function hasFogMotion(layer: AtmosphereLayer): boolean {
     ? windChances(layer).calm < 100 && (layer.windLimit ?? DYNAMIC_DEFAULTS.windLimit)
     : layer.wind;
   const wind = !!(base || gusts || swirl);
+
   return (
     fogOn(layer) &&
     (layer.haze ?? FOG_DEFAULTS.haze) > 0 &&
@@ -44,13 +45,16 @@ function tileNoise(x: number, y: number, n: number) {
     fy = y - j;
   const u = fx * fx * (3 - 2 * fx),
     v = fy * fy * (3 - 2 * fy);
+
   const left = i % n,
     right = (i + 1) % n;
   const top = (j % n) * n,
     bottom = ((j + 1) % n) * n;
+
   const seed = n * 379;
   const first = noise(top + left, seed) * (1 - u) + noise(top + right, seed) * u;
   const second = noise(bottom + left, seed) * (1 - u) + noise(bottom + right, seed) * u;
+
   return first * (1 - v) + second * v;
 }
 
@@ -58,16 +62,20 @@ function tileNoise(x: number, y: number, n: number) {
 function cloudAlphaField(dense: boolean) {
   const existing = fogFields.get(dense);
   if (existing) return existing;
+
   const size = FIELD_SIZE;
   const fieldAlpha = new Uint8ClampedArray(FIELD_STRIDE * FIELD_STRIDE);
+
   for (let i = 0; i < size * size; i++) {
     const row = Math.floor(i / size);
     const x = (i % size) / size,
       y = row / size;
     const a = x + 0.14 * tileNoise(5 * x, 5 * y, 5),
       bent = y + 0.12 * tileNoise(6 * x, 6 * y, 6);
+
     let value = 0;
     for (let n = 4; n <= 64; n *= 2) value += ((tileNoise(a * n, bent * n, n) - 0.5) * 4) / n;
+
     const alpha = dense
       ? Math.max(0, Math.min(1, 0.35 + value * 1.35))
       : Math.max(0, 0.13 + value * 0.33);
@@ -82,6 +90,7 @@ function cloudAlphaField(dense: boolean) {
 
   fieldAlpha.copyWithin(size * FIELD_STRIDE, 0, FIELD_STRIDE);
   fogFields.set(dense, fieldAlpha);
+
   return fieldAlpha;
 }
 
@@ -91,11 +100,14 @@ function sampleTexel(data: Uint8ClampedArray, x: number, y: number) {
     j = Math.floor(y);
   const u = x - i,
     v = y - j;
+
   const mask = FIELD_SIZE - 1;
   const top = (j & mask) * FIELD_STRIDE + (i & mask);
   const bottom = top + FIELD_STRIDE;
+
   const first = (data[top] ?? 0) * (1 - u) + (data[top + 1] ?? 0) * u;
   const second = (data[bottom] ?? 0) * (1 - u) + (data[bottom + 1] ?? 0) * u;
+
   return first * (1 - v) + second * v;
 }
 
@@ -107,20 +119,24 @@ function fogBuffer(rc: RenderContext, layerId: string) {
   );
   const width = Math.max(1, Math.ceil(rc.width * scale)),
     height = Math.max(1, Math.ceil(rc.height * scale));
+
   const key = `${layerId}:${width}x${height}`;
   const saved = lruGet(rc.cache.fog, key);
   if (saved) return saved;
 
   const surface = createCanvas(width, height);
   if (!surface) return;
+
   const { canvas, ctx } = surface;
   const buffer: FogBuffer = { canvas, ctx, pixels: ctx.createImageData(width, height) };
   lruSet(rc.cache.fog, key, buffer, 8);
+
   return buffer;
 }
 
 function fillRgb(data: Uint8ClampedArray, color: string) {
   const [r, g, b] = hexToRgb(color, [235, 246, 255]);
+
   for (let i = 0; i < data.length; i += 4) {
     data[i] = r;
     data[i + 1] = g;
@@ -139,6 +155,7 @@ export function fogSine(angle: number): number {
   const scaled = angle * SINE_STEP;
   const whole = Math.floor(scaled);
   const index = whole & (SINE_COUNT - 1);
+
   const a = sine[index] ?? 0;
   const b = sine[index + 1] ?? 0;
   return a + (b - a) * (scaled - whole);
@@ -147,9 +164,11 @@ export function fogSine(angle: number): number {
 function cloudPattern(cfg: AtmoConfig, w: AtmosphereLayer, t: number, scale: number) {
   const alpha = cloudAlphaField(w.fogMode === "fog");
   const unit = FIELD_SIZE / (Math.max(120, Math.min(cfg.width, cfg.height)) * scale * 1.8);
+
   const turbulence = num(w.turbulence, FOG_DEFAULTS.turbulence, 0, 100) / 100;
   // A soft limit keeps low settings responsive and avoids folding the texture at full strength.
   const billow = turbulence / Math.sqrt(1 + 3 * turbulence * turbulence);
+
   const detail = Math.min(1, scale);
   const stretch = 1 + 0.65 * detail;
   const gust = 0.22 * detail * unit;
@@ -166,10 +185,12 @@ function cloudPattern(cfg: AtmoConfig, w: AtmosphereLayer, t: number, scale: num
     const vertical = vy * stretch;
     const speedSq = vx * vx + vertical * vertical;
     const shift = speedSq ? gust / Math.sqrt(1 + speedSq * limit) : 0;
+
     const x = originX + px * unit - vx * shift;
     const v = originY + py * unit * stretch - vertical * shift;
     let u = x;
     let z = v;
+
     if (billow > 0) {
       // Fine cloud detail should ride broad waves instead of shrinking their wavelength.
       const waveX = x * detail;
@@ -178,6 +199,7 @@ function cloudPattern(cfg: AtmoConfig, w: AtmosphereLayer, t: number, scale: num
         d = waveY * 0.049 - clock * 0.73 + 0.85 * fogSine(0.064 * waveX);
       const sum = fogSine(a + d);
       const difference = fogSine(a - d);
+
       u = x + billow * 11.5 * (sum + difference);
       z = v - billow * 14.5 * (sum - difference);
     }
@@ -190,6 +212,7 @@ function cloudPattern(cfg: AtmoConfig, w: AtmosphereLayer, t: number, scale: num
 
 function fogCrop(ctx: CanvasRenderingContext2D, cfg: AtmoConfig, image: ImageData) {
   if (ctx.imageSmoothingEnabled && ctx.imageSmoothingQuality !== "low") return;
+
   const scale = clipScale(ctx);
   // Downsampling can pull samples from beyond the padded rectangle.
   if (!scale || scale * cfg.width < image.width || scale * cfg.height < image.height) return;
@@ -197,14 +220,29 @@ function fogCrop(ctx: CanvasRenderingContext2D, cfg: AtmoConfig, image: ImageDat
   const { left, top, width, height } = cfg.wind;
   const dx = cfg.width / image.width;
   const dy = cfg.height / image.height;
+
   // Allow for filtering, antialiasing and fractional clip edges.
   const pad = 4;
+
   return {
     startX: Math.max(0, Math.floor(left / dx) - pad),
     startY: Math.max(0, Math.floor(top / dy) - pad),
     endX: Math.min(image.width, Math.ceil((left + width) / dx) + pad),
     endY: Math.min(image.height, Math.ceil((top + height) / dy) + pad),
   };
+}
+
+function currentsInStrip(
+  field: Current[],
+  first: number,
+  last: number,
+  colStep: number,
+): Current[] {
+  const left = first * colStep;
+  const right = (last - 1) * colStep;
+
+  // Test both edges against the same horizontal cutoff as velocity().
+  return field.filter((c) => (left - c.x) / c.reach < 2.5 && (right - c.x) / c.reach > -2.5);
 }
 
 function paintDirect(
@@ -218,19 +256,16 @@ function paintDirect(
   const { startX, startY, endX, endY } = crop;
   const nearby: Current[] = [];
   const span = field.length < 4 ? width : 32;
+
   for (let first = startX; first < endX; first += span) {
     const last = Math.min(first + span, endX);
-    const left = first * colStep,
-      right = (last - 1) * colStep;
-    // Test both edges against the same horizontal cutoff as velocity().
-    const active =
-      span >= width
-        ? field
-        : field.filter((c) => (left - c.x) / c.reach < 2.5 && (right - c.x) / c.reach > -2.5);
+    const active = span >= width ? field : currentsInStrip(field, first, last, colStep);
+
     for (let row = startY; row < endY; row++) {
       const py = row * rowStep;
       const hasNearby = collectNearby(active, py, nearby);
       const rowBase = row * width;
+
       for (let col = first; col < last; col++) {
         const px = col * colStep;
         const flow = hasNearby ? velocity(0, nearby, px, py) : undefined;
@@ -251,9 +286,11 @@ function paintFog(
   const { data, width, height } = buffer.pixels;
   const dx = cfg.width / width;
   const dy = cfg.height / height;
+
   const scale = num(w.fogScale, FOG_DEFAULTS.fogScale, 25, 250) / 100;
   const alpha = cloudPattern(cfg, w, t, scale);
   const step = fogWindStep(cfg.wind, Math.max(dx, dy));
+
   if (!field.length || step === 1) {
     return paintDirect(buffer.pixels, field, dx, dy, alpha, crop);
   }
@@ -270,6 +307,7 @@ function fogCacheKey(cfg: AtmoConfig, w: AtmosphereLayer): string {
     ? `${wind.range.limit}:${wind.range.period}:${wind.range.hold}:${w.windCalm ?? ""}:${w.windStrong ?? ""}`
     : "";
   const gustKey = wind.gusts || wind.swirl ? JSON.stringify(wind.ranges) : "";
+
   return `${cfg.seed}|${cfg.width}x${cfg.height}|${wind.left},${wind.top},${wind.width}x${wind.height}|${wind.speed}|${wind.gusts}|${wind.swirl}|${rangeKey}|${gustKey}|${w.fogMode ?? ""}|${w.fogScale ?? ""}|${w.turbulence ?? ""}`;
 }
 
@@ -282,6 +320,7 @@ export function drawFog(
 ) {
   const haze = num(w.haze, FOG_DEFAULTS.haze, 0, 100);
   if (!haze) return;
+
   const buffer = fogBuffer(rc, w.id);
   if (!buffer) return;
 
@@ -290,6 +329,7 @@ export function drawFog(
   const time = fogSampleTime(w, rc.seconds);
   const alphaFresh = buffer.key === key && buffer.time === time;
   const colorFresh = buffer.color === color;
+
   if (!alphaFresh || !colorFresh) {
     if (!colorFresh) {
       fillRgb(buffer.pixels.data, color);

@@ -29,6 +29,7 @@ function nearestOnEdge(x: number, y: number, edge: Edge): Point2D {
 
 function edgeField(x: number, y: number, edges: Edge[]): number {
   let nearest = Infinity;
+
   for (const edge of edges) {
     const px = x - edge.x;
     const py = y - edge.y;
@@ -46,9 +47,11 @@ function cornersOf(width: number, height: number, edges: Edge[]): Point2D[] {
     [width, height],
     [0, height],
   ];
+
   return corners.map(([x, y]) => {
     let nearest: Point2D = [x, y];
     let distance = Infinity;
+
     for (const edge of edges) {
       const point = nearestOnEdge(x, y, edge);
       const candidate = (x - point[0]) ** 2 + (y - point[1]) ** 2;
@@ -62,49 +65,15 @@ function cornersOf(width: number, height: number, edges: Edge[]): Point2D[] {
   });
 }
 
-function coverageAt(
-  value: Textures,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  edges: Edge[],
-  corners: Point2D[],
-): number {
-  if (value.coverage === "whole") return 1;
+function cornerField(x: number, y: number, corners: Point2D[]): number {
+  let minSq = Infinity;
 
-  const shortSide = Math.min(width, height);
-  const reach = Math.max(1, shortSide * (0.04 + value.depth * 0.005));
-  let distance = 0;
-  switch (value.coverage) {
-    case "edges":
-      distance = edgeField(x, y, edges);
-      break;
-    case "top":
-      distance = y;
-      break;
-    case "right":
-      distance = width - x;
-      break;
-    case "bottom":
-      distance = height - y;
-      break;
-    case "left":
-      distance = x;
-      break;
-    case "corners": {
-      let minSq = Infinity;
-      for (const [cx, cy] of corners) {
-        const dSq = (x - cx) ** 2 + (y - cy) ** 2;
-        if (dSq < minSq) minSq = dSq;
-      }
-
-      distance = Math.sqrt(minSq) * 0.75;
-      break;
-    }
+  for (const [cx, cy] of corners) {
+    const dSq = (x - cx) ** 2 + (y - cy) ** 2;
+    if (dSq < minSq) minSq = dSq;
   }
 
-  return Math.max(0, 1 - distance / reach) ** 1.4;
+  return Math.sqrt(minSq) * 0.75;
 }
 
 export type Coverage = (x: number, y: number) => number;
@@ -119,7 +88,31 @@ export function textureCoverage(
   width: number,
   height: number,
 ): Coverage {
+  if (value.coverage === "whole") return () => 1;
+
+  const shortSide = Math.min(width, height);
+  const reach = Math.max(1, shortSide * (0.04 + value.depth * 0.005));
   const edges = usesPolygon(value) ? edgesOf(points) : [];
   const corners = value.coverage === "corners" ? cornersOf(width, height, edges) : [];
-  return (x, y) => coverageAt(value, x, y, width, height, edges, corners);
+
+  function distance(x: number, y: number): number {
+    switch (value.coverage) {
+      case "edges":
+        return edgeField(x, y, edges);
+      case "corners":
+        return cornerField(x, y, corners);
+      case "top":
+        return y;
+      case "right":
+        return width - x;
+      case "bottom":
+        return height - y;
+      case "left":
+        return x;
+      default:
+        return 0;
+    }
+  }
+
+  return (x, y) => Math.max(0, 1 - distance(x, y) / reach) ** 1.4;
 }

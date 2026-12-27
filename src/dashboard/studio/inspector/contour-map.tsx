@@ -47,6 +47,7 @@ function midpointTangent(pieces: Point2D[][], sx: number): { pos: Point2D; angle
   if (total < 1e-3) return null;
 
   let remain = total / 2;
+
   for (const pts of pieces) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
@@ -55,6 +56,7 @@ function midpointTangent(pieces: Point2D[][], sx: number): { pos: Point2D; angle
 
       const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (seg < 1e-6) continue;
+
       if (remain <= seg) {
         const t = remain / seg;
         const pos: Point2D = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -82,47 +84,50 @@ function pieceLength(pieces: Point2D[][]) {
   return pieces.reduce((sum, points) => sum + curveLength(points), 0);
 }
 
-function MapPoints({
-  points,
-  toPx,
-  pct,
-  cx,
-  cy,
-}: {
+interface MapPointProps {
   points: NonNullable<Props["points"]>;
-  toPx: (pt: Point2D) => Point2D;
-  pct: (pt: Point2D) => { left: string; top: string };
-  cx: number;
-  cy: number;
-}) {
-  const compact = points.coords.length > 8;
-  const selected = new Set(points.selected);
-  const highlighted = new Set(points.highlighted);
-  return Array.from(points.coords.entries(), ([i, pt]) => {
-    const px = toPx(pt);
-    const pos = pct(px);
-    const active = selected.has(i);
-    const isHovered = points.hovered === i;
+  geometry: NonNullable<ReturnType<typeof mapGeometry>>;
+  compact: boolean;
+}
 
-    if (!points.onSelect) {
-      const isPinned = highlighted.has(i);
-      if (compact && !isHovered && !isPinned) return null;
-      const { ox, oy } = outwardOffset(px, cx, cy, 13);
-      return (
-        <span
-          key={i}
-          className={s.pointLabel}
-          data-pinned={isPinned}
-          data-hovered={isHovered}
-          style={{
-            ...pos,
-            transform: `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px))`,
-          }}
-        >
-          {i + 1}
-        </span>
-      );
-    }
+function PointLabels({ points, geometry, compact }: MapPointProps) {
+  const { cx, cy, pct, toPx } = geometry;
+  const highlighted = new Set(points.highlighted);
+
+  return Array.from(points.coords.entries(), ([i, pt]) => {
+    const isPinned = highlighted.has(i);
+    const isHovered = points.hovered === i;
+    if (compact && !isHovered && !isPinned) return null;
+
+    const px = toPx(pt);
+    const { ox, oy } = outwardOffset(px, cx, cy, 13);
+
+    return (
+      <span
+        key={i}
+        className={s.pointLabel}
+        data-pinned={isPinned}
+        data-hovered={isHovered}
+        style={{
+          ...pct(px),
+          transform: `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px))`,
+        }}
+      >
+        {i + 1}
+      </span>
+    );
+  });
+}
+
+function MapPoints({ points, geometry, compact }: MapPointProps) {
+  if (!points.onSelect) {
+    return <PointLabels points={points} geometry={geometry} compact={compact} />;
+  }
+
+  const selected = new Set(points.selected);
+
+  return Array.from(points.coords.entries(), ([i, pt]) => {
+    const active = selected.has(i);
 
     return (
       <button
@@ -130,9 +135,9 @@ function MapPoints({
         type="button"
         className={s.point}
         data-active={active}
-        data-hovered={isHovered}
+        data-hovered={points.hovered === i}
         data-compact={compact}
-        style={pos}
+        style={geometry.pct(geometry.toPx(pt))}
         aria-label={`Select point ${i + 1}`}
         aria-pressed={active}
         title={`Point ${i + 1}`}
@@ -188,7 +193,9 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
 
   const sortedZones = useMemo(() => {
     if (!zones || !geometry) return null;
+
     const threshold = Math.max(geometry.boxW, geometry.boxH) * 0.08;
+
     return zones
       .map((z, i) => {
         const pxPieces = z.pieces.map((p) => p.map(geometry.toPx));
@@ -205,18 +212,13 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
 
   if (!geometry) return null;
 
-  const { toPx, bx, by, vbX, vbY, bw, bh, boxW, boxH, cx, cy, ratio, sx, d } = geometry;
+  const { toPx, pct, vbX, vbY, boxW, boxH, ratio, sx, d } = geometry;
   const activeZone = showDirection ? zones?.find((z) => z.active) : undefined;
   const activePxPieces = activeZone?.pieces.map((p) => p.map(toPx));
   const direction =
     activePxPieces && pieceLength(activePxPieces) >= Math.max(boxW, boxH) * 0.08
       ? midpointTangent(activePxPieces, sx)
       : null;
-
-  const pct = ([x, y]: Point2D) => ({
-    left: `${bw > 0 ? ((x - bx) / boxW) * 100 : 50}%`,
-    top: `${bh > 0 ? ((y - by) / boxH) * 100 : 50}%`,
-  });
 
   const hoveredEntry = sortedZones?.find(({ i, z }) => z.hovered || hoveredZone === i);
 
@@ -294,7 +296,9 @@ export function ContourMap({ item, size, points, zones, dividers, showDirection 
           />
         ))}
 
-        {points && <MapPoints points={points} toPx={toPx} pct={pct} cx={cx} cy={cy} />}
+        {points && (
+          <MapPoints points={points} geometry={geometry} compact={points.coords.length > 8} />
+        )}
       </div>
     </div>
   );

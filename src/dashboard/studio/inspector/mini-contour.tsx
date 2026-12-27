@@ -17,21 +17,26 @@ export function mapGeometry(path: Point2D[], closed: boolean, size: Video) {
   const scaleY = size.height / H;
   const toPx = ([x, y]: Point2D): Point2D => [x * scaleX, y * scaleY];
   const pxPath = path.map(toPx);
+
   const [bx, by, bw, bh] = bounds(pxPath);
   const boxW = Math.max(bw, 1);
   const boxH = Math.max(bh, 1);
   const vbX = bw > 0 ? bx : bx - 0.5;
   const vbY = bh > 0 ? by : by - 0.5;
+
   const ratio = Math.max(0.5, Math.min(4, boxW / boxH));
   const sx = (ratio * boxH) / boxW;
+
+  const pct = ([x, y]: Point2D) => ({
+    left: `${bw > 0 ? ((x - bx) / boxW) * 100 : 50}%`,
+    top: `${bh > 0 ? ((y - by) / boxH) * 100 : 50}%`,
+  });
+
   return {
     toPx,
-    bx,
-    by,
+    pct,
     vbX,
     vbY,
-    bw,
-    bh,
     boxW,
     boxH,
     cx: bx + bw / 2,
@@ -45,9 +50,11 @@ export function mapGeometry(path: Point2D[], closed: boolean, size: Video) {
 export function miniPaths(model: ZoneEditor, size: Video) {
   const geometry = mapGeometry(model.path, model.closed, size);
   if (!geometry || !model.metric.total) return null;
+
   const { toPx, vbX, vbY, boxW, boxH, d } = geometry;
   const pad = Math.max(boxW, boxH) * 0.16;
   const viewBox = [vbX - pad, vbY - pad, boxW + pad * 2, boxH + pad * 2].join(" ");
+
   const segments = model.rows.map((_, index) => ({
     index,
     hidden: model.hidden(index),
@@ -56,6 +63,7 @@ export function miniPaths(model: ZoneEditor, size: Video) {
       .map((piece) => polylineD(piece.map(toPx)))
       .join(" "),
   }));
+
   return { d, viewBox, segments, hasHidden: segments.some((segment) => segment.hidden) };
 }
 
@@ -71,9 +79,11 @@ export function MiniContour({
   className?: string;
 }) {
   if (!paths) return null;
+
   const { d, viewBox, segments, hasHidden } = paths;
   const allActive = !selected.length && !hasHidden;
   const highlighted = selected.length ? selected.flatMap((i) => segments[i] ?? []) : segments;
+
   return (
     <svg
       className={className}

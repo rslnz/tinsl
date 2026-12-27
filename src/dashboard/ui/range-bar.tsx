@@ -40,9 +40,11 @@ function snap(value: number, step: number) {
 function unwrapInput(raw: string, min: number, max: number, wrapMod?: number): number {
   const n = Number(raw.replace(",", "."));
   if (!Number.isFinite(n) || !wrapMod || n < 0 || n > wrapMod) return n;
+
   const hi = Math.max(min, max);
   let best = n;
   let bestDist = Infinity;
+
   for (const candidate of [n, n + wrapMod, n - wrapMod]) {
     const dist = candidate < min ? min - candidate : candidate > hi ? candidate - hi : 0;
     if (dist < bestDist) {
@@ -56,10 +58,7 @@ function unwrapInput(raw: string, min: number, max: number, wrapMod?: number): n
 
 function pickHandle(
   value: number,
-  start: number,
-  end: number,
-  startDisabled: boolean,
-  endDisabled: boolean,
+  { start, end, startDisabled, endDisabled }: Props,
 ): Handle | null {
   if (startDisabled && endDisabled) return null;
   if (startDisabled) return "end";
@@ -119,11 +118,12 @@ interface RangeDrag {
 
 function useRangeDrag(props: Props, report: (handle: Handle | null) => void) {
   const { min, max, step = 0.1, start, end, startMin, endMax } = props;
-  const { startDisabled = false, endDisabled = false } = props;
+
   const trackRef = useRef<HTMLDivElement>(null);
   const hoverRectRef = useRef<DOMRect | null>(null);
   const [active, setActive] = useState<Handle | null>(null);
   const [frozen, setFrozen] = useState<{ min: number; max: number } | null>(null);
+
   function reset() {
     setFrozen(null);
     setActive(null);
@@ -146,20 +146,24 @@ function useRangeDrag(props: Props, report: (handle: Handle | null) => void) {
     const { lo, hi, current } = rangeBounds(handle, start, end, loLim, hiLim, step);
     const next = clamp(snap(raw, step), lo, hi);
     if (Math.abs(next - current) < 1e-6) return next;
+
     props.onChange(handle, next, commit);
     return next;
   }
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 || !e.isPrimary || dragRef.current) return;
+
     const rect = trackRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return;
+
     const raw = valueAt(e.clientX, rect, min, max);
-    const handle = pickHandle(raw, start, end, startDisabled, endDisabled);
+    const handle = pickHandle(raw, props);
     if (!handle) return;
 
     const initial = handle === "start" ? start : end;
-    const next = apply(handle, raw, false, startMin, endMax);
+    const next = apply(handle, raw, false);
+
     edit.begin(e, {
       handle,
       initial,
@@ -172,6 +176,7 @@ function useRangeDrag(props: Props, report: (handle: Handle | null) => void) {
       startMin,
       endMax,
     });
+
     setFrozen({ min, max });
     setActive(handle);
     report(handle);
@@ -180,35 +185,24 @@ function useRangeDrag(props: Props, report: (handle: Handle | null) => void) {
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag) {
-      if (e.pointerType !== "touch")
-        report(
-          pickHandle(
-            valueAt(e.clientX, hoverRectRef.current),
-            start,
-            end,
-            startDisabled,
-            endDisabled,
-          ),
-        );
-      return;
+      if (e.pointerType === "touch") return;
+      return report(pickHandle(valueAt(e.clientX, hoverRectRef.current), props));
     }
 
     if (e.pointerId !== drag.pointerId) return;
-    drag.last = apply(
-      drag.handle,
-      valueAt(e.clientX, drag.rect, drag.min, drag.max),
-      false,
-      drag.startMin,
-      drag.endMax,
-    );
+
+    const raw = valueAt(e.clientX, drag.rect, drag.min, drag.max);
+    drag.last = apply(drag.handle, raw, false, drag.startMin, drag.endMax);
     if (Math.abs(drag.last - drag.initial) >= 1e-6) drag.changed = true;
   }
 
   function finishDrag(e: PointerEvent<HTMLDivElement>) {
     const drag = edit.take(e);
     if (!drag) return;
+
     reset();
     if (!drag.changed) return;
+
     if (Math.abs(drag.last - drag.initial) < 1e-6) edit.discard?.();
     else props.onChange(drag.handle, drag.last, true);
   }
@@ -232,6 +226,7 @@ export function RangeBar(props: Props) {
   const { min, max, step = 0.1, wrapMod, start, end, startMin, endMax } = props;
   const { startDisabled = false, endDisabled = false, startNote, endNote } = props;
   const { formatStart, formatEnd, onActiveHandle } = props;
+
   const report = useActiveReport(onActiveHandle);
   const {
     trackRef,

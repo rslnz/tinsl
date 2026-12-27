@@ -16,6 +16,24 @@ function fixedSiblings(panel: HTMLElement, head: HTMLElement, divider: HTMLInput
   );
 }
 
+function navigationLimit(panel: HTMLElement, head: HTMLElement, divider: HTMLInputElement): number {
+  const style = getComputedStyle(panel);
+  const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  const available = panel.clientHeight - padding;
+
+  let fixed = 0;
+  for (const child of fixedSiblings(panel, head, divider)) {
+    const cs = getComputedStyle(child);
+    fixed += child.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+  }
+
+  // Leave room for two rows below the divider.
+  const reserved =
+    divider.offsetHeight + fixed + 2 * parseFloat(style.getPropertyValue("--row-height"));
+
+  return Math.max(32, Math.floor(Math.min(available * 0.76, available - reserved)));
+}
+
 function useDividerBounds() {
   const ref = useRef<HTMLInputElement>(null);
   const [bounds, setBounds] = useState({ height: 0, max: 0, collapsed: false });
@@ -27,23 +45,13 @@ function useDividerBounds() {
     if (!divider || !panel || !(head instanceof HTMLElement)) return;
 
     const observer = new ResizeObserver(() => {
-      const style = getComputedStyle(panel);
-      const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      const available = panel.clientHeight - padding;
-      let fixed = 0;
-      for (const child of fixedSiblings(panel, head, divider)) {
-        const cs = getComputedStyle(child);
-        fixed += child.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
-      }
-
-      // Leave room for two rows below the divider.
-      const reserved =
-        divider.offsetHeight + fixed + 2 * parseFloat(style.getPropertyValue("--row-height"));
-      const max = Math.max(32, Math.floor(Math.min(available * 0.76, available - reserved)));
+      const max = navigationLimit(panel, head, divider);
       head.style.setProperty("--nav-limit", `${max}px`);
+
       const collapsed = getComputedStyle(divider).pointerEvents === "none";
       setBounds({ height: panelHeight(divider), max, collapsed });
     });
+
     observer.observe(panel);
     observer.observe(head);
     for (const child of fixedSiblings(panel, head, divider)) observer.observe(child);
@@ -99,6 +107,7 @@ export function Divider({ sidebar }: Pick<Session, "sidebar">) {
         const start = drag.current;
         drag.current = null;
         if (!start) return;
+
         const height = panelHeight(event.currentTarget);
         if (height !== start.height) {
           sidebar.resize(height);

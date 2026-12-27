@@ -34,27 +34,27 @@ export function SegmentedControl<T extends string>({
   const tabRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLFieldSetElement>(null);
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (!options.length) return;
-    const idx = Math.max(
-      0,
-      options.findIndex((o) => o.value === value),
-    );
-    const step = nextIndex(event.key, idx, options.length);
-    const target = options[step];
-    if (!target) return;
-    event.preventDefault();
-    if (target.value !== value) onChange(target.value);
-    const root = role === "tablist" ? tabRef.current : groupRef.current;
-    root?.querySelectorAll<HTMLButtonElement>("button")[step]?.focus();
-  }
-
-  const groupClass = className ? `${styles.group} ${className}` : styles.group;
+  const isTab = role === "tablist";
   const focusIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   );
-  const isTab = role === "tablist";
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!options.length) return;
+
+    const step = nextIndex(event.key, focusIndex, options.length);
+    const target = options[step];
+    if (!target) return;
+
+    event.preventDefault();
+    if (target.value !== value) onChange(target.value);
+
+    const root = isTab ? tabRef.current : groupRef.current;
+    root?.querySelectorAll<HTMLButtonElement>("button")[step]?.focus();
+  }
+
+  const groupClass = className ? `${styles.group} ${className}` : styles.group;
   const buttons = options.map((option, index) => {
     const selected = option.value === value;
     const shared = {
@@ -62,6 +62,7 @@ export function SegmentedControl<T extends string>({
       tabIndex: index === focusIndex ? 0 : -1,
       onClick: () => !selected && onChange(option.value),
     };
+
     return isTab ? (
       <button key={option.value} type="button" role="tab" aria-selected={selected} {...shared}>
         {option.label}

@@ -19,7 +19,7 @@ import type { DecorEffect, Point2D } from "../shared/widget/schema.js";
 import { type ContourRun, contourRuns, hasLocalStyle } from "../shared/zones/contour-runs.js";
 import { tracePath2D } from "./canvas.js";
 import { hexToRgb, mixRgb, noise } from "./math.js";
-import type { RenderContext } from "./render-cache.js";
+import type { RenderContext, Rgb } from "./render-cache.js";
 
 interface Span {
   points: Point2D[];
@@ -103,22 +103,19 @@ function level(neon: Neon, at: number, time: number, closed: boolean, shift: num
   return 1 - ((1 - wave) * neon.depth) / 100;
 }
 
-function spanColor(neon: Neon, at: number, sections: number, closed: boolean): string {
-  if (neon.colorMode === "single") return neon.color;
-
-  const palette = neon.colors;
+function spanColor({ neon, sections, cyclic, palette }: Strip, at: number): string {
   const count =
-    neon.colorMode === "sections" ? sections : closed ? palette.length : palette.length - 1;
+    neon.colorMode === "sections" ? sections : cyclic ? palette.length : palette.length - 1;
   const position = at * count;
   const index = Math.floor(position);
   const { from, to, amount } =
     neon.colorMode === "sections"
-      ? sectionBlend(position, count, closed, neon.transition)
+      ? sectionBlend(position, count, cyclic, neon.transition)
       : { from: index, to: index + 1, amount: position - index };
-  const base = palette[from % palette.length] ?? neon.color;
-  const next = palette[to % palette.length] ?? base;
-  if (base === next) return base;
-  return mixRgb(hexToRgb(base), hexToRgb(next), amount);
+  const base = palette[from % palette.length] ?? { color: neon.color, rgb: hexToRgb(neon.color) };
+  const next = palette[to % palette.length];
+  if (!next || base.color === next.color) return base.color;
+  return mixRgb(base.rgb, next.rgb, amount);
 }
 
 interface Stroke {
@@ -145,20 +142,13 @@ function strokes(neon: Neon): Stroke[] {
 }
 
 // Pack short sections into gradient stops so every glow pass can share the same path.
-function denseColor(
-  ctx: CanvasRenderingContext2D,
-  span: Span,
-  neon: Neon,
-  sections: number,
-  phase: number,
-  closed: boolean,
-) {
+function denseColor(ctx: CanvasRenderingContext2D, span: Span, strip: Strip, phase: number) {
+  const { neon, sections } = strip;
   const first = span.points[0],
     last = span.points.at(-1);
   const start = wrapTurn(span.start - phase + 1e-10) * sections;
   const length = (span.end - span.start) * sections;
-  const color = (n: number) =>
-    spanColor(neon, Math.max(0, Math.min(1 - 1e-10, n / sections)), sections, closed);
+  const color = (n: number) => spanColor(strip, Math.max(0, Math.min(1 - 1e-10, n / sections)));
   if (!first || !last || length <= 1e-7 || distance(first, last) < 0.001) return color(start);
   const gradient = ctx.createLinearGradient(...first, ...last);
   gradient.addColorStop(0, color(start));
@@ -180,21 +170,18 @@ function dense(neon: Neon, sections: number): boolean {
 
 function paintColor(
   ctx: CanvasRenderingContext2D,
-  neon: Neon,
+  strip: Strip,
   span: Span,
-  sections: number,
-  closed: boolean,
   phase: number,
 ): string | CanvasGradient {
-  if (dense(neon, sections)) return denseColor(ctx, span, neon, sections, phase, closed);
-  const mid = (span.start + span.end) / 2;
-  const colorAt = (at: number) => spanColor(neon, (at - phase + 1) % 1, sections, closed);
-  const color = colorAt(mid);
-  if (neon.colorMode === "single") return color;
+  const { neon, sections } = strip;
+  if (dense(neon, sections)) return denseColor(ctx, span, strip, phase);
+  if (neon.colorMode === "single") return neon.color;
+  const colorAt = (at: number) => spanColor(strip, (at - phase + 1) % 1);
 
   const first = span.points[0];
   const last = span.points.at(-1);
-  if (!first || !last || distance(first, last) < 0.001) return color;
+  if (!first || !last || distance(first, last) < 0.001) return colorAt((span.start + span.end) / 2);
 
   const start = colorAt(span.start + 1e-8);
   const end = colorAt(span.end - 1e-8);
@@ -224,10 +211,11 @@ interface Strip {
   shift: number;
   offset: number;
   cyclic: boolean;
+  palette: { color: string; rgb: Rgb }[];
 }
 
 function stripSpans(ctx: CanvasRenderingContext2D, strip: Strip, travel: number) {
-  const { neon, length, closed, sections, ends, offset, cyclic } = strip;
+  const { neon, length, closed, ends, offset } = strip;
   const phase = wrapTurn(offset + (neon.motion === "flow" ? travel : 0));
   const { start, end, points } = strip.run;
   const fraction = end - start;
@@ -247,7 +235,7 @@ function stripSpans(ctx: CanvasRenderingContext2D, strip: Strip, travel: number)
 
   return parts.map((span) => ({
     path: tracePath2D(span.points, span.closed),
-    color: paintColor(ctx, neon, span, sections, cyclic, phase),
+    color: paintColor(ctx, strip, span, phase),
     at: (span.start + span.end) / 2,
     level: 1,
   }));
@@ -286,9 +274,10 @@ function drawStrip(
 
     ctx.save();
     ctx.lineWidth = layer.width;
-    const tint = layer.style === "core" ? "#fff8fa" : undefined;
+    const core = layer.style === "core";
+    if (core) ctx.strokeStyle = "#fff8fa";
     for (const span of spans) {
-      ctx.strokeStyle = tint ?? span.color;
+      if (!core) ctx.strokeStyle = span.color;
       ctx.globalAlpha = alpha * layer.alpha * span.level;
       ctx.stroke(span.path);
     }
@@ -356,6 +345,10 @@ function prepareLines(
           sections,
           ends,
           cyclic: cyclicPalette(local, closed),
+          palette:
+            neon.colorMode === "single"
+              ? []
+              : neon.colors.map((color) => ({ color, rgb: hexToRgb(color) })),
           length: total,
           shift: wrapTurn((i * value.phase) / 100),
           offset: colorOffset(local, i, sections),

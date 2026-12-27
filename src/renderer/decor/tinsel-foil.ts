@@ -140,7 +140,7 @@ export function pompomFoil(
 export function drawFoil({ ctx, seconds, tinselReflections }: RenderContext, foil: Foil[]): void {
   for (const strand of foil) {
     const { n3, phase, sparkle } = strand;
-    const wave = 0.5 + 0.5 * Math.sin(seconds * (2 + n3 * 2.5) + phase);
+    const wave = sparkle ? 0.5 + 0.5 * Math.sin(seconds * (2 + n3 * 2.5) + phase) : 0;
     const glint = wave ** TINSEL_SPECULAR_SHIMMER_EXP * sparkle * 0.72;
     const boost = Math.min(0.85, strand.lightSide + glint);
 

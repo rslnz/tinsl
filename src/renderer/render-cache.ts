@@ -49,6 +49,10 @@ export interface Sprite {
   h: number;
 }
 
+export interface BulbSprite extends Sprite {
+  rgb: Rgb;
+}
+
 export interface ImageSprite extends Sprite {
   image: CanvasImageSource;
 }
@@ -102,7 +106,7 @@ export interface RenderCache {
   particleBuffer?: HTMLCanvasElement;
   maskBuffers: RasterCache<MaskBuffer>;
   masks: RasterCache<HTMLCanvasElement>;
-  bulbs: Map<string, Sprite>;
+  bulbs: Map<string, BulbSprite>;
   flakes: Map<string, Sprite>;
   fog: Map<string, FogBuffer>;
   imgBulbs: Map<string, ImageSprite>;

@@ -43,18 +43,20 @@ interface StampRecord {
   trackId: string;
   sprite: WeakRef<Sprite>;
   key: string;
+  hint: number;
   pixels: number;
 }
 
 const MAX_PIXELS = (32 * 1024 * 1024) / 4;
 const MAX_STAMPS = 192;
+const MIN_STAMP_PIXELS = 1024;
 
 export class EffectCache {
   private contours = new Map<string, Tracked<ZonePlan>>();
   private wires = new Map<string, Tracked<WireLayout>>();
   private stamps = new WeakMap<Sprite, Map<string, Sprite>>();
   private stampOrder: StampRecord[] = [];
-  private stampCount = 0;
+  private stampHints?: Set<number>;
   private stampBudget = 0;
   private changedTracks = new Set<string>();
   private currentTrack = "";
@@ -70,9 +72,7 @@ export class EffectCache {
     this.runs.clear();
     this.contours.clear();
     this.wires.clear();
-    this.stamps = new WeakMap();
-    this.stampOrder = [];
-    this.stampCount = 0;
+    this.clearStamps();
     this.stampBudget = 0;
     this.remaining = MAX_PIXELS;
   }
@@ -100,7 +100,6 @@ export class EffectCache {
         this.stampOrder[write++] = record;
       } else {
         this.remaining += record.pixels;
-        this.stampCount = Math.max(0, this.stampCount - 1);
       }
     }
 
@@ -111,15 +110,14 @@ export class EffectCache {
     const sprite = record.sprite.deref();
     if (!sprite || this.stamps.get(sprite)?.delete(record.key)) {
       this.remaining += record.pixels;
-      this.stampCount = Math.max(0, this.stampCount - 1);
     }
   }
 
   clearStamps(): void {
-    for (const record of this.stampOrder) this.dropStamp(record);
+    for (const record of this.stampOrder) this.remaining += record.pixels;
     this.stamps = new WeakMap();
     this.stampOrder = [];
-    this.stampCount = 0;
+    this.stampHints = undefined;
   }
 
   private evictTrack(trackId: string): void {
@@ -220,6 +218,14 @@ export class EffectCache {
     return cycles;
   }
 
+  private get canBakeStamp(): boolean {
+    return (
+      this.stampBudget > 0 &&
+      this.stampOrder.length < MAX_STAMPS &&
+      this.remaining >= MIN_STAMP_PIXELS
+    );
+  }
+
   private resolveStamp(
     sprite: Sprite,
     matrix: DOMMatrix,
@@ -228,20 +234,33 @@ export class EffectCache {
     variants: Map<string, Sprite> | undefined,
   ): Sprite | undefined {
     const { a, b, c, d } = matrix;
-    const key = [a, b, c, d, matrix.e - x, matrix.f - y].join("|");
+    const dx = matrix.e - x,
+      dy = matrix.f - y;
+    const hint = b + dx + dy;
+    const canBake = this.canBakeStamp;
+
+    // A missing sum proves a miss. Collisions and stale hints after eviction
+    // only cost an extra lookup against the exact transform.
+    if (!canBake) {
+      this.stampHints ??= new Set(this.stampOrder.map((stamp) => stamp.hint));
+      if (!this.stampHints.has(hint)) return;
+    }
+
+    const key = [a, b, c, d, dx, dy].join("|");
     const hit = variants?.get(key);
-    // begin() already reclaimed dead entries for this frame.
-    if (hit || !this.stampBudget || this.stampCount >= MAX_STAMPS) return hit;
+    if (hit || !canBake) return hit;
 
     const stamp = this.bakeBulb(sprite, matrix, x, y);
     if (!stamp) return;
 
     if (variants) variants.set(key, stamp);
     else this.stamps.set(sprite, new Map([[key, stamp]]));
+    this.stampHints = undefined;
     this.stampOrder.push({
       trackId: this.currentTrack,
       sprite: new WeakRef(sprite),
       key,
+      hint,
       pixels: stamp.w * stamp.h,
     });
     return stamp;
@@ -254,7 +273,7 @@ export class EffectCache {
     }
 
     const variants = this.stamps.get(sprite);
-    if (!variants && !this.stampBudget) {
+    if (!variants?.size && !this.canBakeStamp) {
       ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
       return;
     }
@@ -290,7 +309,7 @@ export class EffectCache {
     const top = Math.floor(midY - ry) - 1;
     const w = Math.ceil(midX + rx) + 1 - left;
     const h = Math.ceil(midY + ry) + 1 - top;
-    if (!(w * h >= 1024 && w * h <= this.remaining) || w > 1024 || h > 1024) return;
+    if (!(w * h >= MIN_STAMP_PIXELS && w * h <= this.remaining) || w > 1024 || h > 1024) return;
 
     const surface = createCanvas(w, h);
     if (!surface) return;
@@ -300,7 +319,6 @@ export class EffectCache {
     ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
 
     this.remaining -= w * h;
-    this.stampCount++;
     this.stampBudget--;
     return { canvas, x: left, y: top, w, h };
   }

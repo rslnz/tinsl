@@ -4,13 +4,14 @@ import { createCanvas } from "../canvas.js";
 import { frameSize, type LoadedImage, resolveImageFrame } from "../images/animated-image.js";
 import { hexToRgb, rgba } from "../math.js";
 import {
+  type BulbSprite,
   type ImageSprite,
   lruGet,
   lruSet,
   type RenderCache,
   type RenderContext,
-  type Sprite,
 } from "../render-cache.js";
+import { spriteKey } from "../sprite-key.js";
 import { BULB_DRAWERS } from "./bulb-shapes.js";
 
 function bulbSprite(
@@ -19,8 +20,8 @@ function bulbSprite(
   color: string,
   glow: number,
   shape = "classic",
-): Sprite {
-  const key = [shape, Math.round(size * 2) / 2, color, Math.round(glow)].join("|");
+): BulbSprite {
+  const key = spriteKey(shape, size, color, glow);
   const existing = lruGet(cache.bulbs, key);
   if (existing) return existing;
 
@@ -59,7 +60,8 @@ function bulbSprite(
     }
   }
 
-  const sprite: Sprite = {
+  const sprite: BulbSprite = {
+    rgb: hexToRgb(color, [255, 220, 140]),
     canvas,
     x: -w / 2,
     y: -pad - 1,
@@ -202,15 +204,6 @@ export function drawLight(
   shape = "classic",
 ): void {
   const { ctx, cache, seconds, sceneLights } = rc;
-  if (!image && ctx.globalAlpha > 0.12) {
-    sceneLights.push({
-      x,
-      y,
-      rgb: hexToRgb(color, [255, 220, 140]),
-      a: ctx.globalAlpha,
-      rad: Math.max(38, size * 2.6 + (glow || 0) * 0.22),
-    });
-  }
 
   ctx.save();
   ctx.translate(x, y);
@@ -218,6 +211,19 @@ export function drawLight(
   const sprite = image
     ? imageBulbSprite(cache, image, size, color, glow, seconds)
     : bulbSprite(cache, size, color, glow, shape);
+
+  if ("rgb" in sprite) {
+    const alpha = ctx.globalAlpha;
+    if (alpha > 0.12)
+      sceneLights.push({
+        x,
+        y,
+        rgb: sprite.rgb,
+        a: alpha,
+        rad: Math.max(38, size * 2.6 + (glow || 0) * 0.22),
+      });
+  }
+
   if (image?._gif || !ctx.imageSmoothingEnabled)
     ctx.drawImage(sprite.canvas, sprite.x, sprite.y, sprite.w, sprite.h);
   else cache.effects.drawBulb(ctx, sprite);

@@ -16,7 +16,7 @@ import { noise, num, paletteOf, pickIndex } from "../math.js";
 import type { PickStates, PoolItem, RenderContext, SmoothCurve } from "../render-cache.js";
 import { drawLight } from "./bulb-sprites.js";
 import { garlandBulbLayout } from "./frame-runs.js";
-import { blinkAlpha } from "./motion.js";
+import { blinkFor } from "./motion.js";
 import { bulbOrientationAngle, contourWinding } from "./orientation.js";
 import {
   buildFrameBulbRuns,
@@ -79,17 +79,7 @@ function drawSingleBulb(
   chosen: PoolItem,
 ): void {
   const { rc, layer, seed, jitter, bulbSize, glow } = style;
-  rc.ctx.globalAlpha = blinkAlpha(
-    layer,
-    rc.seconds,
-    globalIdx,
-    seed,
-    0,
-    false,
-    null,
-    null,
-    style.wavePhase,
-  );
+  rc.ctx.globalAlpha = style.blink(globalIdx, style.wavePhase);
 
   const sScale = 1 + (noise(globalIdx * 5 + 1, seed) - 0.5) * jitter * BULB_SIZE_JITTER_RATIO;
   const sway = layer.bulbOrientation
@@ -200,6 +190,7 @@ function garlandContext(
     mounting,
     fLen,
     bulbSize,
+    blink: blinkFor(layer, rc.seconds, seed),
     winding: contourWinding(points),
     jitter: num(layer.jitter, 0, 0, 100) / 100,
     glow: num(layer.glow, 85, 0, 200),

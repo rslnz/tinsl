@@ -9,6 +9,7 @@ import {
 import type { Part } from "../../shared/zones/geometry.js";
 import { buildItemPool, num, paletteOf } from "../math.js";
 import type { PickStates, PoolItem, RenderContext } from "../render-cache.js";
+import { blinkFor } from "./motion.js";
 import type { FringeContext } from "./strands.js";
 
 export function curveYBounds(curve: readonly Point2D[]): { minY: number; maxY: number } {
@@ -52,6 +53,7 @@ function localBulbStyle(
   return {
     ...fc,
     layer,
+    blink: blinkFor(layer, fc.rc.seconds, fc.seed),
     bulbSize: num(layer.size, 18, 2, 120),
     glow: num(layer.glow, 85, 0, 200),
     palette: local.colors ? paletteOf(layer, "#ffd686") : fc.palette,

@@ -217,6 +217,17 @@ function prepareRun(
   plan.frame((rc) => drawFoil(rc, foil));
 }
 
+function reflectionIndex(lights: readonly SceneLight[]) {
+  const active: SceneLight[] = [];
+  // At a bulb's center the attenuation is one. Dimmer bulbs can never reach the threshold.
+  for (const light of lights) {
+    const a = Math.max(0, light.a) ** TINSEL_LIGHT_RESPONSE_EXP;
+    if (a >= TINSEL_MIN_REFLECTION_WEIGHT) active.push({ ...light, a });
+  }
+
+  return lightIndex(active);
+}
+
 function findStrongestLight(
   s: TinselReflection,
   sceneLights: readonly SceneLight[],
@@ -227,11 +238,10 @@ function findStrongestLight(
   for (const L of sceneLights) {
     const dx = s.endX - L.x;
     const dy = s.endY - L.y;
-    if (Math.abs(dx) > L.rad || Math.abs(dy) > L.rad) continue;
     const d2 = dx * dx + dy * dy;
     if (d2 >= L.rad * L.rad) continue;
     const f = 1 - Math.sqrt(d2) / L.rad;
-    const wgt = f * f * Math.max(0, L.a) ** TINSEL_LIGHT_RESPONSE_EXP;
+    const wgt = f * f * L.a;
     if (wgt > bestW) {
       bestW = wgt;
       bestL = L;
@@ -245,7 +255,7 @@ export function drawTinselReflections(rc: RenderContext): void {
   const { ctx, sceneLights, tinselReflections } = rc;
   if (!sceneLights.length || !tinselReflections.length) return;
 
-  const nearby = lightIndex(sceneLights);
+  const nearby = reflectionIndex(sceneLights);
 
   ctx.save();
   ctx.globalCompositeOperation = "source-over";

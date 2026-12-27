@@ -2,6 +2,27 @@ import type { EffectParams, Point2D } from "../../shared/index.js";
 import { sampleCurve, strokeCurve } from "../canvas.js";
 import { noise, num, shadeHex } from "../math.js";
 
+function strokeStrand(
+  ctx: CanvasRenderingContext2D,
+  pts: ReturnType<typeof sampleCurve>,
+  color: string,
+  width: number,
+  offset: (distance: number) => number,
+): void {
+  ctx.beginPath();
+  let first = true;
+  for (const [x, y, nx, ny, d] of pts) {
+    const off = offset(d);
+    if (first) ctx.moveTo(x + nx * off, y + ny * off);
+    else ctx.lineTo(x + nx * off, y + ny * off);
+    first = false;
+  }
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
 function drawDoubleWire(
   ctx: CanvasRenderingContext2D,
   pts: ReturnType<typeof sampleCurve>,
@@ -12,12 +33,13 @@ function drawDoubleWire(
   const sep = 1.8 + noise(73, seed) * 1.1;
 
   for (const sgn of [-1, 1] as const) {
-    const line: Point2D[] = pts.map(([x, y, nx, ny, d]) => {
-      const off = sgn * sep + Math.sin(d * 0.045 + ph + (sgn > 0 ? 1.2 : 0)) * 0.55;
-      return [x + nx * off, y + ny * off];
-    });
-
-    strokeCurve(ctx, line, sgn < 0 ? shadeHex(col, -16) : shadeHex(col, 14), 1.6);
+    strokeStrand(
+      ctx,
+      pts,
+      sgn < 0 ? shadeHex(col, -16) : shadeHex(col, 14),
+      1.6,
+      (d) => sgn * sep + Math.sin(d * 0.045 + ph + (sgn > 0 ? 1.2 : 0)) * 0.55,
+    );
   }
 }
 
@@ -38,12 +60,7 @@ function drawBraidWire(
   ];
 
   for (const [ph, sCol, sW] of strands) {
-    const line: Point2D[] = pts.map(([x, y, nx, ny, d]) => {
-      const off = Math.sin(d * pitch + ph) * amp;
-      return [x + nx * off, y + ny * off];
-    });
-
-    strokeCurve(ctx, line, sCol, sW);
+    strokeStrand(ctx, pts, sCol, sW, (d) => Math.sin(d * pitch + ph) * amp);
   }
 }
 

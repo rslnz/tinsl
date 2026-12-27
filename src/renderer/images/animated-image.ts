@@ -85,7 +85,11 @@ function detectAnimation(buf: ArrayBuffer): Animation | undefined {
   if (delays) return { mime: "image/png", delays };
 }
 
+// Lamps and particles share a timeline. Cache only its last index, never a bitmap.
+const frameSamples = new WeakMap<AnimFrame[], { seconds: number; idx: number }>();
+
 function closeFrames(frames: AnimFrame[]): void {
+  frameSamples.delete(frames);
   for (const frame of frames) {
     if ("close" in frame.bitmap) frame.bitmap.close();
   }
@@ -232,8 +236,14 @@ export function resolveImageFrame(
   image: LoadedImage,
   seconds: number,
 ): { img: CanvasImageSource; idx: number } {
-  const g = image._gif;
-  if (!g?.frames.length) return { img: image, idx: 0 };
-  const idx = frameIndex(g.frames, seconds);
-  return { img: g.frames[idx]?.bitmap ?? image, idx };
+  const frames = image._gif?.frames;
+  if (!frames?.length) return { img: image, idx: 0 };
+
+  let sample = frameSamples.get(frames);
+  if (!sample || sample.seconds !== seconds) {
+    sample = { seconds, idx: frameIndex(frames, seconds) };
+    frameSamples.set(frames, sample);
+  }
+
+  return { img: frames[sample.idx]?.bitmap ?? image, idx: sample.idx };
 }

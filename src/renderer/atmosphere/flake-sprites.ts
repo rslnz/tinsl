@@ -3,6 +3,7 @@ import { createCanvas, strokeSnowflake } from "../canvas.js";
 import { BULB_DRAWERS } from "../lights/bulb-shapes.js";
 import { hexToRgb, mixRgb, rgba } from "../math.js";
 import { lruGet, lruSet, type RenderCache, type Rgb, type Sprite } from "../render-cache.js";
+import { spriteKey } from "../sprite-key.js";
 
 type FlakeDrawer = (
   c: CanvasRenderingContext2D,
@@ -268,7 +269,7 @@ export function flakeSprite(
   glow: number,
   shape = "dot",
 ): Sprite {
-  const key = [shape, Math.round(size * 2) / 2, color, Math.round(glow)].join("|");
+  const key = spriteKey(shape, size, color, glow);
   const existing = lruGet(cache.flakes, key);
   if (existing) return existing;
 

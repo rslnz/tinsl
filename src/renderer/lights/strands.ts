@@ -8,7 +8,7 @@ import { strokeCurve } from "../canvas.js";
 import { noise, num, pick2D } from "../math.js";
 import type { PoolItem, RenderContext } from "../render-cache.js";
 import { drawLight } from "./bulb-sprites.js";
-import { blinkAlpha } from "./motion.js";
+import type { Blink } from "./motion.js";
 
 const FRINGE_WIRE_ALPHA_RATIO = 0.72;
 
@@ -21,6 +21,7 @@ export const BULB_SWAY_BASE_RAD = 0.24;
 export const BULB_SWAY_JITTER_RAD = 0.22;
 
 export interface FringeContext {
+  blink: Blink;
   wavePhase?: number;
   rc: RenderContext;
   layer: EffectParams;
@@ -199,17 +200,7 @@ export function drawFringeStrand(
       item = picked.item;
     }
 
-    rc.ctx.globalAlpha = blinkAlpha(
-      layer,
-      rc.seconds,
-      globalIdx,
-      seed,
-      k - 1,
-      count > 1,
-      x,
-      by,
-      fc.wavePhase,
-    );
+    rc.ctx.globalAlpha = fc.blink(globalIdx, fc.wavePhase, k - 1, count > 1, x, by);
     drawLight(rc, x, by, bulbSize, col, angle, item.image, glow, item.shape);
   }
 

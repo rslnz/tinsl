@@ -25,6 +25,7 @@ it("ranks smaller closed contours ahead of larger ones and keeps area fills behi
     [0, 600],
   ];
   outer.closed = true;
+
   const inner = place("lights", blank, screen, "lights2", "lights");
   inner.points = [
     [150, 150],
@@ -33,10 +34,12 @@ it("ranks smaller closed contours ahead of larger ones and keeps area fills behi
     [150, 450],
   ];
   inner.closed = true;
+
   const snow = place("snow", blank, screen, "snow");
   snow.points = outer.points;
   snow.closed = true;
   const styles = { lights: styleFor("lights"), snow: styleFor("snow") };
+
   assert.deepEqual(
     candidatesAt([], [snow, outer, inner], styles, [300, 300]).map((c) => c.item),
     [inner, outer, snow],

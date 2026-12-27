@@ -126,13 +126,16 @@ it("opens v1 archives and reads v2 group visibility independently of the archive
     JSON.stringify({ ...record, project: { ...record.project, schemaVersion: 1 } }),
   );
   assert.ok(legacy);
+
   const project = {
     ...legacy.project,
     schemaVersion: 2,
     hiddenScenes: [0],
     hiddenSources: ["0:screen"],
   };
+
   const next = parseArchive(JSON.stringify({ ...legacy, project }));
+
   assert.deepEqual(next?.project, project);
   assert.equal(next?.revision, record.revision);
   assert.equal(next?.version, 1);
@@ -147,8 +150,10 @@ it("keeps extensions only for the same archive binding and never restores old vi
     }),
   );
   assert.ok(old);
+
   const next = { ...record, revision: 9 };
   const saved = preserveArchiveFields(next, old);
+
   assert.deepEqual(saved, { ...next, custom: { a: 1 }, project: { ...record.project, future: 3 } });
   assert.deepEqual(preserveArchiveFields(next, { ...old, id: "other" }), next);
   assert.deepEqual(preserveArchiveFields(next, { ...old, scene: "other" }), next);

@@ -56,8 +56,10 @@ export function missingPlacement(item: Placement, key: string, project: HiddenSt
 
 export function restoreMissing(project: Project): Project {
   if (!project.items.some((item) => item.missingScene && item.scene >= 0)) return project;
+
   const scenes = new Set(project.hiddenScenes);
   const sources = new Set(project.hiddenSources);
+
   const items = project.items.map((item) => {
     if (!item.missingScene || item.scene < 0) return item;
     const { missingScene: _key, missingVisibility, ...rest } = item;
@@ -65,6 +67,7 @@ export function restoreMissing(project: Project): Project {
     if (missingVisibility?.source) sources.add(hiddenSourceKey(item.scene, item.target));
     return rest;
   });
+
   return { ...project, items, ...hiddenFields([...scenes], [...sources]) };
 }
 
@@ -82,6 +85,7 @@ export function transferVisibility(
   const locked = new Set(local?.items.map((p) => hiddenSourceKey(p.scene, p.target)));
   const scenes = new Set<number>();
   const sources = new Set<string>();
+
   const entries = moves.map(({ from, to }) => {
     const hidden = groupVisibility(from, incoming);
     const key = hiddenSourceKey(to.scene, to.target);
@@ -90,6 +94,7 @@ export function transferVisibility(
     else if (mode !== "add") sources.add(key);
     return { to, key, hidden };
   });
+
   for (const key of locked) sources.delete(key);
 
   const items = entries.map(({ to, key, hidden }) => {

@@ -13,11 +13,13 @@ export type ImportMode = "replace" | "add";
 export function selectImport(data: Contents, mappings: SceneChoice[]) {
   const indices = new Set<number>();
   const choices: SceneChoice[] = [];
+
   mappings.forEach((choice, index) => {
     if (!choice.key) return;
     indices.add(index);
     choices.push(choice);
   });
+
   return { selected: subset(data, indices, new Set()), choices };
 }
 

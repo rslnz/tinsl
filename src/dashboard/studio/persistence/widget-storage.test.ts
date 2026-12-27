@@ -123,9 +123,11 @@ it("keeps a newer widget intact when another tab edits its old copy", () => {
 it("keeps widget extensions separate from editor state when renaming and duplicating", () => {
   const extra = { id: "external", file: { owner: "test" }, future: { mode: "night" } };
   const savedWithExtras = { ...saved, ...extra };
+
   const original = restoreWidget(savedWithExtras);
   original.name = "Renamed";
   assert.notEqual(original.id, extra.id);
+
   const encoded = serializeWidget(original);
   assert.ok(encoded);
   assert.deepEqual(encoded, {
@@ -133,8 +135,10 @@ it("keeps widget extensions separate from editor state when renaming and duplica
     name: "Renamed",
     document: { ...saved.document, project: { ...project, schemaVersion: 2 } },
   });
+
   const copy = duplicateWidget(original, "New");
   assert.ok(copy);
+
   const duplicate = serializeWidget(copy);
   assert.ok(duplicate && "future" in duplicate);
   assert.deepEqual(duplicate.future, extra.future);
@@ -147,6 +151,7 @@ it("protects extension-only writes from a stale tab", () => {
     widgetWrite("widget:a", saved, remote, serializeWidget(restoreWidget(saved))),
     undefined,
   );
+
   const changed = { ...saved, name: "Local" };
   for (const stored of [
     remote,
@@ -164,14 +169,17 @@ it("keeps document fields on an edit while allowing a selection reset and a scen
   const widget = restoreWidget({ ...saved, document: { ...saved.document, ...extra } });
   const doc = widget.history.last;
   assert.ok(doc);
+
   const edit = { scene: blank, id: "", project: { items: [], styles: {} } };
   widget.history.last = documentEdit(doc, edit);
+
   assert.deepEqual(serializeWidget(widget)?.document, {
     ...extra,
     ...edit,
     layout,
     project: { ...edit.project, schemaVersion: 2 },
   });
+
   const scene = { ...edit, scene: 0 };
   assert.deepEqual(documentEdit(doc, scene), scene);
 });

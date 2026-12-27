@@ -133,6 +133,7 @@ function moveSlider(drag: ScrubDrag, e: PointerEvent<HTMLDivElement>) {
   const next = e.shiftKey
     ? clampAndStep(drag.anchorVal + fineDelta, scale.min, scale.max, scale.step)
     : valueFromClientX(e.clientX, drag.left, drag.width, scale);
+
   if (!e.shiftKey) {
     drag.anchorX = e.clientX;
     drag.anchorVal = next;
@@ -154,6 +155,7 @@ function useScrubDrag(props: ScrubBarProps, scale: TrackScale, isMixed: boolean)
   const { disabled, defaultValue, overridden, onResetOverride, onChange, onCommit } = props;
   const edit = useEditDrag<ScrubDrag>();
   const hasReset = defaultValue !== undefined || Boolean(overridden && onResetOverride);
+
   const emitTrack = (pos: number, commit: boolean) => {
     const next = scale.fromTrack(pos);
     if (commit && onCommit) onCommit(next);
@@ -200,6 +202,7 @@ function useScrubDrag(props: ScrubBarProps, scale: TrackScale, isMixed: boolean)
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const drag = edit.active.current;
     if (!drag || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+
     if (!drag.moved) {
       if (Math.abs(e.clientX - drag.startX) < DRAG_THRESHOLD_PX) return;
       cancelPendingClick();
@@ -214,6 +217,7 @@ function useScrubDrag(props: ScrubBarProps, scale: TrackScale, isMixed: boolean)
     if (!drag) return;
     if (drag.moved) return finishSlider(drag, edit.discard);
     if (!drag.wasMixed && drag.clickedVal === scale.value) return;
+
     if (hasReset) deferClick(e.currentTarget, drag.clickedVal);
     else commitTrack(drag.clickedVal);
   };
@@ -238,6 +242,7 @@ function scrubActions(props: ScrubBarProps, scale: TrackScale, isMixed: boolean)
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
+
     const target = sliderKeyTarget(
       e.key,
       scale.value,
@@ -246,6 +251,7 @@ function scrubActions(props: ScrubBarProps, scale: TrackScale, isMixed: boolean)
       scale.keyStep,
       e.shiftKey,
     );
+
     if (target === undefined) return;
 
     e.preventDefault();
@@ -334,6 +340,7 @@ export function ScrubBar(props: ScrubBarProps) {
     formatValue,
     onResetOverride,
   } = props;
+
   const scale = resolveScale(props);
   const display = formatValue ? formatValue(value) : `${value}${unit}`;
   const actions = scrubActions(props, scale, display === "Mixed");

@@ -35,6 +35,7 @@ export function previewStageItems(
   draft?: PathPreview,
 ) {
   if (!draft || !selected) return items;
+
   const { editingVertices, ...delta } = draft;
   if (!cutout?.editing) {
     // The Points tool also exposes whole-shape transforms. Only vertex edits pin the cutouts.
@@ -45,10 +46,12 @@ export function previewStageItems(
 
   const cut = selected.cutouts?.find((c) => c.id === cutout.id);
   if (!cut) return items;
+
   const frame = cutoutFrame(selected, canvasSize);
   const shape = cutoutShape(canvasSize, selected, frame.toWorld(cut));
   const next = applyCutoutDelta(frame, shape, cut, delta);
   if (!next) return items;
+
   return items.map((item) =>
     item.id !== selected.id
       ? item
@@ -67,6 +70,7 @@ export function createMoveTransform(
 ) {
   const extent = shapeExtent(points, item.curves, closedPath(item));
   const target = grip === "move" ? null : grip;
+
   return (dx: number, dy: number) => ({
     points: movePath(extent, target, Math.round(dx), Math.round(dy), contain).slice(
       0,
@@ -101,8 +105,10 @@ export function startParentDrag(
 ): (() => void) | undefined {
   const item = editor.item;
   if (!item || item.pointShape) return;
+
   const points = item.points ?? pathOf(item);
   if (points.length < 3) return;
+
   const pos = stagePoint(e);
   if (!insidePolygon(pos, pathOf(item))) return;
 

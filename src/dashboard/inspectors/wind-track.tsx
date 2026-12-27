@@ -5,6 +5,7 @@ import styles from "./wind-controls.module.css";
 
 type Limits = { lower: number; upper: number };
 type Edge = "left" | "right";
+
 interface Drag {
   start: Limits;
   pointer: number;
@@ -27,11 +28,13 @@ interface TrackProps extends Limits {
   zones?: boolean;
   onUpdate: (range: Limits, record: boolean) => void;
 }
+
 export function WindTrack(props: TrackProps) {
   const { lower, upper, min: floor, max: ceiling, zones, onUpdate } = props;
 
   const start = { lower, upper };
   const span = ceiling - floor;
+
   function position(e: PointerEvent<HTMLDivElement>, box: DOMRect) {
     const ratio = Math.max(
       0,
@@ -44,9 +47,11 @@ export function WindTrack(props: TrackProps) {
   const drag = edit.active;
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
+
   function change(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointer) return;
+
     const x = position(e, d.box);
     // A shared handle separates in the direction of the first movement.
     if (!d.edge && x === d.start.lower) return;
@@ -57,6 +62,7 @@ export function WindTrack(props: TrackProps) {
     const next = move(floor, ceiling, d.start, d.edge, x);
     const prev = d.last ?? d.start;
     if (next.lower === prev.lower && next.upper === prev.upper) return;
+
     d.last = next;
     ({ left, right })[d.edge].current?.focus({ preventScroll: true });
     onUpdate(next, false);
@@ -64,10 +70,12 @@ export function WindTrack(props: TrackProps) {
 
   function begin(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || drag.current) return;
+
     const box = e.currentTarget.getBoundingClientRect();
     const x = position(e, box);
     const shared = lower === upper && Math.abs(x - lower) < span * 0.04;
     const edge = shared ? undefined : x <= (lower + upper) / 2 ? "left" : "right";
+
     edit.begin(e, { pointer: e.pointerId, start, box, edge });
     if (edge) change(e);
   }
@@ -75,11 +83,13 @@ export function WindTrack(props: TrackProps) {
   function finish(e: PointerEvent<HTMLDivElement>) {
     const d = edit.take(e);
     if (!d?.last) return;
+
     if (d.last.lower === d.start.lower && d.last.upper === d.start.upper) edit.discard?.();
     else onUpdate(d.last, true);
   }
 
   const handle = (edge: Edge) => renderHandle(edge, props, edge === "left" ? left : right);
+
   return (
     <div
       className={styles.track}
@@ -111,6 +121,7 @@ function renderHandle(
   const x = first ? lower : upper;
   const min = first ? floor : lower,
     max = first ? upper : ceiling;
+
   function keyDown(e: KeyboardEvent) {
     const target = sliderKeyTarget(e.key, x, min, max, 1, e.shiftKey);
     if (target === undefined) return;

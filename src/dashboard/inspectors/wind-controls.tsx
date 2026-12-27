@@ -24,6 +24,7 @@ function duration(seconds: number) {
 
 export function WindCard({ weather, onUpdate }: AtmoControlsProps) {
   const defaults = DYNAMIC_DEFAULTS;
+
   function windSlider(
     field: keyof typeof defaults,
     label: string,

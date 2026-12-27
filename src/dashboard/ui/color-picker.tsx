@@ -38,6 +38,7 @@ function useColorPickerState(
   const history = useContext(EditContext);
   const [draft, setDraft] = useState(current ?? "#ffd28c");
   const [hsv, setHsv] = useState(() => fromHex(current ?? "#ffd28c"));
+
   const state = useRef({
     lastPicked: current,
     committed: current?.toLowerCase(),
@@ -59,6 +60,7 @@ function useColorPickerState(
         hexInvalid: false,
         ...patch,
       });
+
       setDraft(hex);
       setHsv((prev) => exact ?? fromHex(hex, prev.h));
     },
@@ -73,6 +75,7 @@ function useColorPickerState(
   const flushUnmount = useEffectEvent(() => {
     const s = state.current;
     if (s.skipCommit || !s.pendingHex) return;
+
     if (s.hexInvalid) {
       history?.discardPreview();
       return;
@@ -90,6 +93,7 @@ function useColorPickerState(
   function mix(next: Hsv, record: boolean) {
     const hex = toHex(next);
     const s = state.current;
+
     if (record && hex === s.committed) {
       history?.discardPreview();
       return resetMix(next);
@@ -103,6 +107,7 @@ function useColorPickerState(
     const s = state.current;
     const restore = s.committed ?? toHex(hsv);
     const hadPreview = s.pendingHex !== null;
+
     resetDisplay(restore, { lastPicked: s.committed });
     if (hadPreview) history?.discardPreview();
   }
@@ -110,6 +115,7 @@ function useColorPickerState(
   function commitHex() {
     const s = state.current;
     if (!s.dirtyHex && s.pendingHex === null) return;
+
     const hex = parseHex(draft);
     if (!hex) return revertHex();
 
@@ -129,6 +135,7 @@ function useColorPickerState(
     const s = state.current;
     s.dirtyHex = true;
     setDraft(raw);
+
     const hex = parseHex(raw);
     s.hexInvalid = !hex;
     if (!hex) return;
@@ -136,6 +143,7 @@ function useColorPickerState(
     s.lastPicked = hex;
     s.pendingHex = hex;
     setHsv((prev) => fromHex(hex, prev.h));
+
     if (s.committed !== undefined && hex !== current?.toLowerCase()) onPick(hex, false);
   }
 

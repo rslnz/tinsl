@@ -44,6 +44,7 @@ function SidebarContent({
 }) {
   const { session } = output;
   const { scene, items, item, focus, target, anchor } = studio;
+
   if (tab === "dock") return <DockSetupPanel />;
   if (tab === "obs" && !obsReady) return <ObsConnectPanel session={session} />;
   if (studio.layout) {

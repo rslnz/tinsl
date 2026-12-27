@@ -162,8 +162,10 @@ it("keeps draft and project extensions while refreshing published scenes and vis
     project: { ...original, future: "local" },
   };
   const remote = { ...updated, future: "other", hiddenScenes: [0] };
+
   const doc = resumeDraft(data, { ...list, published: new Map([["a", remote]]) });
   const result = savedDraft(doc, list.scenes, {});
+
   assert.ok("audio" in result && result.audio === false);
   assert.ok(!("layout" in doc));
   assert.ok("future" in result.project && result.project.future === "local");

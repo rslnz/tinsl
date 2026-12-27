@@ -45,8 +45,10 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
       onCollision={(event) => event.preventDefault()}
       onDragMove={({ operation: { source }, to }, manager) => {
         if (!grid.current || !to || !isSortable(source)) return;
+
         const index = poolDestination(grid.current, source.initialIndex, to.x, to.y);
         if (index === source.index) return;
+
         for (const target of manager.registry.droppables) {
           if (isSortable(target) && target.index === index) {
             void manager.actions.setDropTarget(target.id);

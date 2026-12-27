@@ -48,13 +48,17 @@ export function batchesFor(project: Project): Map<string, OutputBatch> {
       items: [],
       styles: {},
     };
+
     group.items.push(item);
     group.styles[item.style] = style;
+
     if (project.hiddenScenes?.includes(item.scene) && !group.hiddenScenes?.includes(item.scene))
       group.hiddenScenes = [...(group.hiddenScenes ?? []), item.scene];
+
     const srcKey = hiddenSourceKey(item.scene, item.target);
     if (project.hiddenSources?.includes(srcKey) && !group.hiddenSources?.includes(srcKey))
       group.hiddenSources = [...(group.hiddenSources ?? []), srcKey];
+
     batches.set(key, group);
   }
 

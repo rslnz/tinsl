@@ -432,6 +432,7 @@ function unifiedIciclePath(topPts: readonly Point2D[], botPts: readonly Point2D[
   const path = new Path2D();
   const t0 = topPts[0];
   if (!t0) return path;
+
   path.moveTo(t0[0], t0[1]);
   for (let i = 1; i < topPts.length; i++) {
     const tp = topPts[i];
@@ -441,6 +442,7 @@ function unifiedIciclePath(topPts: readonly Point2D[], botPts: readonly Point2D[
   const last = botPts.length - 1;
   const bLast = botPts[last];
   if (bLast) path.lineTo(bLast[0], bLast[1]);
+
   for (let i = last - 1; i > 0; i--) {
     const p = botPts[i];
     const n = botPts[i - 1];
@@ -534,9 +536,11 @@ function drawIcicleSparkles(
   for (let i = 0; i < merged.length; i++) {
     const ic = merged[i];
     if (!ic) continue;
+
     const wave =
       0.5 + 0.5 * Math.sin(seconds * (1.8 + ic.phase * 2.2) + i * 1.17 + ic.phase * 6.28);
     if (wave <= ICICLE_SPARKLE_THRESHOLD) continue;
+
     const alpha = Math.min(0.9, (wave - ICICLE_SPARKLE_THRESHOLD) * 10 * (0.35 + sparkle * 0.65));
     const gy = ic.y + ic.botH + ic.len * (0.18 + ic.phase * 0.58);
     const gx = ic.x - ic.hw * 0.22 + ic.bend * (0.18 + ic.phase * 0.58);
@@ -571,6 +575,7 @@ function paintIciclePatch(
   ctx.shadowColor = "rgba(16, 40, 72, 0.24)";
   ctx.shadowBlur = Math.max(2.5, rimBaseH * 0.55);
   ctx.shadowOffsetY = 1;
+
   ctx.fillStyle = grad;
   ctx.fill(path);
   ctx.restore();
@@ -580,6 +585,7 @@ function paintIciclePatch(
   ctx.globalAlpha = 0.72;
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = Math.max(1.2, rimBaseH * 0.26);
+
   const t0 = topPts[0];
   if (t0) {
     ctx.beginPath();

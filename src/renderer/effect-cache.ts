@@ -82,9 +82,11 @@ export class EffectCache {
     this.trackSignatures.clear();
     this.changedTracks.clear();
     this.currentTrack = "";
+
     this.clocks.clear();
     this.width = 0;
     this.height = 0;
+
     this.resetCaches();
   }
 
@@ -94,6 +96,7 @@ export class EffectCache {
 
   private pruneDeadStamps(): void {
     if (!this.stampOrder.length) return;
+
     let write = 0;
     for (const record of this.stampOrder) {
       if (record.sprite.deref()) {
@@ -186,6 +189,7 @@ export class EffectCache {
   begin(widget: WidgetConfig, canvas: HTMLCanvasElement): void {
     this.currentTrack = "";
     this.pruneDeadStamps();
+
     const sameSize = this.width === canvas.width && this.height === canvas.height;
     if (sameSize && this.widget === widget) {
       // Spread rasterization across frames and skip single-frame previews.
@@ -254,6 +258,7 @@ export class EffectCache {
 
     if (variants) variants.set(key, stamp);
     else this.stamps.set(sprite, new Map([[key, stamp]]));
+
     this.stampHints = undefined;
     this.stampOrder.push({
       trackId: this.currentTrack,
@@ -262,6 +267,7 @@ export class EffectCache {
       hint,
       pixels: stamp.w * stamp.h,
     });
+
     return stamp;
   }
 

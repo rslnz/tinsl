@@ -98,14 +98,17 @@ it("requires a valid duration and frequency in saved settings", () => {
 it("starts with pulse and restores the last chosen motion after saving while off", () => {
   const value = defaultNeon();
   assert.equal(toggleMotion(value, true, "pulse").motion, "pulse");
+
   value.motion = "chase";
   value.reverse = true;
   value.duration = 4;
+
   const saved: unknown = JSON.parse(
     JSON.stringify({ ...value, ...toggleMotion(value, false, "pulse") }),
   );
   assert.ok(isNeon(saved));
   assert.equal(saved.motion, "off");
+
   const restored = { ...saved, ...toggleMotion(saved, true, "pulse") };
   assert.equal(restored.motion, "chase");
   assert.equal(restored.duration, 4);

@@ -19,9 +19,11 @@ function sameSet<T>(a: readonly T[] | undefined, b: readonly T[] | undefined): b
   if (a === b) return true;
   if (!a?.length && !b?.length) return true;
   if (!a?.length || !b?.length) return false;
+
   const first = new Set(a);
   const other = new Set(b);
   if (first.size !== other.size) return false;
+
   for (const value of first) if (!other.has(value)) return false;
   return true;
 }
@@ -116,6 +118,7 @@ export function unseenLayers(local: Project, next: Project, known: ReadonlySet<s
     if (layers.has(batch.key)) return false;
     return !batch.items.some((item) => known.has(item.id) || ids.has(item.id));
   });
+
   const moves = batches.flatMap((batch) => batch.items.map((item) => ({ from: item, to: item })));
   return { styles: next.styles, ...transferVisibility(next, moves, { recoverInto: local }) };
 }
@@ -124,10 +127,12 @@ function retainedItems(local: Project, old: Project, next: Project, complete: bo
   const ids = new Set(next.items.map((item) => item.id));
   const batches = batchesFor(next);
   const before = batchesFor(old);
+
   return local.items.flatMap((item) => {
     if (ids.has(item.id)) return [];
     // Empty contours belong only to the editor, even on a published layer.
     if (isEmptyShape(item)) return [item];
+
     const key = batchKey(item);
     if (batches.has(key)) return [];
 
@@ -155,9 +160,11 @@ function collectRetainedHidden(
   }
 
   if (!local.hiddenSources?.length || !keep.length) return;
+
   const incomingSources = new Set(updated.items.map((item) => hiddenSourceKey(index, item.target)));
   for (const item of keep) {
     if (isEmptyShape(item)) continue;
+
     const sourceId = hiddenSourceKey(index, item.target);
     if (local.hiddenSources.includes(sourceId) && !incomingSources.has(sourceId))
       keptHiddenSources.add(sourceId);

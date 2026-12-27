@@ -172,6 +172,7 @@ export function hasNeonMotion(effect: DecorEffect, point: boolean): boolean {
   const base = effect.neon;
   if (!base) return false;
   if (isNeonAnimated(base, point)) return true;
+
   return (
     !point &&
     Object.values(effect.segmentOverrides ?? {}).some(

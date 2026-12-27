@@ -56,6 +56,7 @@ function useAngleDrag({
     mixed: boolean;
   }>();
   const start = edit.active;
+
   function finish(event: PointerEvent<HTMLDivElement>) {
     const active = edit.take(event);
     if (!active?.changed) return;
@@ -71,6 +72,7 @@ function useAngleDrag({
       !event.currentTarget.hasPointerCapture(active.id)
     )
       return;
+
     const next = angle(event, offset, active.rect);
     if (next !== undefined && (next !== active.last || (active.mixed && !active.changed))) {
       active.last = next;
@@ -83,6 +85,7 @@ function useAngleDrag({
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (start.current || disabled || e.button !== 0 || !e.isPrimary) return;
+
     edit.begin(e, {
       update,
       id: e.pointerId,
@@ -92,6 +95,7 @@ function useAngleDrag({
       changed: false,
       mixed: !!mixed,
     });
+
     e.currentTarget.focus();
     drag(e);
   }

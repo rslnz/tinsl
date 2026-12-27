@@ -40,10 +40,12 @@ export function transformBox(
 ): Partial<Placement> {
   if (item.points && item.rotation && (field === "Width" || field === "Height"))
     return resizeTo(item, size, field, value, contain);
+
   const [x, y, w, h] = decorationBox(item, size);
   const { width, height } = dimensions(item, size, field, value, w, h, contain);
   const rawLeft = field === "X" ? value : x + (w - width) / 2;
   const rawTop = field === "Y" ? value : y + (h - height) / 2;
+
   const left = contain ? clampRange(rawLeft, 0, size.width - width) : rawLeft;
   const top = contain ? clampRange(rawTop, 0, size.height - height) : rawTop;
 

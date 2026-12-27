@@ -112,10 +112,12 @@ it("detects hiddenScenes changes in sameProject and preserves unaffected scene v
     project: { ...project, items: [original, other], hiddenScenes: [1], hiddenSources: ["1:cam"] },
   };
   const published = new Map([[scene.key, hidden]]);
+
   const result = mergePublished(local, [scene, { key: "other" }], previous, {
     ...list,
     published,
   });
+
   assert.deepEqual(result.project.hiddenScenes, [1, 0]);
   assert.deepEqual(result.project.hiddenSources, ["1:cam"]);
 });
@@ -160,10 +162,12 @@ it("a recovered layer cannot undo a local show for the same source", () => {
   const lower = { ...upper, id: "other", level: 1 };
   const local = { ...project, items: [upper] };
   const hidden = { ...local, hiddenSources: ["0:camera"] };
+
   const next = mergePublished({ ...doc, project: local }, [scene], new Map([[scene.key, hidden]]), {
     ...list,
     published: new Map([[scene.key, { ...hidden, items: [upper, lower] }]]),
   });
+
   assert.equal(next.project.hiddenSources, undefined);
   assert.equal(next.project.items.find((i) => i.id === upper.id)?.hidden, undefined);
   assert.equal(next.project.items.find((i) => i.id === lower.id)?.hidden, true);

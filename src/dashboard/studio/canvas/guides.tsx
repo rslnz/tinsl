@@ -213,6 +213,7 @@ export function CanvasGuides({
   const contour = isPointEditing(selection);
   const zones = selection?.edit === "zones";
   const showTransform = canTransform(editable, item, contour);
+
   if (editableItem && studio.cutout?.editing)
     return (
       <div data-inner="" className={s.inner} style={innerBox(frame)}>
@@ -229,6 +230,7 @@ export function CanvasGuides({
         />
       </div>
     );
+
   const model = editableItem && !contour ? zoneModel(studio, zones) : undefined;
   const fullHighlight = !showTransform && !zones && !line && !model && !(editable && contour);
 
@@ -308,11 +310,14 @@ function NeonGuide({ studio }: { studio: Studio }) {
   const index = hoveredIndex(studio.hoveredPart, "neon:");
   const { item, style } = studio;
   if (index === undefined || !item || !style?.effect.neon) return null;
+
   const value = style.effect.neon;
   if (index >= value.strips) return null;
+
   const { width, height } = studio.canvasSize;
   const guide = neonGuidePath(item, lineOffset(value, index), width, height);
   if (!guide) return null;
+
   const { left, top, d } = guide;
   return (
     <>
@@ -352,12 +357,15 @@ function neonGuidePath(item: Placement, amount: number, width: number, height: n
   const pts = canvasToPixels(pathOf(item), { width, height });
   const { curve, loop } = parallelPath(pts, closed);
   const points = parallelLine(curve, amount, loop);
+
   const i = Math.floor((points.length - 1) * 0.84);
   const a = points[i],
     b = points[i + 1];
   if (!a || !b) return null;
+
   const left = `${(50 * (a[0] + b[0])) / width}%`,
     top = `${(50 * (a[1] + b[1])) / height}%`;
   const d = `M${points.join(" L")}${loop ? " Z" : ""}`;
+
   return { left, top, d };
 }

@@ -103,6 +103,7 @@ it("shares the same ordered visible layers and sizing for the preview and export
     lower,
     { ...item, style: "", id: "empty" },
   ];
+
   const before = structuredClone({ items, styles });
 
   for (const layout of [
@@ -131,8 +132,10 @@ it("reuses only unchanged fixed layers and shrinks margins when the largest one 
   large.effect.size = 100;
   const second = { ...item, id: "second", style: "large" };
   const items = [item, second];
+
   const first = prepare(items, { ...styles, large });
   const next = prepare(items, { ...styles, large: styles.lights });
+
   assert.equal(first.config.layers[0], next.config.layers[0]);
   assert.notEqual(first.config.layers[1], next.config.layers[1]);
   assert.ok(next.frame.height < first.frame.height);

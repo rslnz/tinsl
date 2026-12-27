@@ -120,6 +120,7 @@ function Layers({
     anchor ??
     items.find((entry) => !isItemHidden(entry, studio.project))?.target ??
     screen;
+
   const key = sourceKey(active);
   const summary = sourceSummaries(items, scene, studio.project);
   const { items: owned, count, hidden: sourceHidden, toggleDisabled } = summary(active);

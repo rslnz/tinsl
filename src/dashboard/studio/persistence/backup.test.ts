@@ -116,8 +116,10 @@ it("separates the visibility of two missing scenes before remapping a backup", (
       missingVisibility: { scene: false, source: true },
     },
   ];
+
   const data = inventory({ scenes: [], project: { ...backup.project, items: unavailable } });
   const parsed = parseBackup({ ...backup, ...data, project: versioned(data.project) });
+
   assert.deepEqual(parsed.project.hiddenScenes, [0]);
   assert.deepEqual(parsed.project.hiddenSources, ["1:old"]);
   assert.ok(parsed.project.items.every((entry) => !entry.missingVisibility && !entry.missingScene));
@@ -257,6 +259,7 @@ it("validates and remaps hiddenScenes, hiddenSources, and auto-matched layerAnch
     new Set([1]),
     new Set(),
   );
+
   assert.deepEqual(sub.project.hiddenScenes, [0]);
   assert.deepEqual(sub.project.hiddenSources, ["0:old"]);
 
@@ -265,6 +268,7 @@ it("validates and remaps hiddenScenes, hiddenSources, and auto-matched layerAnch
     layerAnchor: "old",
     level: 1,
   };
+
   const merged = mergeScenes(
     { items: [], styles: {} },
     [scene],
@@ -276,6 +280,7 @@ it("validates and remaps hiddenScenes, hiddenSources, and auto-matched layerAnch
     },
     [choice],
   );
+
   assert.equal(merged.items[1]?.layerAnchor, "new");
   assert.deepEqual(merged.hiddenScenes, [0]);
   assert.deepEqual(merged.hiddenSources, ["0:new"]);
@@ -289,11 +294,14 @@ it("reads v1 scenes without changing their contained particle insets on a v2 wri
     contain: true,
   };
   const original = { schemaVersion: 1, items: [snow], styles: { snow: styleFor("snow") } };
+
   const parsed = parseBackup({ ...backup, project: original });
   const saved = versioned(parsed.project);
+
   assert.equal(original.schemaVersion, 1);
   assert.equal(saved.schemaVersion, 2);
   assert.deepEqual(saved.items, [snow]);
+
   const first = saved.items[0];
   assert.ok(first);
   assert.deepEqual(placementBox(first), [0, 9, 180, 111]);
@@ -317,8 +325,10 @@ it("preserves backup, scene and project extensions while rebuilding image and vi
     },
     images: { old: "outdated" },
   };
+
   const contents = inventory(parseBackup(data));
   assert.ok(!("images" in contents));
+
   const result = encodeBackup(contents, { fresh: "new" });
   assert.deepEqual(result, {
     ...data,
@@ -358,10 +368,13 @@ it("exports only project data and scene identifiers from a live OBS catalog", ()
     }),
   );
   assert.ok(archive);
+
   const project = { items: [], styles: {} };
   appendProject(project, archive.project);
   const live = { ...scene, disabled: ["Mic"], extra: "private catalog" };
+
   const result = encodeBackup({ project, scenes: [live] }, {});
+
   assert.deepEqual(result, {
     ...backup,
     project: versioned({ items: archive.project.items, styles: archive.project.styles }),

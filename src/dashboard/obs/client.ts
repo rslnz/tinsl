@@ -194,6 +194,7 @@ export class ObsClient {
       if (this.socket !== socket) return;
 
       const data = asObject(message.d);
+
       if (message.op === 7) this.receive(data);
       if (message.op === 5 && typeof data.eventType === "string") {
         const event = asObject(data.eventData);

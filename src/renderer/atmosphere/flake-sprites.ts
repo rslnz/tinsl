@@ -85,6 +85,7 @@ function drawRainFlake(c: CanvasRenderingContext2D, _size: number, r: number, co
   g.addColorStop(0.55, rgba(rgb, 0.75));
   g.addColorStop(1, "rgba(255,255,255,0.95)");
   c.fillStyle = g;
+
   const rw = Math.max(0.9, r * 0.19);
   c.beginPath();
   c.moveTo(0, -r * 1.1);
@@ -152,6 +153,7 @@ function drawRadialGlow(
   const g = c.createRadialGradient(0, 0, r0, 0, 0, r1);
   for (const [offset, stopColor] of stops) g.addColorStop(offset, stopColor);
   c.fillStyle = g;
+
   c.beginPath();
   if (ellipse) c.ellipse(0, 0, r1, r1 * ellipse[0], ellipse[1], 0, Math.PI * 2);
   else c.arc(0, 0, r1, 0, Math.PI * 2);
@@ -171,12 +173,15 @@ function drawBubbleFlake(
   g.addColorStop(0.65, rgba(rgb, 0.16));
   g.addColorStop(1, rgba(rgb, 0.78));
   c.fillStyle = g;
+
   c.beginPath();
   c.arc(0, 0, r, 0, Math.PI * 2);
   c.fill();
+
   c.strokeStyle = "rgba(255,255,255,0.65)";
   c.lineWidth = Math.max(0.7, size * 0.055);
   c.stroke();
+
   c.fillStyle = "rgba(255,255,255,0.85)";
   c.beginPath();
   c.ellipse(-r * 0.32, -r * 0.32, r * 0.22, r * 0.12, -0.7, 0, Math.PI * 2);
@@ -218,6 +223,7 @@ function drawDustFlake(
 ): void {
   const rgb = hexToRgb(color, [255, 240, 206]);
   const rr = r * 0.78 + blur * 0.65;
+
   drawRadialGlow(
     c,
     rr * 0.05,
@@ -277,6 +283,7 @@ export function flakeSprite(
   const pad = Math.ceil(1.6 * blur + 2);
   const dim = Math.ceil(size * 1.2 + 2 * pad);
   const scale = Math.min(1, 128 / Math.max(1, dim));
+
   const surface = createCanvas(Math.ceil(dim * scale), Math.ceil(dim * scale));
   const canvas = surface?.canvas ?? document.createElement("canvas");
   const c = surface?.ctx;

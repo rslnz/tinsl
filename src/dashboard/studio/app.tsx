@@ -61,12 +61,14 @@ function useStandalone(studio: Pick<Studio, "layout" | "items" | "styles">) {
 
 function usePreviewVisibility(navigation: Studio["navigation"]) {
   const [showPreview, setShowPreview] = useState(() => !window.matchMedia(small).matches);
+
   useLayoutEffect(() => {
     const media = window.matchMedia(small);
     const sync = () => setShowPreview(!media.matches);
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
+
   useNavigationField(
     "preview",
     String(showPreview),
@@ -87,9 +89,11 @@ function usePanels(studio: Studio) {
     history: { revision: historyRevision },
     scene,
   } = studio;
+
   const corners = useCorners(shapeEditor(studio));
   const [layers, setLayers] = useState(true);
   const previous = useRef({ id: item?.id, historyRevision, scene });
+
   const output = useStandalone(studio);
   const preview = usePreviewVisibility(navigation);
 
@@ -114,6 +118,7 @@ function usePanels(studio: Studio) {
   }, [id, selection, historyRevision, scene]);
 
   const showLayers = layers || !studio.style;
+
   useNavigationField(
     "sidebar",
     showLayers ? "layers" : "inspector",
@@ -122,6 +127,7 @@ function usePanels(studio: Studio) {
     },
     navigation,
   );
+
   return {
     layers: showLayers,
     setLayers,
@@ -244,11 +250,13 @@ function Canvas({
 }) {
   const tips = useHints();
   const { scene, modal, layout } = studio;
+
   const obsView = useRef<WidgetView>({ zoom: "fit", x: 0, y: 0 });
   const prevObsScene = useRef<{ scene: number; isolated: boolean }>({
     scene,
     isolated: Boolean(isolation.isolatedSource),
   });
+
   if (prevObsScene.current.scene !== scene) {
     if (prevObsScene.current.isolated && !isolation.isolatedSource) {
       obsView.current = { zoom: "fit", x: 0, y: 0 };

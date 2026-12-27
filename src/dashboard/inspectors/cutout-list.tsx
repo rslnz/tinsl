@@ -251,8 +251,10 @@ export function CutoutList(list: CutoutListProps) {
   const full = items.length >= MAX_CUTOUTS;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   if (renamingId && (draft || renamingId !== editingId)) setRenamingId(null);
+
   const current = editingId ? items.find((item) => item.id === editingId) : undefined;
   const renaming = Boolean(!draft && current && renamingId === current.id);
+
   const updateCurrent = (patch: Partial<Cutout>) => {
     if (!current) return;
     change(items.map((entry) => (entry.id === current.id ? { ...current, ...patch } : entry)));

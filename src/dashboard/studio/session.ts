@@ -256,9 +256,11 @@ export function useSession(dock = false) {
     notify,
     !dock,
   );
+
   const offline = nav.screen === "manual";
   const transfer = useTransfer(nav);
   const sidebar = useSidebar();
+
   useWidgetFallback(dock, nav, auth, transfer);
 
   const busy = loading || obsBusy(obs);

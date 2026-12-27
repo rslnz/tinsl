@@ -22,6 +22,7 @@ export function trackSignaturesOf(
 ): Map<string, TrackSignature> {
   const sigs = new Map<string, TrackSignature>();
   const frame = JSON.stringify([widget.pads, widget.referenceSize]);
+
   for (const track of widget.layers) {
     if (!isDecorTrack(track)) continue;
     const prior = previous?.get(track.id);

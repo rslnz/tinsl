@@ -17,6 +17,7 @@ it("moves cutouts with the parent transform but keeps them fixed for vertex edit
   ];
   parent.closed = true;
   parent.cutouts = [createCutout(parent, size, "rectangle")];
+
   const points = parent.points.map(([x, y]): [number, number] => [x / 2, y]);
 
   function preview(editingVertices: boolean) {
@@ -36,6 +37,7 @@ it("keeps the cutout mask and guide aligned while dragging an inserted vertex", 
   const cut = { ...createCutout(parent, size, "rectangle"), corners: { 1: 100 } };
   parent.cutouts = [cut];
   const focus = { owner: parent.id, id: cut.id, editing: true };
+
   const world = cutoutFrame(parent, size).toWorld(cut);
   const shape = cutoutShape(size, parent, world);
   const points = world.points.slice();
@@ -44,8 +46,10 @@ it("keeps the cutout mask and guide aligned while dragging an inserted vertex", 
   const draft = remapContour(shape, world.points, points, true, true);
   const [preview] = previewStageItems([parent], parent, focus, size, draft);
   assert.ok(preview);
+
   const guide = pathOf({ ...shape, ...draft });
   assert.deepEqual(guide, pathOf({ ...shape, points, corners: { 1: 50, 2: 100 } }));
+
   const [mask] = cutoutMasks(preview, size);
   assert.deepEqual(
     mask?.points,

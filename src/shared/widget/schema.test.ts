@@ -53,7 +53,9 @@ it("accepts legacy string settings and rejects non-finite values on the same eff
     type: "canvas",
     layers: [{ id: "track", kind: "path", effects: [effect] }],
   };
+
   assert.ok(isWidgetConfig(canvas));
+
   Object.assign(effect, { size: Infinity });
   assert.ok(!isWidgetConfig(canvas));
 });

@@ -33,6 +33,7 @@ export function useSortableItem({ id, index, enabled, group, data, transition }:
   const ref = useCallback(
     (element: Element | null) => {
       if (!manager || !element) return;
+
       const input = {
         id,
         index: slot.current.index,
@@ -42,9 +43,11 @@ export function useSortableItem({ id, index, enabled, group, data, transition }:
         transition,
         register: false,
       };
+
       const item = new Sortable({ ...input, type: group, accept: group }, manager);
       slot.current.item = item;
       const unregister = item.register();
+
       return () => {
         // dnd-kit retains the last drag source even after it leaves the registry.
         if (item.isDragSource) manager.actions.stop({ canceled: true });
@@ -66,10 +69,12 @@ export function cancelOnEdit({ operation }: DragStartEvent) {
   const manager = operation.source?.manager;
   const signal = manager?.dragOperation.controller?.signal;
   if (!manager || !signal) return;
+
   const options = { capture: true, signal };
   const list = operation.source?.element?.closest("[data-sortable-list]");
   const feedback = manager.registry.plugins.get(Feedback);
   if (feedback) feedback.dropAnimation = undefined;
+
   const cancel = (event?: Event) => {
     // The default animation restores focus to the old row, closing a newly opened menu.
     if (feedback) feedback.dropAnimation = null;
@@ -85,6 +90,7 @@ export function cancelOnEdit({ operation }: DragStartEvent) {
     },
     options,
   );
+
   document.addEventListener(
     "keydown",
     (event) => {

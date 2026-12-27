@@ -35,8 +35,10 @@ it("starts sparse layers with distinct depths in either order", () => {
     cfg.count = 2;
     const [a, b] = at(0).particles;
     assert.ok(a && b);
+
     const far = Math.min(a.nDepth, b.nDepth);
     const near = Math.max(a.nDepth, b.nDepth);
+
     assert.ok(far >= 0.25 && near < 0.75);
     assert.equal(near - far, 0.25);
     firstIsNearer.add(a.nDepth > b.nDepth);
@@ -51,8 +53,10 @@ it("keeps a returning flake on the same path after a density change", () => {
     cfg.count = 2;
     const p = at(0).particles[1];
     assert.ok(p);
+
     Object.assign(p, { x: cfg.width + cfg.margin - 1, vx: 300 });
     cfg.count = count;
+
     const returned = at(1 / 30).particles[1];
     assert.equal(returned?.y, -cfg.margin);
     return returned;
@@ -110,9 +114,11 @@ it("keeps fast wraps transparent until flakes re-enter the frame", () => {
   const { cfg, at } = simulation({ wind: 0, sway: 0, variableWind: false });
   const p = at(0).particles[0];
   assert.ok(p);
+
   p.y = cfg.height + cfg.margin - 1;
   p.vy = 4000;
   at(1 / 30);
+
   assert.ok(p.y < 0);
   assert.equal(edgeOpacity(cfg, p.x, p.y), 0);
   assert.equal(edgeOpacity(cfg, -cfg.margin / 4, 50), 0.5);
@@ -139,12 +145,16 @@ it("moves distant flakes with the same gust more gently than the foreground", ()
     windScaleMin: 32,
     windScale: 32,
   });
+
   const [far, near] = at(0).particles;
   assert.ok(far && near);
+
   const start = { x: gust.x, y: gust.y, vx: 10, vy: 0, phase: Math.PI };
   Object.assign(far, start, { nDepth: 0 });
   Object.assign(near, start, { nDepth: 0.5 });
+
   at(1 / 60, [gust]);
+
   assert.ok(far.vx > 10);
   assert.ok(far.vx - 10 < (near.vx - 10) * 0.2);
 });
@@ -186,9 +196,11 @@ it("lets existing powder travel and expire between gusts", () => {
     gustIntervalMin: 3,
     gustInterval: 3,
   });
+
   assert.equal(windField(cfg.wind, 2).length, 0);
   const powder = at(2).powder;
   assert.ok(powder);
+
   const drop = {
     x: 20,
     y: 50,
@@ -202,7 +214,9 @@ it("lets existing powder travel and expire between gusts", () => {
     tile: 0,
   };
   powder.drops.push(drop);
+
   at(2.02);
+
   assert.ok(drop.x > 20 && drop.age > 0);
   assert.equal(at(2.04).powder?.drops.length, 0);
 });
@@ -229,9 +243,11 @@ it("keeps existing particle positions when the layer size changes", () => {
   const cache = createRenderCache();
   const a = buildAtmoConfig(layer, 1920, 1080);
   const b = buildAtmoConfig(layer, 1922.35, 1080);
+
   const first = advanceAtmoSim({ cache, seconds: 1 }, a, layer, 8, windField(a.wind, 1));
   const snapshot = first.particles.slice(0, 10).map((p) => [p.x, p.y]);
   const second = advanceAtmoSim({ cache, seconds: 1 }, b, layer, 8, windField(b.wind, 1));
+
   assert.equal(second, first);
   assert.deepEqual(
     second.particles.slice(0, 10).map((p) => [p.x, p.y]),
@@ -259,11 +275,14 @@ it("fills the entire new area on a landscape to portrait change at zero velocity
     spin: 0,
     variableWind: false,
   };
+
   const cache = createRenderCache();
   const before = buildAtmoConfig(layer, 1920, 1080);
   const after = buildAtmoConfig(layer, 1080, 1920);
+
   advanceAtmoSim({ cache, seconds: 0 }, before, layer, 8, []);
   const particles = advanceAtmoSim({ cache, seconds: 1 }, after, layer, 8, []).particles;
+
   assert.equal(particles.length, after.count);
   assert.ok(
     particles.filter((p) => p.y > 1120 && p.y < 1920 && p.x >= 0 && p.x < 1080).length >

@@ -111,6 +111,7 @@ export function watchScenes(
 
   const queue = scheduleScenes(() => !!publisher?.busy, refresh, fail);
   queue.schedule(undefined, true);
+
   return {
     schedule: queue.schedule,
     stop() {

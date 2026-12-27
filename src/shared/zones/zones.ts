@@ -113,6 +113,7 @@ export function styledRuns(
 
     const measure = measurePath(curve, false, 1);
     let from = 0;
+
     function append(to: number, id?: number) {
       if (to <= from) return;
       result.push({

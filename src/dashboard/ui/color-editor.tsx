@@ -147,10 +147,12 @@ export function ColorEditor({
   const move = (from: number, to: number) => {
     const next = moveItem(safeColors, from, to);
     if (!next) return;
+
     const ids = Array.from(
       { length: Math.max(safeColors.length, keys.length) },
       (_, index) => keys[index] ?? index,
     );
+
     setKeys(moveItem(ids, from, to) ?? ids);
     onChangeColors(next);
   };

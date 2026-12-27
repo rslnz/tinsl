@@ -43,8 +43,10 @@ function useAutoPreference(scope: string, notify: AutoProps["notify"]) {
   useEffect(() => {
     setAuto(readAuto(scope));
     if (!scope) return;
+
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(key) : null;
     channelRef.current = channel;
+
     function refresh() {
       const current = ++version.current;
       void updateRange(key, key).then(
@@ -60,6 +62,7 @@ function useAutoPreference(scope: string, notify: AutoProps["notify"]) {
     if (channel) channel.onmessage = refresh;
     window.addEventListener("focus", refresh);
     refresh();
+
     return () => {
       version.current++;
       channelRef.current = null;

@@ -53,6 +53,7 @@ const packet = {
 it("reduces new powder where earlier packets overlap the moving flakes", () => {
   const fixed = { ...layer, seed: 42 };
   const cfg = buildAtmoConfig(fixed, 160, 32);
+
   function emitted(x: number) {
     const drops = Array.from({ length: 12 }, () => ({ ...packet, x }));
     // Low speed limits the deposit to one cell.

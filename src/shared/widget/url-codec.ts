@@ -54,6 +54,7 @@ async function transformBytes(
   const reading = readStream(stream.readable, maxBytes);
   // Prevent unhandledRejection if reading aborts before writer.write settles.
   reading.catch(() => undefined);
+
   try {
     await writer.write(copy);
     await writer.close();

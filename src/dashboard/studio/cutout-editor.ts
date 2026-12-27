@@ -203,8 +203,10 @@ export function applyCutoutDelta(
 ): Cutout | undefined {
   const { points, rotation, rounding, curves, corners, lockRatio } = { ...shape, ...delta };
   if (!points || points.length < 3) return;
+
   const rotationBase =
     "points" in delta || "curves" in delta ? delta.rotationBase : shape.rotationBase;
+
   return frame.toLocal({
     ...cut,
     points,

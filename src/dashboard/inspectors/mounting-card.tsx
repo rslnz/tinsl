@@ -236,8 +236,10 @@ function SupportControls(props: SupportContext) {
     independent,
     dir,
   } = props;
+
   const lengthVal = mountLengthPercent(values);
   const widthVal = strandThickness(values);
+
   const bulbsLimit = limits.strandBulbs(lengthVal, values.size ?? 24);
   const defaultBulbs = Math.min(4, bulbsLimit.max);
   const bulbsVal = values.fringeBulbs ?? defaultBulbs;

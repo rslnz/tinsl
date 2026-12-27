@@ -11,6 +11,7 @@ function strokeStrand(
 ): void {
   ctx.beginPath();
   let first = true;
+
   for (const [x, y, nx, ny, d] of pts) {
     const off = offset(d);
     if (first) ctx.moveTo(x + nx * off, y + ny * off);

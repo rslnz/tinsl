@@ -210,10 +210,12 @@ it("checks handles inside the saved rotation base as records", () => {
     ],
     angle: 5,
   };
+
   const project = (handle: unknown) => ({
     items: [{ ...item, rotationBase: { ...base, curves: { 0: handle } } }],
     styles: { a: styleFor("lights") },
   });
+
   assert.ok(isSceneProject(project({ incoming: [1, 2], extra: "setting" })));
   assert.ok(!isSceneProject(project([])));
   assert.ok(!isSceneProject(project({ incoming: [1, 2, 3] })));

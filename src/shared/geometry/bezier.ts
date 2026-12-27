@@ -118,9 +118,11 @@ export function remapCurves(
   seam: boolean,
 ) {
   if (!curves || before.length === after.length) return curves;
+
   const insert = after.length > before.length;
   const at = seam ? Math.min(before.length, after.length) : changedVertexIndex(before, after);
   const next: Curves = {};
+
   for (const [id, h] of Object.entries(curves)) {
     const i = Number(id);
     if (!insert && i === at) continue;

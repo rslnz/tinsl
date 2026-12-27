@@ -132,6 +132,7 @@ function reenter(p: AtmoParticle, cfg: AtmoConfig, air: Air, fall: number, i: nu
   const entry = i + MAX_PARTICLES * Math.round(time * 60);
   const y = noise(entry, cfg.seed + 630) * cfg.height;
   const exposure = gustExposure(p.nDepth);
+
   const left = -cfg.margin;
   const right = cfg.width + cfg.margin;
   const vx = (x: number) => base + exposure * (airAt(air, p, x, y).vx - base);
@@ -192,6 +193,7 @@ function stepSim(
     const depth = depthOf(cfg.jitter, p.nDepth);
     const exposure = gustExposure(p.nDepth);
     const field = currents.length ? airAt(air, p, p.x, p.y, dt) : calm;
+
     const swayAmp = (18 + depth * 42) * cfg.sway * (0.45 + cfg.jitter * 0.85);
     const swayVx = cfg.sway > 0.01 ? Math.sin(t * (1.2 + depth * 1.3) + p.phase) * swayAmp : 0;
 
@@ -200,10 +202,12 @@ function stepSim(
     const kDrag = 1 - Math.exp(-dt / inertia);
     const sway = swayVx * depth;
     const fall = cfg.speed * depth;
+
     p.calmX += (base + sway - p.calmX) * kDrag;
     p.calmY += (fall - p.calmY) * kDrag;
     p.vx += (base + sway + (field.vx - base) * exposure - p.vx) * kDrag;
     p.vy += (fall + field.vy * exposure - p.vy) * kDrag;
+
     if (p.lift || p.vx !== p.calmX || p.vy !== p.calmY) {
       p.lift = response(p.lift, Math.hypot(p.vx - p.calmX, p.vy - p.calmY), dt);
     }
@@ -220,6 +224,7 @@ function stepSim(
 
 function syncParticleCount(sim: AtmoSim, cfg: AtmoConfig, time: number) {
   if (sim.particles.length === cfg.count) return;
+
   const speed = background(cfg.wind, time).speed;
   while (sim.particles.length < cfg.count)
     sim.particles.push(makeParticle(cfg, sim.particles.length, speed));
@@ -230,12 +235,14 @@ function resizeParticles(sim: AtmoSim, cfg: AtmoConfig): boolean {
   const { width, height } = sim;
   if (!width || !height) return false;
   if (width === cfg.width && height === cfg.height) return true;
+
   const sx = cfg.width / width,
     sy = cfg.height / height;
   if (Math.max(sx, sy, 1 / sx, 1 / sy, sx / sy, sy / sx) >= 2) return false;
 
   // Accumulate small resizes from the last resampled size to avoid gaps.
   if (Math.abs(cfg.width - width) < 3 && Math.abs(cfg.height - height) < 3) return true;
+
   const { margin, spanX, spanY } = cfg;
   for (const p of sim.particles) {
     p.x = ((p.x + margin) * spanX) / (width + 2 * margin) - margin;
@@ -262,25 +269,33 @@ export function advanceAtmoSim(
   const { cache, seconds } = rc;
   const simKey = `${layer.id}:${cfg.seed}`;
   let sim = lruGet(cache.atmo, simKey);
+
   if (!sim || !resizeParticles(sim, cfg)) {
     sim = { particles: [], lastT: seconds, width: cfg.width, height: cfg.height };
     const warmDt = 1 / 30;
+
     syncParticleCount(sim, cfg, seconds - WARMUP_FRAMES * warmDt);
     for (let k = WARMUP_FRAMES; k >= 1; k--) stepSim(cfg, sim, warmDt, seconds - k * warmDt);
+
     lruSet(cache.atmo, simKey, sim, cacheLimit);
     advancePowder(cfg, layer, sim, currents, seconds, 1 / 60);
+
     return sim;
   }
 
   syncParticleCount(sim, cfg, seconds);
+
   const rawDt = seconds - sim.lastT;
   const resumed = rawDt < 0 || rawDt > 1.5;
   if (resumed) sim.powder = undefined;
+
   const elapsed = resumed ? MAX_STEP_DT : rawDt;
   // Split slow frames without dropping time or sampling every step at the final gust position.
   if (elapsed === 0) return sim;
+
   const steps = Math.max(1, Math.ceil(elapsed / MAX_STEP_DT - 1e-9));
   const dt = elapsed / steps;
+
   for (let i = 1; i <= steps; i++) {
     const t = seconds - (steps - i) * dt;
     const field = i === steps ? currents : windField(cfg.wind, t);

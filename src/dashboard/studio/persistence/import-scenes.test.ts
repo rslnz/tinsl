@@ -82,6 +82,7 @@ it("keeps visibility per decoration when two old sources map to one camera", () 
     styles: local.styles,
     hiddenSources: ["0:cam-a"],
   };
+
   const mapped = applyImportedScenes(
     { items: [], styles: {} },
     [scene],
@@ -89,6 +90,7 @@ it("keeps visibility per decoration when two old sources map to one camera", () 
     [choiceA],
     "replace",
   );
+
   assert.equal(mapped.hiddenSources, undefined);
   assert.deepEqual(
     mapped.items.map((item) => !!item.hidden),
@@ -99,8 +101,10 @@ it("keeps visibility per decoration when two old sources map to one camera", () 
 it("keeps the local project extension on a mixed import and restores it on an empty destination", () => {
   const file = { ...incoming, settings: "incoming" };
   const base = { ...local, settings: "local" };
+
   const mixed = applyImportedScenes(base, scenes, file, [choiceA], "replace");
   assert.ok("settings" in mixed && mixed.settings === "local");
+
   const restored = applyImportedScenes(
     { schemaVersion: 2, items: [], styles: {} },
     scenes,
@@ -108,5 +112,6 @@ it("keeps the local project extension on a mixed import and restores it on an em
     [choiceA],
     "replace",
   );
+
   assert.ok("settings" in restored && restored.settings === "incoming");
 });

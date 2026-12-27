@@ -77,9 +77,11 @@ export function useWidgetExport({
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ config: WidgetConfig; key: string } | null>(null);
+
   const key = `${pads.join(",")}:${size.width}x${size.height}`;
   const hasLocalImages = useMemo(() => localAssetIds(config).length > 0, [config]);
   const hasLinkedImages = useMemo(() => collectWidgetUrls(config).length > 0, [config]);
+
   const { directUrl, pending } = useDirectUrl(config, pads, size, key, hasLocalImages, debounceMs);
   const canUseUrl = Boolean(directUrl || (pending && !hasLocalImages));
   const error = failed?.config === config && failed.key === key;

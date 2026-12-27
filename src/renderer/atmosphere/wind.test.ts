@@ -27,6 +27,7 @@ it("mirrors the air velocity on reversal, regardless of fall speed", () => {
   const reverse = windOf({ ...layer, wind: -160, speed: 420 }, 960, 540, 42);
   const currents = windField(wind, 1);
   const mirror = windField(reverse, 1);
+
   for (const c of currents) {
     const check = (x: number, y: number) => {
       const a = velocity(wind.speed, currents, x, y);
@@ -62,6 +63,7 @@ it("blends into the background wind without compressing the dust", () => {
   const field = windField(wind, 1);
   const c = field[0];
   assert.ok(c);
+
   const check = (x: number, y: number) => {
     const h = 0.01;
     const at = (dx: number, dy: number) => velocity(wind.speed, field, x + dx, y + dy);
@@ -148,6 +150,7 @@ it("glides to intermediate speeds and holds them for minutes", () => {
 it("lets gusts travel in either direction during a lull without turning mid-gust", () => {
   const calm = { ...wind, speed: 0 };
   const directions = new Set<number>();
+
   for (let i = 0; i < 12; i++) {
     const { start, period } = currentAt(calm, 0, i);
     const early = currentAt(calm, start + period * 0.25, i);
@@ -279,6 +282,7 @@ it("stretches strong rolls and lets each dissipate independently after peak stre
   const peak = currentAt(strong, 3, 0);
   const [a, b] = peak.rolls;
   const [laterA, laterB] = currentAt(strong, 4.5, 0).rolls;
+
   assert.ok(a && b && laterA && laterB);
   assert.equal(Math.abs(a.spin), Math.min(520, peak.radius * 2.3));
   assert.ok(a.invReach < a.invRadius && b.invReach < b.invRadius);

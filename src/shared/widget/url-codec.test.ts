@@ -46,6 +46,7 @@ it("rejects deflate payloads that exceed the decompressed size limit", async () 
   const huge = new TextEncoder().encode(" ".repeat(600_000));
   const stream = new CompressionStream("deflate-raw");
   const writer = stream.writable.getWriter();
+
   const chunks: Uint8Array[] = [];
   const reader = stream.readable.getReader();
   const reading = (async () => {
@@ -55,13 +56,16 @@ it("rejects deflate payloads that exceed the decompressed size limit", async () 
       chunks.push(value);
     }
   })();
+
   await writer.write(huge);
   await writer.close();
   await reading;
+
   const total = chunks.reduce((n, c) => n + c.byteLength, 0);
   const payload = new Uint8Array(1 + total);
   payload[0] = 1;
   let off = 1;
+
   for (const c of chunks) {
     payload.set(c, off);
     off += c.byteLength;

@@ -87,6 +87,7 @@ export async function editRows(db: Database, range?: IDBKeyRange, edit?: RowEdit
 
   return writeStore(db, "projects", async (records) => {
     const rows = rowsByKey(await records.getAll(range));
+
     await Promise.all(
       Array.from(edit(rows), async ([key, value]) => {
         await put(records, key, value);
@@ -94,6 +95,7 @@ export async function editRows(db: Database, range?: IDBKeyRange, edit?: RowEdit
         else rows.set(key, value);
       }),
     );
+
     return rows;
   });
 }

@@ -56,6 +56,7 @@ export async function importProject(
     mode,
     session.video,
   );
+
   const firstScene = scenes.findIndex((scene) => scene.key === choices[0]?.key);
   const nextScene = firstScene >= 0 ? firstScene : studio.scene;
 
@@ -67,14 +68,17 @@ export async function importProject(
     const draft = documentEdit(inactive, next);
     await commitImport(new Map([[session.obsDraftKey, savedDraft(draft, scenes, outputs)]]));
     if (!current()) throw Error("The project changed. Reopen the import.");
+
     history.last = draft;
     history.scenes = scenes;
     history.published = session.video?.published;
     history.focus = undefined;
+
     history.forward = [];
     history.back = [];
     history.backSelection = [];
     history.forwardSelection = [];
+
     session.go("obs");
   }
 
@@ -96,6 +100,7 @@ export async function importWidgetsFile(
     const backup = await readBackupFile(file);
     const widgets = backup.widgets ?? [];
     const hasObsDecorations = hasSceneContent(backup.project);
+
     if (!widgets.length) {
       session.notify(
         hasObsDecorations
@@ -137,6 +142,7 @@ export async function readObsBackupFile(
   try {
     const backup = await readBackupFile(file);
     if (!current()) return;
+
     if (!hasSceneContent(backup.project)) {
       session.notify(
         backup.widgets?.length

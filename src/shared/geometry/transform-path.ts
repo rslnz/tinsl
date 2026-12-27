@@ -61,6 +61,7 @@ export function rotateShape(
   const angle = (degrees * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
+
   const axes = closed && curves ? ellipseAxes(points, curves) : undefined;
   const rotated = axes
     ? rotateEllipse(axes, aspect, cos, sin, scale)
@@ -143,6 +144,7 @@ function rotateEllipse(
   const u = turnVector(axes.u, aspect, cos, sin, factor);
   const v = turnVector(axes.v, aspect, cos, sin, factor);
   const [x, y] = axes.center;
+
   return [
     [x + u[0], y + u[1]],
     [x + v[0], y + v[1]],

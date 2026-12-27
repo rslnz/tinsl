@@ -82,9 +82,11 @@ export function WidgetViewport({
   const vp = useZoom(frame, canvasSize, auto, view);
   const { scroll, sheet, scale, zoom, change, available, fitVersion } = vp;
   const pan = usePan(scroll);
+
   const focusKey = focusBox?.join(",");
   const fitSize = zoom === "fit" && available ? `${available.width}x${available.height}` : "";
   const anchorKey = `${canvasSize.width}x${canvasSize.height}:${auto}:${scale}:${focusKey ?? ""}:${fitSize}:${fitVersion}`;
+
   const sheetLayout = useSheetLayout(vp, frame, anchorKey, {
     manual,
     auto,
@@ -99,6 +101,7 @@ export function WidgetViewport({
     sheetLayout.originY,
     anchorKey,
   );
+
   useFocusBox(vp, frame, focusBox);
 
   return (

@@ -45,8 +45,10 @@ function DecorationEntries({
 
   function commitOrder(next: Placement[] | null) {
     if (!next) return;
+
     const scopedIds = new Set(list.map((item) => item.id));
     const kindCounts = new Map<string, number>();
+
     for (const item of list) {
       if (isEmptyShape(item)) continue;
       const k = studio.styles[item.style]?.kind ?? "lights";

@@ -169,10 +169,12 @@ function useDocument(session: StudioSession, history: WorkspaceHistory) {
   const width = size?.width ?? W;
   const height = size?.height ?? H;
   const canvasSize = useMemo(() => ({ width, height }), [width, height]);
+
   const projectWithZones = useMemo(
     () => syncProjectDividers(raw.doc.project, canvasSize),
     [raw.doc.project, canvasSize],
   );
+
   const update: typeof raw.update = (next, record, publish) => {
     const activeLayout = next.layout ?? raw.doc.layout;
     const project =
@@ -181,6 +183,7 @@ function useDocument(session: StudioSession, history: WorkspaceHistory) {
         : activeLayout
           ? next.project
           : containProjectItems(next.project, canvasSize, projectWithZones);
+
     raw.update(project === next.project ? next : { ...next, project }, record, publish);
   };
 
@@ -247,6 +250,7 @@ function useSourceNavigation(
 ) {
   const navigation = useNavigation(JSON.stringify([documentKey, current?.key, id, style?.kind]));
   const { target, anchor } = editing;
+
   useNavigationField(
     "source",
     !item && anchor ? sourceKey(anchor) : undefined,
@@ -274,10 +278,12 @@ export function useStudio(session: StudioSession, history: WorkspaceHistory) {
 
   const { doc, canvasSize, update, canUndo, canRedo, undoTitle } = controls;
   const { project, layout } = doc;
+
   const active = useActiveScene(doc);
   const { current, items, item, style } = active;
   const { step, ...editing } = useEditing(controls, history, item, style);
   const { cancel, target } = editing;
+
   const documentKey = session.draftKey || session.widgets.current?.file.key;
   const navigation = useSourceNavigation(documentKey, doc, active, editing);
   const styles = project.styles;

@@ -120,6 +120,7 @@ function useShapePreset({ item, size, studio }: Props) {
     setConfirmKind(null);
     const inShape = studio.selection?.edit === "contour";
     studio.cancel();
+
     const patch = {
       curves: undefined,
       rotation: 0,
@@ -130,6 +131,7 @@ function useShapePreset({ item, size, studio }: Props) {
       contour: item.contour ?? item.id,
       aspect: aspectOf(size),
     };
+
     const nextStyle =
       kind === "rectangle" && studio.style
         ? splitAtCornersIfSupported(studio.style, { ...item, ...patch }, size)
@@ -188,6 +190,7 @@ export function ContourTransform(props: Props) {
 
   const angle = studio.previewRotation ?? item.rotation ?? 0;
   const contain = isPlacementContained(studio.layout, item);
+
   function patchShape(delta: Partial<Placement>, commit?: boolean) {
     const withClosed =
       !studio.item?.points?.length && "points" in delta && !("closed" in delta)
@@ -210,6 +213,7 @@ export function ContourTransform(props: Props) {
 
   const paths = !requiresClosedShape(item, studio.project);
   const canToggleClosed = points.length >= 3 && paths;
+
   function setClosed(next: boolean) {
     if (!points || next === Boolean(item.closed)) return;
     studio.editPath(next ? joinPath(points, item.joinAnchor) : pathVertices(points, true), next);

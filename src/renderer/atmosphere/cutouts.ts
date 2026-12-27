@@ -35,10 +35,12 @@ function eraseSoftCutouts(
     width: Math.max(1, Math.ceil(width * scale)),
     height: Math.max(1, Math.ceil(height * scale)),
   };
+
   const masks = cutouts.map(({ points, softness }) => ({
     softness,
     points: points.map(([x, y]): Point2D => [x * innerWidth - x0, y * innerHeight - y0]),
   }));
+
   drawCutoutMask(brush, cache, masks, size, { width, height }, bounds);
 }
 
@@ -69,9 +71,11 @@ export function drawMaskedAtmosphere(
   brush.save();
   brush.setTransform(ctx.getTransform());
   drawAtmosphere({ ...rc, ctx: brush }, layer, count);
+
   brush.globalCompositeOperation = "destination-out";
   eraseSoftCutouts(brush, rc, soft, bounds);
   brush.restore();
+
   ctx.resetTransform();
   ctx.drawImage(buffer, 0, 0);
 }

@@ -61,6 +61,7 @@ export function Layers({
         ? new Map(prepared.layers.map((layer) => [layer.id, layer]))
         : null;
     const referenceSize = referenceFor(frame, size);
+
     return Array.from(groups, ([level, batch]) => {
       const config = prepared ?? framedWidget(batch, styles, frame, size);
       const layers = indexed ? batch.flatMap((item) => indexed.get(item.id) ?? []) : config.layers;

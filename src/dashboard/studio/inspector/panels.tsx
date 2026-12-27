@@ -108,18 +108,22 @@ export function Transfer({
 
   const [linked, link] = useState(true);
   const [choices, set] = useState<Record<string, { id: string; checked: boolean }>>({});
+
   const free = custom(item.target);
   const rows = scenes.flatMap((scene, index) => {
     if (index === item.scene || index === blank) return [];
+
     const choice = choices[scene.key];
     const id = choice?.id ?? defaultTarget(item, scene.sources);
     const sources = [screen, ...scene.sources];
     const source = id === "original" ? id : sources.find((src) => src.id === id);
     const checked = choice?.checked ?? false;
+
     const change = (id: string, checked: boolean) =>
       set({ ...choices, [scene.key]: { id, checked } });
     return [{ scene, index, sources, source, id, checked, change } as const];
   });
+
   const selected = rows.filter((row) => row.checked);
 
   function transfer() {

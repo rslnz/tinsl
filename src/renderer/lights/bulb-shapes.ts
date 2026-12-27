@@ -133,11 +133,13 @@ function drawSnowflakeBulb(
 ): void {
   const cy = size * 0.56;
   const r = size * 0.46;
+
   c.shadowColor = color;
   c.shadowBlur = blur * scale;
   c.strokeStyle = color;
   c.lineWidth = Math.max(1.2, size * 0.085);
   c.lineCap = "round";
+
   strokeSnowflake(c, r, cy, 0.58, 0.7);
 
   c.shadowBlur = 0;

@@ -198,6 +198,7 @@ function rasterize(
   const random = seedRandom(value.seed);
   const sceneScale = Math.max(0.34, Math.min(2.5, Math.sqrt((width * height) / 235000)));
   const coverage = textureCoverage(points, value, width, height);
+
   if (value.profile === "frost" || value.profile === "ice") {
     const size = Math.max(4, (30 * sceneScale * value.scale) / 100);
     if (!frozenSurface(ctx, bounds, value, coverage, size, random)) return;
@@ -232,6 +233,7 @@ export function drawTextures(
 
   const resolution = rasterResolution(ctx, bounds);
   const local = shiftPoints(pts, -x, -y);
+
   const cutouts = (masks ?? [])
     .filter(({ softness }) => softness < 100)
     .map(
@@ -240,6 +242,7 @@ export function drawTextures(
         softness,
       }),
     );
+
   const maskKey = cutouts.length ? JSON.stringify([width, height, resolution, cutouts]) : "";
   const raster = cachedTexture(cache, bounds, local, value, resolution, maskKey, cutouts);
   if (!raster) return;
@@ -268,8 +271,10 @@ function cachedTexture(
     { ...value, opacity: 0, cutouts: undefined },
     usesPolygon(value) ? local : null,
   ]);
+
   const material = () =>
     cache.textures.getOrCreate(key, () => rasterize(bounds, local, value, resolution));
+
   if (!cutouts.length) return material();
 
   // Incomplete masks must stay out of the cache so the next draw can retry.
@@ -282,6 +287,7 @@ function cachedTexture(
     if (!surface || !applyCutouts(surface.ctx, cache, raster, bounds, cutouts)) return;
     return surface.canvas;
   });
+
   return result ?? fallback;
 }
 
@@ -298,6 +304,7 @@ function applyCutouts(
   const scaleX = raster.width / bounds.width;
   const scaleY = raster.height / bounds.height;
   const soft: CutoutMask[] = [];
+
   for (const cut of cutouts) {
     if (cut.softness > 0) {
       soft.push(cut);

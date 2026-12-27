@@ -146,9 +146,11 @@ export function DecorationActions({
     studio.selection?.edit === "zones" && studio.selection.trackId === item.id
       ? studio.selection.zones
       : [];
+
   const widget = item.scene === blank;
   const linked = studio.project.items.some((p) => p.id !== item.id && p.style === item.style);
   const closedOnly = requiresClosedShape(item, studio.project);
+
   const others = widget
     ? studio.items.filter(
         (other) =>
@@ -158,6 +160,7 @@ export function DecorationActions({
           (!closedOnly || closedPath(other)),
       )
     : [];
+
   const shared =
     item.contour &&
     studio.items.some((other) => other.id !== item.id && other.contour === item.contour);

@@ -130,6 +130,7 @@ function useFitScale(ctx: ZoomContext, frame: Video) {
     null,
   );
   let fit = fitRef.current;
+
   // Recompute fit scale only when viewport or canvas configuration changes, not when moving decorations.
   if (
     zoom === "fit" &&
@@ -164,10 +165,12 @@ function useZoomScroll(
 
   useLayoutEffect(() => {
     if (!available || restored.current) return;
+
     restored.current = true;
     prevFitKey.current = fitKey;
     prevAvailable.current = available;
     view.zoom = zoom;
+
     if (saved) {
       centeredViews.add(view);
       scroll.current?.scrollTo(saved.x, saved.y);
@@ -181,11 +184,13 @@ function useZoomScroll(
 
   useLayoutEffect(() => {
     if (!available || !restored.current) return;
+
     const resized =
       zoom === "fit" &&
       (prevAvailable.current?.width !== available.width ||
         prevAvailable.current?.height !== available.height);
     if (!recenter.current && prevFitKey.current === fitKey && !resized) return;
+
     recenter.current = false;
     prevFitKey.current = fitKey;
     prevAvailable.current = available;
@@ -229,12 +234,14 @@ export function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: Wi
   const scroll = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const available = useWorkspaceSize(scroll);
+
   const viewKey = `${canvasSize.width}x${canvasSize.height}:${auto}`;
   const navigation = useContext(NavigationContext);
   const [saved] = useState(() => readView(navigation?.initial?.get("viewport"), viewKey));
   const [zoom, setZoom] = useState(saved?.zoom ?? view.zoom);
   const [fitVersion, setFitVersion] = useState(0);
   const fitKey = fitVersion ? `${viewKey}:${fitVersion}` : viewKey;
+
   const restored = useRef(false);
   const focus = useRef<ZoomFocus | null>(null);
   const recenter = useRef(false);
@@ -250,6 +257,7 @@ export function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: Wi
     saved,
     restored,
   };
+
   const scale = useFitScale(ctx, frame);
   useZoomScroll(ctx, scale, recenter, focus);
   useViewportSnapshot(ctx, scale);
@@ -259,6 +267,7 @@ export function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: Wi
       const node = scroll.current;
       const rect = sheet.current?.getBoundingClientRect();
       if (!node || !rect) return;
+
       if (next === view.zoom) {
         if (next === "fit") {
           recenter.current = true;
@@ -275,6 +284,7 @@ export function useZoom(frame: Video, canvasSize: Video, auto: boolean, view: Wi
         next === "fit" || next === scale
           ? null
           : { x: (left - rect.left) / scale, y: (top - rect.top) / scale, left, top };
+
       if (next === "fit") recenter.current = true;
       view.zoom = next;
       setZoom(next);
@@ -298,6 +308,7 @@ export function useFocusBox(vp: ZoomState, frame: ViewportFrame, focusBox?: Box)
   useLayoutEffect(() => {
     if (prevFocus.current === focusKey) return;
     if (focusBox && !available) return;
+
     prevFocus.current = focusKey;
     if (!focusBox || !available) {
       pendingCenter.current = null;
@@ -311,11 +322,13 @@ export function useFocusBox(vp: ZoomState, frame: ViewportFrame, focusBox?: Box)
       4,
       Math.max(0.25, Math.min(available.width / (boxW * 1.3), available.height / (boxH * 1.3))),
     );
+
     pendingCenter.current = {
       cx: ((focusBox[0] + focusBox[2] / 2) / W) * frame.width,
       cy: ((focusBox[1] + focusBox[3] / 2) / H) * frame.height,
       scale: next,
     };
+
     change(next);
   }, [focusKey, focusBox, available, frame.width, frame.height, view, change]);
 

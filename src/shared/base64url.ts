@@ -20,10 +20,12 @@ export function toBase64Url(bytes: Uint8Array): string {
 
 export function fromBase64Url(input: string): Uint8Array<ArrayBuffer> | null {
   if (!input || !/^[A-Za-z0-9_-]+$/.test(input)) return null;
+
   const padded = input
     .replaceAll("-", "+")
     .replaceAll("_", "/")
     .padEnd(Math.ceil(input.length / 4) * 4, "=");
+
   try {
     return fromBase64(padded);
   } catch {

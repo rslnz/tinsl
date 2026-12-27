@@ -59,6 +59,7 @@ function useSubmenuPosition(active: boolean) {
     const parent = trigger.current;
     const child = list.current;
     if (!active || !parent || !child) return;
+
     return positionSubmenu(parent, child, (covered) => {
       setBack(covered);
       if (focus.current) focusFirstButton(child);

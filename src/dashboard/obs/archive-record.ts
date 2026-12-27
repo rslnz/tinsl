@@ -150,9 +150,11 @@ function shiftProjectItems(items: Placement[], dx: number, dy: number): Placemen
 
     if (item.pointShape) {
       if (custom(item.target)) return { ...item, target };
+
       const [, , width, height] = target.box;
       const shift = (value: number, offset: number, span: number) =>
         span > 0 ? Math.max(0, Math.min(100, value + (offset * 100) / span)) : value;
+
       return {
         ...item,
         pointShape: {

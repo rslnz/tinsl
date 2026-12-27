@@ -111,6 +111,7 @@ function useWorkspaceDocument(
     const doc = history.last ?? (key ? loadDocument(key, initial, list) : initial);
     return { doc, previewing: false };
   });
+
   const last = useRef(doc);
   const preview = useRef<DocumentState | null>(null);
   const [edited, mark] = useState<string[]>([]);
@@ -118,6 +119,7 @@ function useWorkspaceDocument(
 
   useLayoutEffect(() => {
     if (workspace !== "obs") return;
+
     const align = refreshHistory(history, list, last.current);
     if (!align) return;
 
@@ -132,6 +134,7 @@ function useWorkspaceDocument(
       preview.current = null;
       advance();
     } else if (preview.current) preview.current = next;
+
     set({ doc: preview.current ?? last.current, previewing: preview.current !== null });
   }, [history, list, scenes, workspace]);
 

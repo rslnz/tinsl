@@ -36,6 +36,7 @@ export function InlineNameInput({
       }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
+
         const input = e.currentTarget;
         if (e.key === "Escape") {
           e.preventDefault();
@@ -45,6 +46,7 @@ export function InlineNameInput({
         }
 
         if (e.key !== "Enter") return;
+
         e.preventDefault();
         const error = validate?.(input.value.trim());
         if (error) {

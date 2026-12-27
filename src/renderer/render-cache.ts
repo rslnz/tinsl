@@ -246,6 +246,7 @@ export class RasterCache<T extends Raster> {
     const pixels = rasterPixels(value);
     const demand = this.uncached.get(key) ?? { current: 0, previous: 0 };
     demand.current++;
+
     if (this.makeRoom(pixels, demand)) {
       this.entries.set(key, { value, pixels, demand });
       this.pixels += pixels;
@@ -269,6 +270,7 @@ export class RasterCache<T extends Raster> {
     // Failed insertions must leave cached rasters intact.
     const order = this.evictionOrder(demand);
     let remaining = this.pixels;
+
     for (const [i, { entry }] of order.entries()) {
       remaining -= entry.pixels;
       if (!this.fits(count - i - 1, remaining + pixels)) continue;
@@ -289,6 +291,7 @@ export class RasterCache<T extends Raster> {
     const priority = Math.max(incoming.current, incoming.previous);
     const idle = [];
     const active = [];
+
     for (const [key, entry] of this.entries) {
       const { current, previous } = entry.demand;
       // LRU promotion puts all entries touched this frame at the end.

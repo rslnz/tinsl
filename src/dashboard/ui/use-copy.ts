@@ -20,8 +20,10 @@ export function useCopy(value: string | null, durationMs = 1500) {
     try {
       await navigator.clipboard.writeText(value);
       if (!mounted.current) return;
+
       setCopiedValue(value);
       onSuccess?.();
+
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
         if (mounted.current) setCopiedValue(null);

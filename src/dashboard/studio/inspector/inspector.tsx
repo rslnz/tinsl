@@ -135,6 +135,7 @@ function ShapeTab({
 function inspectorMeta(studio: Pick<Studio, "layout" | "line">, item: Placement, style: Style) {
   const hasSegments = Boolean(!item.pointShape && supportsZones(style));
   const segmentCount = style.dividers ? intervals(style.dividers).length : 0;
+
   const hasGeometry = Boolean(
     !studio.line &&
       !usesParticleInsets(item, style.kind) &&
@@ -142,10 +143,12 @@ function inspectorMeta(studio: Pick<Studio, "layout" | "line">, item: Placement,
   );
   const hasCutouts = needsArea(style.kind);
   const hasShapeTab = hasGeometry || hasSegments || hasCutouts;
+
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: "style", label: "Style" },
     ...(hasShapeTab ? [{ id: "shape" as const, label: "Shape" }] : []),
   ];
+
   return { hasSegments, segmentCount, hasGeometry, hasCutouts, hasShapeTab, tabs };
 }
 
@@ -201,6 +204,7 @@ function useSelectedCutout(
   const editingCutout = Boolean(cutout?.editing);
   const firstCutoutId = item.cutouts?.[0]?.id;
   const autoSelectedFor = useRef<string | null>(null);
+
   useEffect(() => {
     if (!enabled) {
       autoSelectedFor.current = null;
@@ -229,10 +233,12 @@ function useInspectorTabs(
   const inShape = studio.selection?.edit === "contour";
   const inEmptyZones = studio.selection?.edit === "zones" && !segmentCount;
   const forceShape = hasShapeTab && (editingCutout || inShape || inEmptyZones);
+
   const [tab, setTab] = useState<InspectorTab>(() => {
     if (forceShape) return "shape";
     return editingZone ? "style" : loadInspectorTab();
   });
+
   const activeTab: InspectorTab = tabs.some((entry) => entry.id === tab) ? tab : "style";
   const container = useRef<HTMLElement>(null);
 
@@ -248,6 +254,7 @@ function useInspectorTabs(
   function selectTab(next: InspectorTab) {
     setTab(next);
     saveInspectorTab(next);
+
     if (container.current) container.current.scrollTop = 0;
     if (next !== "shape") {
       if (studio.cutout) studio.showCutout(null);

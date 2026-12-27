@@ -50,8 +50,10 @@ function clearZoneStyle(style: Style, indices: number[]): Style | null {
 
 export function zoneAt(item: Placement, style: Style, size: Video, pos: Point2D) {
   if (!style.dividers) return;
+
   const metric = ruler(pathOf(item), closedPath(item), size);
   if (!metric.total) return;
+
   const i = sideOf(
     intervals(style.dividers),
     Math.min(1 - 1e-8, metric.nearest(pos) / metric.total),
@@ -63,10 +65,12 @@ export function zoneEditor(studio: ZoneCommands, item: Placement, style: Style) 
   const path = pathOf(item);
   const closed = closedPath(item);
   const metric = ruler(path, closed, studio.canvasSize);
+
   const dividers = style.dividers ?? { closed, cuts: [] };
   const rows = intervals(dividers);
   const stops = cornerStops(item, studio.canvasSize);
   const { cuts, percent } = dividers;
+
   const selection = studio.selection?.edit === "zones" ? studio.selection : null;
   const selected = selection?.zones ?? [];
   const active = new Set(selected);
@@ -90,11 +94,13 @@ export function zoneEditor(studio: ZoneCommands, item: Placement, style: Style) 
         ? [...targets].sort((a, b) => b - a).reduce((s, i) => splitZone(s, closed, i), style)
         : splitZone(style, closed, targets[0]);
     if (next === style || !next.dividers) return;
+
     studio.change(next);
     const nextCount = intervals(next.dividers).length;
     const former = new Set(cuts);
     const cut = next.dividers.cuts.findIndex((n) => !former.has(n));
     const nextZone = index !== undefined ? Math.min(index + 1, nextCount - 1) : Math.max(cut, 0);
+
     studio.select(selectZones(item.id, [nextZone], true));
   }
 
@@ -151,11 +157,14 @@ function setPin(
 
 function snapTarget(at: number, stops: number[], closed: boolean, snap: number) {
   if (snap <= 0) return { pin: -1, target: at };
+
   const wrapped = closed ? ((at % 1) + 1) % 1 : at;
   let pin = -1;
   let bestDist = snap;
+
   stops.forEach((n, idx) => {
     if (n < 0) return;
+
     const diff = closed
       ? Math.min(Math.abs(n - wrapped), Math.abs(n - wrapped - 1), Math.abs(n - wrapped + 1))
       : Math.abs(n - at);
@@ -179,9 +188,11 @@ function boundaryActions(
   pick: (id?: number) => void,
 ) {
   const { cuts, closed } = dividers;
+
   function move(i: number, at: number, commit = true, snap = 0, minimum?: number) {
     const { pin, target } = snapTarget(at, stops, closed, snap);
     const next = moveDivider(dividers, i, target, minimum);
+
     const snappedStop = stops[pin];
     if (
       pin >= 0 &&
@@ -205,6 +216,7 @@ function boundaryActions(
 
     const stop = stops[point];
     if (stop === undefined || stop < 0) return;
+
     const next = moveDivider(dividers, i, nearestWrap(stop, cuts[i] ?? 0, closed));
     if (Math.abs((next.cuts[i] ?? -1) - stop) < 1e-6) {
       next.pins = setPin(cuts, dividers.pins, i, point);

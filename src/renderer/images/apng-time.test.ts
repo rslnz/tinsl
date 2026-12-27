@@ -19,6 +19,7 @@ function control(numerator: number, denominator: number) {
 function png(count: number, ...frames: Buffer[]) {
   const animation = Buffer.alloc(8);
   animation.writeUInt32BE(count);
+
   return Uint8Array.from(
     Buffer.concat([
       Buffer.from("89504e470d0a1a0a", "hex"),

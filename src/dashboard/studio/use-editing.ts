@@ -130,6 +130,7 @@ export function useEditing(
   );
   const selection = activeSelection(requested, item, style);
   if (item && selection !== requested) setSelection(selection);
+
   const [previewRotation, setPreviewRotation] = useState<number>();
   const hover = usePartHover();
   const hidden = Boolean(item && isItemHidden(item, doc.project));

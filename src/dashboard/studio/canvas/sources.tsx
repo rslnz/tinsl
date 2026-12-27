@@ -111,6 +111,7 @@ export function LazySceneView({ scene, className }: { scene: number; className?:
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -119,7 +120,9 @@ export function LazySceneView({ scene, className }: { scene: number; className?:
       },
       { rootMargin: "120px" },
     );
+
     observer.observe(node);
+
     return () => observer.disconnect();
   }, []);
 

@@ -15,8 +15,10 @@ export function scrollToSheetPoint(
   target?: { x: number; y: number },
 ) {
   if (!node || !sheet) return;
+
   const sRect = node.getBoundingClientRect();
   const rect = sheet.getBoundingClientRect();
+
   const x =
     rect.left -
     sRect.left +
@@ -29,6 +31,7 @@ export function scrollToSheetPoint(
     node.scrollTop +
     (target ? target.y : rect.height / 2) -
     node.clientHeight / 2;
+
   node.scrollTo(target ? x : Math.max(0, x), target ? y : Math.max(0, y));
 }
 
@@ -89,14 +92,17 @@ export function usePan(scroll: RefObject<HTMLDivElement | null>) {
         (event.button !== 1 && !(event.button === 0 && space))
       )
         return;
+
       event.preventDefault();
       event.stopPropagation();
+
       const node = event.currentTarget;
       start.current = {
         pointerId: event.pointerId,
         x: event.clientX + node.scrollLeft,
         y: event.clientY + node.scrollTop,
       };
+
       node.setPointerCapture(event.pointerId);
     },
     onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -179,9 +185,11 @@ function balancePads(
   scale: number,
 ) {
   if (!active || !frame.pads) return;
+
   const [pt, pr, pb, pl] = frame.pads;
   const box = frame.trim?.box;
   const ref = reserve?.box ?? box;
+
   const dx = box && ref ? ref[0] - box[0] : 0;
   const dy = box && ref ? ref[1] - box[1] : 0;
   const dw = box && ref ? box[0] + box[2] - (ref[0] + ref[2]) : 0;
@@ -245,6 +253,7 @@ export function useAnchor(
     const current = measureAnchor(node, el, innerX, innerY, resetKey);
     const prev = anchor.current;
     let scrolled = false;
+
     if (prev && prev.key === resetKey) {
       const dx = current.x - prev.x;
       const dy = current.y - prev.y;
@@ -289,6 +298,7 @@ export function useSheetLayout(
   const { manual, auto, hasFocus } = mode;
   const baseTrimRef = useRef<({ key: string; view: WidgetView } & PadReserve) | null>(null);
   const autoWorldRef = useRef<AutoWorld | null>(null);
+
   const previous = baseTrimRef.current;
   const reserve = previous?.key === anchorKey && previous.view === view ? previous : null;
   const autoPos =
@@ -296,6 +306,7 @@ export function useSheetLayout(
       ? autoPosition(frame, autoWorldRef.current, available, scale, anchorKey, view)
       : null;
   const pads = balancePads(frame, reserve, manual && !auto, scale);
+
   const nextAutoWorld = autoPos?.world ?? null;
   const nextReserve = pads
     ? {

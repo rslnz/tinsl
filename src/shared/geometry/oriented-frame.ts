@@ -86,8 +86,10 @@ export function resizeOriented(
   const [a, b] = grip;
   const k = center ? 2 : 1;
   const { width: w, height: h } = frame;
+
   let width = Math.max(1, w + dx * (2 * a - 1) * k);
   let height = Math.max(1, h + dy * (2 * b - 1) * k);
+
   if (uniform && w && h) {
     const factor = uniformScaleFactor(a, b, width / w, height / h, w, h);
     width = w * factor;

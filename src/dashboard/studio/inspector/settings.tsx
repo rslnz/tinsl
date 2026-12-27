@@ -89,6 +89,7 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
         hover={props.hover}
       />
     );
+
   const textures = effect.textures;
   if (kind === "textures")
     return !textures ? null : (
@@ -98,6 +99,7 @@ export function Settings(props: Props & { scope?: SectionScope; canvasSize?: Vid
         onUpdate={(patch, record) => update({ textures: { ...textures, ...patch } }, record)}
       />
     );
+
   const shared = { effect, side: null, limits, onUpdate: update, onResetSideKey: () => undefined };
   const Controls = ornamentControls[kind];
   if (item.pointShape) return <Controls {...shared} point />;
@@ -153,14 +155,17 @@ function lightFields<K extends LightKind>(key: K, { effect, scope, update }: Lig
     selected.forEach((index, i) => {
       const delta = patch(values[i] ?? value);
       if (!Object.keys(delta).length) return;
+
       const previous = segmentOverrides[index];
       segmentOverrides[index] = { ...previous, [key]: { ...previous?.[key], ...delta } };
     });
+
     update({ segmentOverrides }, record);
   }
 
   const onUpdate = (patch: Partial<NonNullable<DecorEffect[K]>>, record = true) =>
     change(() => patch, record);
+
   return { value, mixed, values, change, onUpdate, selected };
 }
 
@@ -168,8 +173,10 @@ function ScopedLight(props: LightProps) {
   const { item, kind, effect, scope, hover } = props;
   const closed = closedPath(item);
   const point = !!item.pointShape;
+
   if (kind === "neon") {
     const fields = lightFields("neon", props);
+
     return fields ? (
       <NeonControls
         point={point}
@@ -187,6 +194,7 @@ function ScopedLight(props: LightProps) {
 
   const fields = lightFields("lighting", props);
   if (!fields) return null;
+
   const { value, values, mixed, change, onUpdate, selected } = fields;
   const count = scope?.count ?? 0;
   const hidden = Array.from(

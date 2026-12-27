@@ -75,7 +75,9 @@ function NeonColors({
 
 export function NeonControls(props: NeonControlsProps) {
   if (props.point) props = { ...props, value: pointNeon(props.value) };
+
   const { value, onUpdate } = props;
+
   function slider(field: NumericKey<Neon>, label: string, min = 0, max = 100, unit = "%") {
     return (
       <ScrubBar
@@ -217,6 +219,7 @@ function Timing({ value, onUpdate, closed }: Omit<NeonControlsProps, "hover">) {
         ? "Lap time"
         : "Travel time"
       : "Cycle time";
+
   const field = flicker ? "frequency" : "duration";
   return (
     <ScrubBar

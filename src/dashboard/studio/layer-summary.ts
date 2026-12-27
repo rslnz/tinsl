@@ -66,6 +66,7 @@ export function sourceSummaries(
     const group = groups.get(sourceKey(source));
     const count = group?.count ?? 0;
     const hidden = hiddenSources.has(hiddenSourceKey(scene, source));
+
     return {
       items: group?.items ?? [],
       count,

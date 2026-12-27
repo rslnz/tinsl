@@ -130,8 +130,10 @@ export function CutoutOutlines({
   const [siblingHovered, setSiblingHovered] = useState<string | null>(null);
   const parent = studio.item;
   const canvasSize = studio.canvasSize;
+
   const cached = useMemo(() => {
     if (!parent?.cutouts?.length) return null;
+
     const frame = cutoutFrame(parent, canvasSize);
     const entries: OutlineEntry[] = parent.cutouts
       .filter((cut) => cut.id !== excludeId)
@@ -140,6 +142,7 @@ export function CutoutOutlines({
         const shape = cutoutShape(canvasSize, parent, world);
         return { cut, world, points: pathOf(shape).join(" ") };
       });
+
     return { frame, entries };
   }, [parent, canvasSize, excludeId]);
 

@@ -38,6 +38,7 @@ function bulbSprite(
   if (c) {
     c.scale(scale, scale);
     c.translate(w / 2, pad + 1);
+
     const glyph = emojiGlyph(shape);
     if (glyph) {
       c.shadowColor = color;
@@ -68,6 +69,7 @@ function bulbSprite(
     w: canvas.width / scale,
     h: canvas.height / scale,
   };
+
   lruSet(cache.bulbs, key, sprite, 128);
   return sprite;
 }
@@ -123,15 +125,18 @@ function renderImageBulb(
     const cx = pad + iw / 2;
     const cy = pad + ih / 2;
     const rad = Math.max(iw, ih) * 0.52 + blur * 0.65;
+
     c.save();
     c.globalCompositeOperation = "screen";
     c.globalAlpha = Math.min(0.68, (glow / 100) * 0.55);
+
     const rgb = hexToRgb(color, [255, 210, 140]);
     const grad = c.createRadialGradient(cx, cy, 0, cx, cy, rad);
     grad.addColorStop(0, rgba(rgb, 1));
     grad.addColorStop(0.55, rgba(rgb, 0.4));
     grad.addColorStop(1, rgba(rgb, 0));
     c.fillStyle = grad;
+
     c.beginPath();
     c.arc(cx, cy, rad, 0, Math.PI * 2);
     c.fill();
@@ -172,6 +177,7 @@ function imageBulbSprite(
   const { width: natW, height: natH } = frameSize(frameImg);
   const iw = (size * natW) / natH;
   const ih = size;
+
   const blur = (size * glow) / 160;
   const pad = Math.ceil(1.6 * blur + 2);
   const w = Math.ceil(iw + 2 * pad);

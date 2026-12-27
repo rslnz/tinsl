@@ -41,10 +41,12 @@ it("uses one transform for all effects sharing a canvas contour", () => {
   const item = frame(screen);
   const result = containProject({ items: [item, icicles(item)], styles }, size);
   const [a, b] = result.items;
+
   assert.ok(a && b && a.points);
   assert.deepEqual(a.points, b.points);
   assert.notDeepEqual(a.points, item.points);
   assert.deepEqual(standaloneFrame(size, result.items, styles).pads, [0, 0, 0, 0]);
+
   assert.equal(containProject(result, size), result);
   assert.equal(needsContain({ items: [item], styles }, size), true);
   assert.equal(needsContain(result, size), false);
@@ -115,16 +117,19 @@ it("fits linked curves to the source independently of other scenes and sources",
   item.curves = { 0: { outgoing: [40, 12] } };
   const otherScene = { ...frame(camera, 1), id: "other", contain: false };
   const otherSource = { ...frame(screen), id: "screen", contain: false };
+
   const result = containProjectItems(
     { items: [item, icicles(item), otherScene, otherSource], styles },
     size,
   );
   const [a, b] = result.items;
+
   assert.ok(a && b);
   assert.deepEqual(a.points, b.points);
   assert.deepEqual(a.curves, b.curves);
   assert.notDeepEqual(a.curves, item.curves);
   assert.ok(contourLimits(a, result, size, camera.box).fits({}));
+
   assert.equal(result.items[2], otherScene);
   assert.equal(result.items[3], otherSource);
   assert.equal(containProjectItems(result, size), result);

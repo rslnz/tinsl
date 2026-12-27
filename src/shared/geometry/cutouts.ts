@@ -97,6 +97,7 @@ export function createCutout(
 export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
   const frame = cutoutFrame(item, size);
   if (frame.width < 0.001 || frame.height < 0.001) return [];
+
   const aspect = aspectOf(size);
   return (item.cutouts ?? [])
     .filter((c) => !c.hidden)

@@ -5,6 +5,7 @@ import { type RefObject, useLayoutEffect, useReducer, useRef, useState } from "r
 import { cancelOnEdit, useSortableItem } from "../../ui/sortable-item.js";
 
 type Drop = { group: string; index: number; edge: "before" | "after" };
+
 export interface LayerOrder {
   id: string;
   group: string;
@@ -70,10 +71,12 @@ function pointerDrop(
   candidates: Iterable<NonNullable<Operation["target"]>> = target ? [target] : [],
 ): Drop | undefined {
   if (!source) return;
+
   const { group, index: from, count } = source.data.current;
   const { x, y } = point;
   const hit = document.elementFromPoint(x, y);
   const list = source.element?.parentElement;
+
   if (group === "top" && list && hit === list && from !== count - 1) {
     const last = list.lastElementChild?.getBoundingClientRect();
     if (last && y >= last.bottom) return { group, index: count - 1, edge: "after" };
@@ -81,6 +84,7 @@ function pointerDrop(
 
   for (const row of candidates) {
     if (row.id === source.id || !row.element?.contains(hit)) continue;
+
     const { index, group: targetGroup } = row.data.current;
     if (targetGroup !== group) continue;
     return { group, index, edge: dropEdge(from, index, row.element, y) };
@@ -93,6 +97,7 @@ function commitDrop(
 ) {
   const { source, activatorEvent } = operation;
   if (canceled || !source) return;
+
   if (activatorEvent instanceof KeyboardEvent) {
     if (isSortable(source)) source.data.current.move(source.index);
     return;
@@ -102,6 +107,7 @@ function commitDrop(
     nativeEvent instanceof PointerEvent
       ? { x: nativeEvent.clientX, y: nativeEvent.clientY }
       : undefined;
+
   // The last pointer move can still be queued when the button is released.
   const next = pointerDrop(operation, point, manager.registry.droppables);
   if (next)

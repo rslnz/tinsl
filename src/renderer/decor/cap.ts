@@ -332,6 +332,7 @@ function buildCapPatchSamples(
     Math.max(1, Math.min(3, Math.round((st.h * 0.2) / st.step))),
     false,
   );
+
   return samples;
 }
 

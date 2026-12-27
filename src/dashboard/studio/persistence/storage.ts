@@ -139,9 +139,11 @@ export async function updateRange(first: string, last: string, edit?: RowEdit) {
   const store = await openStorage();
   const range = IDBKeyRange.bound(first, last);
   const rows = await editRows(store.db, range, edit);
+
   if (first === last && !rows.size) store.projects.delete(first);
   if (first !== last)
     for (const key of store.projects.keys())
       if (range.includes(key) && !rows.has(key)) store.projects.delete(key);
+
   for (const [key, value] of rows) store.projects.set(key, value);
 }

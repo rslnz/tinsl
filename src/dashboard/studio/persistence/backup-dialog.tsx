@@ -49,6 +49,7 @@ function useSubmit(
   async function submit(mode: ImportMode) {
     setBusy(true);
     fail("");
+
     try {
       await importProject({ file, selected, choices, mode }, output, studio, () => {
         const now = latest.current;
@@ -233,6 +234,7 @@ function problem(
   if (!choices.length) return "Choose at least one scene to import.";
   if (new Set(choices.map((c) => c.key)).size !== choices.length)
     return "Choose a different OBS scene for each imported scene.";
+
   for (const [index, choice] of choices.entries()) {
     const scene = session.obsScenes.find((entry) => entry.key === choice.key);
     if (!scene) return "Choose a destination scene.";
@@ -256,6 +258,7 @@ export function BackupDialog(props: Props) {
   const { backup, session, studio, close } = props;
   const [data] = useState(() => inventory(backup));
   const scenes = session.obsScenes;
+
   const [mappings, setMappings] = useState<SceneChoice[]>(() => {
     const automatic = destinations(data, scenes);
     const active = session.screen === "obs" ? studio.scene : session.program;

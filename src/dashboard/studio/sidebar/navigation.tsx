@@ -236,6 +236,7 @@ function SceneList({ output, studio, scene, go, onExport, onToggleScene }: Props
     () => ({ scenes: obsScenes, program, scope: session.scope }),
     [obsScenes, program, session.scope],
   );
+
   const inWidgets = session.screen === "manual";
   const project = obsProject(session, studio?.project);
   const summaries = useMemo(

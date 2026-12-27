@@ -137,6 +137,7 @@ it("keeps fog static at full calm unless gusts are active", () => {
 it("keeps cached decor layouts for untouched tracks when another layer changes", () => {
   const cache = new EffectCache();
   const canvas = { width: 1920, height: 1080 } as HTMLCanvasElement;
+
   const track1 = {
     id: "t1",
     kind: "path" as const,
@@ -147,16 +148,19 @@ it("keeps cached decor layouts for untouched tracks when another layer changes",
     kind: "path" as const,
     effects: [{ id: "e2", type: "garland" as const }],
   };
+
   const atmo = createAtmosphereLayer("a1");
 
   cache.begin({ id: "w", type: "canvas", layers: [track1, track2, atmo] }, canvas);
   let builds1 = 0;
   let builds2 = 0;
+
   cache.track("t1");
   cache.wire("w1", () => {
     builds1++;
     return { curve: [], layout: { step: 10, offset: 0 } };
   });
+
   cache.track("t2");
   cache.wire("w2", () => {
     builds2++;
@@ -165,17 +169,20 @@ it("keeps cached decor layouts for untouched tracks when another layer changes",
 
   const nextTrack1 = { ...track1, effects: [{ id: "e1", type: "garland" as const, size: 30 }] };
   const nextAtmo = { ...atmo, haze: 80 };
+
   cache.begin({ id: "w", type: "canvas", layers: [nextTrack1, track2, nextAtmo] }, canvas);
   cache.track("t1");
   cache.wire("w1", () => {
     builds1++;
     return { curve: [], layout: { step: 10, offset: 0 } };
   });
+
   cache.track("t2");
   cache.wire("w2", () => {
     builds2++;
     return { curve: [], layout: { step: 10, offset: 0 } };
   });
+
   assert.equal(builds1, 2);
   assert.equal(builds2, 1);
 });
@@ -186,15 +193,19 @@ it("keeps frame changes separate from edits to a reused track", () => {
     kind: "path" as const,
     effects: [{ id: "lights", type: "garland" as const }],
   };
+
   const config = { id: "w", type: "canvas" as const, layers: [track] };
   const original = trackSignaturesOf(config);
   const resized = trackSignaturesOf({ ...config, pads: [0, 10, 0, 20] }, original);
+
   assert.notEqual(resized.get("wire")?.frame, original.get("wire")?.frame);
   assert.equal(resized.get("wire")?.content, original.get("wire")?.content);
+
   const moved = trackSignaturesOf(
     { ...config, layers: [{ ...track, points: [[0.5, 0.5]] }] },
     original,
   );
+
   assert.notEqual(moved.get("wire")?.content, original.get("wire")?.content);
   assert.equal(trackSignaturesOf({ ...config, layers: [] }, original).size, 0);
 });

@@ -146,10 +146,12 @@ function useStageFrame(
 ) {
   const { layout, canvasSize } = studio;
   const frame = standalone?.frame;
+
   const draft = useMemo(
     () => (preview ? standalone?.preview(rendered) : undefined),
     [preview, standalone, rendered],
   );
+
   const { width, height } = draft?.frame ?? {};
   useLayoutEffect(() => {
     onOutputSize(width && height ? { width, height } : undefined);
@@ -173,6 +175,7 @@ function stagePointer(
 ) {
   if (!editingCutout) return pointer;
   if (studio.cutout?.draft) return { hover: undefined, up: undefined, down: undefined };
+
   return {
     hover: undefined,
     up: undefined,
@@ -194,9 +197,11 @@ function stagePointer(
 function useRenderedItems(studio: Studio, preview: PathPreview | undefined) {
   const { items, item: selected, cutout, canvasSize: size } = studio;
   const { hiddenScenes, hiddenSources } = studio.project;
+
   return useMemo(() => {
     const rendered = previewStageItems(items, selected, cutout, size, preview);
     if (!hiddenScenes?.length && !hiddenSources?.length) return rendered;
+
     return rendered.map((item) =>
       !item.hidden && isItemHidden(item, { hiddenScenes, hiddenSources })
         ? { ...item, hidden: true }
@@ -210,6 +215,7 @@ function useStageInput(props: StageProps) {
   const { item: selected, cutout, items } = studio;
   const isoKey = props.isolatedSource ? sourceKey(props.isolatedSource) : undefined;
   const { hiddenScenes, hiddenSources } = studio.project;
+
   const visibleItems = useMemo(
     () => items.filter((item) => !isItemHidden(item, { hiddenScenes, hiddenSources })),
     [items, hiddenSources, hiddenScenes],
@@ -218,6 +224,7 @@ function useStageInput(props: StageProps) {
     () => (isoKey ? visibleItems.filter((i) => sourceKey(i.target) === isoKey) : visibleItems),
     [isoKey, visibleItems],
   );
+
   const pointer = usePointer(studio, pickItems);
 
   const { cancelCanvasDrag, startDrag } = useWindowDrag(selected?.id, studio.history.revision);
@@ -227,11 +234,13 @@ function useStageInput(props: StageProps) {
     pointer,
     cancelCanvasDrag,
   );
+
   const editingCutout = Boolean(
     cutout?.editing && selected && !isItemHidden(selected, studio.project),
   );
   const handlers = stagePointer(props, editingCutout, pointer, showPath, startDrag);
   const empty = !visibleItems.some((item) => !isEmptyShape(item));
+
   return {
     isoKey,
     empty,
@@ -306,6 +315,7 @@ export function Stage(props: StageProps) {
   const canvasBg = useCanvasBg();
   const { pointer, preview, showPath, startDrag, isoKey, pending, empty, events } =
     useStageInput(props);
+
   const rendered = useRenderedItems(studio, preview);
   const frames = useStageFrame(props, rendered, preview);
   const { frame, viewportFrame, auto } = frames;

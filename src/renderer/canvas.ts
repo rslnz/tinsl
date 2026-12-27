@@ -30,12 +30,15 @@ export function strokeSnowflake(
     const a = (i * Math.PI) / 3;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
+
     c.beginPath();
     c.moveTo(0, cy);
     c.lineTo(ca * r, cy + sa * r);
+
     const bx = ca * r * branchAt;
     const by = cy + sa * r * branchAt;
     const br = r * 0.3;
+
     c.moveTo(bx, by);
     c.lineTo(bx + Math.cos(a + angle) * br, by + Math.sin(a + angle) * br);
     c.moveTo(bx, by);
@@ -57,6 +60,7 @@ export function drawGlintCross(
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
+
   ctx.beginPath();
   ctx.moveTo(x - radius, y);
   ctx.lineTo(x + radius, y);
@@ -74,6 +78,7 @@ export function strokeCurve(
 ): void {
   const first = points[0];
   if (!first) return;
+
   ctx.beginPath();
   ctx.moveTo(first[0], first[1]);
   for (let i = 1; i < points.length; i++) {
@@ -96,13 +101,16 @@ export function sampleCurve(curve: readonly Point2D[], step = 3): SampledPoint[]
     const prev = curve[i - 1];
     const curr = curve[i];
     if (!prev || !curr) continue;
+
     const dx = curr[0] - prev[0];
     const dy = curr[1] - prev[1];
     const seg = Math.hypot(dx, dy);
     if (seg < 0.001) continue;
+
     const nx = -dy / seg;
     const ny = dx / seg;
     const n = Math.max(1, Math.ceil(seg / step));
+
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const t = k / n;
       out.push([prev[0] + dx * t, prev[1] + dy * t, nx, ny, acc + seg * t]);
@@ -131,6 +139,7 @@ export function shapeCurve(
     const f1 = 0.026 + noise(19, seed) * 0.018;
     const f2 = f1 * (1.7 + noise(23, seed) * 0.5);
     const amp = (5 + noise(31, seed) * 3.5) * ampScale;
+
     return pts.map(([x, y, nx, ny, d]) => {
       const env = Math.min(1, d / 22, (totalD - d) / 22);
       const wv = Math.sin(d * f1 + ph1) * 0.72 + Math.sin(d * f2 + ph2) * 0.28;
@@ -143,6 +152,7 @@ export function shapeCurve(
     const period = 36 + noise(41, seed) * 26;
     const offset0 = noise(53, seed) * period;
     const amp = (5.5 + noise(59, seed) * 3.5) * ampScale;
+
     return pts.map(([x, y, nx, ny, d]) => {
       const env = Math.min(1, d / 20, (totalD - d) / 20);
       const u = ((((d + offset0) / period) % 1) + 1) % 1;

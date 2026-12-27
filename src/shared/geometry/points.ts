@@ -5,6 +5,7 @@ export function pointBounds(points: readonly Point2D[]) {
   let top = Infinity;
   let right = -Infinity;
   let bottom = -Infinity;
+
   for (const [x, y] of points) {
     if (x < left) left = x;
     if (y < top) top = y;

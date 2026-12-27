@@ -16,6 +16,7 @@ it("keeps an internal reversal stable when moved or followed by a longer section
     lighting: light,
     segmentOverrides: { 2: { lighting: { color: "#00ccff" } } },
   };
+
   function fold(start: number, tip: number, joint: number, end: number) {
     const points: Point2D[] = [
       [start, start],
@@ -23,9 +24,11 @@ it("keeps an internal reversal stable when moved or followed by a longer section
       [joint, joint],
       [joint, end],
     ];
+
     const path = trackPath({ id: "l", kind: "path", points, effects: [effect] }, 1920, 1080);
     const [first, next] = strips(effect, light, path.points, false);
     assert.ok(first && next);
+
     const { key, localStrip } = prepareLightStrip(first, first.left, next);
     return { key, beam: projectBeam(localStrip.points, first.left, light)(1) };
   }
@@ -44,6 +47,7 @@ it("ignores signed zero at a joint but distinguishes opposite turns", () => {
       [100, 0],
     ],
   };
+
   const reverse = (y: number) =>
     prepareLightStrip(strip, true, {
       ...strip,
@@ -52,6 +56,7 @@ it("ignores signed zero at a joint but distinguishes opposite turns", () => {
         [0, y],
       ],
     });
+
   const exact = reverse(0);
   assert.equal(exact.corner?.arc, Math.PI);
   assert.deepEqual(reverse(-1e-12), exact);
@@ -71,6 +76,7 @@ it("uses the requested side even when a closed figure eight changes winding afte
       [x, b],
       [r, y],
     ];
+
     const [strip] = strips({ id: "fx", type: "lighting" }, { ...light, side }, path, true);
     assert.ok(strip);
     return prepareLightStrip(strip, strip.left).key;

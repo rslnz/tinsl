@@ -194,6 +194,7 @@ function expandCorner(
     next.light.spread < 0
   )
     return;
+
   const sector = cornerAngles(part, next, part.left);
   if (sector) expandSector(pads, sector, part.light.distance, next.light.distance, width, height);
 }
@@ -207,12 +208,15 @@ function expandStrips(
 ) {
   for (const [index, part] of parts.entries()) {
     if (!part.light.intensity) continue;
+
     const next = parts[index + 1] ?? (closed ? parts[0] : undefined);
     if (next) expandCorner(pads, part, next, width, height);
+
     const margin = part.closed && part.light.side !== "inside" ? part.light.distance : 0;
     const polygon = part.closed
       ? part.points
       : beamBounds(projectBeam(part.points, part.left, part.light));
+
     for (const [x, y] of polygon) {
       expandPads(pads, x - margin, y - margin, x + margin, y + margin, width, height);
     }
@@ -321,12 +325,14 @@ function expandSectionPads(
 ) {
   const tinsel = isTinselEffect(eff);
   const runs = tinsel ? tinselPath(pts, eff, smooth).runs : contourRuns(pts, eff);
+
   for (const { points, patch } of runs ?? []) {
     const local = segmentEffect(eff, patch);
     const reach = local.neon
       ? uniformReach(neonReach(local.neon, eff.neon))
       : effectReach(local, bh);
     if (tinsel) reach.sag = 0;
+
     expandPadsForRun(pads, local, points, bw, bh, reach);
   }
 }

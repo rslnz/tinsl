@@ -243,6 +243,7 @@ export function drawingCommands(
 
   function addShape(shape: NewShape, kind: Kind = "lights", dest: Source = screen) {
     if (needsArea(kind) && (shape === "point" || shape === "line")) return;
+
     const { id, next, nextStyle } = buildShapeEntry(
       doc,
       shape,
@@ -252,6 +253,7 @@ export function drawingCommands(
       sources,
       canvasSize,
     );
+
     update({
       scene,
       id,
@@ -261,6 +263,7 @@ export function drawingCommands(
         styles: { ...project.styles, [id]: nextStyle },
       },
     });
+
     cancel();
     if (shape === "custom") editing.select(selectContour(id));
   }
@@ -309,6 +312,7 @@ export function styleCommands(
     duplicate(source: Placement) {
       const style = project.styles[source.style];
       if (!style) return;
+
       const copy = clonePlacement(source, style.kind, project.items, project.styles);
       update({
         ...doc,
@@ -322,8 +326,10 @@ export function styleCommands(
     },
     duplicateGroup(group: Placement[]) {
       if (!group.length) return;
+
       const { copies, styles } = buildGroupCopies(project, group);
       if (!copies.length) return;
+
       const firstSelectable = copies.find((entry) => !isEmptyShape(entry));
       update({
         ...doc,

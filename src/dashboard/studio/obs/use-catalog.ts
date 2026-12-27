@@ -28,6 +28,7 @@ export function useCatalog(
   const [error, fail] = useState("");
   const [loading, setLoading] = useState(false);
   const manual = useRef<() => void>(() => {});
+
   const { collectionChanging } = obs;
   const owner = collectionChanging ? null : obs.session;
   const { sceneChange } = obs;
@@ -74,9 +75,11 @@ export function useCatalog(
 
     let stopped = false;
     let watcher: ReturnType<typeof watchScenes> | undefined;
+
     void import("./watch-scenes.js").then(
       ({ watchScenes }) => {
         if (stopped) return;
+
         watcher = watchScenes(owner, accept, failed);
         sceneChange.current = watcher.schedule;
         manual.current = () => watcher?.schedule(undefined, true);

@@ -175,9 +175,11 @@ function useConnectionLifecycle() {
   const [status, setStatus] = useState<ConnectionStatus>("idle");
   const [error, setError] = useState<ConnectionError>("");
   const [passwordRejected, setPasswordRejected] = useState(false);
+
   const { onAir, setOnAir } = useStreamStatus(session);
   const [sourceVersion, setSourceVersion] = useState(0);
   const [collectionChanging, setCollectionChanging] = useState(false);
+
   const running = useRef<() => void>(() => {});
   const sceneChange = useRef<((name?: string) => void) | null>(null);
   const onEvent = useObsEvents(setCollectionChanging, setOnAir, setSourceVersion, sceneChange);
@@ -212,6 +214,7 @@ function useConnectionLifecycle() {
         setPasswordRejected,
         setCollectionChanging,
       });
+
       running.current = cancel;
       return result;
     },

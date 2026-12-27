@@ -4,8 +4,10 @@ import styles from "./scrub-bar.module.css";
 
 function splitDisplay(display: string, durationScale?: boolean) {
   if (durationScale) return { prefix: "", text: display, unit: "" };
+
   const match = /^([^\d-]*)(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(display.trim());
   if (!match) return { prefix: "", text: display, unit: "" };
+
   return {
     prefix: match[1] ?? "",
     text: match[2] ?? display,
@@ -76,6 +78,7 @@ function useValueDraft({
     dirty: boolean;
   } | null>(null);
   const finished = useRef(false);
+
   const activeDraft =
     disabled || !draftState || (!draftState.dirty && draftState.key !== sourceKey)
       ? null

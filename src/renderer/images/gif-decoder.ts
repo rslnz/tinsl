@@ -16,6 +16,7 @@ const MAX_HEIGHT = 128;
 function validImage(frame: GifFrame, gif: ParsedGif): boolean {
   const { left, top, width, height, lct } = frame.image.descriptor;
   const { minCodeSize, blocks } = frame.image.data;
+
   return (
     width > 0 &&
     height > 0 &&
@@ -31,10 +32,12 @@ function validImage(frame: GifFrame, gif: ParsedGif): boolean {
 function imageFrames(gif: ParsedGif): GifFrame[] {
   const frames: GifFrame[] = [];
   let control: GifFrame["gce"] | undefined;
+
   for (const block of gif.frames) {
     // Comments between a control extension and its image can split them into different blocks.
     if ("gce" in block) control = block.gce;
     if (!("image" in block)) continue;
+
     if (control) block.gce = control;
     control = undefined;
     if (validImage(block, gif)) frames.push(block);
@@ -53,6 +56,7 @@ const PASSES = [
 function interlacedRows(height: number): Uint16Array {
   const rows = new Uint16Array(height);
   let source = 0;
+
   for (const [first, step] of PASSES) {
     for (let y = first; y < height; y += step) rows[y] = source++;
   }

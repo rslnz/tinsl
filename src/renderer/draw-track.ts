@@ -39,6 +39,7 @@ export function drawModifiers(
 
   for (const [index, effect] of track.effects.entries()) {
     if (effect.visible === false) continue;
+
     ctx.save();
     const path = pts.length === 1 && pts[0] ? pointFootprint(effect, pts[0]) : pts;
     drawEffect(rc, effect, path, {
@@ -49,6 +50,7 @@ export function drawModifiers(
       iw,
       ih,
     });
+
     ctx.restore();
   }
 
@@ -64,6 +66,7 @@ function drawEffect(
   switch (effect.type) {
     case "textures": {
       if (!effect.textures) return;
+
       const masks = effect.textures.cutouts?.map((c) => ({
         ...c,
         points: c.points.map(([x, y]): [number, number] => [
@@ -71,6 +74,7 @@ function drawEffect(
           frame.pt + y * frame.ih,
         ]),
       }));
+
       drawTextures(rc, effect.textures, pts, masks);
       return;
     }

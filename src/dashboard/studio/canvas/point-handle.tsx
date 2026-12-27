@@ -41,9 +41,11 @@ export function PointHandle({ item, point, studio, hover }: Props) {
 
   function start(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 || !event.isPrimary) return;
+
     event.stopPropagation();
     const rect = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!rect?.width || !rect.height || !w || !h) return;
+
     edit.begin(event, {
       id: event.pointerId,
       x: event.clientX,
@@ -58,16 +60,19 @@ export function PointHandle({ item, point, studio, hover }: Props) {
   function move(event: PointerEvent<HTMLButtonElement>, finish = false) {
     const active = finish ? edit.take(event) : edit.active.current;
     if (active?.id !== event.pointerId) return;
+
     event.stopPropagation();
     const dx = event.clientX - active.x,
       dy = event.clientY - active.y;
     if (!active.moved && Math.hypot(dx, dy) < 2) return;
+
     active.moved = true;
     const pointShape = {
       ...active.origin,
       x: clamp(active.origin.x + dx * active.unitX),
       y: clamp(active.origin.y + dy * active.unitY),
     };
+
     studio.patch(item, { pointShape }, finish);
   }
 

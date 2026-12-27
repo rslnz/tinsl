@@ -37,10 +37,12 @@ function edt1d(
   v[0] = 0;
   z[0] = -Infinity;
   z[1] = Infinity;
+
   for (let q = 1; q < n; q++) {
     const fq = f[q] ?? 0;
     let vk = v[k] ?? 0;
     let s = ((fq - (f[vk] ?? 0)) / w + q * q - vk * vk) / (2 * (q - vk));
+
     while (s <= (z[k] ?? -Infinity)) {
       k--;
       vk = v[k] ?? 0;
@@ -75,6 +77,7 @@ function edtColumns(
   const { line, out, v, z } = scratch;
   const topVal = clip.top ? inf : 0;
   const bottomVal = clip.bottom ? inf : 0;
+
   for (let col = 0; col < width; col++) {
     line[0] = topVal;
     line[height + 1] = bottomVal;
@@ -100,6 +103,7 @@ function edtRows(
   const { line, out, v, z } = scratch;
   const leftVal = clip.left ? inf : 0;
   const rightVal = clip.right ? inf : 0;
+
   for (let row = 0; row < height; row++) {
     const base = row * width;
     line[0] = leftVal;
@@ -126,11 +130,14 @@ export function edtDistances(
     v: new Int32Array(maxDim),
     z: new Float32Array(maxDim + 1),
   };
+
   const tmp = new Float32Array(width * height);
   const distances = new Float32Array(width * height);
   const inf = (reach + 1) ** 2;
+
   edtColumns(data, tmp, width, height, 1 / (scaleY * scaleY), inf, scratch, clip);
   edtRows(tmp, distances, width, height, 1 / (scaleX * scaleX), inf, scratch, clip);
+
   return distances;
 }
 
@@ -161,6 +168,7 @@ function markEdge(
 
   const firstRow = Math.max(0, Math.ceil((y - reach) * scaleY - top - 0.5));
   const lastRow = Math.min(height - 1, Math.floor((endY + reach) * scaleY - top - 0.5));
+
   for (let row = firstRow; row <= lastRow; row++) {
     const py = (row + top + 0.5) / scaleY - y;
     // Restrict each row to the part of the segment close enough to affect it.
@@ -168,6 +176,7 @@ function markEdge(
     const b = dy === 0 ? endX : x + dx * Math.min(1, (py + reach) / dy);
     const firstCol = Math.max(0, Math.ceil((Math.min(a, b) - reach) * scaleX - left - 0.5));
     const lastCol = Math.min(width - 1, Math.floor((Math.max(a, b) + reach) * scaleX - left - 0.5));
+
     for (let col = firstCol; col <= lastCol; col++) {
       const px = (col + left + 0.5) / scaleX - x;
       const t = Math.max(0, Math.min(1, (px * dx + py * dy) / lengthSquared));

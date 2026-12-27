@@ -124,11 +124,13 @@ export function positionHint(
         fallbackPlacements: ["bottom-end", "right-start", "left-start"],
       })
     : flipSides;
+
   const placement = warning
     ? "top-end"
     : anchor.getBoundingClientRect().top > 72
       ? "top-start"
       : "bottom-start";
+
   const stop = position(
     anchor,
     tip,
@@ -137,12 +139,14 @@ export function positionHint(
     undefined,
     dismiss,
   );
+
   const onScroll = (event: Event) => {
     if (!pinned && event.target !== tip) dismiss();
   };
 
   window.addEventListener("resize", dismiss);
   window.addEventListener("scroll", onScroll, true);
+
   return () => {
     stop();
     window.removeEventListener("resize", dismiss);

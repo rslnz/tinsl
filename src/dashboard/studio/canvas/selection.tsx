@@ -36,6 +36,7 @@ export function useContourToggle(onToggle: (id: string) => void) {
   return (e: PointerEvent, id: string | undefined) => {
     const previous = lastClick.current;
     if (previous?.eventTime === e.timeStamp) return false;
+
     const time = performance.now();
     lastClick.current = undefined;
     if (!id || multiSelect(e) || e.metaKey || e.ctrlKey || e.button !== 0) return false;
@@ -44,6 +45,7 @@ export function useContourToggle(onToggle: (id: string) => void) {
       previous?.id === id &&
       time - previous.time < 450 &&
       Math.hypot(e.clientX - previous.client[0], e.clientY - previous.client[1]) < 10;
+
     if (!hit) {
       lastClick.current = {
         id,
@@ -105,14 +107,17 @@ function selectSegmentOnPath(
 ): boolean {
   const selected = studio.item;
   if (!selected || selected.id !== current) return false;
+
   const style = studio.styles[selected.style];
   const segment = style ? zoneAt(selected, style, studio.canvasSize, point) : undefined;
   if (segment === undefined) return false;
+
   studio.select(
     multiSelect(e)
       ? toggleZone(studio.selection, selected.id, segment)
       : selectZones(selected.id, [segment]),
   );
+
   return true;
 }
 
@@ -144,10 +149,12 @@ export function useSelection(studio: Studio, items: Placement[]) {
     () => candidatesAt(sources, items, studio.styles, matchPoint),
     [sources, items, studio.styles, matchPoint],
   );
+
   const stack = useMemo(
     () => candidatesAt(sources, items, studio.styles, pinned),
     [sources, items, studio.styles, pinned],
   );
+
   const selectedIndex = stack.findIndex((r) => r.key === current);
   const index = (spot?.index ?? 0) % Math.max(matches.length, 1);
   const active = matches.find((row) => row.key === spot?.chosen) ?? matches[index];
@@ -199,10 +206,12 @@ export function useSelection(studio: Studio, items: Placement[]) {
   function context(point: Point2D, client: Point2D) {
     const rows = at(point);
     if (!rows.length) return dismiss();
+
     const rowIndex = Math.max(
       0,
       rows.findIndex((row) => row.key === current),
     );
+
     set({ point, client, index: rowIndex });
     open(true);
   }

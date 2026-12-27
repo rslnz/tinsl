@@ -31,8 +31,10 @@ function useDrag({ min, max, update, resetLocal }: Props, value: number) {
   function start(e: PointerEvent<HTMLDivElement>) {
     if (drag.current || !e.isPrimary || e.button !== 0 || min >= max) return;
     if (e.target === input.current && document.activeElement === input.current) return;
+
     e.preventDefault();
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+
     edit.begin(e, {
       update,
       pointerId: e.pointerId,
@@ -58,6 +60,7 @@ function useDrag({ min, max, update, resetLocal }: Props, value: number) {
   function end(e: PointerEvent<HTMLDivElement>) {
     const state = edit.take(e);
     if (!state) return;
+
     if (!state.moved) {
       input.current?.focus();
       input.current?.select();

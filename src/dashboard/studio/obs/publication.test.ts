@@ -54,7 +54,9 @@ it("skips creating OBS channels for unpublished hidden batches and allows them i
     hiddenSources: ["0:other"],
   };
   const active = channels.slice(0, 1);
+
   const plan = planPublication("prefix", active, { project, hidden: false }, current);
+
   assert.equal(
     plan.changes.some((entry) => entry.batch.key === batchKey(second)),
     false,

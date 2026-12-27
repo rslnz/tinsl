@@ -148,18 +148,21 @@ export function editPath(
   canvasSize?: Video,
 ): DocumentState {
   if (!item) return doc;
+
   const previousPoints = item.points ?? pathOf(item);
   const previousClosed = item.points ? !!item.closed : closedPath(item);
 
   const loop = !!closed && points.length >= 3;
   const split = previousClosed && !loop && points.length === previousPoints.length + 1;
   const anchor = split ? "start" : joinAnchor(previousPoints, points, item.joinAnchor);
+
   const project = pathStyles(
     doc,
     item,
     pathVertices(previousPoints, previousClosed),
     pathVertices(points, loop),
   );
+
   const target =
     !doc.layout && custom(item.target) ? { ...item.target, box: bounds(points) } : item.target;
   const delta = {
@@ -168,8 +171,10 @@ export function editPath(
     target,
     joinAnchor: loop ? undefined : anchor,
   };
+
   const size = canvasSize ?? doc.layout?.size ?? { width: W * (item.aspect ?? 1), height: H };
   const items = changeVertices(project.items, item, delta, size);
+
   return { ...doc, project: { ...project, items } };
 }
 

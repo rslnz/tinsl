@@ -9,6 +9,7 @@ type Limits = { windCalm: number; windStrong: number };
 export function WindChances({ weather, onUpdate }: AtmoControlsProps) {
   const { calm, weak, strong } = windChances(weather);
   const start = { windCalm: calm, windStrong: strong };
+
   function value(
     label: string,
     v: number,

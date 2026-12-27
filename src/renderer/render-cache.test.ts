@@ -8,6 +8,7 @@ const noRaster = () => undefined;
 function frame(cache: RasterCache<typeof tile>, keys: string[], raster = tile): string[] {
   cache.beginFrame();
   const misses: string[] = [];
+
   for (const key of keys) {
     const value = cache.getOrCreate(key, () => {
       misses.push(key);

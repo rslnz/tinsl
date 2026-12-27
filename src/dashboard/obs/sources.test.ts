@@ -151,6 +151,7 @@ it("refuses to choose between two browser inputs with the same widget URL", asyn
       return { inputSettings: { url } };
     },
   });
+
   await assert.rejects(
     attachSource(client, binding, "Decor", "Scene", 800, 600),
     /Multiple OBS sources/,

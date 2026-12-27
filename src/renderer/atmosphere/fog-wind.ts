@@ -5,6 +5,7 @@ export function fogWindStep(wind: Wind, pixelSize: number): 1 | 2 | 3 {
   const size = Math.min(wind.width, wind.height);
   const samples = size / pixelSize;
   const radiusPixels = minRollRadius(wind) / pixelSize;
+
   if (size >= 680 && samples >= 160 && radiusPixels >= 54) return size >= 1020 ? 3 : 2;
   if (size >= 800 && samples >= 120 && radiusPixels >= 23) return 2;
   return 1;
@@ -34,9 +35,11 @@ type WriteVelocity = (col: number, row: number, vx: number, vy: number) => void;
 
 function interpolateRow(grid: FogGrid, y: number, write: WriteVelocity): void {
   const { line, step, width } = grid;
+
   for (let x = 0; x < width; x++) {
     const i = 2 * Math.floor(x / step);
     const t = (x % step) / step;
+
     const vx = cubic(line[i] ?? 0, line[i + 2] ?? 0, line[i + 4] ?? 0, line[i + 6] ?? 0, t);
     const vy = cubic(line[i + 1] ?? 0, line[i + 3] ?? 0, line[i + 5] ?? 0, line[i + 7] ?? 0, t);
     write(x, y, vx, vy);
@@ -73,9 +76,11 @@ export function sampleFogGrid(
   sample(-step, a);
   sample(0, b);
   sample(step, c);
+
   for (let y = 0; y < height; y++) {
     const t = (y % step) / step;
     if (t === 0) sample(y + 2 * step, d);
+
     for (let i = 0; i < line.length; i++) {
       line[i] = cubic(a[i] ?? 0, b[i] ?? 0, c[i] ?? 0, d[i] ?? 0, t);
     }

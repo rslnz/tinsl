@@ -109,10 +109,12 @@ function drawSingleParticle(
   const { ctx, seconds } = rc;
   const depth = depthOf(cfg.jitter, p.nDepth);
   const d = Math.max(2, cfg.size * depth);
+
   const isDust = !item.image && item.shape === "dust";
   const dustShimmer = isDust
     ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(seconds * (0.9 + depth * 0.9) + p.phase))
     : 1;
+
   const radius = item.image ? (d * item.image.naturalWidth) / (2 * item.image.naturalHeight) : 0;
   const alpha =
     (MIN_PARTICLE_ALPHA + depth * (1 - MIN_PARTICLE_ALPHA)) *
@@ -120,6 +122,7 @@ function drawSingleParticle(
     dustShimmer *
     edgeOpacity(cfg, p.x, p.y, radius);
   if (!alpha) return;
+
   ctx.globalAlpha = alpha;
 
   const rot = resolveParticleRotation(cfg, p, item);
@@ -132,6 +135,7 @@ function drawSingleParticle(
     const rG = Math.max(0.75, d * 0.34);
     ctx.globalAlpha = alpha * 0.78;
     ctx.fillStyle = color;
+
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, rG * 1.25, rG * 0.85, rot, 0, Math.PI * 2);
     ctx.fill();
@@ -214,11 +218,13 @@ export function drawAtmosphere(
 function spriteClip(cfg: AtmoConfig, scale: number) {
   const { left, top, width, height } = cfg.wind;
   const pad = 2 / scale;
+
   return (p: AtmoParticle, sprite: Sprite, shape: string) => {
     // Culling must account for rotation, glow and stretched rain.
     const { x, y, w, h } = sprite;
     const stretch = shape === "rain" ? 1 + MAX_RAIN_STRETCH : 1;
     const reach = pad + Math.max(-x, x + w) + stretch * Math.max(-y, y + h);
+
     return (
       p.x + reach < left ||
       p.x - reach > left + width ||
@@ -249,6 +255,7 @@ function drawParticles(
   // Cache one full-size sprite per (shape, color, glow) once per frame instead of per particle.
   const bucketD = Math.max(8, Math.ceil(cfg.size / 4) * 4);
   const sprites = resolveSpriteTable(rc, cfg, pool, palette, bucketD);
+
   const m = ctx.getTransform();
   const base: BaseTransform = {
     a: m.a,
@@ -260,19 +267,24 @@ function drawParticles(
 
   const scale = w.clipPath?.length ? clipScale(ctx, m) : undefined;
   const outside = scale ? spriteClip(cfg, scale) : undefined;
+
   const cState = { prev: -1 };
   const pState = { prev: -1 };
   const palLen = palette.length;
+
   for (let i = 0; i < cfg.count; i++) {
     const p = sim.particles[i];
     if (!p) continue;
+
     const ci = pickIndex(i, palLen, cfg.seed + 41, colorMode, cState);
     const pi = pickIndex(i, pool.length, cfg.seed + 83, shapeMode, pState);
     const color = palette[ci] ?? "#ffffff";
     const item = pool[pi] ?? { shape: "dot", image: null };
     const sp = sprites[pi * palLen + ci] ?? null;
+
     // Culling must not shift later choices.
     if (sp && outside?.(p, sp, item.shape)) continue;
+
     drawSingleParticle(rc, cfg, p, item, color, sp, bucketD, base);
   }
 }

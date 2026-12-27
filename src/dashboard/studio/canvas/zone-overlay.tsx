@@ -29,10 +29,12 @@ interface Drag {
 function advanceDrag(d: Drag, e: PointerEvent): boolean {
   const { rect, model } = d;
   if (rect.width <= 0 || rect.height <= 0) return false;
+
   const n = pointerDistance(e, rect, model);
   let delta = n - d.last;
   if (model.closed && Math.abs(delta) > 0.5) delta -= Math.sign(delta);
   if (!d.changed && Math.abs(delta) < 1e-6) return false;
+
   d.changed = true;
   d.last = n;
   d.offset += delta;
@@ -71,8 +73,10 @@ function useDivider(m: ZoneEditor) {
     e.stopPropagation();
     const at = m.cuts[index];
     if (at === undefined || !m.metric.total) return;
+
     drag.begin(e, (rect) => {
       if (rect.width <= 0 || rect.height <= 0) return null;
+
       setMoving(index);
       return {
         pointerId: e.pointerId,
@@ -92,8 +96,10 @@ function useDivider(m: ZoneEditor) {
 
 function CornerStops({ model: m }: { model: ZoneEditor }) {
   if (!m.editing || m.metric.total <= 0) return null;
+
   const seen = new Map<number, number>();
   const pinned = new Set(m.pins);
+
   return m.stops.map((stop, idx) => {
     if (stop < 0 || pinned.has(idx)) return null;
     const dup = seen.get(stop) ?? 0;
@@ -191,6 +197,7 @@ export function ZoneOverlay({ model: m, studio, contourClick, cursorRef }: Props
   function mark(i: number) {
     const selected = m.isSelected(i);
     const hover = moving === undefined && studio.hoveredPart === i;
+
     return m.visible(i).map((part) => {
       const points = part.join(" ");
       return (

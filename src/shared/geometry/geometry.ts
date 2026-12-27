@@ -168,6 +168,7 @@ function resolveSegmentHandles(
   const r2 = vertexRoundness(p2);
   const prev = closed || i > 0 ? pts[(i - 1 + n) % n] : undefined;
   const next = closed || i + 2 < n ? pts[(i + 2) % n] : undefined;
+
   const c1 = segmentHandle(p1, p2, prev, n >= 3 ? pts[2] : undefined, r1, r2);
   const c2 = segmentHandle(p2, p1, next, n >= 3 ? pts[i - 1] : undefined, r2, r1);
   return [c1, c2];

@@ -13,11 +13,13 @@ export { isRecord, validEffectFields, validParticles };
 function validZoneRuns(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
+
   return Object.values(value).every(
     (spans) =>
       Array.isArray(spans) &&
       spans.every((span) => {
         if (!Array.isArray(span) || span.length !== 3) return false;
+
         const [start, end, zone] = span as unknown[];
         return (
           typeof start === "number" &&
@@ -36,6 +38,7 @@ function validZoneRuns(value: unknown): boolean {
 function validSections({ zoneRuns, segmentOverrides }: Record<string, unknown>): boolean {
   if (!validZoneRuns(zoneRuns)) return false;
   if (segmentOverrides === undefined) return true;
+
   return (
     isRecord(segmentOverrides) &&
     Object.values(segmentOverrides).every(

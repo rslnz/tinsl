@@ -47,6 +47,7 @@ function createSurface({ widget, referenceSize }: StandalonePayload, images: Ima
       referenceSize.width > 0 &&
       referenceSize.height > 0,
   );
+
   let width = 1;
   let height = 1;
   let dpr = 1;

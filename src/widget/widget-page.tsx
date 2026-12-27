@@ -25,11 +25,13 @@ export function WidgetPage() {
   useEffect(() => {
     const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
     if (params.get("live")) return;
+
     let active = true;
     const gen = loadGen.current;
     void decodeWidgetHash(hash).then((decoded) => {
       if (active && loadGen.current === gen && location.hash === hash && decoded) apply(decoded);
     });
+
     return () => {
       active = false;
     };

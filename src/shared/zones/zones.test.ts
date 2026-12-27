@@ -139,10 +139,12 @@ it("keeps a narrow existing zone stable while clamping a drag against the next d
 it("deleting the first open segment keeps the next segment's style, visibility and pins", () => {
   const style = splitZone(styleFor("lights"), false);
   style.effect.segmentOverrides = { 0: { size: 18, visible: false }, 1: { size: 55 } };
+
   const whole = removeZone(style, 0);
   assert.equal(whole.effect.size, 55);
   assert.equal(whole.effect.visible, true);
   assert.equal(removeZone(style, 1).effect.visible, false);
+
   const longer = { ...style, dividers: { closed: false, cuts: [0.2, 0.6], pins: [1, 2] } };
   const result = removeZone(longer, 0);
   assert.deepEqual(result.dividers, { closed: false, cuts: [0.6], pins: [2] });

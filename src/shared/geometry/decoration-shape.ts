@@ -31,10 +31,12 @@ export function presetInBox(
     const diameter = clamp ? Math.min(pxW, pxH, size.width, size.height) : Math.min(pxW, pxH);
     const w = (diameter / size.width) * W;
     const h = (diameter / size.height) * H;
+
     const cx = bx + bw / 2;
     const cy = by + bh / 2;
     const x = clamp ? Math.max(0, Math.min(W - w, cx - w / 2)) : cx - w / 2;
     const y = clamp ? Math.max(0, Math.min(H - h, cy - h / 2)) : cy - h / 2;
+
     return ellipse([x, y, w, h]);
   }
 

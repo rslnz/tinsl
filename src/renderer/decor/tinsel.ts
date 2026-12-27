@@ -240,6 +240,7 @@ function findStrongestLight(
     const dy = s.endY - L.y;
     const d2 = dx * dx + dy * dy;
     if (d2 >= L.rad * L.rad) continue;
+
     const f = 1 - Math.sqrt(d2) / L.rad;
     const wgt = f * f * L.a;
     if (wgt > bestW) {

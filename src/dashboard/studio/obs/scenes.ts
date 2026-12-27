@@ -225,6 +225,7 @@ function overlayPositions(rows: Record<string, unknown>[], owned: Set<string>) {
   for (const row of rows) {
     const input = String(row.sourceName);
     if (!owned.has(input)) continue;
+
     const pos = overlayPosition(row);
     if (pos) positions.set(input, pos);
   }
@@ -266,12 +267,15 @@ async function loadSceneEntry({
 }) {
   const rows = await itemsIn(client, name);
   const outputs = ownedOutputs(rows, owned);
+
   const sources = sourcesIn(rows, video, owned, { frames: previews, sceneName: name });
   const disabled = rows.filter((row) => row.sceneItemEnabled === false).map(itemKey);
   const entry: Scene = { name, key, sources, disabled };
+
   const positions = overlayPositions(rows, owned);
   const project = await restoreScene(address, scope, entry, outputs, archives, video, positions);
   const allKnown = [...outputs.keys()].every((input) => archives.get(input)?.archive.scene === key);
+
   return { entry, outputs, project, allKnown };
 }
 
@@ -309,6 +313,7 @@ export async function loadCatalog(session: ObsSession, cached?: Catalog): Promis
       archives,
       previews,
     });
+
     outputItems.set(name, loaded.outputs);
     if (loaded.allKnown) complete.add(key);
     if (loaded.project || loaded.allKnown) published.set(key, loaded.project ?? empty);

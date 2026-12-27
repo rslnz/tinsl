@@ -21,6 +21,7 @@ function pulseFor(layer: EffectParams, seconds: number): Pulse {
   const depth = num(layer.depth, 56, 0, 100) / 100;
   const smooth = num(layer.blinkSmooth, 75, 0, 100) / 100;
   const duty = num(layer.blinkDuty, 50, 10, 90) / 100;
+
   const th = Math.cos(Math.PI * duty);
   const omega = seconds * frequency * 2 * Math.PI;
   const k = 1 + (1 - smooth) ** BLINK_SHARPNESS_EXP * BLINK_MAX_SHARPNESS;
@@ -57,6 +58,7 @@ export function blinkFor(layer: EffectParams, seconds: number, seed: number): Bl
   if (mode === "off") return () => 1;
 
   const pulse = pulseFor(layer, seconds);
+
   if (mode === "wave") return waveFor(layer, pulse);
   if (mode !== "breathe" && mode !== "alternate") {
     return (strand, _, bulb = 0, fringe) => {

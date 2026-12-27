@@ -25,12 +25,14 @@ function validReference(widget: WidgetConfig): { w: number; h: number } | undefi
 function widgetScale(widget: WidgetConfig, width: number, height: number): number {
   const ref = validReference(widget);
   if (!ref) return 1;
+
   const raw = Math.min(width / ref.w, height / ref.h);
   return Number.isFinite(raw) ? Math.max(1e-4, Math.min(1000, raw)) : 1;
 }
 
 function imagesChanged(prev: ImageMap | undefined, next: ImageMap): boolean {
   if (!prev || prev === next) return false;
+
   const prevKeys = Object.keys(prev);
   const nextKeys = Object.keys(next);
   if (prevKeys.length !== nextKeys.length) return true;
@@ -47,6 +49,7 @@ function needsResize(prev: WidgetCanvasProps | undefined, next: WidgetCanvasProp
   if (prev.maxResolution !== next.maxResolution || prev.fixedResolution !== next.fixedResolution)
     return true;
   if (!next.fixedResolution) return false;
+
   const a = prev.widget.referenceSize;
   const b = next.widget.referenceSize;
   return a?.w !== b?.w || a?.h !== b?.h;
@@ -56,6 +59,7 @@ function watchSize(canvas: HTMLCanvasElement, resize: () => void) {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   window.addEventListener("resize", resize);
+
   return () => {
     window.removeEventListener("resize", resize);
     observer.disconnect();
@@ -68,15 +72,18 @@ function player(ctx: CanvasRenderingContext2D) {
   let elapsed = 0;
   let last = performance.now();
   let active: WidgetCanvasProps | undefined;
+
   let width = 0,
     height = 0,
     dpr = 0,
     scale = 1;
+
   let animated = false;
   let suspended = !ctx.canvas.getClientRects().length;
 
   function render(now: number, starting = false) {
     if (!active || suspended) return;
+
     if (!starting && now > last) {
       elapsed += Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -86,6 +93,7 @@ function player(ctx: CanvasRenderingContext2D) {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
     drawWidget(ctx, active.widget, width / scale, height / scale, elapsed, active.images, cache);
+
     // Exclude particle warmup from the first time step.
     if (starting) last = performance.now();
   }
@@ -98,6 +106,7 @@ function player(ctx: CanvasRenderingContext2D) {
 
   function resize() {
     if (!active || suspended) return;
+
     const { canvas } = ctx;
     const [w, h] = logicalSize(active, canvas);
     const limit = active.maxResolution ?? Infinity;
@@ -107,10 +116,12 @@ function player(ctx: CanvasRenderingContext2D) {
     width = w;
     height = h;
     dpr = ratio;
+
     const targetW = Math.max(1, Math.round(w * dpr));
     const targetH = Math.max(1, Math.round(h * dpr));
     if (canvas.width !== targetW) canvas.width = targetW;
     if (canvas.height !== targetH) canvas.height = targetH;
+
     return true;
   }
 
@@ -122,6 +133,7 @@ function player(ctx: CanvasRenderingContext2D) {
 
   const stop = watchSize(ctx.canvas, () => {
     if (!active) return;
+
     const resume = suspended;
     suspended = !ctx.canvas.getClientRects().length;
     if (suspended) return pause();
@@ -134,6 +146,7 @@ function player(ctx: CanvasRenderingContext2D) {
     if (!animated && frame) pause();
 
     if (frame && mode === "next-frame") return;
+
     render(frame && mode === "current-frame" ? last : performance.now(), starting);
     if (animated && !frame) frame = requestAnimationFrame(tick);
   }
@@ -149,8 +162,10 @@ function player(ctx: CanvasRenderingContext2D) {
     // ResizeObserver resubmits the active props after resizing the backing store.
     const mode =
       !measure && active !== next && active?.images === next.images ? next.updateMode : "immediate";
+
     active = next;
     if (suspended) return;
+
     if (measure) resize();
     scale = widgetScale(next.widget, width, height);
     updatePlayback(isWidgetAnimated(next.widget, next.images), mode);
@@ -183,6 +198,7 @@ export function WidgetCanvas({
 
     const instance = player(ctx);
     current.current = instance;
+
     return () => {
       current.current = undefined;
       instance.dispose();

@@ -39,10 +39,12 @@ function useExportSelection(
     () => exportItems(items.filter((item) => !isItemHidden(item, { hiddenScenes, hiddenSources }))),
     [items, hiddenScenes, hiddenSources],
   );
+
   const sources = new Map(visible.map((p) => [sourceKey(p.target), p.target]));
   const source = sources.get(key) ?? (sources.size === 1 ? visible[0]?.target : undefined);
   const selected = useMemo(() => exportItems(visible, source), [visible, source]);
   const batches = useMemo(() => visibleByLevel(selected), [selected]);
+
   const activeLevel = level !== undefined && batches.has(level) ? level : undefined;
   const file = useMemo(
     () => (activeLevel === undefined ? selected : (batches.get(activeLevel) ?? [])),
@@ -73,6 +75,7 @@ export function Export({
   );
   const config = useMemo(() => framedWidget(file, styles, undefined, video), [file, styles, video]);
   const exp = useWidgetExport({ config, pads: ZERO_PADS, size: SCENE_SIZE });
+
   const sceneSources = scenes[scene]?.sources ?? [];
 
   async function save() {

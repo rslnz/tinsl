@@ -34,6 +34,7 @@ function assign(style: Style, dividers: Dividers, owners: number[]): Style {
     const patch = style.effect.segmentOverrides?.[old];
     if (patch) segmentOverrides[i] = patch;
   });
+
   return { ...style, dividers, effect: { ...style.effect, segmentOverrides } };
 }
 
@@ -42,21 +43,27 @@ export function splitZone(style: Style, closed: boolean, selected?: number) {
   const rows = intervals(current);
   if (!rows.length)
     return assign(style, { ...current, closed, cuts: closed ? [0, 0.5] : [0.5] }, []);
+
   const longest = rows.reduce((a, b) => (a.length >= b.length ? a : b));
   const i = selected ?? rows.indexOf(longest);
   const zone = rows[i];
   if (!zone || zone.length < 0.000002) return style;
+
   const cuts = current.cuts.slice();
   cuts.splice(i + Number(closed), 0, wrapUnit(zone.start + zone.length / 2));
+
   const owners = rows.map((_, index) => index);
   owners.splice(i, 0, i);
+
   const pins = current.pins?.slice();
   pins?.splice(i + Number(closed), 0, -1);
+
   return assign(style, { ...current, cuts, pins }, owners);
 }
 
 export function segmentEffect(effect: DecorEffect, patch?: SegmentParams): DecorEffect {
   if (!patch) return { ...effect };
+
   const fields = isLightsEffect(effect) ? lightSectionParams(effect, patch) : patch;
   return {
     ...effect,
@@ -70,6 +77,7 @@ export function removeZone(style: Style, zone: number): Style {
   const d = style.dividers;
   if (!d || !Number.isInteger(zone) || zone < 0 || zone >= d.cuts.length + Number(!d.closed))
     return style;
+
   // The first open zone has only an end divider and inherits the next zone's settings.
   const cut = d.closed ? zone : Math.max(0, zone - 1);
   return mergeAt(style, cut, zone);
@@ -82,12 +90,15 @@ export function removeDivider(style: Style, index: number): Style {
 function mergeAt(style: Style, index: number, discarded: number): Style {
   const d = style.dividers;
   if (!d || d.cuts[index] === undefined) return style;
+
   const owners = intervals(d).map((_, i) => i);
   owners.splice(discarded, 1);
+
   if (owners.length === 1) {
     const previous = style.effect.segmentOverrides?.[owners[0] ?? 0];
     const effect = segmentEffect(style.effect, previous);
     delete effect.segmentOverrides;
+
     const next = { ...style, effect };
     delete next.dividers;
     return next;
@@ -108,17 +119,21 @@ export function moveDivider(d: Dividers, index: number, value: number, minimum =
   const { cuts, closed } = d;
   const current = cuts[index];
   if (current === undefined || !Number.isFinite(value)) return d;
+
   const left = cuts.at(index - 1) ?? 0,
     right = cuts[(index + 1) % cuts.length] ?? 1;
   const min = !closed && index === 0 ? 0 : left - Number(left >= current);
   const max = !closed && index === cuts.length - 1 ? 1 : right + Number(right <= current);
+
   // A short existing zone must not jump on the first drag event.
   const low = min + Math.min(minimum, current - min);
   const high = max - Math.min(minimum, max - current);
+
   const candidate = closed
     ? ([value - 1, value, value + 1].find((v) => v >= low && v <= high) ?? value)
     : value;
   const next = Math.max(low, Math.min(high, candidate));
+
   return {
     ...d,
     pins: d.pins?.map((n, i) => (i === index ? -1 : n)),
@@ -129,9 +144,11 @@ export function moveDivider(d: Dividers, index: number, value: number, minimum =
 export function splitCorners(style: Style, closed: boolean, stops: number[]) {
   const rows = style.dividers ? intervals(style.dividers) : [];
   const cuts = [...(style.dividers?.cuts ?? [])];
+
   for (const n of stops)
     if (n >= 0 && n < 1 && !cuts.some((c) => Math.abs(c - n) < 1e-7)) cuts.push(n);
   if (cuts.length < (closed ? 2 : 1)) return style;
+
   cuts.sort((a, b) => a - b);
   const next = repartition(style, closed, cuts, rows);
   const pins = cuts.map((n) => stops.findIndex((p) => p >= 0 && Math.abs(n - p) < 1e-7));

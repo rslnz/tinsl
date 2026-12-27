@@ -8,6 +8,7 @@ export function cornerStops(item: Placement, size: Video) {
     closed = closedPath(item);
   const anchors = item.points ?? path;
   const measure = measurePath(path, closed, aspectOf(size));
+
   return anchors.map((p, i) => {
     if (!closed && (!i || i === anchors.length - 1)) return -1;
     if (!item.points && item.target.shape === "round") return -1;
@@ -40,6 +41,7 @@ export function anchored(d: Dividers, stops: number[]) {
   }
 
   if (fixed.some((p, i) => i > 0 && p.to <= (fixed[i - 1]?.to ?? -Infinity))) return d;
+
   const normalize = (v: number) => (d.closed ? wrapUnit(v) : Math.min(1 - 1e-7, Math.max(1e-7, v)));
   const cuts = d.cuts.map((n) => {
     const i = fixed.findIndex((p) => p.from >= n);
@@ -47,9 +49,11 @@ export function anchored(d: Dividers, stops: number[]) {
       b = fixed[i];
     if (!a || !b) return normalize(b?.to ?? n);
     if (n === b.from) return normalize(b.to);
+
     const value = a.to + ((n - a.from) * (b.to - a.to)) / (b.from - a.from);
     return normalize(value);
   });
+
   if (new Set(cuts).size !== cuts.length) return d;
   return { ...d, cuts };
 }

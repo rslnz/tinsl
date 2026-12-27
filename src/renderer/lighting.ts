@@ -83,12 +83,15 @@ function paintStrip(
   ctx.fillStyle = ctx.strokeStyle = light.color;
   const path = tracePath2D(points, closed);
   ctx.lineJoin = "round";
+
   const exponent = 1 + light.softness / 50;
   let previous = 0;
+
   for (const t of beamLevels) {
     const alpha = (1 - t) ** exponent;
     ctx.globalAlpha = (alpha - previous) / (1 - previous);
     previous = alpha;
+
     const distance = t * light.distance;
     if (closed) {
       // A single stroke handles concave corners and disappearing inner rings.
@@ -100,6 +103,7 @@ function paintStrip(
   }
 
   if (!closed) return;
+
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = light.side === "outside" ? "destination-out" : "destination-in";
   ctx.fill(path, "evenodd");
@@ -114,6 +118,7 @@ function paintCorner(ctx: CanvasRenderingContext2D, a: Lighting, b: Lighting, an
   ctx.translate(x, y);
   ctx.rotate(rotation);
   ctx.scale(1, turn);
+
   const color = ctx.createConicGradient(-0.01, 0, 0);
   color.addColorStop(0, a.color);
   color.addColorStop(Math.min(1, (arc + 0.01) / (2 * Math.PI)), b.color);
@@ -128,11 +133,13 @@ function paintSector(ctx: CanvasRenderingContext2D, arc: number, a: Lighting, b:
   const reachB = b.distance;
   const power = 1 + (a.softness + b.softness) / 100;
   let previous = 0;
+
   for (let i = 64; i > 0; i--) {
     const t = (i - 0.5) / 64;
     const alpha = (1 - t) ** power;
     ctx.globalAlpha = (alpha - previous) / (1 - previous);
     previous = alpha;
+
     ctx.beginPath();
     ctx.moveTo(0, 0);
     for (let j = 0; j <= 24; j++) {
@@ -150,10 +157,12 @@ function bake(strip: Strip, left: boolean, next?: Lighting, corner?: Corner): Sp
   const { points, closed, light } = strip;
   const beam = closed ? undefined : projectBeam(points, left, light);
   const box = pointBounds(beam ? [...points, ...beamBounds(beam)] : points);
+
   const inwardOnly = closed && !next && light.side === "inside";
   const margin = inwardOnly
     ? 2
     : Math.ceil(Math.max(closed || next ? light.distance : 0, next?.distance ?? 0)) + 2;
+
   const x = Math.floor(box.left) - margin;
   const y = Math.floor(box.top) - margin;
   const w = Math.ceil(box.right) + margin - x;
@@ -185,6 +194,7 @@ export function prepareLightStrip(strip: Strip, left: boolean, next?: Strip) {
     rasterCoordinate(y - origin.top),
   ];
   const localStrip = { ...strip, points: strip.points.map(local) };
+
   let corner: Corner | undefined;
   if (next && strip.light.spread >= 0 && next.light.spread >= 0) {
     const points = next.points.slice(0, 2).map(local);
@@ -198,6 +208,7 @@ export function prepareLightStrip(strip: Strip, left: boolean, next?: Strip) {
     corner && [corner.rotation, corner.arc],
     next && paintKey(next.light),
   ]);
+
   return { origin, localStrip, corner, key };
 }
 

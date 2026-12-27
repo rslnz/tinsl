@@ -272,11 +272,13 @@ export function SegmentsCard({ studio }: { studio: ZoneControls }) {
   const m = zoneEditor(studio, item, style);
   const single = m.selected.length === 1 ? m.selected[0] : undefined;
   const singleBounds = single !== undefined ? m.boundaries(single) : undefined;
+
   const pinnedPoints = singleBounds
     ? [singleBounds.start, singleBounds.end]
         .map((cut) => (cut !== undefined ? (m.pins[cut] ?? -1) : -1))
         .filter((p) => p >= 0)
     : undefined;
+
   const wholeZones = !m.rows.length
     ? wholeContourZones(m).map((z) => ({
         ...z,

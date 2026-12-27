@@ -187,6 +187,7 @@ export class StudioOutput {
 
       const key = this.prefix(scene) + batch.key;
       this.check();
+
       try {
         if (!(await this.target(scene, { key, binding }))) continue;
 
@@ -264,10 +265,12 @@ export class StudioOutput {
     const { batch } = change;
     const prefix = this.prefix(scene);
     const key = prefix + batch.key;
+
     const channel = change.channel ?? (await createChannel(this.session.address, key));
     const { binding } = channel;
     const { match, name, previous, old, translated, box, target, config } =
       await this.prepareChannel(scene, channel, change);
+
     const fresh = binding.revision === 0;
     const current =
       translated && !fresh
@@ -338,9 +341,11 @@ export class StudioOutput {
 
   async sync(scene: Scene, output?: Output, previous?: Output, mode: SyncMode = "edit") {
     if (!output && mode !== "edit") return;
+
     await this.verify(scene);
     const prefix = this.prefix(scene);
     await refreshBindings(this.session.address, prefix);
+
     const present = this.catalog.outputItems.get(scene.name);
     const channels = channelList(this.session.address, this.catalog.scope, scene).filter(
       ({ binding }) => !binding.inputName || present?.has(binding.inputName),

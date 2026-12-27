@@ -32,10 +32,12 @@ it("reserves coarse wind samples for broad gusts on large layers", () => {
     1080,
     42,
   );
+
   assert.equal(fogWindStep(wide, 6), 3);
   assert.equal(fogWindStep(hd, 4), 2);
   assert.equal(fogWindStep(wind, 6), 2);
   assert.equal(fogWindStep(narrow, 6), 1);
+
   const small = windOf({ ...layer, windScaleMin: 240, windScale: 250 }, 600, 600, 42);
   assert.equal(fogWindStep(small, 2.5), 1);
   assert.equal(fogWindStep(cropped, 6), 1);
@@ -53,6 +55,7 @@ it("samples every point of a partial grid and preserves exact velocity at its kn
   const field = windField(wind, 1);
   let count = 0;
   let moving = false;
+
   sampleFogGrid(grid, field, 6, 6, 179, (x, y, vx, vy) => {
     assert.equal(y * 319 + x, count++);
     assert.ok(Number.isFinite(vx) && Number.isFinite(vy));
@@ -62,6 +65,7 @@ it("samples every point of a partial grid and preserves exact velocity at its kn
     assert.equal(vy, direct.vy);
     if (vx || vy) moving = true;
   });
+
   assert.ok(moving);
   assert.equal(count, 319 * 179);
 });

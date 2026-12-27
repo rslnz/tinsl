@@ -25,6 +25,7 @@ export function TabBar<T extends string>({
     const key = e.key;
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
     e.preventDefault();
+
     const idx = tabs.findIndex((entry) => entry.id === active);
     const nextIdx =
       key === "Home"
@@ -34,6 +35,7 @@ export function TabBar<T extends string>({
           : (idx + (key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     const next = tabs[nextIdx];
     if (!next) return;
+
     onSelect(next.id);
     e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]?.focus();
   }

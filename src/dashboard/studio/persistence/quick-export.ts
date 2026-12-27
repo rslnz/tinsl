@@ -34,6 +34,7 @@ export function exportWidget(session: Notices, widget: LocalWidget) {
 export function exportAllWidgets(session: Pick<Session, "notify" | "widgets">) {
   const widgets = session.widgets.list.flatMap((entry) => serializeWidget(entry) ?? []);
   if (!widgets.length) return session.notify("No widgets to export.");
+
   const skipped = session.widgets.incompatible.length;
   void downloadBackup({ scenes: [], project: empty, widgets }, "tinsl-widgets.json")
     .then(() => {

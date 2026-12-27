@@ -33,6 +33,7 @@ import { isValidHiddenSource } from "./visibility.js";
 export function checkProjectFormat(project: unknown) {
   checkDecorations(project);
   if (!isRecord(project) || !isRecord(project.styles)) return;
+
   for (const style of Object.values(project.styles)) {
     if (!isRecord(style) || style.kind !== "textures" || !isRecord(style.effect)) continue;
     const texture = style.effect.textures;
@@ -172,8 +173,10 @@ function validDividers(value: unknown) {
 
 function orderedCuts(cuts: number[], closed: boolean) {
   if (cuts.length < (closed ? 2 : 1)) return false;
+
   const origin = closed ? (cuts[0] ?? 0) : 0;
   let previous = -1;
+
   for (const n of cuts) {
     if (n < 0 || n >= 1 || (!closed && !n)) return false;
     const offset = n - origin + Number(n < origin);
@@ -221,6 +224,7 @@ function validStyle(value: unknown): boolean {
     (value.kind !== "snow" && !validEffectFields(weather))
   )
     return false;
+
   return validKind(value.kind, effect, weather) && validDividers(value.dividers);
 }
 

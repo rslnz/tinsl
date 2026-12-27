@@ -88,6 +88,7 @@ function ImportMenu({
     { label: "From shape", Icon: IconTransform, choices: list.shapes() },
     { label: "From OBS source", Icon: IconBroadcast, choices: list.sources() },
   ];
+
   function select({ label, shape }: Omit<CutoutChoice, "key">) {
     close();
     list.importShape(shape, label);

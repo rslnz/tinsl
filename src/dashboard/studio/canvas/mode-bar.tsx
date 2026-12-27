@@ -68,6 +68,7 @@ export function toggleMode(studio: Studio, item: Placement, style: Style, mode: 
   const active = isModeActive(studio, item, mode);
   if (mode === "cutouts") {
     if (active) return studio.showCutout(null);
+
     studio.select(null);
     const existing = item.cutouts?.[0];
     studio.showCutout(

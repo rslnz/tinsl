@@ -72,12 +72,15 @@ export function inventory(data: Contents): Contents {
   const scenes = [...data.scenes];
   const items = data.project.items.map((item) => {
     if (!item.missingScene) return item;
+
     const { missingScene } = item;
     let scene = scenes.findIndex((s) => s.key === missingScene);
     if (scene < 0)
       scene = scenes.push({ key: missingScene, name: `Missing scene · ${missingScene}` }) - 1;
+
     return { ...item, scene };
   });
+
   const used = new Set(items.map((item) => item.scene));
   return subset(
     { ...data, scenes, project: restoreMissing({ ...data.project, items }) },
@@ -93,10 +96,12 @@ export function subset(data: Contents, sceneIds: Set<number>, widgetIds: Set<num
     indices.set(i, indices.size);
     return true;
   });
+
   const items = data.project.items.flatMap((item) => {
     const scene = indices.get(item.scene);
     return scene === undefined ? [] : [{ ...item, scene }];
   });
+
   const { version: _version, images: _images, ...contents }: Partial<Backup> = data;
   return {
     ...contents,
@@ -138,10 +143,12 @@ export function matchSource(target: Source, scene: Scene, choice: SceneChoice): 
 function redirect(item: Placement, scene: Scene, choice: SceneChoice): Placement {
   const target = item.target;
   if (!target.input) return { ...item };
+
   const match = matchSource(target, scene, choice);
   if (!match) throw Error("Choose a source for each decoration.");
   if (choice.origin === scene.key && match.id === sourceKey(target))
     return { ...item, target: { ...target, id: match.id, uid: undefined } };
+
   // Only remapping needs the old source geometry.
   const { name, input, z, box, shape } = target;
   return { ...item, target: { id: match.id, name, input, z, box, shape } };
@@ -157,9 +164,11 @@ export function mergeScenes(
 ): Project {
   const imported = mapScenes(scenes, incoming, choices, preserveHiddenFlags);
   const mapped = video ? syncProjectDividers(imported, video) : imported;
+
   const metadata = projectMetadata(base);
   const keepLocal =
     base.items.length || Object.keys(metadata).some((key) => key !== "schemaVersion");
+
   return usedProject({
     ...(keepLocal ? metadata : projectMetadata(incoming)),
     items: [...base.items, ...mapped.items],
@@ -176,9 +185,11 @@ function mapLayerAnchor(
   choice: SceneChoice,
 ) {
   if (!old.layerAnchor) return undefined;
+
   const manual = choice.sources.get(old.layerAnchor);
   if (manual) return manual;
   if (old.layerAnchor === sourceKey(old.target)) return next.target.id;
+
   const anchorSource = incoming.items.find(
     (item) => item.scene === old.scene && sourceKey(item.target) === old.layerAnchor,
   )?.target;
@@ -199,9 +210,11 @@ function mapImportedItem(
   const { scene, index, choice } = target;
   const { incoming, styles, fresh } = ctx;
   const next = redirect(old, scene, choice);
+
   const style = fresh(old.style);
   const source = incoming.styles[old.style];
   if (style && source) styles[style] = source;
+
   if (custom(next.target) && !next.target.input)
     next.target = { ...next.target, uid: fresh(sourceKey(next.target)) };
 
@@ -227,6 +240,7 @@ function mapScenes(
   const moves: { from: Placement; to: Placement }[] = [];
   const styles: Project["styles"] = {};
   const ids = new Map<string, string>();
+
   function fresh(id: string) {
     if (!id) return "";
     const next = ids.get(id) ?? crypto.randomUUID();

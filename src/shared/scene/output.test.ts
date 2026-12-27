@@ -133,9 +133,11 @@ it("preserves hiddenScenes and hiddenSources on batches and hides them in output
   const sceneBatch = batchesFor(byScene).get(batchKey(lights));
   const sourceBatch = batchesFor(bySource).get(batchKey(lights));
   assert.ok(sceneBatch && sourceBatch);
+
   assert.equal(sceneBatch.items[0]?.hidden, undefined);
   assert.deepEqual(sceneBatch.hiddenScenes, [lights.scene]);
   assert.deepEqual(sourceBatch.hiddenSources, [srcKey]);
+
   const visible = outputFrame({ ...sceneBatch, hiddenScenes: [] }, video, true);
   for (const batch of [sceneBatch, sourceBatch]) {
     const hidden = outputFrame(batch, video, true);
@@ -148,12 +150,14 @@ it("keeps the remaining layer in place when the widest decoration is hidden", ()
   const flurry = { ...snow, target: camera, offset: -96 };
   const batch = batchesFor({ items: [flurry, lights], styles }).get(batchKey(lights));
   assert.ok(batch);
+
   const shown = outputFrame(batch, video, true);
   const hidden = outputFrame(
     { ...batch, items: [{ ...flurry, hidden: true }, lights] },
     video,
     true,
   );
+
   assert.deepEqual(hidden.box, shown.box);
   assert.deepEqual(hidden.config.layers, [shown.config.layers[1]]);
   assert.equal(shown.config.layers[1]?.id, lights.id);
@@ -164,11 +168,14 @@ it("fits restored layers to the published box until the next edit", () => {
   const item = { ...snow, target: camera, hidden: true, offset: -96 };
   const batch = batchesFor({ items: [lights, item], styles }).get(batchKey(lights));
   assert.ok(batch);
+
   const published = outputFrame({ ...batch, items: [lights] }, video, true);
   const restored = outputFrame(batch, video, true, published.box);
+
   assert.deepEqual(restored.box, published.box);
   assert.deepEqual(restored.config.referenceSize, published.config.referenceSize);
   assert.equal(restored.config.layers.length, 1);
+
   const track = restored.config.layers[0];
   assert.ok(track && isDecorTrack(track) && track.points?.[0]);
   assert.equal(Math.round(restored.box[0] + track.points[0][0] * restored.box[2]), 180);
@@ -177,13 +184,16 @@ it("fits restored layers to the published box until the next edit", () => {
 it("reserves a hidden segment's glow without changing its visibility in the widget", () => {
   const batch = batchesFor({ items: [lights], styles }).get(batchKey(lights));
   assert.ok(batch);
+
   const effect = styles.lights.effect;
   const style = (visible: boolean) => ({
     ...styles.lights,
     effect: { ...effect, segmentOverrides: { 0: { size: 96, glow: 95, visible } } },
   });
+
   const enabled = outputFrame({ ...batch, styles: { lights: style(true) } }, video, true);
   const disabled = outputFrame({ ...batch, styles: { lights: style(false) } }, video, true);
+
   assert.deepEqual(disabled.box, enabled.box);
   const layer = disabled.config.layers[0];
   assert.ok(layer && isDecorTrack(layer));

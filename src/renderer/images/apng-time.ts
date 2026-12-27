@@ -9,10 +9,12 @@ function* pngChunks(buf: ArrayBuffer) {
     const start = offset + 8;
     offset = start + length + 4;
     if (offset > buf.byteLength) return;
+
     const type = String.fromCharCode(...new Uint8Array(buf, start - 4, 4));
     if (type === "acTL") animation = true;
     if (!animation && type === "IDAT") return;
     if (!["acTL", "fcTL", "IEND"].includes(type)) continue;
+
     yield { type, body: new DataView(buf, start, length) };
   }
 }
@@ -27,6 +29,7 @@ function delayMicros(body: DataView) {
 export function apngDelays(buf: ArrayBuffer): number[] | undefined {
   let count: number | undefined;
   const delays: number[] = [];
+
   for (const { type, body } of pngChunks(buf)) {
     switch (type) {
       case "acTL":

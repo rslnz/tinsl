@@ -31,6 +31,7 @@ export function useCanvasBg() {
 
   const applyInitialBlob = useEffectEvent((blob: Blob | null, gen: number) => {
     if (generation.current !== gen) return;
+
     if (!blob) {
       setMode((current) => (current === "image" ? "checker" : current));
       if (loadCanvasBg() === "image") saveCanvasBg("checker");
@@ -67,9 +68,11 @@ export function useCanvasBg() {
 
   function upload(file: File) {
     if (!file.type.startsWith("image/")) return;
+
     generation.current += 1;
     replaceUrl(URL.createObjectURL(file));
     update("image");
+
     void restoreAssetBlobs(new Map([[CANVAS_BG_IMAGE_ID, file]])).catch(() => {});
   }
 
@@ -77,6 +80,7 @@ export function useCanvasBg() {
     generation.current += 1;
     replaceUrl(undefined);
     if (mode === "image") update(fallbackBg.current);
+
     void deleteAssetBlob(CANVAS_BG_IMAGE_ID).catch(() => {});
   }
 

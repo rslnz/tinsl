@@ -33,6 +33,7 @@ function nextVisibleItem(visible: Placement[], selectedId: string | undefined, d
         ? 0
         : visible.length - 1
       : (idx + delta + visible.length) % visible.length;
+
   return visible[nextIndex];
 }
 

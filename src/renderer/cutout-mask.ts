@@ -3,9 +3,12 @@ import type { CutoutMask } from "../shared/widget/cutouts.js";
 import type { Point2D } from "../shared/widget/schema.js";
 import { createCanvas, shiftPoints, tracePath2D } from "./canvas.js";
 import { edtDistances, featherDistances, NO_CLIP, type PixelGrid } from "./feather-distance.js";
-import { lruGet, lruSet, type MaskBuffer, type RenderCache } from "./render-cache.js";
-
-export const SOFT_MASK_PIXELS = 400_000;
+import {
+  type MaskBuffer,
+  type RenderCache,
+  rasterCoordinate,
+  SOFT_MASK_PIXELS,
+} from "./render-cache.js";
 
 interface RasterSize {
   width: number;
@@ -21,8 +24,6 @@ interface PlacedSprite {
   h: number;
 }
 
-const MASK_CACHE_LIMIT = 24;
-const MERGED_MASK_LIMIT = 8;
 const spriteAlphas = new WeakMap<HTMLCanvasElement, Uint8Array>();
 
 function overlaps(a: PlacedSprite, b: PlacedSprite): boolean {
@@ -72,8 +73,10 @@ function groupOverlapping(entries: PlacedSprite[]): {
   return { solo, groups };
 }
 
-function groupKey(entries: PlacedSprite[], size: RasterSize): string {
-  let key = `${size.width}x${size.height}`;
+type MaskRect = Omit<MaskBuffer, "canvas">;
+
+function groupKey(entries: PlacedSprite[], rect: MaskRect): string {
+  let key = `${rect.left},${rect.top}:${rect.width}x${rect.height}`;
   for (const { key: spriteKey, x, y } of entries) {
     key += `;${spriteKey}@${Math.round(x)},${Math.round(y)}`;
   }
@@ -100,9 +103,7 @@ function mergedBounds(entries: PlacedSprite[], size: RasterSize) {
   return width > 0 && height > 0 ? { left, top, width, height } : undefined;
 }
 
-function buildMergedMask(entries: PlacedSprite[], size: RasterSize): MaskBuffer | undefined {
-  const rect = mergedBounds(entries, size);
-  if (!rect) return;
+function buildMergedMask(entries: PlacedSprite[], rect: MaskRect): MaskBuffer | undefined {
   const surface = createCanvas(rect.width, rect.height);
   if (!surface) return;
   const { canvas, ctx } = surface;
@@ -122,17 +123,15 @@ function drawMergedGroup(
   entries: PlacedSprite[],
   size: RasterSize,
   dest: readonly [number, number, number, number],
-): void {
+): boolean {
   const [dx, dy, dw, dh] = dest;
   const kx = dw / size.width;
   const ky = dh / size.height;
-  const key = groupKey(entries, size);
-  let buffer = lruGet(cache.maskBuffers, key);
-  if (!buffer) {
-    buffer = buildMergedMask(entries, size);
-    if (!buffer) return;
-    lruSet(cache.maskBuffers, key, buffer, MERGED_MASK_LIMIT);
-  }
+  const rect = mergedBounds(entries, size);
+  if (!rect) return true;
+  const key = groupKey(entries, rect);
+  const buffer = cache.maskBuffers.getOrCreate(key, () => buildMergedMask(entries, rect));
+  if (!buffer) return false;
 
   ctx.drawImage(
     buffer.canvas,
@@ -145,6 +144,7 @@ function drawMergedGroup(
     buffer.width * kx,
     buffer.height * ky,
   );
+  return true;
 }
 
 export function drawCutoutMask(
@@ -154,9 +154,9 @@ export function drawCutoutMask(
   size: RasterSize,
   bounds: RasterSize,
   dest: readonly [number, number, number, number],
-): void {
-  const entries = resolveSprites(cache, cutouts, size, bounds);
-  if (!entries.length) return;
+): boolean {
+  let { entries, complete } = resolveSprites(cache, cutouts, size, bounds);
+  if (!entries.length) return complete;
 
   const [dx, dy, dw, dh] = dest;
   const kx = dw / size.width;
@@ -166,7 +166,11 @@ export function drawCutoutMask(
     ctx.drawImage(sprite, dx + x * kx, dy + y * ky, w * kx, h * ky);
   }
 
-  for (const group of groups) drawMergedGroup(ctx, cache, group, size, dest);
+  for (const group of groups) {
+    if (!drawMergedGroup(ctx, cache, group, size, dest)) complete = false;
+  }
+
+  return complete;
 }
 
 function resolveCutoutRect(points: Point2D[], size: RasterSize, scaleX: number, scaleY: number) {
@@ -213,26 +217,24 @@ function resolveSprites(
   cutouts: CutoutMask[],
   size: RasterSize,
   bounds: RasterSize,
-): PlacedSprite[] {
+): { entries: PlacedSprite[]; complete: boolean } {
   const scaleX = size.width / bounds.width;
   const scaleY = size.height / bounds.height;
   const entries: PlacedSprite[] = [];
+  let complete = true;
   for (const { points, softness } of cutouts) {
     const rect = resolveCutoutRect(points, size, scaleX, scaleY);
     if (!rect) continue;
     const resolved = cutoutSprite(cache, points, softness, scaleX, scaleY, rect);
-    if (resolved)
-      entries.push({
-        key: resolved.key,
-        sprite: resolved.sprite,
-        x: rect.x,
-        y: rect.y,
-        w: rect.w,
-        h: rect.h,
-      });
+    if (!resolved) {
+      complete = false;
+      continue;
+    }
+
+    entries.push({ ...resolved, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
   }
 
-  return entries;
+  return { entries, complete };
 }
 
 function cutoutSprite(
@@ -249,15 +251,25 @@ function cutoutSprite(
     (Number(clip.right) << 1) |
     (Number(clip.bottom) << 2) |
     (Number(clip.left) << 3);
-  // Quantize normalized vertices so pure translations hit the cached feathered sprite.
   let spriteKey = `${width}x${height}:${clipBits}:${scaleX}:${scaleY}:${softness}`;
   for (const [x, y] of points) {
-    spriteKey += `:${Math.round((x - originX) * 1000)},${Math.round((y - originY) * 1000)}`;
+    spriteKey += `:${rasterCoordinate(x - originX)},${rasterCoordinate(y - originY)}`;
   }
 
-  const cached = lruGet(masks, spriteKey);
-  if (cached) return { key: spriteKey, sprite: cached };
+  const sprite = masks.getOrCreate(spriteKey, () =>
+    buildCutoutSprite(measureFeather, points, softness, scaleX, scaleY, rect),
+  );
+  return sprite && { key: spriteKey, sprite };
+}
 
+function buildCutoutSprite(
+  measureFeather: RenderCache["measureFeather"],
+  points: Point2D[],
+  softness: number,
+  scaleX: number,
+  scaleY: number,
+  { originX, originY, w: width, h: height, clip }: CutoutRect,
+): HTMLCanvasElement | undefined {
   const local = shiftPoints(points, -originX, -originY);
 
   const surface = createCanvas(width, height, { willReadFrequently: true });
@@ -287,8 +299,7 @@ function cutoutSprite(
   );
   ctx.putImageData(image, 0, 0);
   spriteAlphas.set(sprite, alphaBytes);
-  lruSet(masks, spriteKey, sprite, MASK_CACHE_LIMIT);
-  return { key: spriteKey, sprite };
+  return sprite;
 }
 
 function applyFeather(

@@ -3,13 +3,11 @@ import type { CutoutMask } from "../shared/widget/cutouts.js";
 import type { Point2D } from "../shared/widget/schema.js";
 import type { Textures } from "../shared/widget/textures.js";
 import { createCanvas, shiftPoints, tracePath2D } from "./canvas.js";
-import { drawCutoutMask, SOFT_MASK_PIXELS } from "./cutout-mask.js";
+import { drawCutoutMask } from "./cutout-mask.js";
 import { hexToRgb, noise } from "./math.js";
-import { lruGet, lruSet, type RenderContext } from "./render-cache.js";
+import { MAX_TEXTURE_PIXELS, type RenderContext, SOFT_MASK_PIXELS } from "./render-cache.js";
 import { type Coverage, textureCoverage, usesPolygon } from "./texture-coverage.js";
 import { frostVein, iceFacets, textureMark } from "./texture-marks.js";
-
-const MAX_RASTER_PIXELS = 1_500_000;
 
 interface Bounds {
   x: number;
@@ -138,9 +136,9 @@ function frozenSurface(
   coverage: Coverage,
   size: number,
   random: () => number,
-): void {
+): boolean {
   const field = opacityField(bounds, value, coverage, size);
-  if (!field) return;
+  if (!field) return false;
 
   const { width, height } = bounds;
   if (value.profile === "frost") {
@@ -155,6 +153,7 @@ function frozenSurface(
   ctx.globalCompositeOperation = "destination-over";
   ctx.drawImage(field.veil, 0, 0, width, height);
   ctx.restore();
+  return true;
 }
 
 function scatteredMarks(
@@ -201,7 +200,7 @@ function rasterize(
   const coverage = textureCoverage(points, value, width, height);
   if (value.profile === "frost" || value.profile === "ice") {
     const size = Math.max(4, (30 * sceneScale * value.scale) / 100);
-    frozenSurface(ctx, bounds, value, coverage, size, random);
+    if (!frozenSurface(ctx, bounds, value, coverage, size, random)) return;
   } else {
     scatteredMarks(ctx, bounds, value, coverage, sceneScale, random);
   }
@@ -214,7 +213,7 @@ function rasterResolution(ctx: CanvasRenderingContext2D, { width, height }: Boun
   const zoom = Math.max(Math.hypot(transform.a, transform.b), Math.hypot(transform.c, transform.d));
   return Math.min(
     Math.max(1, Math.ceil(zoom * 2) / 2),
-    Math.sqrt(MAX_RASTER_PIXELS / (width * height)),
+    Math.sqrt(MAX_TEXTURE_PIXELS / (width * height)),
     2048 / Math.max(width, height),
   );
 }
@@ -269,34 +268,31 @@ function cachedTexture(
     { ...value, opacity: 0, cutouts: undefined },
     usesPolygon(value) ? local : null,
   ]);
-  let raster = lruGet(cache.textures, key);
-  if (!raster) {
-    raster = rasterize(bounds, local, value, resolution);
-    if (!raster) return;
-    lruSet(cache.textures, key, raster, 10);
-  }
+  const material = () =>
+    cache.textures.getOrCreate(key, () => rasterize(bounds, local, value, resolution));
+  if (!cutouts.length) return material();
 
-  if (!cutouts.length) return raster;
-  // Dragging a mask must not regenerate the material underneath it.
-  const compositeKey = key + maskKey;
-  const cached = lruGet(cache.composites, compositeKey);
-  if (cached) return cached;
-  const result = applyCutouts(cache, raster, bounds, cutouts);
-  if (!result) return raster;
-  lruSet(cache.composites, compositeKey, result, 6);
-  return result;
+  // A composite can outlive its material. Never cache a partial mask when
+  // a temporary canvas is unavailable; the next draw should retry it.
+  let fallback: HTMLCanvasElement | undefined;
+  const result = cache.composites.getOrCreate(key + maskKey, () => {
+    const raster = material();
+    if (!raster) return;
+    const surface = createCanvas(raster.width, raster.height);
+    fallback = surface?.canvas ?? raster;
+    if (!surface || !applyCutouts(surface.ctx, cache, raster, bounds, cutouts)) return;
+    return surface.canvas;
+  });
+  return result ?? fallback;
 }
 
 function applyCutouts(
+  ctx: CanvasRenderingContext2D,
   cache: RenderContext["cache"],
   raster: HTMLCanvasElement,
   bounds: Bounds,
   cutouts: CutoutMask[],
-): HTMLCanvasElement | undefined {
-  const surface = createCanvas(raster.width, raster.height);
-  if (!surface) return;
-  const { canvas: result, ctx } = surface;
-
+): boolean {
   ctx.drawImage(raster, 0, 0);
   ctx.globalCompositeOperation = "destination-out";
 
@@ -312,14 +308,11 @@ function applyCutouts(
     ctx.fill(tracePath2D(cut.points, true, scaleX, scaleY), "evenodd");
   }
 
-  if (soft.length) {
-    const scale = Math.min(1, Math.sqrt(SOFT_MASK_PIXELS / (raster.width * raster.height)));
-    const size = {
-      width: Math.max(1, Math.ceil(raster.width * scale)),
-      height: Math.max(1, Math.ceil(raster.height * scale)),
-    };
-    drawCutoutMask(ctx, cache, soft, size, bounds, [0, 0, raster.width, raster.height]);
-  }
-
-  return result;
+  if (!soft.length) return true;
+  const scale = Math.min(1, Math.sqrt(SOFT_MASK_PIXELS / (raster.width * raster.height)));
+  const size = {
+    width: Math.max(1, Math.ceil(raster.width * scale)),
+    height: Math.max(1, Math.ceil(raster.height * scale)),
+  };
+  return drawCutoutMask(ctx, cache, soft, size, bounds, [0, 0, raster.width, raster.height]);
 }

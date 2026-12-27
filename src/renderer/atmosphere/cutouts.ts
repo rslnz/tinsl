@@ -1,8 +1,8 @@
 import type { Box } from "../../shared/scene/scene.js";
 import type { CutoutMask } from "../../shared/widget/cutouts.js";
 import type { AtmosphereLayer, Point2D } from "../../shared/widget/schema.js";
-import { drawCutoutMask, SOFT_MASK_PIXELS } from "../cutout-mask.js";
-import type { RenderContext } from "../render-cache.js";
+import { drawCutoutMask } from "../cutout-mask.js";
+import { type RenderContext, SOFT_MASK_PIXELS } from "../render-cache.js";
 import { drawAtmosphere } from "./renderer.js";
 
 function exclude({ ctx, width, height }: RenderContext, cutout: CutoutMask, bounds: Box) {

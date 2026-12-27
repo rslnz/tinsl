@@ -17,7 +17,7 @@ import { drawTinselReflections } from "./decor/tinsel.js";
 import { drawContourLights, drawModifiers } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
 import { num } from "./math.js";
-import type { RenderCache, RenderContext } from "./render-cache.js";
+import { beginRasterFrame, type RenderCache, type RenderContext } from "./render-cache.js";
 
 export function resolvePads(
   pads: readonly number[] | undefined,
@@ -129,6 +129,7 @@ export function drawWidget(
   images: ImageMap,
   cache: RenderCache,
 ): void {
+  beginRasterFrame(cache);
   cache.effects.begin(widget, ctx.canvas);
 
   const rc: RenderContext = {

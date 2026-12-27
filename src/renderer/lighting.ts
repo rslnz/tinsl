@@ -1,10 +1,15 @@
 import { beamBounds, beamLevels, projectBeam } from "../shared/geometry/lighting-geometry.js";
-import { clockwise, cornerAngles, type Strip, strips } from "../shared/geometry/lighting-strips.js";
+import { cornerAngles, type Strip, strips } from "../shared/geometry/lighting-strips.js";
 import { pointBounds } from "../shared/geometry/points.js";
 import type { DecorEffect, Lighting, Point2D } from "../shared/widget/schema.js";
-import { createCanvas, shiftPoints, tracePath2D } from "./canvas.js";
+import { createCanvas, tracePath2D } from "./canvas.js";
 import { hash, hexToRgb, noise, rgba } from "./math.js";
-import { lruGet, lruSet, type RenderContext, type Sprite } from "./render-cache.js";
+import {
+  MAX_LIGHT_PIXELS,
+  type RenderContext,
+  rasterCoordinate,
+  type Sprite,
+} from "./render-cache.js";
 
 function opacity(lighting: Lighting, rc: RenderContext, id: string): number {
   const strength = lighting.intensity / 100;
@@ -72,7 +77,6 @@ function fillBeam(ctx: CanvasRenderingContext2D, pieces: Point2D[][]) {
 function paintStrip(
   ctx: CanvasRenderingContext2D,
   strip: Strip,
-  left: boolean,
   beam?: ReturnType<typeof projectBeam>,
 ) {
   const { points, closed, light } = strip;
@@ -97,13 +101,13 @@ function paintStrip(
 
   if (!closed) return;
   ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = left === clockwise(points) ? "destination-out" : "destination-in";
+  ctx.globalCompositeOperation = light.side === "outside" ? "destination-out" : "destination-in";
   ctx.fill(path, "evenodd");
 }
 
-function paintCorner(ctx: CanvasRenderingContext2D, a: Strip, b: Strip, left: boolean) {
-  const angles = cornerAngles(a, b, left);
-  if (!angles) return;
+type Corner = NonNullable<ReturnType<typeof cornerAngles>>;
+
+function paintCorner(ctx: CanvasRenderingContext2D, a: Lighting, b: Lighting, angles: Corner) {
   const { x, y, turn, rotation, arc } = angles;
 
   ctx.save();
@@ -111,11 +115,11 @@ function paintCorner(ctx: CanvasRenderingContext2D, a: Strip, b: Strip, left: bo
   ctx.rotate(rotation);
   ctx.scale(1, turn);
   const color = ctx.createConicGradient(-0.01, 0, 0);
-  color.addColorStop(0, a.light.color);
-  color.addColorStop(Math.min(1, (arc + 0.01) / (2 * Math.PI)), b.light.color);
+  color.addColorStop(0, a.color);
+  color.addColorStop(Math.min(1, (arc + 0.01) / (2 * Math.PI)), b.color);
 
   ctx.fillStyle = color;
-  paintSector(ctx, arc, a.light, b.light);
+  paintSector(ctx, arc, a, b);
   ctx.restore();
 }
 
@@ -142,34 +146,29 @@ function paintSector(ctx: CanvasRenderingContext2D, arc: number, a: Lighting, b:
   }
 }
 
-function quantizePoints(points: Point2D[]): [number, number][] {
-  return points.map(([x, y]) => [Math.round(x * 1000), Math.round(y * 1000)]);
-}
-
-function bake(strip: Strip, left: boolean, next?: Strip): Sprite | undefined {
+function bake(strip: Strip, left: boolean, next?: Lighting, corner?: Corner): Sprite | undefined {
   const { points, closed, light } = strip;
   const beam = closed ? undefined : projectBeam(points, left, light);
   const box = pointBounds(beam ? [...points, ...beamBounds(beam)] : points);
-  const inwardOnly = closed && !next && left !== clockwise(points);
+  const inwardOnly = closed && !next && light.side === "inside";
   const margin = inwardOnly
     ? 2
-    : Math.ceil(Math.max(closed || next ? light.distance : 0, next?.light.distance ?? 0)) + 2;
+    : Math.ceil(Math.max(closed || next ? light.distance : 0, next?.distance ?? 0)) + 2;
   const x = Math.floor(box.left) - margin;
   const y = Math.floor(box.top) - margin;
   const w = Math.ceil(box.right) + margin - x;
   const h = Math.ceil(box.bottom) + margin - y;
   if (w <= 0 || h <= 0) return;
 
-  const scale = Math.min(1, Math.sqrt(524288 / (w * h)), 2048 / Math.max(w, h));
+  const scale = Math.min(1, Math.sqrt(MAX_LIGHT_PIXELS / (w * h)), 2048 / Math.max(w, h));
   const surface = createCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
   if (!surface) return;
   const { canvas, ctx } = surface;
 
   ctx.scale(canvas.width / w, canvas.height / h);
   ctx.translate(-x, -y);
-  paintStrip(ctx, strip, left, beam);
-  if (next && strip.light.spread >= 0 && next.light.spread >= 0)
-    paintCorner(ctx, strip, next, left);
+  paintStrip(ctx, strip, beam);
+  if (next && corner) paintCorner(ctx, light, next, corner);
 
   return { canvas, x, y, w, h };
 }
@@ -178,32 +177,38 @@ function paintKey({ color, distance, softness, spread, tilt }: Lighting) {
   return [color, distance, softness, spread, tilt];
 }
 
-function drawStrip(rc: RenderContext, strip: Strip, left: boolean, next?: Strip) {
-  const { ctx } = rc;
+export function prepareLightStrip(strip: Strip, left: boolean, next?: Strip) {
   const origin = pointBounds(strip.points);
-  const localStrip: Strip = {
-    ...strip,
-    points: shiftPoints(strip.points, -origin.left, -origin.top),
-  };
-  const localNext = next
-    ? { ...next, points: shiftPoints(next.points, -origin.left, -origin.top) }
-    : undefined;
+  // A rounding error or -0 can flip a 180° turn. Use the same coordinates for
+  // the key, the beam and the joint with the next strip.
+  const local = ([x, y]: Point2D): Point2D => [
+    rasterCoordinate(x - origin.left),
+    rasterCoordinate(y - origin.top),
+  ];
+  const localStrip = { ...strip, points: strip.points.map(local) };
+  let corner: Corner | undefined;
+  if (next && strip.light.spread >= 0 && next.light.spread >= 0) {
+    const points = next.points.slice(0, 2).map(local);
+    corner = cornerAngles(localStrip, { ...next, points }, left);
+  }
 
   const key = JSON.stringify([
-    quantizePoints(localStrip.points),
-    strip.closed,
-    left,
+    localStrip.points,
+    strip.closed ? strip.light.side : left,
     paintKey(strip.light),
-    localNext && quantizePoints(localNext.points.slice(0, 2)),
-    localNext && paintKey(localNext.light),
+    corner && [corner.rotation, corner.arc],
+    next && paintKey(next.light),
   ]);
-  const cache = rc.cache.lighting;
-  let glow = lruGet(cache, key);
-  if (!glow) {
-    glow = bake(localStrip, left, localNext);
-    if (!glow) return;
-    lruSet(cache, key, glow, 24);
-  }
+  return { origin, localStrip, corner, key };
+}
+
+function drawStrip(rc: RenderContext, strip: Strip, left: boolean, next?: Strip) {
+  const { ctx } = rc;
+  const { origin, localStrip, corner, key } = prepareLightStrip(strip, left, next);
+  const glow = rc.cache.lighting.getOrCreate(key, () =>
+    bake(localStrip, left, next?.light, corner),
+  );
+  if (!glow) return;
 
   ctx.drawImage(glow.canvas, origin.left + glow.x, origin.top + glow.y, glow.w, glow.h);
 }

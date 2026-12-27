@@ -10,19 +10,14 @@ import { dragLimits, type ShapeEditor } from "../shape-editor.js";
 import { clientToCanvas, deltaToCanvas, position } from "./coords.js";
 import s from "./geometry.module.css";
 import type { PathPreview } from "./path-editor.js";
-import { useCapturedDrag } from "./raf-drag.js";
+import { type ShapeDrag, trackMovement, useCapturedDrag } from "./raf-drag.js";
 import { createMoveTransform } from "./stage-preview.js";
 
 type Grip = "move" | "rotate" | number | Point2D;
 type ShapePatch = Partial<Placement> & { points: Point2D[] };
 
-interface Drag {
-  pointerId: number;
+interface Drag extends ShapeDrag {
   grip: Grip;
-  x: number;
-  y: number;
-  rect: DOMRect;
-  moved: boolean;
   onPath: boolean;
   contain: boolean;
   limits?: ReturnType<typeof contourLimits>;
@@ -64,54 +59,50 @@ const RESIZE_LABELS = [
 
 const RESIZE_CURSORS = ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize"] as const;
 
-function transform(props: Props, d: Drag, event: PointerEvent): ShapePatch {
-  const { item, editor, points } = props;
-  const { grip, x, y, rect, contain, limits, fitsInitial, moveAt } = d;
-  if (rect.width <= 0 || rect.height <= 0) return { points, curves: item.curves };
-  const [dx, dy] = deltaToCanvas(event.clientX - x, event.clientY - y, rect);
+function rotatedShape({ item, editor }: Props, drag: Drag, event: PointerEvent): ShapePatch {
+  const { x, y, rect, limits } = drag;
+  const [cx0, cy0] = orientedFrame(item, editor.canvasSize).at([0.5, 0.5]);
+  const cx = rect.left + (rect.width * cx0) / W;
+  const cy = rect.top + (rect.height * cy0) / H;
 
-  if (grip === "rotate") {
-    const [cx0, cy0] = orientedFrame(item, editor.canvasSize).at([0.5, 0.5]);
-    const cx = rect.left + (rect.width * cx0) / W;
-    const cy = rect.top + (rect.height * cy0) / H;
-    const radians = Math.atan2(event.clientY - cy, event.clientX - cx) - Math.atan2(y - cy, x - cx);
-    const startAngle = item.rotation ?? 0;
-    const step = event.shiftKey ? 15 : 1;
-    const target = Math.round((startAngle + (radians * 180) / Math.PI) / step) * step;
-    return limits ? limits.rotate(target) : rotateTo(item, editor.canvasSize, target);
-  }
+  const radians = Math.atan2(event.clientY - cy, event.clientX - cx) - Math.atan2(y - cy, x - cx);
+  const step = event.shiftKey ? 15 : 1;
+  const target = Math.round(((item.rotation ?? 0) + (radians * 180) / Math.PI) / step) * step;
+
+  return limits ? limits.rotate(target) : rotateTo(item, editor.canvasSize, target);
+}
+
+function transform(props: Props, drag: Drag, event: PointerEvent): ShapePatch {
+  const { item, editor, points } = props;
+  const { grip, x, y, rect, contain, limits, fitsInitial, moveAt } = drag;
+  if (rect.width <= 0 || rect.height <= 0) return { points, curves: item.curves };
+  if (grip === "rotate") return rotatedShape(props, drag, event);
+
+  const [dx, dy] = deltaToCanvas(event.clientX - x, event.clientY - y, rect);
+  const { altKey, shiftKey } = event;
 
   const run = (mx: number, my: number): ShapePatch => {
-    if (Array.isArray(grip)) {
-      if (item.rotation)
-        return resizeOriented(
-          item,
-          editor.canvasSize,
-          grip,
-          [mx, my],
-          event.altKey,
-          event.shiftKey,
-          contain,
-        );
-      return resizeShape(
-        points,
-        item.curves,
-        grip,
-        mx,
-        my,
-        event.altKey,
-        event.shiftKey,
-        closedPath(item),
-        contain,
-      );
+    if (!Array.isArray(grip)) return moveAt ? moveAt(mx, my) : { points, curves: item.curves };
+    if (item.rotation) {
+      return resizeOriented(item, editor.canvasSize, grip, [mx, my], altKey, shiftKey, contain);
     }
 
-    return moveAt ? moveAt(mx, my) : { points, curves: item.curves };
+    return resizeShape(
+      points,
+      item.curves,
+      grip,
+      mx,
+      my,
+      altKey,
+      shiftKey,
+      closedPath(item),
+      contain,
+    );
   };
 
   if (!limits || !fitsInitial) return run(dx, dy);
 
-  const coupled = Array.isArray(grip) && Boolean(event.shiftKey || item.rotation);
+  const coupled = Array.isArray(grip) && Boolean(shiftKey || item.rotation);
   return clampDelta(dx, dy, coupled, run, limits.fits);
 }
 
@@ -122,18 +113,20 @@ function useTransform(props: Props) {
     const next = transform(props, d, e);
     editor.setPreviewRotation(finish ? undefined : next.rotation);
     if (!finish) return preview({ ...next, closed: closedPath(item) });
+
     preview();
     editor.patch(next, true);
   }
 
   const drag = useCapturedDrag<Drag>({
     onMove(d, e, schedule) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true;
+      trackMovement(d, e);
       if (!d.moved) return;
+
       schedule.geometry(() => applyDrag(d, e, false));
     },
     onEnd(d, e) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true;
+      trackMovement(d, e);
       if (!d.moved) {
         if (d.grip === "move" && d.rect.width > 0 && d.rect.height > 0)
           select(clientToCanvas(d.x, d.y, d.rect), e, d.onPath);
@@ -155,6 +148,7 @@ function useTransform(props: Props) {
         grip === "move" || typeof grip === "number"
           ? createMoveTransform(item, points, contain, grip)
           : undefined;
+
       return {
         pointerId: event.pointerId,
         grip,
@@ -198,6 +192,7 @@ function HandleGrip({
   const ly = (b - 0.5) * 2;
   const ox = (lx * frame.c - ly * frame.s) * pad;
   const oy = (lx * frame.s + ly * frame.c) * pad;
+
   const pos = pad
     ? {
         left: `calc(${(100 * point[0]) / W}% + ${ox.toFixed(1)}px)`,
@@ -226,13 +221,16 @@ export function TransformBox(props: Props) {
   const active = { ...item, ...draft };
   const isClosed = closedPath(active);
   const curve = pathVertices(pathOf(active), isClosed);
+
   const frame = orientedFrame(active, props.editor.canvasSize);
   const top = frame.at([0.5, 0]);
   const pad = outset ? 16 : 0;
   const baseOffset = top[0] < 65 || top[0] > W - 65 || top[1] < 60 || top[1] > H - 60 ? -30 : 30;
   const offset = baseOffset > 0 ? baseOffset + pad : baseOffset;
+
   const cursorStep = Math.round(frame.degrees / 45);
   const line = points.length === 2 && !item.curves;
+
   const { root, events, start } = useTransform(props);
 
   return (

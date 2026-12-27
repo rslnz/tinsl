@@ -15,7 +15,7 @@ import type { CornersControl } from "../inspector/corner-tools.js";
 import { canvasDistancePx, deltaToCanvas, position } from "./coords.js";
 import s from "./path-editor.module.css";
 import { remapContour } from "./path-history.js";
-import { useCapturedDrag } from "./raf-drag.js";
+import { type ShapeDrag, trackMovement, useCapturedDrag } from "./raf-drag.js";
 
 export interface PathPreview extends Pick<Placement, "curves" | "corners"> {
   points: Point2D[];
@@ -32,15 +32,10 @@ interface Props {
   commit: (points: Point2D[], closed?: boolean) => void;
 }
 
-interface Drag {
-  pointerId: number;
-  x: number;
-  y: number;
-  rect: DOMRect;
+interface Drag extends ShapeDrag {
   index: number;
   points: Point2D[];
   inserted: boolean;
-  moved: boolean;
   canSnap: boolean;
 }
 
@@ -72,6 +67,7 @@ function dragPoints(state: Drag, event: PointerEvent, contain: boolean) {
 
 function joinEnds(state: Drag, points: Point2D[], closed: boolean): Point2D[] | undefined {
   if (closed || !state.moved || state.rect.width <= 0 || state.rect.height <= 0) return;
+
   const a = points[0];
   const b = points.at(-1);
   if (!a || !b || points.length < 4 || (state.index !== 0 && state.index !== points.length - 1))
@@ -101,16 +97,19 @@ function useDrag({ item, points, preview, commit, control }: Props) {
 
   const drag = useCapturedDrag<Drag>({
     onMove(state, event, schedule) {
-      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;
+      trackMovement(state, event);
       if (!state.moved) return;
+
       const { next } = stepDraft(state, event);
       schedule.geometry(() => preview(next));
     },
     onEnd(state, event) {
-      if (Math.hypot(event.clientX - state.x, event.clientY - state.y) > 2) state.moved = true;
+      trackMovement(state, event);
       const { next, joined } = stepDraft(state, event);
+
       preview();
       if (!state.inserted && !state.moved) return control.choose(state.index);
+
       commit(next.points, next.closed);
       if (!joined) control.focus(state.index);
     },
@@ -166,6 +165,7 @@ export function PathEditor(props: Props) {
     closed: !!item.closed,
     ...props.draft,
   };
+
   const loop = pathVertices(points, closed);
   const geometry = contourGeometry(
     points,
@@ -175,6 +175,7 @@ export function PathEditor(props: Props) {
     corners,
     curves,
   );
+
   const curve = pathVertices(geometry.points, closed);
   const split = !closed && endsMeet(points);
   const { root, events, start } = useDrag(props);

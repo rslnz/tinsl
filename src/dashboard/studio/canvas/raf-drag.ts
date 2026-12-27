@@ -9,6 +9,18 @@ interface DragPreview {
   document: Schedule;
 }
 
+export interface ShapeDrag {
+  pointerId: number;
+  x: number;
+  y: number;
+  rect: DOMRect;
+  moved: boolean;
+}
+
+export function trackMovement(drag: ShapeDrag, event: PointerEvent): void {
+  drag.moved ||= Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 2;
+}
+
 function createDragPreview() {
   let frame: number | null = null;
   let pending: (() => void) | null = null;
@@ -57,9 +69,11 @@ export function useCapturedDrag<S extends { pointerId: number }>({
   function begin(event: PointerEvent, init: (rect: DOMRect) => S | null): boolean {
     const node = root.current;
     if (!node || drag.current || !event.isPrimary || event.button !== 0) return false;
+
     event.stopPropagation();
     const state = init(node.getBoundingClientRect());
     if (!state) return false;
+
     return edit.begin(event, state, node);
   }
 
@@ -70,12 +84,14 @@ export function useCapturedDrag<S extends { pointerId: number }>({
       onPointerMove(event: PointerEvent) {
         const active = drag.current;
         if (active?.pointerId !== event.pointerId) return;
+
         event.stopPropagation();
         onMove(active, event, schedule);
       },
       onPointerUp(event: PointerEvent) {
         const active = edit.take(event);
         if (!active) return;
+
         event.stopPropagation();
         schedule.cancel();
         onEnd(active, event);
@@ -112,12 +128,15 @@ export function startWindowDrag({
 
   const cleanup = () => {
     if (!active) return;
+
     active = false;
     schedule.cancel();
+
     window.removeEventListener("pointermove", handleMove);
     window.removeEventListener("pointerup", handleUp);
     window.removeEventListener("pointercancel", handleCancel);
     window.removeEventListener("blur", cleanup);
+
     onCleanup();
     onEnd?.();
   };
@@ -130,12 +149,14 @@ export function startWindowDrag({
     }
 
     if (!hasMoved(ev)) return;
+
     moved = true;
     schedule.geometry(() => onMove(ev));
   };
 
   const stop = (ev: globalThis.PointerEvent, apply: boolean) => {
     if (ev.pointerId !== pointerId) return;
+
     const shouldCommit = apply && hasMoved(ev);
     cleanup();
     if (shouldCommit) onCommit(ev);
@@ -148,6 +169,7 @@ export function startWindowDrag({
   window.addEventListener("pointerup", handleUp);
   window.addEventListener("pointercancel", handleCancel);
   window.addEventListener("blur", cleanup);
+
   return cleanup;
 }
 

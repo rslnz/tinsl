@@ -246,8 +246,7 @@ export function cutoutEditor(studio: CutoutControls) {
     patch: (delta, record) => save(convert(delta), record),
     setPoints(points, record) {
       if (points.length < 3) return;
-      const remapped = remapContour(shape, world.points, points, true, true);
-      save(convert({ points, ...remapped }), record);
+      save(convert(remapContour(shape, world.points, points, true, true)), record);
     },
     removeVertices(indices) {
       const result = removeCutoutVertices(world, indices);

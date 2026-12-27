@@ -1,5 +1,5 @@
 import type { PointerEvent } from "react";
-import { type Curves, divide } from "../../../shared/geometry/bezier.js";
+import { divide } from "../../../shared/geometry/bezier.js";
 import { contourGeometry } from "../../../shared/geometry/contour.js";
 import {
   endsMeet,
@@ -14,13 +14,13 @@ import { multiSelect } from "../../frame-selection.js";
 import type { CornersControl } from "../inspector/corner-tools.js";
 import { canvasDistancePx, deltaToCanvas, position } from "./coords.js";
 import s from "./path-editor.module.css";
-import { remapContour, remapContourCurves } from "./path-history.js";
+import { remapContour } from "./path-history.js";
 import { useCapturedDrag } from "./raf-drag.js";
 
-export interface PathPreview {
-  curves?: Curves;
+export interface PathPreview extends Pick<Placement, "curves" | "corners"> {
   points: Point2D[];
   closed: boolean;
+  editingVertices?: boolean;
 }
 
 interface Props {
@@ -90,11 +90,7 @@ function useDrag({ item, points, preview, commit, control }: Props) {
   const contain = !!control.editor.limits;
 
   function draftOf(nextPoints: Point2D[], nextClosed: boolean): PathPreview {
-    return {
-      points: nextPoints,
-      closed: nextClosed,
-      curves: remapContourCurves(item.curves, points, nextPoints, closed, nextClosed),
-    };
+    return { ...remapContour(item, points, nextPoints, closed, nextClosed), editingVertices: true };
   }
 
   function stepDraft(state: Drag, event: PointerEvent) {
@@ -164,17 +160,19 @@ function endpoint(index: number, length: number) {
 
 export function PathEditor(props: Props) {
   const { item, commit, control } = props;
-  const itemClosed = !!item.closed;
-  const { points, closed } = props.draft ?? { points: props.points, closed: itemClosed };
+  const { points, closed, corners, curves } = {
+    ...item,
+    points: props.points,
+    closed: !!item.closed,
+    ...props.draft,
+  };
   const loop = pathVertices(points, closed);
-  const remapped = remapContour(item, props.points, points, itemClosed, closed);
-  const curves = props.draft && "curves" in props.draft ? props.draft.curves : remapped.curves;
   const geometry = contourGeometry(
     points,
     closed,
     item.rounding ?? 0,
     item.aspect ?? 1,
-    remapped.corners,
+    corners,
     curves,
   );
   const curve = pathVertices(geometry.points, closed);
@@ -184,7 +182,7 @@ export function PathEditor(props: Props) {
   return (
     <div ref={root} className={s.editor} {...events}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        {(!!item.rounding || !!remapped.corners) && (
+        {(!!item.rounding || !!corners) && (
           <polyline
             className={s.controls}
             points={loop.join(" ")}

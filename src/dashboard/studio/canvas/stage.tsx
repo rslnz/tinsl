@@ -192,17 +192,17 @@ function stagePointer(
 }
 
 function useRenderedItems(studio: Studio, preview: PathPreview | undefined) {
-  const { items, item: selected, cutout, selection, canvasSize: size } = studio;
+  const { items, item: selected, cutout, canvasSize: size } = studio;
   const { hiddenScenes, hiddenSources } = studio.project;
   return useMemo(() => {
-    const rendered = previewStageItems(items, selected, cutout, selection, size, preview);
+    const rendered = previewStageItems(items, selected, cutout, size, preview);
     if (!hiddenScenes?.length && !hiddenSources?.length) return rendered;
     return rendered.map((item) =>
       !item.hidden && isItemHidden(item, { hiddenScenes, hiddenSources })
         ? { ...item, hidden: true }
         : item,
     );
-  }, [items, selected, cutout, selection, size, preview, hiddenScenes, hiddenSources]);
+  }, [items, selected, cutout, size, preview, hiddenScenes, hiddenSources]);
 }
 
 function useStageInput(props: StageProps) {

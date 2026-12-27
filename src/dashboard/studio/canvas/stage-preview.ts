@@ -1,18 +1,22 @@
 import type { PointerEvent } from "react";
 import { clampDelta } from "../../../shared/geometry/contain.js";
-import { cutoutFrame, rebaseCutouts } from "../../../shared/geometry/cutouts.js";
+import { cutoutFrame } from "../../../shared/geometry/cutouts.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { movePath } from "../../../shared/geometry/path-edit.js";
 import { insidePolygon } from "../../../shared/geometry/picking.js";
 import { shapeExtent } from "../../../shared/geometry/transform-path.js";
 import type { Point2D } from "../../../shared/index.js";
-import { closedPath, type Placement, pathOf } from "../../../shared/scene/scene.js";
-import { type FrameSelection, isPointEditing } from "../../frame-selection.js";
+import {
+  changePlacement,
+  closedPath,
+  type Placement,
+  pathOf,
+} from "../../../shared/scene/scene.js";
 import { applyCutoutDelta, type CutoutFocus, cutoutShape } from "../cutout-editor.js";
 import { dragLimits, type ShapeEditor } from "../shape-editor.js";
 import { clientToCanvas, deltaToCanvas, innerRect } from "./coords.js";
 import type { PathPreview } from "./path-editor.js";
-import { remapContour } from "./path-history.js";
+import { changeVertices } from "./path-history.js";
 import { startWindowDrag } from "./raf-drag.js";
 
 export function stagePoint(e: React.MouseEvent<HTMLElement>): Point2D {
@@ -23,57 +27,27 @@ export function stagePoint(e: React.MouseEvent<HTMLElement>): Point2D {
   ];
 }
 
-function applyPreview(
-  items: Placement[],
-  selected: Placement | undefined,
-  preview: PathPreview | undefined,
-) {
-  if (!preview) return items;
-  return items.map((item) => {
-    const editing =
-      item.id === selected?.id || (!!item.contour && item.contour === selected?.contour);
-    const beforePoints = item.points ?? (editing ? pathOf(item) : undefined);
-    if (!editing || !beforePoints) return item;
-    const wasClosed = item.points ? !!item.closed : closedPath(item);
-    const { corners, curves } = remapContour(
-      item,
-      beforePoints,
-      preview.points,
-      wasClosed,
-      preview.closed,
-    );
-    return {
-      ...item,
-      ...preview,
-      curves: preview.curves ?? curves,
-      corners,
-    };
-  });
-}
-
 export function previewStageItems(
   items: Placement[],
   selected: Placement | undefined,
   cutout: CutoutFocus | null,
-  selection: FrameSelection | null,
   canvasSize: Video,
   draft?: PathPreview,
 ) {
+  if (!draft || !selected) return items;
+  const { editingVertices, ...delta } = draft;
   if (!cutout?.editing) {
-    const next = applyPreview(items, selected, draft);
-    if (!draft || !isPointEditing(selection)) return next;
-    return next.map((entry, i) => {
-      const before = items[i];
-      return before && entry !== before ? rebaseCutouts(before, entry, canvasSize) : entry;
-    });
+    // The Points tool also exposes whole-shape transforms. Only vertex edits pin the cutouts.
+    return editingVertices
+      ? changeVertices(items, selected, delta, canvasSize)
+      : changePlacement(items, selected, delta);
   }
 
-  if (!draft || !selected) return items;
   const cut = selected.cutouts?.find((c) => c.id === cutout.id);
   if (!cut) return items;
   const frame = cutoutFrame(selected, canvasSize);
   const shape = cutoutShape(canvasSize, selected, frame.toWorld(cut));
-  const next = applyCutoutDelta(frame, shape, cut, draft);
+  const next = applyCutoutDelta(frame, shape, cut, delta);
   if (!next) return items;
   return items.map((item) =>
     item.id !== selected.id

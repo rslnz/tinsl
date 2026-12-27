@@ -1,6 +1,7 @@
-import { type Curves, refreshSmoothCurves, remapCurves } from "../../../shared/geometry/bezier.js";
+import { refreshSmoothCurves, remapCurves } from "../../../shared/geometry/bezier.js";
 import { remapCorners } from "../../../shared/geometry/corners.js";
 import { rebaseCutouts } from "../../../shared/geometry/cutouts.js";
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { joinAnchor, pathVertices, remapSections } from "../../../shared/geometry/path-edit.js";
 import { changedVertexIndex } from "../../../shared/geometry/points.js";
 import {
@@ -103,20 +104,6 @@ function pathStyles(doc: DocumentState, item: Placement, before: Point2D[], poin
   });
 }
 
-export function remapContourCurves(
-  curves: Curves | undefined,
-  before: Point2D[],
-  after: Point2D[],
-  wasClosed: boolean,
-  isClosed: boolean,
-) {
-  return refreshSmoothCurves(
-    remapCurves(curves, before, after, wasClosed, isClosed !== wasClosed),
-    after,
-    isClosed,
-  );
-}
-
 export function remapContour(
   source: Pick<Placement, "corners" | "curves" | "rounding">,
   before: Point2D[],
@@ -124,14 +111,33 @@ export function remapContour(
   wasClosed: boolean,
   isClosed: boolean,
 ) {
+  const seam = isClosed !== wasClosed;
   return {
+    points: after,
+    closed: isClosed,
     corners: remapCorners(source.corners, before, after, {
       closed: wasClosed,
       rounding: source.rounding,
-      seam: isClosed !== wasClosed,
+      seam,
     }),
-    curves: remapContourCurves(source.curves, before, after, wasClosed, isClosed),
+    curves: refreshSmoothCurves(
+      remapCurves(source.curves, before, after, wasClosed, seam),
+      after,
+      isClosed,
+    ),
   };
+}
+
+export function changeVertices(
+  items: Placement[],
+  item: Placement,
+  delta: Partial<Placement>,
+  size: Video,
+): Placement[] {
+  return changePlacement(items, item, delta).map((next, i) => {
+    const before = items[i];
+    return before && before.points !== next.points ? rebaseCutouts(before, next, size) : next;
+  });
 }
 
 export function editPath(
@@ -139,7 +145,7 @@ export function editPath(
   item: Placement | undefined,
   points: Point2D[],
   closed = item?.closed ?? (item ? closedPath(item) : undefined),
-  canvasSize?: { width: number; height: number },
+  canvasSize?: Video,
 ): DocumentState {
   if (!item) return doc;
   const previousPoints = item.points ?? pathOf(item);
@@ -156,21 +162,14 @@ export function editPath(
   );
   const target =
     !doc.layout && custom(item.target) ? { ...item.target, box: bounds(points) } : item.target;
-  const { corners, curves } = remapContour(item, previousPoints, points, previousClosed, loop);
   const delta = {
+    ...remapContour(item, previousPoints, points, previousClosed, loop),
     pointShape: undefined,
-    curves,
-    points,
     target,
-    closed: loop,
     joinAnchor: loop ? undefined : anchor,
-    corners,
   };
   const size = canvasSize ?? doc.layout?.size ?? { width: W * (item.aspect ?? 1), height: H };
-  const items = changePlacement(project.items, item, delta).map((next, i) => {
-    const before = project.items[i];
-    return before && before.points !== next.points ? rebaseCutouts(before, next, size) : next;
-  });
+  const items = changeVertices(project.items, item, delta, size);
   return { ...doc, project: { ...project, items } };
 }
 

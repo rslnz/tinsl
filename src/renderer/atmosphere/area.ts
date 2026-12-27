@@ -1,5 +1,23 @@
 import type { AtmosphereLayer, Point2D } from "../../shared/widget/schema.js";
 
+// Filters and skew can move visible pixels past an axis-aligned clip margin.
+export function clipScale(
+  ctx: CanvasRenderingContext2D,
+  transform?: DOMMatrixReadOnly,
+): number | undefined {
+  if (
+    ctx.globalCompositeOperation !== "source-over" ||
+    ctx.filter !== "none" ||
+    ctx.shadowBlur ||
+    ctx.shadowOffsetX ||
+    ctx.shadowOffsetY
+  )
+    return;
+
+  const { a, b, c, d } = transform ?? ctx.getTransform();
+  return a > 0 && a === d && !b && !c ? a : undefined;
+}
+
 const areas = new WeakMap<
   AtmosphereLayer,
   {

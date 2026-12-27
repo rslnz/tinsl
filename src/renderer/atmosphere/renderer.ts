@@ -2,14 +2,22 @@ import type { AtmosphereLayer } from "../../shared/index.js";
 import { DEFAULT_FOG_COLOR, fogOn, particleDrift } from "../../shared/widget/atmosphere-presets.js";
 import { buildItemPool, drawAsset, paletteOf, pickIndex } from "../math.js";
 import type { AtmoParticle, AtmoSim, PoolItem, RenderContext, Sprite } from "../render-cache.js";
+import { clipScale } from "./area.js";
 import { flakeSprite } from "./flake-sprites.js";
 import { drawFog } from "./fog.js";
 import { drawPowder } from "./powder.js";
-import { type AtmoConfig, advanceAtmoSim, buildAtmoConfig, depthOf } from "./simulation.js";
+import {
+  type AtmoConfig,
+  advanceAtmoSim,
+  buildAtmoConfig,
+  depthOf,
+  edgeOpacity,
+} from "./simulation.js";
 import { type Current, windField } from "./wind.js";
 
 const SIM_CACHE_LIMIT = 8;
 const MIN_PARTICLE_ALPHA = 0.32;
+const MAX_RAIN_STRETCH = 1.6;
 const STATIC_SHAPES = new Set(["dot", "bubble", "ember", "dust"]);
 const FLAT3D_SHAPES = new Set(["confetti", "petal", "leaf"]);
 
@@ -105,8 +113,13 @@ function drawSingleParticle(
   const dustShimmer = isDust
     ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(seconds * (0.9 + depth * 0.9) + p.phase))
     : 1;
+  const radius = item.image ? (d * item.image.naturalWidth) / (2 * item.image.naturalHeight) : 0;
   const alpha =
-    (MIN_PARTICLE_ALPHA + depth * (1 - MIN_PARTICLE_ALPHA)) * cfg.baseOpacity * dustShimmer;
+    (MIN_PARTICLE_ALPHA + depth * (1 - MIN_PARTICLE_ALPHA)) *
+    cfg.baseOpacity *
+    dustShimmer *
+    edgeOpacity(cfg, p.x, p.y, radius);
+  if (!alpha) return;
   ctx.globalAlpha = alpha;
 
   const rot = resolveParticleRotation(cfg, p, item);
@@ -128,7 +141,8 @@ function drawSingleParticle(
   const sRat = d / bucketD;
   const flipY =
     FLAT3D_SHAPES.has(item.shape) && cfg.spin > 0 ? 0.25 + 0.75 * Math.abs(Math.cos(p.flip)) : 1;
-  const rainStretch = item.shape === "rain" ? 1 + Math.min(1.6, Math.hypot(p.vx, p.vy) / 240) : 1;
+  const rainStretch =
+    item.shape === "rain" ? 1 + Math.min(MAX_RAIN_STRETCH, Math.hypot(p.vx, p.vy) / 240) : 1;
   drawSpriteParticle(ctx, sp, p, sRat, rot, flipY * rainStretch, base);
 }
 
@@ -197,6 +211,30 @@ export function drawAtmosphere(
   ctx.restore();
 }
 
+function spriteClip(cfg: AtmoConfig, scale: number) {
+  const { left, top, width, height } = cfg.wind;
+  const pad = 2 / scale;
+  return (p: AtmoParticle, sprite: Sprite, shape: string) => {
+    // The sprite includes its glow. Summed half-extents cover every rotation
+    // and the sprite only shrinks, except for rain at high speed.
+    const { x, y, w, h } = sprite;
+    const stretch = shape === "rain" ? 1 + MAX_RAIN_STRETCH : 1;
+    const reach = pad + Math.max(-x, x + w) + stretch * Math.max(-y, y + h);
+    return (
+      p.x + reach < left ||
+      p.x - reach > left + width ||
+      p.y + reach < top ||
+      p.y - reach > top + height
+    );
+  };
+}
+
+function particlePool(w: AtmosphereLayer, images: RenderContext["images"]) {
+  const rawAssets = Array.isArray(w.assets) ? w.assets : [];
+  const shapes = Array.isArray(w.flakeShapes) ? w.flakeShapes : rawAssets.length ? [] : ["dot"];
+  return buildItemPool(shapes, rawAssets, w.poolOrder, images, "dot");
+}
+
 function drawParticles(
   rc: RenderContext,
   w: AtmosphereLayer,
@@ -204,12 +242,10 @@ function drawParticles(
   sim: AtmoSim,
   palette: readonly string[],
 ) {
-  const { ctx, images } = rc;
+  const { ctx } = rc;
   const colorMode = w.colorMode || "random";
   const shapeMode = w.shapeMode || "random";
-  const rawAssets = Array.isArray(w.assets) ? w.assets : [];
-  const shapes = Array.isArray(w.flakeShapes) ? w.flakeShapes : rawAssets.length ? [] : ["dot"];
-  const pool = buildItemPool(shapes, rawAssets, w.poolOrder, images, "dot");
+  const pool = particlePool(w, rc.images);
 
   // Cache one full-size sprite per (shape, color, glow) once per frame instead of per particle.
   const bucketD = Math.max(8, Math.ceil(cfg.size / 4) * 4);
@@ -223,6 +259,8 @@ function drawParticles(
     simple: m.b === 0 && m.c === 0,
   };
 
+  const scale = w.clipPath?.length ? clipScale(ctx, m) : undefined;
+  const outside = scale ? spriteClip(cfg, scale) : undefined;
   const cState = { prev: -1 };
   const pState = { prev: -1 };
   const palLen = palette.length;
@@ -234,6 +272,8 @@ function drawParticles(
     const color = palette[ci] ?? "#ffffff";
     const item = pool[pi] ?? { shape: "dot", image: null };
     const sp = sprites[pi * palLen + ci] ?? null;
+    // Advance both choices even for culled particles.
+    if (sp && outside?.(p, sp, item.shape)) continue;
     drawSingleParticle(rc, cfg, p, item, color, sp, bucketD, base);
   }
 }

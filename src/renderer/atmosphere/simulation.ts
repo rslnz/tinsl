@@ -1,5 +1,5 @@
 import type { AtmosphereLayer } from "../../shared/index.js";
-import { hash, noise, num } from "../math.js";
+import { hash, noise, num, smoothstep } from "../math.js";
 import {
   type AtmoParticle,
   type AtmoSim,
@@ -12,6 +12,8 @@ import {
   background,
   type Current,
   midpointVelocity,
+  minRollRadius,
+  velocity,
   type Wind,
   windField,
   windOf,
@@ -42,16 +44,51 @@ const WARMUP_FRAMES = 24;
 const MAX_STEP_DT = 1 / 30;
 const DEPTH_JITTER_SPAN = 0.72;
 
-function wrapRange(value: number, span: number, offset: number) {
-  return (((value % span) + span) % span) - offset;
+// Keep even the fastest crossings inside the hidden half of the margin.
+function wrapRange(value: number, span: number, margin: number) {
+  if (value < 0) return span - margin + Math.max(value, -margin / 2);
+  return -margin + Math.min(value - span, margin / 2);
+}
+
+export function edgeOpacity(cfg: AtmoConfig, x: number, y: number, radius = 0): number {
+  const pad = cfg.margin / 2;
+  if (radius > pad) {
+    // A panoramic image may still cover a large strip after its center exits.
+    // Start fading it earlier, without dimming the middle of a narrow overlay.
+    const fadeX = Math.min(radius, pad + cfg.width / 4);
+    const fadeY = cfg.spin ? Math.min(radius, pad + cfg.height / 4) : pad;
+    const u = (pad + Math.min(x, cfg.width - x)) / fadeX;
+    const v = (pad + Math.min(y, cfg.height - y)) / fadeY;
+    return smoothstep(0, 1, Math.min(u, v));
+  }
+
+  const outside = Math.max(-x, x - cfg.width, -y, y - cfg.height);
+  return outside <= 0 ? 1 : 1 - smoothstep(0, pad, outside);
+}
+
+// A faint response in the distance keeps the layers moving together
+// without letting a single foreground gust clear the whole view.
+function gustExposure(depth: number): number {
+  const far = 0.025 + 0.975 * smoothstep(0.23, 0.65, depth);
+  const near = 0.1 + 0.9 * ((1 - depth) / 0.29);
+  return Math.min(1, far, near);
 }
 
 export function depthOf(jitter: number, nDepth: number): number {
   return 1 - jitter * DEPTH_JITTER_SPAN + jitter * DEPTH_JITTER_SPAN * nDepth;
 }
 
+function initialDepth(i: number, seed: number): number {
+  if (i >= 2) return noise(i * 7, seed);
+
+  // A pair in the middle two quarters always has one flake sensitive to gusts.
+  // Vary the order so a repeating shape or color isn't tied to the foreground.
+  const phase = (noise(0, seed) + i * 0.5) % 1;
+  return 0.25 + phase * 0.5;
+}
+
 function makeParticle(cfg: AtmoConfig, i: number, speed: number): AtmoParticle {
-  const nDepth = noise(i * 7, cfg.seed);
+  const nDepth = initialDepth(i, cfg.seed);
   const depth = depthOf(cfg.jitter, nDepth);
 
   return {
@@ -76,34 +113,68 @@ function resetLift(p: AtmoParticle) {
   p.lift = 0;
 }
 
-function recycle(
-  p: AtmoParticle,
-  cfg: AtmoConfig,
-  base: number,
-  fall: number,
-  i: number,
-  t: number,
-) {
-  const outside = p.x < -cfg.margin || p.x > cfg.width + cfg.margin;
-  if (outside && Math.abs(fall) > 1 && base === 0) {
-    // Horizontal wrap piles falling flakes against the opposite edge in a lull.
-    const entry = i + cfg.count * Math.round(t * 60);
+interface Air {
+  base: number;
+  currents: readonly Current[];
+  radius: number;
+  time: number;
+}
+
+function airAt(air: Air, p: AtmoParticle, x: number, y: number, dt = 0) {
+  // Sample nearby slices of the same gust. A flake keeps its depth and
+  // lateral phase through a wrap, so the flow stays continuous in time.
+  const u = x + (p.phase / (2 * Math.PI) - 0.5) * air.radius * 0.66;
+  const v = y + (p.nDepth - 0.5) * air.radius;
+  return dt
+    ? midpointVelocity(air.base, air.currents, u, v, dt)
+    : velocity(air.base, air.currents, u, v);
+}
+
+function reenter(p: AtmoParticle, cfg: AtmoConfig, air: Air, fall: number, i: number) {
+  const { base, time } = air;
+  // Changing density should not reroute the flakes that remain.
+  const entry = i + MAX_PARTICLES * Math.round(time * 60);
+  const y = noise(entry, cfg.seed + 630) * cfg.height;
+  const exposure = gustExposure(p.nDepth);
+  const left = -cfg.margin;
+  const right = cfg.width + cfg.margin;
+  const vx = (x: number) => base + exposure * (airAt(air, p, x, y).vx - base);
+  const fromLeft = vx(left);
+  const fromRight = -vx(right);
+
+  // A weak or opposing wind can strand a whole stream of flakes offscreen.
+  // Return them where the current enters, or let gravity bring them in.
+  if (Math.max(fromLeft, fromRight) > Math.abs(fall)) {
+    p.x = fromLeft > fromRight ? left : right;
+    p.vx = fromLeft > fromRight ? fromLeft : -fromRight;
+    p.y = y;
+  } else if (Math.abs(fall) > 1) {
     p.x = noise(entry, cfg.seed + 911) * cfg.width;
+    p.y = fall > 0 ? -cfg.margin : cfg.height + cfg.margin;
     p.vx = base;
-    p.vy = fall;
-    p.y =
-      (fall > 0 ? -cfg.margin : cfg.height + cfg.margin) -
-      fall * (0.1 + 5.5 * noise(entry, cfg.seed + 631));
-    resetLift(p);
-  } else if (outside) {
-    p.x = wrapRange(p.x + cfg.margin, cfg.spanX, cfg.margin);
-    // Preserve height across the seam and leave the local gust behind.
+  } else {
+    // With no fall, a particle parked above or below the scene may never return.
+    p.x = p.x < 0 ? right : left;
+    p.y = y;
     p.vx = base;
+  }
+}
+
+function recycle(p: AtmoParticle, cfg: AtmoConfig, air: Air, fall: number, i: number) {
+  if (p.x < -cfg.margin || p.x > cfg.width + cfg.margin) {
+    const blownAside = Math.abs(p.vx - air.base) > Math.abs(air.base);
+    if (blownAside && (air.currents.length || Math.abs(fall) > 1)) {
+      reenter(p, cfg, air, fall, i);
+    } else {
+      p.x = wrapRange(p.x + cfg.margin, cfg.spanX, cfg.margin);
+      p.vx = air.base;
+    }
+
     p.vy = fall;
     resetLift(p);
   } else if ((p.y < -cfg.margin && p.vy <= 0) || (p.y > cfg.height + cfg.margin && p.vy >= 0)) {
     p.y = wrapRange(p.y + cfg.margin, cfg.spanY, cfg.margin);
-    p.x = noise(i * 13 + Math.floor(t * 7) + 3, cfg.seed + 919) * cfg.spanX - cfg.margin;
+    p.x = noise(i * 13 + Math.floor(air.time * 7) + 3, cfg.seed + 919) * cfg.spanX - cfg.margin;
     resetLift(p);
   }
 }
@@ -116,13 +187,16 @@ function stepSim(
   currents: readonly Current[] = windField(cfg.wind, t),
 ): void {
   const base = background(cfg.wind, t).speed;
+  const air = { base, currents, radius: minRollRadius(cfg.wind), time: t };
+  const calm = { vx: base, vy: 0, energy: 0 };
 
   for (let i = 0; i < sim.particles.length; i++) {
     const p = sim.particles[i];
     if (!p) continue;
 
     const depth = depthOf(cfg.jitter, p.nDepth);
-    const field = midpointVelocity(base, currents, p.x, p.y, dt);
+    const exposure = gustExposure(p.nDepth);
+    const field = currents.length ? airAt(air, p, p.x, p.y, dt) : calm;
     const swayAmp = (18 + depth * 42) * cfg.sway * (0.45 + cfg.jitter * 0.85);
     const swayVx = cfg.sway > 0.01 ? Math.sin(t * (1.2 + depth * 1.3) + p.phase) * swayAmp : 0;
 
@@ -131,17 +205,19 @@ function stepSim(
     const kDrag = 1 - Math.exp(-dt / inertia);
     const sway = swayVx * depth;
     const fall = cfg.speed * depth;
-    const exposure = 0.22 + 0.78 * Math.min(1, p.nDepth / 0.35, (1 - p.nDepth) / 0.16);
     p.calmX += (base + sway - p.calmX) * kDrag;
     p.calmY += (fall - p.calmY) * kDrag;
     p.vx += (base + sway + (field.vx - base) * exposure - p.vx) * kDrag;
     p.vy += (fall + field.vy * exposure - p.vy) * kDrag;
-    p.lift = response(p.lift, Math.hypot(p.vx - p.calmX, p.vy - p.calmY), dt);
+    if (p.lift || p.vx !== p.calmX || p.vy !== p.calmY) {
+      p.lift = response(p.lift, Math.hypot(p.vx - p.calmX, p.vy - p.calmY), dt);
+    }
+
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    recycle(p, cfg, base, fall, i, t);
+    recycle(p, cfg, air, fall, i);
 
-    const turbBoost = 1 + field.energy * 2.8;
+    const turbBoost = 1 + field.energy * exposure * 2.8;
     p.rot += p.rotSign * 4.2 * cfg.spin * turbBoost * dt;
     p.flip += (1.9 + depth * 2.2) * cfg.spin * turbBoost * dt;
   }

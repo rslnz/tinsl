@@ -1,5 +1,6 @@
 import { createFeatherMeasure } from "../shared/geometry/feather.js";
 import type { Point2D } from "../shared/index.js";
+import type { FogGrid } from "./atmosphere/fog-wind.js";
 import type { Powder } from "./atmosphere/powder.js";
 import { EffectCache } from "./effect-cache.js";
 import type { ImageMap, LoadedImage } from "./images/animated-image.js";
@@ -84,6 +85,7 @@ export interface FogBuffer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   pixels: ImageData;
+  grid?: FogGrid;
   key?: string;
   time?: number;
   color?: string;

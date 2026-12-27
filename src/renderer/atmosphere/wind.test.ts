@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createAtmosphereLayer } from "../../shared/widget/schema.js";
 import { localGust, response } from "./powder.js";
-import { background, currentAt, velocity, windField, windOf } from "./wind.js";
+import { background, currentAt, minRollRadius, velocity, windField, windOf } from "./wind.js";
 
 const layer = {
   ...createAtmosphereLayer("a"),
@@ -28,10 +28,15 @@ it("mirrors the air velocity on reversal, regardless of fall speed", () => {
   const currents = windField(wind, 1);
   const mirror = windField(reverse, 1);
   for (const c of currents) {
-    const x = c.x + c.radius * 0.3;
-    const a = velocity(wind.speed, currents, x, c.y);
-    const b = velocity(reverse.speed, mirror, 960 - x, c.y);
-    assert.ok(Math.abs(a.vx + b.vx) < 1e-6 && Math.abs(a.vy - b.vy) < 1e-6);
+    const check = (x: number, y: number) => {
+      const a = velocity(wind.speed, currents, x, y);
+      const b = velocity(reverse.speed, mirror, 960 - x, y);
+      assert.ok(Math.abs(a.vx + b.vx) < 1e-6 && Math.abs(a.vy - b.vy) < 1e-6);
+      assert.ok(Math.abs(a.energy - b.energy) < 1e-6);
+    };
+
+    check(c.x + c.radius * 0.3, c.y);
+    for (const roll of c.rolls) check(roll.x + 0.5 / roll.invReach, roll.y + 0.2 / roll.invRadius);
   }
 });
 
@@ -57,12 +62,17 @@ it("blends into the background wind without compressing the dust", () => {
   const field = windField(wind, 1);
   const c = field[0];
   assert.ok(c);
-  const x = c.x + c.radius * 0.16,
-    y = c.y + c.radius * 0.22,
-    h = 0.01;
-  const at = (dx: number, dy: number) => velocity(wind.speed, field, x + dx, y + dy);
-  const divergence = (at(h, 0).vx - at(-h, 0).vx + at(0, h).vy - at(0, -h).vy) / (2 * h);
-  assert.ok(Math.abs(divergence) < 0.0001);
+  const check = (x: number, y: number) => {
+    const h = 0.01;
+    const at = (dx: number, dy: number) => velocity(wind.speed, field, x + dx, y + dy);
+    const divergence = (at(h, 0).vx - at(-h, 0).vx + at(0, h).vy - at(0, -h).vy) / (2 * h);
+    assert.ok(Math.abs(divergence) < 0.0001);
+  };
+
+  check(c.x + c.radius * 0.16, c.y + c.radius * 0.22);
+  const roll = c.rolls[0];
+  assert.ok(roll);
+  check(roll.x + 0.4 / roll.invReach, roll.y + 0.3 / roll.invRadius);
 });
 
 it("turns smoothly through zero and integrates drift for fog", () => {
@@ -135,8 +145,18 @@ it("glides to intermediate speeds and holds them for minutes", () => {
   assert.ok(targets.some((v, i) => v * (targets[i + 1] ?? 0) > 0));
 });
 
-it("allows gusts at zero background speed", () => {
-  assert.notEqual(currentAt({ ...wind, speed: 0 }, 1, 0).push, 0);
+it("lets gusts travel in either direction during a lull without turning mid-gust", () => {
+  const calm = { ...wind, speed: 0 };
+  const directions = new Set<number>();
+  for (let i = 0; i < 12; i++) {
+    const { start, period } = currentAt(calm, 0, i);
+    const early = currentAt(calm, start + period * 0.25, i);
+    const late = currentAt(calm, start + period * 0.75, i);
+    assert.equal(Math.sign(early.push), Math.sign(late.push));
+    directions.add(Math.sign(early.push));
+  }
+
+  assert.deepEqual(directions, new Set([-1, 1]));
 });
 
 it("builds and releases texture from the deviation from calm motion", () => {
@@ -252,4 +272,39 @@ it("falls back to finite wind settings for malformed widget inputs", () => {
       42,
     ),
   );
+});
+
+it("stretches strong rolls and lets each dissipate independently after peak strength", () => {
+  const strong = windOf({ ...layer, swirl: 100, swirlMin: 100 }, 960, 540, 42);
+  const peak = currentAt(strong, 3, 0);
+  const [a, b] = peak.rolls;
+  const [laterA, laterB] = currentAt(strong, 4.5, 0).rolls;
+  assert.ok(a && b && laterA && laterB);
+  assert.equal(Math.abs(a.spin), Math.min(520, peak.radius * 2.3));
+  assert.ok(a.invReach < a.invRadius && b.invReach < b.invRadius);
+  assert.ok(laterA.invReach < a.invReach && laterB.invReach < b.invReach);
+  assert.ok(laterA.spin / a.spin < 0.5 && laterB.spin / b.spin < 0.5);
+  assert.ok(Math.abs(laterA.spin / a.spin - laterB.spin / b.spin) > 0.01);
+});
+
+it("leaves mild rolls circular", () => {
+  const mild = windOf({ ...layer, swirl: 20, swirlMin: 20 }, 960, 540, 42);
+  const first = currentAt(mild, 3, 0).rolls[0];
+  assert.ok(first);
+  assert.equal(first.invReach, first.invRadius);
+});
+
+it("keeps drifting rolls within the fog sampling limits", () => {
+  const strong = windOf({ ...layer, swirl: 100, swirlMin: 100 }, 1920, 1080, 42);
+  for (let i = -4; i <= 18; i++) {
+    const { start, period } = currentAt(strong, 0, i);
+    for (const age of [0.1, 0.5, 0.9, 0.999]) {
+      const c = currentAt(strong, start + period * age, i);
+      for (const roll of c.rolls) {
+        assert.ok(Math.abs(roll.x - c.x) + 1 / roll.invReach <= 2.5 * c.reach);
+        assert.ok(Math.abs(roll.y - c.y) + 1 / roll.invRadius <= 2.5 * c.radius);
+        assert.ok(1 / roll.invRadius >= minRollRadius(strong) - 1e-8);
+      }
+    }
+  }
 });

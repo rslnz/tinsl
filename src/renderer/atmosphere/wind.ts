@@ -8,7 +8,7 @@ import {
   windSettings,
 } from "../../shared/widget/atmosphere-presets.js";
 import type { AtmosphereLayer } from "../../shared/widget/schema.js";
-import { noise, num } from "../math.js";
+import { noise, num, smoothstep } from "../math.js";
 
 export interface Wind {
   left: number;
@@ -33,7 +33,16 @@ export interface Current {
   bend: number;
   push: number;
   spin: number;
-  rolls: { x: number; y: number; radius: number; spin: number }[];
+  rolls: Roll[];
+}
+
+interface Roll {
+  x: number;
+  y: number;
+  invRadius: number;
+  invReach: number;
+  verticalScale: number;
+  spin: number;
 }
 
 export function windOf(layer: AtmosphereLayer, width: number, height: number, seed: number): Wind {
@@ -150,43 +159,59 @@ function gustRanges(layer: AtmosphereLayer, seed: number) {
   };
 }
 
-function gustRolls({
-  x,
-  y,
-  radius,
-  reach,
-  spin,
-  age,
-  direction,
-  side,
-  kind,
-}: Pick<Current, "x" | "y" | "radius" | "reach" | "spin"> & {
+const SMALL_ROLL_SCALE = 0.72;
+
+function gustRadius(wind: Wind, scale: number): number {
+  const size = Math.max(24, Math.min(wind.width, wind.height));
+  return (size * 0.23 * scale) / 100;
+}
+
+export function minRollRadius(wind: Wind): number {
+  return gustRadius(wind, wind.ranges.scale.lower) * SMALL_ROLL_SCALE;
+}
+
+interface RollSource extends Pick<Current, "x" | "y" | "radius" | "reach" | "spin" | "period"> {
   age: number;
   direction: number;
   side: number;
-  kind: number;
-}) {
-  const rolls: Current["rolls"] = [];
+  seed: number;
+  swirl: number;
+}
 
-  if (spin && kind > 0.18) {
-    const release = kind > 0.78 ? Math.max(0, age - 0.45) ** 2 * 3 : 0;
-    const front = x + direction * reach * (0.46 - release);
-    rolls.push({ x: front, y: y + side * radius * (0.5 + release), radius: radius * 0.82, spin });
-    if (kind > 0.45 && kind <= 0.78) {
-      rolls.push({
-        x: front - direction * 0.12 * reach,
-        y: y - side * radius * 0.5,
-        radius: radius * 0.72,
-        spin: -spin * 0.88,
-      });
-    }
+function gustRolls(gust: RollSource): Roll[] {
+  const { age, direction, side, seed, swirl, spin } = gust;
+  const kind = noise(13, seed);
+  if (!spin || kind <= 0.18) return [];
+
+  const strength = smoothstep(0.25, 1, swirl);
+
+  function roll(along: number, across: number, scale: number, speed: number, offset: number): Roll {
+    // Strong rolls meander out of phase and spread as they lose spin after the peak.
+    const decay = strength * smoothstep(0.5, 0.82 + 0.16 * offset, age);
+    const phase = offset * 2 * Math.PI + age * Math.min(gust.period, 16) * (0.8 + 0.4 * offset);
+    const sway = strength * Math.sin(phase);
+    const stretch = 1 + 0.31 * strength + 0.16 * sway + 0.55 * decay;
+    const radius = gust.radius * scale;
+
+    return {
+      x: gust.x + direction * gust.reach * (along + 0.17 * sway - 0.16 * decay),
+      y: gust.y + side * gust.radius * (across + 0.22 * strength * Math.cos(phase)),
+      invRadius: 1 / radius,
+      invReach: 1 / (radius * stretch),
+      verticalScale: 1 / stretch,
+      spin: speed * (1 - 0.67 * decay),
+    };
   }
+
+  const release = kind > 0.78 ? Math.max(0, age - 0.45) ** 2 * 3 : 0;
+  const rolls = [roll(0.46 - release, 0.5 + release, 0.82, spin, noise(14, seed))];
+  if (kind > 0.45 && kind <= 0.78)
+    rolls.push(roll(0.34, -0.5, SMALL_ROLL_SCALE, -spin * 0.88, noise(15, seed)));
 
   return rolls;
 }
 
 export function currentAt(w: Wind, t: number, i: number) {
-  const size = Math.max(24, Math.min(w.width, w.height));
   const { starts, cycle, duration } = w.ranges;
   const round = Math.floor(i / starts.length);
   const start = round * cycle + (starts[i - round * starts.length] ?? 0);
@@ -196,8 +221,9 @@ export function currentAt(w: Wind, t: number, i: number) {
   const age = Math.min(1, Math.max(0, (t - start) / period));
 
   const speed = background(w, start).speed;
-  const direction = speed < 0 ? -1 : 1;
-  const radius = (size * 0.23 * sample(w.ranges.scale, vary(8))) / 100;
+  // During a lull each gust has its own heading, fixed at its start.
+  const direction = speed ? Math.sign(speed) : vary(16) < 0.5 ? -1 : 1;
+  const radius = gustRadius(w, sample(w.ranges.scale, vary(8)));
   const strength = sample(w.ranges.strength, vary(9)) / 100;
   const swirl = sample(w.ranges.swirl, vary(11)) / 100;
   const phase = vary(12) * Math.PI * 2;
@@ -214,7 +240,19 @@ export function currentAt(w: Wind, t: number, i: number) {
   const push = direction * 300 * strength * pulse;
   const spin = direction * side * swirl * pulse * Math.min(520, radius * 2.3);
 
-  const rolls = gustRolls({ x, y, radius, reach, spin, age, direction, side, kind: vary(13) });
+  const rolls = gustRolls({
+    x,
+    y,
+    radius,
+    reach,
+    spin,
+    period,
+    age,
+    direction,
+    side,
+    seed: id,
+    swirl,
+  });
   return {
     x,
     y,
@@ -249,20 +287,11 @@ export function windField(w: Wind, t: number) {
   return currents;
 }
 
-// Fog is sampled afresh at every pixel. Particles integrate the field over time,
-// so preserve the original rounding of their powers to avoid cumulative drift.
-function cube(x: number, raster: boolean) {
-  return raster ? x * x * x : x ** 3;
+function cube(x: number): number {
+  return x * x * x;
 }
 
-export function velocity(
-  speed: number,
-  currents: readonly Current[],
-  x: number,
-  y: number,
-  sample: "particle" | "fog" = "particle",
-) {
-  const raster = sample === "fog";
+export function velocity(speed: number, currents: readonly Current[], x: number, y: number) {
   let vx = speed,
     vy = 0,
     energy = 0;
@@ -271,13 +300,14 @@ export function velocity(
     if (Math.abs(dx) >= 2.5) continue;
     const across = (y - c.y) / c.radius;
     for (const roll of c.rolls) {
-      const u = (x - roll.x) / roll.radius,
-        v = (y - roll.y) / roll.radius;
+      const u = (x - roll.x) * roll.invReach,
+        v = (y - roll.y) * roll.invRadius;
       const falloff = 1 - u * u - v * v;
       if (falloff <= 0) continue;
       const rotation = roll.spin * falloff * falloff * 2.5;
       vx -= v * rotation;
-      vy += u * rotation;
+      // The ratio of the radii keeps the stretched flow divergence-free.
+      vy += u * rotation * roll.verticalScale;
       energy = Math.max(energy, Math.min(1, Math.abs(rotation) / 500));
     }
 
@@ -286,7 +316,7 @@ export function velocity(
 
     // Blend the outer circulation into the prevailing wind between gusts.
     const outerPush = 0.19 * c.push;
-    const wideSpin = 0.22 * c.spin * cube(outer, raster) + 4 * 0.16 * outerPush * across * outer;
+    const wideSpin = 0.22 * c.spin * cube(outer) + 4 * 0.16 * outerPush * across * outer;
     vx += outerPush * outer ** 2 - across * wideSpin;
     vy += (dx * wideSpin * c.radius) / c.reach;
     if (Math.abs(dx) >= 1) continue;
@@ -296,7 +326,7 @@ export function velocity(
     // The stream function has a broad return flow and a tighter rotating core.
     // Map velocity back through the curved coordinates to preserve area.
     const falloff = 1 - d;
-    const spin = c.spin * cube(falloff, raster) * 3.6;
+    const spin = c.spin * cube(falloff) * 3.6;
     const shear = spin + 4 * c.push * dy * falloff;
     const along = c.push * falloff ** 2 - dy * shear;
     vx += along;

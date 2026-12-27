@@ -34,8 +34,7 @@ export type Style = {
 
 export type Project = DecorationFormat & ProjectFields;
 
-// Scene remapping rebuilds both visibility indexes. Only carry metadata
-// from the project that owns the resulting document.
+// Visibility indexes must be rebuilt for the destination scenes.
 export function projectMetadata(project: Project) {
   const {
     items: _items,

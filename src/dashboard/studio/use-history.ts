@@ -126,8 +126,7 @@ function useWorkspaceDocument(
     last.current = last.current === current ? next : align(last.current);
     history.last = last.current;
 
-    // A drag started with the previous scene indices and source geometry.
-    // Ignore no-op notifications from OBS, including our own auto-apply.
+    // OBS echoes of our own edits must not cancel the active drag.
     if (editTargetChanged(current, next)) {
       if (preview.current) mark(editedScenes(next.project, last.current.project, scenes));
       preview.current = null;
@@ -177,8 +176,7 @@ function useWorkspaceDocument(
   };
 }
 
-// Commands often provide only the selection and project. Editor instances
-// are scoped to one widget or OBS workspace.
+// Partial edits can omit the layout and extension fields.
 export function documentEdit(current: DocumentState, next: DocumentState): DocumentState {
   if (current.scene !== next.scene) return next;
   const { scene: _scene, id: _id, project: _project, layout, ...fields } = current;

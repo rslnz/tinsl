@@ -106,7 +106,6 @@ function flowGrid(
   const stride = Math.ceil(width / spacing) + padding;
   const slots = stride * (Math.ceil(height / spacing) + padding);
   const grid: FlowGrid = {
-    // Very wide or tall viewports need storage only for occupied cells.
     cells: slots > 0 && slots <= MAX_DENSE_CELLS ? new Array<Cell>(slots) : new Map(),
     order: [],
     spacing,
@@ -146,15 +145,14 @@ function evolve(p: Packet, grid: FlowGrid, dt: number) {
       // Outside the grid the linear key can alias a different row.
       if (!c || c.x !== a * spacing) continue;
       const w = (1 - Math.abs(x - a)) * (1 - Math.abs(y - b));
-      // Reuse the interpolation weights so a passing cloud suppresses new
-      // powder gradually, even as it crosses a cell boundary.
+      // Shared weights keep powder density continuous across cells.
       c.powder += w;
       m += c.mass * w;
       vx += c.vx * w;
       vy += c.vy * w;
     }
 
-  // A persistent sideways drift spreads the trail without frame-to-frame jitter.
+  // Stable drift avoids frame-to-frame jitter.
   const slip = p.slip * (0.35 + 0.65 * (p.age / p.life));
   const drag = (1 - Math.exp(-6 * dt)) / (m + 0.16);
   const dx = (vx - slip * vy - m * p.vx) * drag,
@@ -208,8 +206,7 @@ function update(
 
   let k = Math.round(time * 1000) * 101;
   const rand = () => noise(k++, seed);
-  // Share the remaining budget across the field. A hard stop alone lets the
-  // first few cells consume every slot released by the previous frame.
+  // Taper emission so the first cells cannot take every free slot.
   const rate = dt * 10.6 * (1 - state.drops.length / MAX_PACKETS);
   for (const c of grid.order) {
     if (state.drops.length >= MAX_PACKETS) break;

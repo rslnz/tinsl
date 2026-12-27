@@ -1,11 +1,9 @@
-// WebCodecs uses microseconds. Keep positive delays, including sub-20 ms frames.
-// GIF permits zero-delay updates; an absent timing block has a different default.
+// Delays are in microseconds. Zero and missing delays have different defaults.
 export function frameDuration(micros?: number | null): number {
   if (micros === 0) return 20_000;
   return micros && Number.isFinite(micros) && micros > 0 ? micros : 100_000;
 }
 
-// Keep both endpoints, spreading the remaining bitmap budget across the loop.
 export function sampleIndices(count: number, limit: number): number[] {
   const length = Math.min(count, limit);
   return Array.from({ length }, (_, i) =>

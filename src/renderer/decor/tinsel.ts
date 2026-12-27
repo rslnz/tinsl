@@ -219,7 +219,7 @@ function prepareRun(
 
 function reflectionIndex(lights: readonly SceneLight[]) {
   const active: SceneLight[] = [];
-  // At a bulb's center the attenuation is one. Dimmer bulbs can never reach the threshold.
+  // Even at the center, a dim bulb may fall below the threshold.
   for (const light of lights) {
     const a = Math.max(0, light.a) ** TINSEL_LIGHT_RESPONSE_EXP;
     if (a >= TINSEL_MIN_REFLECTION_WEIGHT) active.push({ ...light, a });

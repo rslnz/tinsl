@@ -30,13 +30,13 @@ function useDividerBounds() {
       const style = getComputedStyle(panel);
       const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
       const available = panel.clientHeight - padding;
-      // Keep fixed siblings and at least two rows of the lower section reachable.
       let fixed = 0;
       for (const child of fixedSiblings(panel, head, divider)) {
         const cs = getComputedStyle(child);
         fixed += child.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
       }
 
+      // Leave room for two rows below the divider.
       const reserved =
         divider.offsetHeight + fixed + 2 * parseFloat(style.getPropertyValue("--row-height"));
       const max = Math.max(32, Math.floor(Math.min(available * 0.76, available - reserved)));

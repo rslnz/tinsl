@@ -32,7 +32,6 @@ export function hasFogMotion(layer: AtmosphereLayer): boolean {
   );
 }
 
-// A still mask can outlive many particle frames. A moving mask follows the actual timestamp.
 export function fogSampleTime(layer: AtmosphereLayer, seconds: number): number {
   return hasFogMotion(layer) ? seconds : 0;
 }
@@ -135,8 +134,7 @@ const sine = Float32Array.from({ length: SINE_COUNT + 1 }, (_, i) =>
   Math.sin((i % SINE_COUNT) / SINE_STEP),
 );
 
-// Only the instantaneous cloud shape tolerates interpolation. Particle
-// positions integrate over time and must keep the original arithmetic.
+// Sine errors accumulate in particle motion but not in fog samples.
 export function fogSine(angle: number): number {
   const scaled = angle * SINE_STEP;
   const whole = Math.floor(scaled);
@@ -164,7 +162,7 @@ function cloudPattern(cfg: AtmoConfig, w: AtmosphereLayer, t: number, scale: num
   const clock = t * (0.52 + billow) + phase;
 
   return (px: number, py: number, vx: number, vy: number) => {
-    // Limit the combined displacement locally. Distant gusts must not slow the whole layer.
+    // Distant gusts must not slow the whole layer.
     const vertical = vy * stretch;
     const speedSq = vx * vx + vertical * vertical;
     const shift = speedSq ? gust / Math.sqrt(1 + speedSq * limit) : 0;
@@ -199,7 +197,7 @@ function fogCrop(ctx: CanvasRenderingContext2D, cfg: AtmoConfig, image: ImageDat
   const { left, top, width, height } = cfg.wind;
   const dx = cfg.width / image.width;
   const dy = cfg.height / image.height;
-  // Include the bilinear footprint, antialiasing and fractional offsets at the clip.
+  // Allow for filtering, antialiasing and fractional clip edges.
   const pad = 4;
   return {
     startX: Math.max(0, Math.floor(left / dx) - pad),
@@ -219,7 +217,6 @@ function paintDirect(
 ) {
   const { startX, startY, endX, endY } = crop;
   const nearby: Current[] = [];
-  // Only crowded fields benefit from pruning distant gusts in strips.
   const span = field.length < 4 ? width : 32;
   for (let first = startX; first < endX; first += span) {
     const last = Math.min(first + span, endX);

@@ -186,7 +186,6 @@ function gustRolls(gust: RollSource): Roll[] {
   const strength = smoothstep(0.25, 1, swirl);
 
   function roll(along: number, across: number, scale: number, speed: number, offset: number): Roll {
-    // Strong rolls meander out of phase and spread as they lose spin after the peak.
     const decay = strength * smoothstep(0.5, 0.82 + 0.16 * offset, age);
     const phase = offset * 2 * Math.PI + age * Math.min(gust.period, 16) * (0.8 + 0.4 * offset);
     const sway = strength * Math.sin(phase);
@@ -221,7 +220,7 @@ export function currentAt(w: Wind, t: number, i: number) {
   const age = Math.min(1, Math.max(0, (t - start) / period));
 
   const speed = background(w, start).speed;
-  // During a lull each gust has its own heading, fixed at its start.
+  // Gusts that start in a lull keep their initial heading.
   const direction = speed ? Math.sign(speed) : vary(16) < 0.5 ? -1 : 1;
   const radius = gustRadius(w, sample(w.ranges.scale, vary(8)));
   const strength = sample(w.ranges.strength, vary(9)) / 100;

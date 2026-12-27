@@ -224,7 +224,7 @@ function validStyle(value: unknown): boolean {
   return validKind(value.kind, effect, weather) && validDividers(value.dividers);
 }
 
-// Check every own key, including names a generic record parser can filter out.
+// Record parsers can skip reserved keys that must be rejected.
 function validStyles(value: unknown): boolean {
   return (
     isRecord(value) &&

@@ -86,7 +86,7 @@ function player(ctx: CanvasRenderingContext2D) {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
     drawWidget(ctx, active.widget, width / scale, height / scale, elapsed, active.images, cache);
-    // Start playback after the synchronous paint, including particle warmup.
+    // Exclude particle warmup from the first time step.
     if (starting) last = performance.now();
   }
 
@@ -133,7 +133,6 @@ function player(ctx: CanvasRenderingContext2D) {
     animated = play;
     if (!animated && frame) pause();
 
-    // Repaint geometry immediately without advancing fog or particles twice in one frame.
     if (frame && mode === "next-frame") return;
     render(frame && mode === "current-frame" ? last : performance.now(), starting);
     if (animated && !frame) frame = requestAnimationFrame(tick);

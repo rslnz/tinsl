@@ -47,7 +47,7 @@ export function useLayerDrag(order: LayerOrder, renaming = false) {
   const { id, index, group, count, drop } = order;
   const enabled = count > 1 && !renaming;
 
-  // Keep the current project callback without re-registering the layer on every edit.
+  // Avoid re-registering rows when the callback changes.
   const data = useRef(order);
   useLayoutEffect(() => {
     data.current = order;
@@ -74,7 +74,6 @@ function pointerDrop(
   const { x, y } = point;
   const hit = document.elementFromPoint(x, y);
   const list = source.element?.parentElement;
-  // The blank area below the last root entry is also a drop target.
   if (group === "top" && list && hit === list && from !== count - 1) {
     const last = list.lastElementChild?.getBoundingClientRect();
     if (last && y >= last.bottom) return { group, index: count - 1, edge: "after" };
@@ -129,7 +128,7 @@ export function useListReorder() {
     },
     onDragOver(event) {
       if (event.operation.activatorEvent instanceof KeyboardEvent) return;
-      // Pointer drops use insertion edges. Keep the rows stationary until release.
+      // Moving rows would shift the drop targets.
       event.preventDefault();
       show(pointerDrop(event.operation));
     },

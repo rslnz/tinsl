@@ -199,7 +199,7 @@ export class ObsClient {
         const event = asObject(data.eventData);
         if (data.eventType === "CustomEvent") this.onCustom?.(event.tinsl);
         this.trackInputEvent(data.eventType, event);
-        // Newer hosts can send unfamiliar events. Leave payload validation to the consumers.
+        // Newer OBS versions can send events outside the typed list.
         (onEvent as RawListener)(data.eventType, event);
       }
     } catch {

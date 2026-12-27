@@ -28,8 +28,7 @@ const atmosphere = {
   hazeColor: text,
 };
 
-// Stored values historically allow arbitrary strings for several editor choices.
-// The editor narrows those fields in EffectParams and AtmosphereLayer.
+// Older documents may contain values outside the editor's current options.
 const fields = v.object({
   ...shared,
   ...atmosphere,

@@ -186,8 +186,7 @@ export function rememberSelection(widget?: LocalWidget) {
   void write(selectionKey, widget?.file.key ?? null);
 }
 
-// Concurrent edits can change fields the current editor doesn't understand.
-// Only a selection change or a format stamp is safe to ignore on write.
+// Conflict checks must include unknown fields, but not selection or schema version.
 function widgetContent({ name, created, document, ...extensions }: SavedWidget) {
   const { id: _selection, project, ...fields } = document;
   const { schemaVersion: _version, ...settings } = project;

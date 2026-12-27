@@ -184,7 +184,7 @@ function resolveCutoutRect(points: Point2D[], size: RasterSize, scaleX: number, 
   const h = Math.max(1, Math.ceil(rawBottom - rawTop));
   if (rawLeft + w <= 0 || rawTop + h <= 0 || rawLeft >= size.width || rawTop >= size.height) return;
 
-  // Clip oversized sprites to the active raster viewport so huge off-bounds cutouts never OOM.
+  // Clipping limits memory use for large offscreen cutouts.
   if (w > 2048 || h > 2048 || w * h > SOFT_MASK_PIXELS) {
     const left = Math.max(0, Math.floor(rawLeft));
     const top = Math.max(0, Math.floor(rawTop));

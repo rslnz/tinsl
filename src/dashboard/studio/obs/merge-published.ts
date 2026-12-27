@@ -145,7 +145,7 @@ function collectRetainedHidden(
   keptHiddenScenes: Set<number>,
   keptHiddenSources: Set<string>,
 ) {
-  // Keep local hide flags for unpublished hidden batches that OBS has no channel for.
+  // OBS cannot restore visibility for unpublished groups.
   if (
     !updated.items.length &&
     local.hiddenScenes?.includes(index) &&

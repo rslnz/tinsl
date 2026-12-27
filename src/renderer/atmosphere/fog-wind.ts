@@ -1,7 +1,6 @@
 import { type Current, minRollRadius, velocity, type Wind } from "./wind.js";
 
-// The fog pattern still samples every texel. Only the spatial scale of the
-// wind determines how many velocities we need, even as gusts come and go.
+// Grid spacing must stay stable as gusts start and stop.
 export function fogWindStep(wind: Wind, pixelSize: number): 1 | 2 | 3 {
   const size = Math.min(wind.width, wind.height);
   const samples = size / pixelSize;
@@ -25,8 +24,7 @@ function cubic(a: number, b: number, c: number, d: number, t: number): number {
 }
 
 export function createFogGrid(width: number, step: 2 | 3) {
-  // Interleaved x/y velocities, with one extra sample on either side of
-  // the interpolation interval. Reuse the rows for the life of this mask.
+  // Cubic interpolation needs a velocity pair beyond each end.
   const row = () => new Float64Array((Math.ceil(width / step) + 3) * 2);
   return { width, step, rows: [row(), row(), row(), row()] as const, line: row() };
 }

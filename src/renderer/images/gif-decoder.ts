@@ -73,7 +73,6 @@ function composition(width: number, height: number): Composition | null {
   const strip = createCanvas(width, rows, { willReadFrequently: true })?.ctx;
   if (!ctx || !strip) return null;
 
-  // Reuse a short RGBA strip alongside gifuct's full frame of palette indices.
   return { ctx, strip, patch: strip.createImageData(width, rows) };
 }
 

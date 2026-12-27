@@ -88,7 +88,6 @@
   color: var(--accent-text);
 }
 
-/* Keep reset hints aligned when their labels have different lengths. */
 .tipArea {
   position: fixed;
   z-index: var(--z-tooltip);

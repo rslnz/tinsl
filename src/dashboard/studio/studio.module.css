@@ -89,7 +89,6 @@
   }
 }
 
-/* Medium (880-1199px): single active panel (Left <-> Right) + Canvas >= 568px */
 @media (max-width: 1199px) {
   .shell {
     display: grid;
@@ -117,7 +116,6 @@
   }
 }
 
-/* Stacked split (640-879px): full-width Canvas on top + compact Left & flexible Right below */
 @media (max-width: 879px) {
   .shell {
     display: grid;
@@ -170,7 +168,6 @@
   }
 }
 
-/* Narrow (<640px): full-width Canvas on top + single active panel below */
 @media (max-width: 639px) {
   .shell {
     display: flex;

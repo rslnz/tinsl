@@ -55,7 +55,7 @@ it("reduces new powder where earlier packets overlap the moving flakes", () => {
   const cfg = buildAtmoConfig(fixed, 160, 32);
   function emitted(x: number) {
     const drops = Array.from({ length: 12 }, () => ({ ...packet, x }));
-    // Slow horizontal motion confines the deposit to the central cell.
+    // Low speed limits the deposit to one cell.
     const particles = cluster(80, 64).map((p) => ({ ...p, vx: 2 }));
     const sim = { particles, lastT: 0, powder: { drops } };
     advancePowder(cfg, fixed, sim, [gust], 0.5, 1 / 30);

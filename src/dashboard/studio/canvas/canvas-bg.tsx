@@ -15,6 +15,7 @@ const CANVAS_BGS: ReadonlyArray<{ id: Exclude<CanvasBg, "image">; label: string 
   { id: "checker", label: "Transparent background" },
 ];
 
+// The background still works in memory if IndexedDB fails.
 export function useCanvasBg() {
   const [mode, setMode] = useState<CanvasBg>(loadCanvasBg);
   const [imageUrl, setImageUrl] = useState<string>();
@@ -47,9 +48,7 @@ export function useCanvasBg() {
       .then((blob) => {
         if (active) applyInitialBlob(blob, gen);
       })
-      .catch(() => {
-        // Ignore storage read errors.
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -71,18 +70,14 @@ export function useCanvasBg() {
     generation.current += 1;
     replaceUrl(URL.createObjectURL(file));
     update("image");
-    void restoreAssetBlobs(new Map([[CANVAS_BG_IMAGE_ID, file]])).catch(() => {
-      // Keep the in-memory background even if IndexedDB is unavailable.
-    });
+    void restoreAssetBlobs(new Map([[CANVAS_BG_IMAGE_ID, file]])).catch(() => {});
   }
 
   function remove() {
     generation.current += 1;
     replaceUrl(undefined);
     if (mode === "image") update(fallbackBg.current);
-    void deleteAssetBlob(CANVAS_BG_IMAGE_ID).catch(() => {
-      // Ignore storage errors so the background is still cleared in memory.
-    });
+    void deleteAssetBlob(CANVAS_BG_IMAGE_ID).catch(() => {});
   }
 
   return {

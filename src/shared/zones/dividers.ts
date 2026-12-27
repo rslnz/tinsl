@@ -70,8 +70,7 @@ export function removeZone(style: Style, zone: number): Style {
   const d = style.dividers;
   if (!d || !Number.isInteger(zone) || zone < 0 || zone >= d.cuts.length + Number(!d.closed))
     return style;
-  // The first open zone has no starting divider. Drop its end while
-  // inheriting the following zone, including that zone's visibility.
+  // The first open zone has only an end divider and inherits the next zone's settings.
   const cut = d.closed ? zone : Math.max(0, zone - 1);
   return mergeAt(style, cut, zone);
 }

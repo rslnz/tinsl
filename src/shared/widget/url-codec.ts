@@ -58,7 +58,7 @@ async function transformBytes(
     await writer.write(copy);
     await writer.close();
   } catch {
-    // Let reading reject if the stream was cancelled early (e.g. size limit).
+    // Preserve the reader's error on early cancellation.
   } finally {
     writer.releaseLock();
   }
@@ -77,9 +77,7 @@ async function encodeRawBytes(raw: Uint8Array): Promise<string> {
         tag = TAG_DEFLATE;
         body = compressed;
       }
-    } catch {
-      // Fall back to uncompressed UTF-8 payload.
-    }
+    } catch {}
   }
 
   const payload = new Uint8Array(1 + body.byteLength);

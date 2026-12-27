@@ -118,7 +118,7 @@ function catenarySpan(
   }
 }
 
-// Half of the cubic Bezier circle constant yields an exact circle/ellipse on 4-point loops.
+// The two neighbors span a diameter in the four-point circle approximation.
 const BEZIER_TANGENT_K = ellipseHandle / 2;
 
 function vertexRoundness(pt: readonly number[]): number {
@@ -139,7 +139,7 @@ function segmentHandle(
   }
 
   if (reflected) {
-    // Open endpoint: reflect across the neighbor so a 3-point arch traces a true half-ellipse.
+    // For three points, reflection approximates a half-ellipse.
     const s = otherRoundness * BEZIER_TANGENT_K;
     return [
       anchor[0] + s * (2 * other[0] - anchor[0] - reflected[0]),

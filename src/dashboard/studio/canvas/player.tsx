@@ -25,7 +25,7 @@ function Layer({ config }: { config: WidgetConfig }) {
   const updateMode = useContext(PathPreviewActive) ? "current-frame" : "immediate";
   useEffect(() => sync(config), [config, sync]);
 
-  // Keep the studio backing buffer fixed to the widget frame so zoom never reallocates or wipes caches.
+  // Zoom must not resize the backing buffer.
   return (
     <WidgetCanvas
       widget={config}

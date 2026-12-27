@@ -272,8 +272,7 @@ function cachedTexture(
     cache.textures.getOrCreate(key, () => rasterize(bounds, local, value, resolution));
   if (!cutouts.length) return material();
 
-  // A composite can outlive its material. Never cache a partial mask when
-  // a temporary canvas is unavailable; the next draw should retry it.
+  // Incomplete masks must stay out of the cache so the next draw can retry.
   let fallback: HTMLCanvasElement | undefined;
   const result = cache.composites.getOrCreate(key + maskKey, () => {
     const raster = material();

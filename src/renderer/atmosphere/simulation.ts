@@ -53,8 +53,7 @@ function wrapRange(value: number, span: number, margin: number) {
 export function edgeOpacity(cfg: AtmoConfig, x: number, y: number, radius = 0): number {
   const pad = cfg.margin / 2;
   if (radius > pad) {
-    // A panoramic image may still cover a large strip after its center exits.
-    // Start fading it earlier, without dimming the middle of a narrow overlay.
+    // Fade wide images early but keep narrow overlays bright at the center.
     const fadeX = Math.min(radius, pad + cfg.width / 4);
     const fadeY = cfg.spin ? Math.min(radius, pad + cfg.height / 4) : pad;
     const u = (pad + Math.min(x, cfg.width - x)) / fadeX;
@@ -66,8 +65,7 @@ export function edgeOpacity(cfg: AtmoConfig, x: number, y: number, radius = 0): 
   return outside <= 0 ? 1 : 1 - smoothstep(0, pad, outside);
 }
 
-// A faint response in the distance keeps the layers moving together
-// without letting a single foreground gust clear the whole view.
+// Keep distant flakes visible through foreground gusts.
 function gustExposure(depth: number): number {
   const far = 0.025 + 0.975 * smoothstep(0.23, 0.65, depth);
   const near = 0.1 + 0.9 * ((1 - depth) / 0.29);
@@ -81,8 +79,7 @@ export function depthOf(jitter: number, nDepth: number): number {
 function initialDepth(i: number, seed: number): number {
   if (i >= 2) return noise(i * 7, seed);
 
-  // A pair in the middle two quarters always has one flake sensitive to gusts.
-  // Vary the order so a repeating shape or color isn't tied to the foreground.
+  // Stagger the first pair so gusts affect sparse snow without favoring one shape.
   const phase = (noise(0, seed) + i * 0.5) % 1;
   return 0.25 + phase * 0.5;
 }
@@ -121,8 +118,7 @@ interface Air {
 }
 
 function airAt(air: Air, p: AtmoParticle, x: number, y: number, dt = 0) {
-  // Sample nearby slices of the same gust. A flake keeps its depth and
-  // lateral phase through a wrap, so the flow stays continuous in time.
+  // Stable offsets preserve each flake's gust response across wraps.
   const u = x + (p.phase / (2 * Math.PI) - 0.5) * air.radius * 0.66;
   const v = y + (p.nDepth - 0.5) * air.radius;
   return dt
@@ -142,8 +138,7 @@ function reenter(p: AtmoParticle, cfg: AtmoConfig, air: Air, fall: number, i: nu
   const fromLeft = vx(left);
   const fromRight = -vx(right);
 
-  // A weak or opposing wind can strand a whole stream of flakes offscreen.
-  // Return them where the current enters, or let gravity bring them in.
+  // Weak or opposing wind can strand flakes offscreen.
   if (Math.max(fromLeft, fromRight) > Math.abs(fall)) {
     p.x = fromLeft > fromRight ? left : right;
     p.vx = fromLeft > fromRight ? fromLeft : -fromRight;
@@ -239,8 +234,7 @@ function resizeParticles(sim: AtmoSim, cfg: AtmoConfig): boolean {
     sy = cfg.height / height;
   if (Math.max(sx, sy, 1 / sx, 1 / sy, sx / sy, sy / sx) >= 2) return false;
 
-  // Leave sub-pixel crop adjustments alone, but accumulate them against
-  // the last resampled size so a slow resize cannot expose an empty strip.
+  // Accumulate small resizes from the last resampled size to avoid gaps.
   if (Math.abs(cfg.width - width) < 3 && Math.abs(cfg.height - height) < 3) return true;
   const { margin, spanX, spanY } = cfg;
   for (const p of sim.particles) {

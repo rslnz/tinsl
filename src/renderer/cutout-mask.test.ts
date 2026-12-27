@@ -88,12 +88,11 @@ test("edtDistances computes exact squared Euclidean distance and respects clippe
   const data = new Uint8ClampedArray(5 * 5 * 4);
   for (let i = 0; i < 25; i++) data[i * 4 + 3] = 255;
   const distances = edtDistances(data, 5, 5, 1, 1, 10);
-  // Corner (0,0) is 1px from boundary; center (2,2) is 3px from boundary.
+  // The expected values are squared distances to exterior pixels.
   assert.equal(distances[0], 1);
   assert.equal(distances[1 * 5 + 1], 4);
   assert.equal(distances[2 * 5 + 2], 9);
 
-  // When top/left edges are clipped, corner (0,0) should not treat top/left as exterior.
   const clipped = edtDistances(data, 5, 5, 1, 1, 10, {
     top: true,
     right: false,

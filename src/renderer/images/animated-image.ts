@@ -85,7 +85,7 @@ function detectAnimation(buf: ArrayBuffer): Animation | undefined {
   if (delays) return { mime: "image/png", delays };
 }
 
-// Lamps and particles share a timeline. Cache only its last index, never a bitmap.
+// Share the frame index without retaining a bitmap.
 const frameSamples = new WeakMap<AnimFrame[], { seconds: number; idx: number }>();
 
 function closeFrames(frames: AnimFrame[]): void {
@@ -116,7 +116,7 @@ async function decodeFrames(
 ): Promise<AnimatedFrames | null> {
   const timeline = frameTimeline<ImageBitmap>(count, 64);
   try {
-    // Timestamps omit zero-delay frames. Read every duration, but retain only sampled bitmaps.
+    // Even skipped frames contribute to the loop duration.
     for (let index = 0; index < count; index++) {
       const { image } = await decoder.decode({ frameIndex: index });
       try {

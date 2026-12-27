@@ -23,8 +23,7 @@ function delayMicros(body: DataView) {
   return (numerator * 1e6) / denominator;
 }
 
-// Some WebCodecs implementations round PNG delays down to whole milliseconds.
-// Read only timing metadata. The browser still decodes and composites the frames.
+// Read PNG delays directly to preserve fractional milliseconds.
 export function apngDelays(buf: ArrayBuffer): number[] | undefined {
   let count: number | undefined;
   const delays: number[] = [];

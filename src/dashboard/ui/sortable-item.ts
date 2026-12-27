@@ -3,8 +3,7 @@ import { Sortable, type SortableTransition } from "@dnd-kit/dom/sortable";
 import { type DragStartEvent, useDragDropManager } from "@dnd-kit/react";
 import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 
-// dnd-kit leaves accessibility attributes on detached activators. An inactive row still
-// contains working buttons and must not announce dragging or disable its descendants.
+// Stale dnd-kit attributes can disable buttons in inactive rows.
 function clearDragAttributes(element: Element | null) {
   element?.removeAttribute("aria-describedby");
   element?.removeAttribute("aria-roledescription");
@@ -21,7 +20,6 @@ interface Item {
   transition?: SortableTransition;
 }
 
-// The list uses drag events only. Register active rows without subscribing each one to drag state.
 export function useSortableItem({ id, index, enabled, group, data, transition }: Item) {
   const manager = useDragDropManager();
   const slot = useRef<{ index: number; item?: Sortable }>({ index });
@@ -64,7 +62,6 @@ export function useSortableItem({ id, index, enabled, group, data, transition }:
   };
 }
 
-// Roll back the DOM preview before another command can change the list or its history.
 export function cancelOnEdit({ operation }: DragStartEvent) {
   const manager = operation.source?.manager;
   const signal = manager?.dragOperation.controller?.signal;

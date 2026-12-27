@@ -188,7 +188,7 @@ function balancePads(
   const dh = box && ref ? box[1] + box[3] - (ref[1] + ref[3]) : 0;
   const [top, right, bottom, left] = [pt + dy, pr + dw, pb + dh, pl + dx];
 
-  // Track each edge independently so overflow on one side never shifts the canvas off-center.
+  // Asymmetric overflow must not shift the canvas center.
   const maxTop = padPeak(reserve?.top, top);
   const maxRight = padPeak(reserve?.right, right);
   const maxBottom = padPeak(reserve?.bottom, bottom);

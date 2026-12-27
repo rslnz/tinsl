@@ -142,7 +142,7 @@ function redirect(item: Placement, scene: Scene, choice: SceneChoice): Placement
   if (!match) throw Error("Choose a source for each decoration.");
   if (choice.origin === scene.key && match.id === sourceKey(target))
     return { ...item, target: { ...target, id: match.id, uid: undefined } };
-  // A different OBS input needs the old geometry only for remapping.
+  // Only remapping needs the old source geometry.
   const { name, input, z, box, shape } = target;
   return { ...item, target: { id: match.id, name, input, z, box, shape } };
 }

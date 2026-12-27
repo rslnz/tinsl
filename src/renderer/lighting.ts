@@ -179,8 +179,7 @@ function paintKey({ color, distance, softness, spread, tilt }: Lighting) {
 
 export function prepareLightStrip(strip: Strip, left: boolean, next?: Strip) {
   const origin = pointBounds(strip.points);
-  // A rounding error or -0 can flip a 180° turn. Use the same coordinates for
-  // the key, the beam and the joint with the next strip.
+  // Normalize signed zero consistently to avoid flipping 180° turns.
   const local = ([x, y]: Point2D): Point2D => [
     rasterCoordinate(x - origin.left),
     rasterCoordinate(y - origin.top),

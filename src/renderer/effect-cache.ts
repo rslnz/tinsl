@@ -239,8 +239,7 @@ export class EffectCache {
     const hint = b + dx + dy;
     const canBake = this.canBakeStamp;
 
-    // A missing sum proves a miss. Collisions and stale hints after eviction
-    // only cost an extra lookup against the exact transform.
+    // A missing hint rules out a hit. A matching hint still needs an exact lookup.
     if (!canBake) {
       this.stampHints ??= new Set(this.stampOrder.map((stamp) => stamp.hint));
       if (!this.stampHints.has(hint)) return;

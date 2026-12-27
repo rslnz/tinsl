@@ -203,7 +203,6 @@ interface RasterEntry<T> {
 
 export class RasterCache<T extends Raster> {
   private readonly entries = new Map<string, RasterEntry<T>>();
-  // Remember misses and displaced entries without retaining their canvases.
   private readonly uncached = new Map<string, Demand>();
   private readonly budget: number;
   private pixels = 0;
@@ -267,7 +266,7 @@ export class RasterCache<T extends Raster> {
     const count = this.size + 1;
     if (this.fits(count, this.pixels + pixels)) return true;
 
-    // Plan the whole eviction first. A failed insertion must leave the cache intact.
+    // Failed insertions must leave cached rasters intact.
     const order = this.evictionOrder(demand);
     let remaining = this.pixels;
     for (const [i, { entry }] of order.entries()) {
@@ -295,7 +294,7 @@ export class RasterCache<T extends Raster> {
       // LRU promotion puts all entries touched this frame at the end.
       if (priority === 1 && current) break;
 
-      // A new scene must be able to replace the old one on its first pass.
+      // Previous demand must not block a new scene's first pass.
       const score = incoming.previous && previous > 1 ? Math.max(current, previous) : current;
       if (score >= priority) continue;
       const candidate = { key, entry, score };
@@ -303,8 +302,7 @@ export class RasterCache<T extends Raster> {
       else idle.push(candidate);
     }
 
-    // Evict idle rasters in LRU order. Within a scan, keep the prefix so
-    // the next frame can reuse it instead of missing on every lookup.
+    // At equal priority, evict idle entries first and preserve the start of the scan.
     return idle.concat(active.reverse()).sort((a, b) => a.score - b.score);
   }
 }
@@ -319,7 +317,7 @@ export function beginRasterFrame(cache: RenderCache): void {
 
 const RASTER_SCALE = 1e9;
 
-// Ignore translation noise and signed zero without merging subpixel edits.
+// Quantize translation noise and normalize signed zero in raster keys.
 export function rasterCoordinate(value: number): number {
   const rounded = Math.round(value * RASTER_SCALE);
   return rounded === 0 ? 0 : rounded / RASTER_SCALE;

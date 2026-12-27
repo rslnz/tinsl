@@ -5,8 +5,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// v.object also accepts arrays with matching properties. Keep validation
-// on the original record so reading never discards unrecognized fields.
+// Reject arrays and validate the original record to preserve unknown fields.
 export function record<const Entries extends v.ObjectEntries>(entries: Entries) {
   const schema = v.object(entries);
   return v.custom<v.InferOutput<typeof schema>>((value) => isRecord(value) && v.is(schema, value));
@@ -20,8 +19,7 @@ export function isTuple(value: unknown, length: number): boolean {
   return Array.isArray(value) && value.length === length && value.every(Number.isFinite);
 }
 
-// A contour can have thousands of vertices. Check in place without creating
-// another array or a validation result for every coordinate.
+// Large contours make per-coordinate validation objects expensive.
 export function pointList(min: number) {
   return v.custom<Point2D[]>(
     (value) => Array.isArray(value) && value.length >= min && value.every((p) => isTuple(p, 2)),

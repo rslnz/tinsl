@@ -36,7 +36,7 @@ function position(
       placement,
       middleware,
     });
-    // A newer layout or a dismissal can precede an asynchronous measurement.
+    // The panel may have moved or closed during measurement.
     if (version !== request) return;
 
     panel.style.left = `${result.x}px`;
@@ -86,7 +86,6 @@ export function positionMenu(
   );
 }
 
-// If neither side fits, cover the parent menu and offer a Back action.
 const coverParent: Middleware = {
   name: "coverParent",
   async fn(state) {

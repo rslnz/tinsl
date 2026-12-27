@@ -45,8 +45,7 @@ function groupVisibility(item: Placement, project: HiddenState) {
   };
 }
 
-// An absent scene has no catalog index. Its placements carry the UUID and
-// both group switches independently of each decoration's own visibility.
+// Missing scenes need per-item group flags until they regain a catalog index.
 export function missingPlacement(item: Placement, key: string, project: HiddenState): Placement {
   if (item.missingScene === key) return item;
   const visibility = groupVisibility(item, project);

@@ -4,7 +4,7 @@ type JsonObject = OBSRequestTypes["SetInputSettings"]["inputSettings"];
 type Source = { sourceName: string };
 type SceneItem = { sceneName: string; sceneItemId: number };
 
-// Private settings are available on recent OBS hosts but absent from the generated 5.0.9 types.
+// The obs-websocket-js 5.0.9 types omit private settings requests.
 type Requests = OBSRequestTypes & {
   GetSourcePrivateSettings: Source;
   SetSourcePrivateSettings: Source & { sourceSettings: JsonObject };
@@ -36,7 +36,7 @@ type Args<T> = [T] extends [undefined]
 
 export type ObsArgs<T extends ObsRequest> = Args<Params<Requests[T]>>;
 
-// Empty payloads are normalized to {}. Generic JSON bags still need runtime narrowing.
+// Arbitrary JSON fields need runtime validation.
 type Field<T> = T extends JsonObject ? unknown : T extends JsonObject[] ? unknown[] : T;
 type Fields<T> = { [K in keyof T]?: Field<T[K]> };
 

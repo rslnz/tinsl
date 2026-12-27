@@ -22,7 +22,6 @@ interface PoolListProps {
 }
 
 function measurePool(list: HTMLElement): PoolGrid {
-  // Capture insertion edges before dnd-kit starts moving the cells.
   return {
     left: list.getBoundingClientRect().left,
     count: list.querySelectorAll(":scope > li[data-move]").length,
@@ -40,6 +39,7 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
       onDragStart={cancelOnEdit}
       onBeforeDragStart={({ operation: { source } }) => {
         const list = source?.element?.parentElement;
+        // Drop targets depend on the original cell positions.
         grid.current = list ? measurePool(list) : null;
       }}
       onCollision={(event) => event.preventDefault()}
@@ -60,13 +60,12 @@ export function PoolList({ children, label, onMove }: PoolListProps) {
         if (canceled && !nativeEvent) resetPreview();
         if (canceled || !layout || !isSortable(source)) return;
 
-        // Pointer moves are batched. Release can reach a different cell before the next frame.
+        // Release may arrive before the last move is processed.
         const from = source.initialIndex;
         const to =
           nativeEvent instanceof PointerEvent
             ? poolDestination(layout, from, nativeEvent.clientX, nativeEvent.clientY)
             : source.index;
-        // Rebuild the preview if its optimistic DOM order diverged from the final drop.
         if (to !== source.index) resetPreview();
         if (from !== to) onMove(from, to);
       }}

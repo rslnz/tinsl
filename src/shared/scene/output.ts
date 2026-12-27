@@ -127,8 +127,7 @@ function cropToTarget(config: CanvasWidget, target: Source, video: Video, scale:
   const top = Math.round((y * video.height) / H);
   fitWidget(config, [left, top, width, height], video);
 
-  // A visibility change must not resize the OBS browser surface. Reserve
-  // space for every decoration and segment, including the ones currently hidden.
+  // Reserve hidden layers and segments to keep OBS bounds stable.
   const layers = config.layers.map(measureLayer);
   const [t, r, b, l] = sourcePads({ layers }, width, height, scale);
   const box: Box = [left - l, top - t, width + l + r, height + t + b];

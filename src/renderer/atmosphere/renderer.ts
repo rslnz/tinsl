@@ -215,8 +215,7 @@ function spriteClip(cfg: AtmoConfig, scale: number) {
   const { left, top, width, height } = cfg.wind;
   const pad = 2 / scale;
   return (p: AtmoParticle, sprite: Sprite, shape: string) => {
-    // The sprite includes its glow. Summed half-extents cover every rotation
-    // and the sprite only shrinks, except for rain at high speed.
+    // Culling must account for rotation, glow and stretched rain.
     const { x, y, w, h } = sprite;
     const stretch = shape === "rain" ? 1 + MAX_RAIN_STRETCH : 1;
     const reach = pad + Math.max(-x, x + w) + stretch * Math.max(-y, y + h);
@@ -272,7 +271,7 @@ function drawParticles(
     const color = palette[ci] ?? "#ffffff";
     const item = pool[pi] ?? { shape: "dot", image: null };
     const sp = sprites[pi * palLen + ci] ?? null;
-    // Advance both choices even for culled particles.
+    // Culling must not shift later choices.
     if (sp && outside?.(p, sp, item.shape)) continue;
     drawSingleParticle(rc, cfg, p, item, color, sp, bucketD, base);
   }

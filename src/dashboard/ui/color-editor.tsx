@@ -142,7 +142,7 @@ export function ColorEditor({
   useEffect(() => () => onLineHover?.(null), [onLineHover]);
   const safeColors = colors.length > 0 ? colors : ["#ffd28c"];
 
-  // Slot identity follows a drag even when colors repeat or an open picker edits its value.
+  // Colors can repeat or change, so they make poor keys.
   const [keys, setKeys] = useState<number[]>([]);
   const move = (from: number, to: number) => {
     const next = moveItem(safeColors, from, to);

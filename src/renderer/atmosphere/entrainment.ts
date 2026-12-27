@@ -15,8 +15,7 @@ interface Groups {
 
 function preparePolygon(points: Point2D[]) {
   const { top, bottom } = pointBounds(points);
-  // Outside this vertical span no edge can cross the ray. Keep the original
-  // x intersection math even near a vertex, where rounding affects the result.
+  // Rounding near vertices can change which edges the ray crosses.
   return (pos: Point2D) => pos[1] >= top && pos[1] < bottom && insidePolygon(pos, points);
 }
 
@@ -28,10 +27,10 @@ export function particleGroups(
   radius: number,
 ): Groups {
   const cells: Cells = new Map();
-  // Keep packed cell keys and their neighbors below 2^53 even on huge virtual canvases.
-  // Larger cells still use the original radius for the distance check.
+  // Keep cell keys below 2^53 without changing the interaction radius.
   const spacing = Math.max(radius, Math.max(width, height) / 2 ** 26);
   const stride = Math.ceil(width / spacing) + 3;
+  // The center cell alone can saturate the sum.
   const offsets = [0, -stride - 1, -stride, -stride + 1, -1, 1, stride - 1, stride, stride + 1];
   const groups = { cells, stride, spacing, offsets, radius };
   if (!particles.length) return groups;
@@ -46,7 +45,6 @@ export function particleGroups(
 
     const key = Math.floor(p.x / spacing) + Math.floor(p.y / spacing) * stride;
     const cell = cells.get(key);
-    // Every neighbor reads this magnitude during the same simulation step.
     const entry = { particle: p, speed: Math.hypot(p.vx, p.vy) };
     if (cell) cell.push(entry);
     else cells.set(key, [entry]);
@@ -63,7 +61,6 @@ export function groupStrength(groups: Groups, x: number, y: number, dx: number, 
   let total = 0,
     pairs = 0;
 
-  // The center often saturates before we need to visit its neighbors.
   for (const offset of offsets) {
     const cell = cells.get(origin + offset);
     if (!cell) continue;

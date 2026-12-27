@@ -7,8 +7,7 @@ export interface DecorationFormat {
 
 export function supportsDecorations(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
-  // v2 adds optional group visibility. A v1 document has no hidden groups.
-  // Both versions still have to pass the project or widget validator.
+  // A supported version still needs project or widget validation.
   return (
     !("schemaVersion" in value) ||
     value.schemaVersion === undefined ||

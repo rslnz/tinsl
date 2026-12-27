@@ -97,8 +97,7 @@ export interface StandaloneOutput {
   config: CanvasWidget;
 }
 
-// Placements and styles are immutable editor snapshots. A layout change
-// creates a new cache. Auto trims points in place, so it always gets fresh layers.
+// Only immutable layers can be reused. Auto-cropping mutates their points.
 export function prepareStandalone(layout: WidgetLayout) {
   const { size, auto } = layout;
   const clip = clipsLayout(layout);

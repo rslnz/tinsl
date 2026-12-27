@@ -163,7 +163,6 @@ it("keeps cached decor layouts for untouched tracks when another layer changes",
     return { curve: [], layout: { step: 10, offset: 0 } };
   });
 
-  // Editing track1 and atmosphere must not invalidate track2's cached layout.
   const nextTrack1 = { ...track1, effects: [{ id: "e1", type: "garland" as const, size: 30 }] };
   const nextAtmo = { ...atmo, haze: 80 };
   cache.begin({ id: "w", type: "canvas", layers: [nextTrack1, track2, nextAtmo] }, canvas);

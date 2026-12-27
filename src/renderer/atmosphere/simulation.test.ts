@@ -131,7 +131,6 @@ it("fades wide images before their centers leave the frame", () => {
 });
 
 it("moves distant flakes with the same gust more gently than the foreground", () => {
-  // The fixture's core has an 80 px radius at 1080p.
   const { at } = simulation({
     wind: 10,
     speed: 0,

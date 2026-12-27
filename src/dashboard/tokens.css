@@ -1,5 +1,5 @@
 :root {
-  /* Surfaces (4 base levels) */
+  /* Surfaces */
   --stage: #141416;
   --rail: #1c1c1f;
   --card: #242428;
@@ -30,7 +30,7 @@
   --text-2: #b8b8c2;
   --text-3: #9696a4;
 
-  /* Accent & CTA (2 oranges) */
+  /* Accent & CTA */
   --accent: #ff984d;
   --accent-soft: rgba(255, 152, 77, 0.14);
   --accent-text: #ffbd83;
@@ -49,7 +49,7 @@
   --warning: #facc68;
   --warning-soft: rgba(250, 204, 104, 0.12);
 
-  /* Layout & geometry (4px grid) */
+  /* Layout & geometry */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 10px;

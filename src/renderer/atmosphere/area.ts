@@ -18,6 +18,22 @@ export function clipScale(
   return a > 0 && a === d && !b && !c ? a : undefined;
 }
 
+const FRAME_CLIP = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+] as const;
+
+export function isFrameClip(path?: readonly Point2D[]): boolean {
+  if (!path?.length) return true;
+
+  return (
+    path.length === FRAME_CLIP.length &&
+    path.every(([x, y], i) => x === FRAME_CLIP[i]?.[0] && y === FRAME_CLIP[i]?.[1])
+  );
+}
+
 const areas = new WeakMap<
   AtmosphereLayer,
   {

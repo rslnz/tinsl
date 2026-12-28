@@ -2,8 +2,10 @@ import { useLayoutEffect, useRef } from "react";
 import type { WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import type { ImageMap } from "./images/animated-image.js";
+import { validReference, widgetScale } from "./layer-frame.js";
 import { canvasPixelRatio } from "./math.js";
 import { createRenderCache, disposeRenderCache } from "./render-cache.js";
+import { resizeWidget } from "./resize-widget.js";
 
 type UpdateMode = "immediate" | "current-frame" | "next-frame";
 
@@ -13,21 +15,6 @@ interface WidgetCanvasProps {
   maxResolution?: number;
   fixedResolution?: boolean;
   updateMode?: UpdateMode;
-}
-
-function validReference(widget: WidgetConfig): { w: number; h: number } | undefined {
-  const ref = widget.referenceSize;
-  return ref && Number.isFinite(ref.w) && Number.isFinite(ref.h) && ref.w > 0 && ref.h > 0
-    ? ref
-    : undefined;
-}
-
-function widgetScale(widget: WidgetConfig, width: number, height: number): number {
-  const ref = validReference(widget);
-  if (!ref) return 1;
-
-  const raw = Math.min(width / ref.w, height / ref.h);
-  return Number.isFinite(raw) ? Math.max(1e-4, Math.min(1000, raw)) : 1;
 }
 
 function imagesChanged(prev: ImageMap | undefined, next: ImageMap): boolean {
@@ -40,7 +27,7 @@ function imagesChanged(prev: ImageMap | undefined, next: ImageMap): boolean {
 }
 
 function logicalSize(active: WidgetCanvasProps, canvas: HTMLCanvasElement): [number, number] {
-  const ref = active.fixedResolution ? validReference(active.widget) : undefined;
+  const ref = active.fixedResolution ? validReference(active.widget.referenceSize) : undefined;
   return ref ? [ref.w, ref.h] : [Math.max(1, canvas.clientWidth), Math.max(1, canvas.clientHeight)];
 }
 
@@ -72,6 +59,7 @@ function player(ctx: CanvasRenderingContext2D) {
   let elapsed = 0;
   let last = performance.now();
   let active: WidgetCanvasProps | undefined;
+  let scene: WidgetConfig | undefined;
 
   let width = 0,
     height = 0,
@@ -82,7 +70,7 @@ function player(ctx: CanvasRenderingContext2D) {
   let suspended = !ctx.canvas.getClientRects().length;
 
   function render(now: number, starting = false) {
-    if (!active || suspended) return;
+    if (!active || !scene || suspended) return;
 
     if (!starting && now > last) {
       elapsed += Math.min(0.1, (now - last) / 1000);
@@ -92,7 +80,17 @@ function player(ctx: CanvasRenderingContext2D) {
     ctx.resetTransform();
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
-    drawWidget(ctx, active.widget, width / scale, height / scale, elapsed, active.images, cache);
+    drawWidget(
+      ctx,
+      scene,
+      width / scale,
+      height / scale,
+      elapsed,
+      active.images,
+      cache,
+      "empty",
+      active.fixedResolution ? undefined : scale,
+    );
 
     // Exclude particle warmup from the first time step.
     if (starting) last = performance.now();
@@ -167,7 +165,10 @@ function player(ctx: CanvasRenderingContext2D) {
     if (suspended) return;
 
     if (measure) resize();
-    scale = widgetScale(next.widget, width, height);
+    scale = widgetScale(next.widget.referenceSize, width, height);
+    scene = next.fixedResolution
+      ? next.widget
+      : resizeWidget(next.widget, width / scale, height / scale);
     updatePlayback(isWidgetAnimated(next.widget, next.images), mode);
   }
 

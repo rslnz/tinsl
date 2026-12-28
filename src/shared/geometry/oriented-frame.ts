@@ -1,11 +1,19 @@
-import { bounds, H, type Placement, W } from "../scene/scene.js";
+import { type Box, bounds, H, type Placement, placementBox, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
-import { mapHandles } from "./bezier.js";
+import { add, diff, mapHandles } from "./bezier.js";
 import type { Video } from "./obs-geometry.js";
-import { shapeExtent, uniformScaleFactor } from "./transform-path.js";
+import {
+  changeVectorAspect,
+  shapeExtent,
+  turnVector,
+  uniformScaleFactor,
+} from "./transform-path.js";
 
 // Rotate in canvas pixels. Logical coordinates have different X and Y scales.
-export function orientedFrame(item: Placement, size: Video) {
+export function orientedFrame(
+  item: Pick<Placement, "points" | "curves" | "rotation" | "closed">,
+  size: Video,
+) {
   const degrees = item.rotation ?? 0;
   const radians = (degrees * Math.PI) / 180;
   const c = Math.cos(radians),
@@ -31,6 +39,77 @@ export function orientedFrame(item: Placement, size: Video) {
   }
 
   return { degrees, c, s, width, height, at, local, resize };
+}
+
+// Resize along the shape's axes. Stretching an already rotated path in screen
+// coordinates would shear the contour and detach its local cutouts.
+function changeAspect(
+  shape: Pick<Placement, "points" | "curves" | "rotation" | "closed" | "rotationBase">,
+  before: number,
+  after: number,
+  frame = orientedFrame(shape, { width: W * before, height: H }),
+) {
+  if (!shape.points?.length) return {};
+  const center = frame.at([0.5, 0.5]);
+
+  function transform(v: Point2D): Point2D {
+    return changeVectorAspect(v, before, after, frame.c, frame.s);
+  }
+
+  // Rebuilding a pivot from the rotated bounding box shifts asymmetric contours.
+  const base = shape.rotationBase;
+  const unrotate = (point: Point2D) => turnVector(point, before, frame.c, -frame.s);
+  const rotationBase = base?.angle
+    ? {
+        ...base,
+        angle: 0,
+        points: shape.points.map((p) => add(center, unrotate(diff(p, center)))),
+        curves: mapHandles(shape.curves, unrotate),
+      }
+    : base;
+
+  return {
+    points: shape.points.map((p) => add(center, transform(diff(p, center)))),
+    curves: mapHandles(shape.curves, transform),
+    rotationBase,
+  };
+}
+
+function adaptMasks(item: Placement, before: number, after: number): Partial<Placement> {
+  if (!before || !after || Math.abs(before - after) < 1e-10) return {};
+  const cutouts = item.cutouts?.map((cut) =>
+    cut.rotation ? { ...cut, ...changeAspect({ ...cut, closed: true }, before, after) } : cut,
+  );
+  return { cutouts };
+}
+
+function insetAspect(item: Placement, aspect: number) {
+  const [, , width, height] = placementBox(item);
+  return height ? (width * aspect * H) / (height * W) : 0;
+}
+
+export function adaptAspect(
+  item: Placement,
+  before: number,
+  after: number,
+  destination: Box = item.target.box,
+): Partial<Placement> {
+  const rotatedMask = item.cutouts?.some((cut) => cut.rotation);
+  if (!item.points?.length) {
+    if (!rotatedMask) return {};
+
+    // Insets stay in scene units, so each local frame must be measured separately.
+    const next = { ...item, target: { ...item.target, box: destination } };
+    return adaptMasks(item, insetAspect(item, before), insetAspect(next, after));
+  }
+
+  if ((!item.rotation && !rotatedMask) || Math.abs(before - after) < 1e-10) return {};
+  const frame = orientedFrame(item, { width: W * before, height: H });
+  const shape = item.rotation ? changeAspect(item, before, after, frame) : {};
+  if (!rotatedMask || !frame.width || !frame.height) return shape;
+
+  const local = (frame.width * H) / (frame.height * W);
+  return { ...shape, ...adaptMasks(item, local, (local * after) / before) };
 }
 
 type Frame = ReturnType<typeof orientedFrame>;

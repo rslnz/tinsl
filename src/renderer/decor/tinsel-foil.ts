@@ -137,7 +137,10 @@ export function pompomFoil(
   });
 }
 
-export function drawFoil({ ctx, seconds, tinselReflections }: RenderContext, foil: Foil[]): void {
+export function drawFoil(rc: RenderContext, foil: Foil[]): void {
+  const { ctx, seconds } = rc;
+  if (foil[0]?.sparkle) rc.tinselReflections.push({ strands: foil, scale: rc.layerScale });
+
   for (const strand of foil) {
     const { n3, phase, sparkle } = strand;
     const wave = sparkle ? 0.5 + 0.5 * Math.sin(seconds * (2 + n3 * 2.5) + phase) : 0;
@@ -154,7 +157,6 @@ export function drawFoil({ ctx, seconds, tinselReflections }: RenderContext, foi
     if (sparkle <= 0) continue;
 
     strand.shimmerWave = wave;
-    tinselReflections.push(strand);
 
     if (wave > 0.96 && n3 > 1 - sparkle * 0.22) {
       const alpha = Math.min(0.72, (wave - 0.96) * 20 * (0.35 + sparkle * 0.65));

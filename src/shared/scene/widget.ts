@@ -3,6 +3,7 @@ import { contourGeometry } from "../geometry/contour.js";
 import { cutoutMasks } from "../geometry/cutouts.js";
 import type { Video } from "../geometry/obs-geometry.js";
 import { pointPosition } from "../geometry/point-shape.js";
+import { rotationPivot } from "../widget/layer-rotation.js";
 import { pointStrandAngle, resolveLightMounting } from "../widget/light-mounting.js";
 import { pointNeon } from "../widget/neon.js";
 import type {
@@ -41,7 +42,7 @@ function layerMasks(item: Placement, size?: Video) {
 
 function renderEffect(item: Placement, style: Style, size?: Video) {
   const effect = { ...style.effect, id: item.id };
-  if (effect.textures) {
+  if (effect.type === "textures" && effect.textures) {
     effect.textures = {
       ...effect.textures,
       cutouts: layerMasks(item, size),
@@ -114,17 +115,32 @@ function pointLayer(item: Placement, effect: DecorEffect): CanvasLayer | undefin
 }
 
 export function layer(item: Placement, style: Style, size?: Video): CanvasLayer {
+  const result = buildLayer(item, style, size);
+  if (item.pixelCanvas) {
+    const { width, height } = size ?? item.pixelCanvas;
+    result.pixelFrame = { width, height };
+  } else if (item.rotation || item.cutouts?.some((cut) => !cut.hidden && cut.rotation)) {
+    const frame = size ?? { width: W, height: H };
+    result.rotationFrame = { ...rotationPivot(item, frame), aspect: frame.width / frame.height };
+  }
+
+  return result;
+}
+
+function buildLayer(item: Placement, style: Style, size?: Video): CanvasLayer {
   const id = item.id;
 
-  if (isWeather(style.kind))
+  if (isWeather(style.kind)) {
+    const { pixelFrame: _pixel, rotationFrame: _rotation, ...weather } = style.weather;
     return {
-      ...style.weather,
+      ...weather,
       id,
       cutouts: layerMasks(item, size),
       clipPath: (usesParticleInsets(item, style.kind) ? outline(item) : pathOf(item)).map(
         ([x, y]) => [x / W, y / H],
       ),
     };
+  }
 
   const effect = renderEffect(item, style, size);
   const point = pointLayer(item, effect);

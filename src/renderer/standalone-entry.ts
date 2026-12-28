@@ -1,4 +1,4 @@
-import { collectWidgetUrls, isWidgetConfig, type WidgetConfig } from "../shared/index.js";
+import { collectWidgetUrls, readWidgetConfig, type WidgetConfig } from "../shared/index.js";
 import { drawWidget, isWidgetAnimated } from "./draw-widget.js";
 import {
   disposeImage,
@@ -7,8 +7,10 @@ import {
   loadDataUrlImage,
   loadExternalImage,
 } from "./images/animated-image.js";
+import { validReference, widgetScale } from "./layer-frame.js";
 import { canvasPixelRatio } from "./math.js";
 import { createRenderCache, disposeRenderCache } from "./render-cache.js";
+import { resizeWidget } from "./resize-widget.js";
 
 interface StandalonePayload {
   widget: WidgetConfig;
@@ -40,14 +42,10 @@ function createSurface({ widget, referenceSize }: StandalonePayload, images: Ima
   document.body.appendChild(canvas);
 
   const cache = createRenderCache();
-  const validRef = Boolean(
-    referenceSize &&
-      Number.isFinite(referenceSize.width) &&
-      Number.isFinite(referenceSize.height) &&
-      referenceSize.width > 0 &&
-      referenceSize.height > 0,
-  );
+  const ref = referenceSize && validReference({ w: referenceSize.width, h: referenceSize.height });
+  const scene = ref ? { ...widget, referenceSize: ref } : widget;
 
+  let projected = scene;
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -57,11 +55,9 @@ function createSurface({ widget, referenceSize }: StandalonePayload, images: Ima
     width = Math.max(1, window.innerWidth);
     height = Math.max(1, window.innerHeight);
     dpr = canvasPixelRatio(window);
-    scale =
-      validRef && referenceSize
-        ? Math.max(1e-6, Math.min(width / referenceSize.width, height / referenceSize.height))
-        : 1;
+    scale = widgetScale(scene.referenceSize, width, height);
 
+    projected = resizeWidget(scene, width / scale, height / scale);
     const targetW = Math.round(width * dpr);
     const targetH = Math.round(height * dpr);
     if (canvas.width !== targetW) canvas.width = targetW;
@@ -71,9 +67,18 @@ function createSurface({ widget, referenceSize }: StandalonePayload, images: Ima
   const render = (seconds: number) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    // Normalized paths fill the viewport. Scale pixel-based effects uniformly.
     ctx.scale(scale, scale);
-    drawWidget(ctx, widget, width / scale, height / scale, seconds, images, cache);
+    drawWidget(
+      ctx,
+      projected,
+      width / scale,
+      height / scale,
+      seconds,
+      images,
+      cache,
+      "empty",
+      scale,
+    );
   };
 
   return { resize, render, cache };
@@ -148,9 +153,8 @@ function boot(): void {
     return;
   }
 
-  if (!isWidgetConfig(payload?.widget)) return;
-
-  mountStandalonePlayer(payload);
+  const widget = readWidgetConfig(payload?.widget);
+  if (widget) mountStandalonePlayer({ ...payload, widget });
 }
 
 boot();

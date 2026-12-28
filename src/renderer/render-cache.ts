@@ -118,13 +118,15 @@ export interface RenderCache {
 
 export interface RenderContext {
   ctx: CanvasRenderingContext2D;
+  canErase: boolean;
+  layerScale: number;
   width: number;
   height: number;
   seconds: number;
   images: ImageMap;
   cache: RenderCache;
   sceneLights: SceneLight[];
-  tinselReflections: TinselReflection[];
+  tinselReflections: { strands: TinselReflection[]; scale: number }[];
 }
 
 export interface SmoothCurve extends Array<Point2D> {

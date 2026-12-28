@@ -1,7 +1,31 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createAtmosphereLayer } from "../../shared/widget/schema.js";
-import { atmosphereArea } from "./area.js";
+import { atmosphereArea, isFrameClip } from "./area.js";
+
+it("recognizes the full frame with or without an explicit clip", () => {
+  assert.ok(isFrameClip());
+  assert.ok(
+    isFrameClip([
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]),
+  );
+});
+
+it("keeps partial clips isolated even when their bounds span the frame", () => {
+  assert.equal(
+    isFrameClip([
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0.75],
+    ]),
+    false,
+  );
+});
 
 it("extends the simulation into padding while keeping the cutout in place", () => {
   const layer = createAtmosphereLayer("snow");

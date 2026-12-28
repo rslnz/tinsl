@@ -106,12 +106,7 @@ it("shares the same ordered visible layers and sizing for the preview and export
 
   const before = structuredClone({ items, styles });
 
-  for (const layout of [
-    base,
-    { ...base, auto: true },
-    { ...base, contain: true },
-    { ...base, crop: true },
-  ]) {
+  for (const layout of [base, { ...base, auto: true }, { ...base, crop: false }]) {
     const output = prepareStandalone(layout)(items, styles);
     const frame = standaloneFrame(size, items, styles, clipsLayout(layout), layout.auto);
     assert.deepEqual(output.frame, frame);
@@ -127,7 +122,7 @@ it("shares the same ordered visible layers and sizing for the preview and export
 
 it("reuses only unchanged fixed layers and shrinks margins when the largest one changes", () => {
   const size = { width: 1280, height: 720 };
-  const prepare = prepareStandalone(initialLayout(size));
+  const prepare = prepareStandalone({ ...initialLayout(size), crop: false });
   const large = styleFor("lights");
   large.effect.size = 100;
   const second = { ...item, id: "second", style: "large" };
@@ -144,4 +139,47 @@ it("reuses only unchanged fixed layers and shrinks margins when the largest one 
   const moved = prepare([{ ...item, offset: 150 }], styles);
   assert.notEqual(moved.config.layers[0], next.config.layers[0]);
   assert.deepEqual(moved.frame, standaloneFrame(size, [{ ...item, offset: 150 }], styles));
+});
+
+it("exports only pixel-sized layers with the unpadded reference frame", () => {
+  const size = { width: 1920, height: 1080 };
+  const fixed = { ...item, id: "fixed", pixelCanvas: size, offset: 0 };
+  const output = prepareStandalone({ ...initialLayout(size), crop: false })([fixed, item], styles);
+  assert.ok(output.frame.width > size.width);
+  assert.deepEqual(
+    output.config.layers.map((layer) => layer.pixelFrame),
+    [size, undefined],
+  );
+});
+
+it("uses the trimmed coordinate frame for an automatic pixel mask", () => {
+  const size = { width: 1280, height: 720 };
+  const fog = {
+    ...place("snow", blank, screen, "fog"),
+    pixelCanvas: size,
+    points: [
+      [80, 40],
+      [560, 40],
+      [560, 280],
+      [80, 280],
+    ] as [number, number][],
+    closed: true,
+  };
+  const output = prepareStandalone({ ...initialLayout(size), auto: true })([fog], {
+    fog: styleFor("snow"),
+  });
+  const layer = output.config.layers[0];
+  assert.ok(layer && !isDecorTrack(layer));
+  assert.deepEqual(layer.pixelFrame, { width: 480, height: 240 });
+  assert.deepEqual(layer.clipPath?.[0], [0, 0]);
+  assert.deepEqual(fog.pixelCanvas, size);
+});
+
+it("takes atmosphere geometry only from the placement, not from style extensions", () => {
+  const style = styleFor("snow");
+  style.weather.pixelFrame = { width: 0, height: 0 };
+  style.weather.rotationFrame = { center: [0.5, 0.5], angle: 45, aspect: 1 };
+  const fog = layer(place("snow", blank, screen, "fog"), style);
+  assert.equal(fog.pixelFrame, undefined);
+  assert.equal(fog.rotationFrame, undefined);
 });

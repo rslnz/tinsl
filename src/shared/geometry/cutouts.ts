@@ -1,5 +1,6 @@
 import { aspectOf, H, outline, type Placement, W } from "../scene/scene.js";
 import type { Cutout, CutoutMask } from "../widget/cutouts.js";
+import { rotationPivot } from "../widget/layer-rotation.js";
 import type { Point2D } from "../widget/schema.js";
 import { ellipse, mapHandles, refreshSmoothCurves, remapCurves } from "./bezier.js";
 import { roundedPath } from "./contour.js";
@@ -111,7 +112,15 @@ export function cutoutMasks(item: Placement, size: Video): CutoutMask[] {
         cut.corners,
         cut.curves,
       );
-      return { points: points.map(([x, y]): Point2D => [x / W, y / H]), softness: cut.softness };
+      const mask: CutoutMask = {
+        points: points.map(([x, y]): Point2D => [x / W, y / H]),
+        softness: cut.softness,
+      };
+      if (!item.pixelCanvas && value.rotation) {
+        mask.pivot = rotationPivot({ ...cut, closed: true }, size);
+      }
+
+      return mask;
     })
     .filter((mask) => mask.points.length >= 3);
 }

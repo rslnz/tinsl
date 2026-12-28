@@ -1,10 +1,8 @@
 import {
   type AtmosphereLayer,
-  type CanvasLayer,
   type DecorEffect,
   type EffectParams,
   isDecorTrack,
-  isLightsEffect,
   isTinselEffect,
   type OrnamentType,
   type WidgetConfig,
@@ -14,42 +12,10 @@ import { atmosphereArea } from "./atmosphere/area.js";
 import { drawMaskedAtmosphere } from "./atmosphere/cutouts.js";
 import { hasFogMotion } from "./atmosphere/fog.js";
 import { drawTinselReflections } from "./decor/tinsel.js";
-import { drawContourLights, drawModifiers } from "./draw-track.js";
+import { drawTrack } from "./draw-track.js";
 import type { ImageMap } from "./images/animated-image.js";
-import { num } from "./math.js";
+import { pixelLayerFrame, resolvePads } from "./layer-frame.js";
 import { beginRasterFrame, type RenderCache, type RenderContext } from "./render-cache.js";
-
-export function resolvePads(
-  pads: readonly number[] | undefined,
-  width: number,
-  height: number,
-): [number, number, number, number] {
-  let pt = 0;
-  let pr = 0;
-  let pb = 0;
-  let pl = 0;
-
-  if (Array.isArray(pads) && pads.length === 4) {
-    pt = num(pads[0], 0, 0, height);
-    pr = num(pads[1], 0, 0, width);
-    pb = num(pads[2], 0, 0, height);
-    pl = num(pads[3], 0, 0, width);
-  }
-
-  if (pl + pr > width - 1) {
-    const s = Math.max(0, width - 1) / (pl + pr);
-    pl *= s;
-    pr *= s;
-  }
-
-  if (pt + pb > height - 1) {
-    const s = Math.max(0, height - 1) / (pt + pb);
-    pt *= s;
-    pb *= s;
-  }
-
-  return [pt, pr, pb, pl];
-}
 
 function drawAtmosphereLayer(
   rc: RenderContext,
@@ -83,14 +49,14 @@ function drawAtmosphereLayer(
   ctx.restore();
 }
 
-function drawLayers(
-  rc: RenderContext,
-  layers: readonly CanvasLayer[],
-  pl: number,
-  pt: number,
-  iw: number,
-  ih: number,
-): void {
+function drawLayers(rc: RenderContext, widget: WidgetConfig, playbackScale?: number): void {
+  const { layers, pads } = widget;
+  const [top, right, bottom, left] = resolvePads(pads, rc.width, rc.height);
+  const fluid = {
+    width: Math.max(1, rc.width - left - right),
+    height: Math.max(1, rc.height - top - bottom),
+    scale: 1,
+  };
   const visibleAtmospheres = layers.filter(
     (layer) => !isDecorTrack(layer) && layer.visible !== false,
   ).length;
@@ -98,25 +64,29 @@ function drawLayers(
   for (const layer of layers) {
     if (layer.visible === false) continue;
 
-    if (!isDecorTrack(layer)) {
+    const decor = isDecorTrack(layer);
+    if (!decor) {
       drawTinselReflections(rc);
       rc.tinselReflections.length = 0;
       rc.sceneLights.length = 0;
-      drawAtmosphereLayer(rc, layer, pl, pt, iw, ih, visibleAtmospheres);
-    } else {
-      rc.cache.effects.track(layer.id);
-      if (
-        layer.editableContour &&
-        layer.kind === "path" &&
-        layer.effects.length === 1 &&
-        layer.effects[0] &&
-        isLightsEffect(layer.effects[0])
-      ) {
-        drawContourLights(rc, layer, pl, pt, iw, ih);
-      } else {
-        drawModifiers(rc, layer, pl, pt, iw, ih);
-      }
     }
+
+    const { width, height, scale } =
+      playbackScale && layer.pixelFrame
+        ? pixelLayerFrame(layer.pixelFrame, widget, playbackScale)
+        : fluid;
+    let local = rc;
+    if (scale !== 1) {
+      rc.ctx.save();
+      rc.ctx.scale(scale, scale);
+      local = { ...rc, width: rc.width / scale, height: rc.height / scale, layerScale: scale };
+    }
+
+    if (decor) drawTrack(local, layer, left, top, width, height);
+    else drawAtmosphereLayer(local, layer, left, top, width, height, visibleAtmospheres);
+
+    if (scale !== 1) rc.ctx.restore();
+    rc.canErase = false;
   }
 }
 
@@ -128,12 +98,16 @@ export function drawWidget(
   time: number,
   images: ImageMap,
   cache: RenderCache,
+  target: "empty" | "preserve" = "preserve",
+  playbackScale?: number,
 ): void {
   beginRasterFrame(cache);
   cache.effects.begin(widget, ctx.canvas);
 
   const rc: RenderContext = {
     ctx,
+    canErase: target === "empty",
+    layerScale: 1,
     width,
     height,
     seconds: Number.isFinite(time) ? Math.max(0, time) : 0,
@@ -143,11 +117,7 @@ export function drawWidget(
     tinselReflections: [],
   };
 
-  const [pt, pr, pb, pl] = resolvePads(widget.pads, rc.width, rc.height);
-  const iw = Math.max(1, rc.width - pl - pr);
-  const ih = Math.max(1, rc.height - pt - pb);
-
-  drawLayers(rc, widget.layers, pl, pt, iw, ih);
+  drawLayers(rc, widget, playbackScale);
   drawTinselReflections(rc);
 }
 

@@ -6,6 +6,7 @@ import {
   type DecorEffect,
   type FramePads,
   isDecorTrack,
+  type PathPoint,
 } from "../widget/schema.js";
 import {
   type Box,
@@ -68,16 +69,35 @@ export function batchesFor(project: Project): Map<string, OutputBatch> {
 export function fitWidget(widget: CanvasWidget, box: Box, video: Video): void {
   const [left, top, width, height] = box;
 
-  for (const layer of widget.layers) {
-    const points = isDecorTrack(layer) ? layer.points : layer.clipPath;
+  function project(point: PathPoint) {
+    point[0] = (point[0] * video.width - left) / width;
+    point[1] = (point[1] * video.height - top) / height;
+  }
 
-    const masks = isDecorTrack(layer)
-      ? layer.effects.flatMap((e) => e.textures?.cutouts?.flatMap((c) => c.points) ?? [])
-      : (layer.cutouts?.flatMap((c) => c.points) ?? []);
-    for (const point of [...(points ?? []), ...masks]) {
-      point[0] = (point[0] * video.width - left) / width;
-      point[1] = (point[1] * video.height - top) / height;
+  for (const layer of widget.layers) {
+    // Auto trim and OBS cropping both replace the basis of normalized coordinates.
+    if (layer.pixelFrame) layer.pixelFrame = { width, height };
+    if (layer.rotationFrame) {
+      layer.rotationFrame.aspect = width / height;
+      project(layer.rotationFrame.center);
     }
+
+    fitLayerPoints(layer, project);
+  }
+}
+
+function fitLayerPoints(layer: CanvasLayer, project: (point: PathPoint) => void) {
+  const points = isDecorTrack(layer) ? layer.points : layer.clipPath;
+  points?.forEach(project);
+
+  const masks = isDecorTrack(layer)
+    ? layer.effects.flatMap((effect) =>
+        effect.type === "textures" ? (effect.textures?.cutouts ?? []) : [],
+      )
+    : (layer.cutouts ?? []);
+  for (const cut of masks) {
+    cut.points.forEach(project);
+    if (cut.pivot) project(cut.pivot.center);
   }
 }
 

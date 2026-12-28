@@ -209,7 +209,7 @@ export function drawLight(
   glow: number,
   shape = "classic",
 ): void {
-  const { ctx, cache, seconds, sceneLights } = rc;
+  const { ctx, cache, seconds, sceneLights, layerScale } = rc;
 
   ctx.save();
   ctx.translate(x, y);
@@ -222,11 +222,11 @@ export function drawLight(
     const alpha = ctx.globalAlpha;
     if (alpha > 0.12)
       sceneLights.push({
-        x,
-        y,
+        x: x * layerScale,
+        y: y * layerScale,
         rgb: sprite.rgb,
         a: alpha,
-        rad: Math.max(38, size * 2.6 + (glow || 0) * 0.22),
+        rad: Math.max(38, size * 2.6 + (glow || 0) * 0.22) * layerScale,
       });
   }
 

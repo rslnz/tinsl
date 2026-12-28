@@ -4,9 +4,10 @@ import { defaultLighting } from "../shared/widget/lighting.js";
 import { createAtmosphereLayer, type DecorEffect } from "../shared/widget/schema.js";
 import { defaultTextures } from "../shared/widget/textures.js";
 import { fogSampleTime } from "./atmosphere/fog.js";
-import { isWidgetAnimated, resolvePads } from "./draw-widget.js";
+import { isWidgetAnimated } from "./draw-widget.js";
 import { trackSignaturesOf } from "./effect-bounds.js";
 import { EffectCache } from "./effect-cache.js";
+import { resolvePads } from "./layer-frame.js";
 
 it("preserves large spotlight margins that fit the frame", () => {
   assert.deepEqual(resolvePads([0, 0, 3100, 1650], 3570, 4180), [0, 0, 3100, 1650]);

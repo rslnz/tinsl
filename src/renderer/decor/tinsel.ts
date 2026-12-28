@@ -229,15 +229,16 @@ function reflectionIndex(lights: readonly SceneLight[]) {
 }
 
 function findStrongestLight(
-  s: TinselReflection,
+  x: number,
+  y: number,
   sceneLights: readonly SceneLight[],
 ): { light: SceneLight; weight: number } | null {
   let bestL: SceneLight | null = null;
   let bestW = 0;
 
   for (const L of sceneLights) {
-    const dx = s.endX - L.x;
-    const dy = s.endY - L.y;
+    const dx = x - L.x;
+    const dy = y - L.y;
     const d2 = dx * dx + dy * dy;
     if (d2 >= L.rad * L.rad) continue;
 
@@ -262,12 +263,34 @@ export function drawTinselReflections(rc: RenderContext): void {
   ctx.globalCompositeOperation = "source-over";
   ctx.lineCap = "round";
 
-  for (const s of tinselReflections) {
+  for (const { strands, scale } of tinselReflections) {
+    if (scale !== 1) {
+      ctx.save();
+      ctx.scale(scale, scale);
+    }
+
+    drawReflections(ctx, strands, scale, nearby);
+    if (scale !== 1) ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawReflections(
+  ctx: CanvasRenderingContext2D,
+  strands: TinselReflection[],
+  scale: number,
+  nearby: ReturnType<typeof reflectionIndex>,
+) {
+  for (const s of strands) {
     const facet = s.n3 * 0.65 + s.shimmerWave * 0.35;
     const thresh = 0.86 - s.sparkle * 0.42;
     if (facet < thresh) continue;
 
-    const hit = findStrongestLight(s, nearby(s.endX, s.endY));
+    // Lights from all layers share the scene coordinate system.
+    const x = s.endX * scale;
+    const y = s.endY * scale;
+    const hit = findStrongestLight(x, y, nearby(x, y));
     if (!hit) continue;
 
     const [lr, lg, lb] = hit.light.rgb;
@@ -304,6 +327,4 @@ export function drawTinselReflections(rc: RenderContext): void {
       );
     }
   }
-
-  ctx.restore();
 }

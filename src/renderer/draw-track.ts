@@ -4,6 +4,7 @@ import {
   contourSections,
   type DecorEffect,
   type DecorTrack,
+  isLightsEffect,
   isTinselEffect,
   type OrnamentType,
   type PathPoint,
@@ -19,7 +20,7 @@ import { drawNeon } from "./neon.js";
 import type { RenderContext, SmoothCurve } from "./render-cache.js";
 import { drawTextures } from "./textures.js";
 
-export function drawModifiers(
+export function drawTrack(
   rc: RenderContext,
   track: DecorTrack,
   pl: number,
@@ -27,6 +28,19 @@ export function drawModifiers(
   iw: number,
   ih: number,
 ): void {
+  rc.cache.effects.track(track.id);
+  const [first] = track.effects;
+  if (
+    track.editableContour &&
+    track.kind === "path" &&
+    track.effects.length === 1 &&
+    first &&
+    isLightsEffect(first)
+  ) {
+    drawContourLights(rc, track, pl, pt, iw, ih);
+    return;
+  }
+
   const pathData = trackPath(track, iw, ih, pl, pt);
   const pts: SmoothCurve = pathData.points;
   if (pathData.smooth) pts._smooth = true;
@@ -108,7 +122,7 @@ const ornamentDrawers = {
   (rc: RenderContext, effect: DecorEffect, pts: SmoothCurve, seed: number, height: number) => void
 >;
 
-export function drawContourLights(
+function drawContourLights(
   rc: RenderContext,
   track: DecorTrack,
   pl: number,

@@ -5,7 +5,7 @@ import { ellipseAxes } from "./circle.js";
 import { roundedPath } from "./contour.js";
 import type { Video } from "./obs-geometry.js";
 
-function turnVector(
+export function turnVector(
   [x, y]: Point2D,
   aspect: number,
   cos: number,
@@ -13,6 +13,17 @@ function turnVector(
   factor = 1,
 ): Point2D {
   return [(x * cos - (y * sin) / aspect) * factor, (x * sin * aspect + y * cos) * factor];
+}
+
+export function changeVectorAspect(
+  vector: Point2D,
+  before: number,
+  after: number,
+  c: number,
+  s: number,
+): Point2D {
+  const local = turnVector(vector, before, c, -s);
+  return turnVector(local, after, c, s);
 }
 
 export function rotateContour(

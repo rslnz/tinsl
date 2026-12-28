@@ -21,17 +21,22 @@ interface Props {
   onDeepPick?: (pos: Point2D, e: PointerEvent) => void;
 }
 
-function canvasPoint(e: PointerEvent<HTMLButtonElement>): Point2D {
-  const [x, y] = clientToCanvas(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
-  return [Math.round(x), Math.round(y)];
-}
-
 function Draw({ studio }: { studio: CutoutControls }) {
   const [cursor, move] = useState<Point2D>();
   const focus = studio.cutout;
   if (!focus?.draft) return null;
   const { draft } = focus;
   const path = cursor ? [...draft, cursor] : draft;
+
+  function canvasPoint(e: PointerEvent<HTMLButtonElement>) {
+    return clientToCanvas(
+      e.clientX,
+      e.clientY,
+      e.currentTarget.getBoundingClientRect(),
+      studio.canvasSize,
+    );
+  }
+
   return (
     <div className={s.layer}>
       <button

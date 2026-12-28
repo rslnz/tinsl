@@ -1,4 +1,5 @@
 import { type HTMLAttributes, type PointerEvent, useLayoutEffect, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { pointLine } from "../../../shared/geometry/point-shape.js";
 import type { Point2D } from "../../../shared/index.js";
@@ -65,7 +66,7 @@ function pointerEvents(
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || active.current !== null || e.button !== 0) return;
 
-    const pos = stagePoint(e);
+    const pos = stagePoint(e, studio.canvasSize);
     cursorRef.current = pos;
 
     const selected = studio.item;
@@ -89,13 +90,13 @@ function pointerEvents(
     active.current = null;
     if (e.button !== 0) return;
 
-    picker.select(stagePoint(e), e);
+    picker.select(stagePoint(e, studio.canvasSize), e);
   }
 
   function hover(e: PointerEvent<HTMLDivElement>) {
     if (picker.menu || (active.current !== null && active.current !== e.pointerId)) return;
 
-    const pos = stagePoint(e);
+    const pos = stagePoint(e, studio.canvasSize);
     cursorRef.current = pos;
     picker.preview(pos, e);
   }
@@ -183,7 +184,7 @@ function stagePointer(
       if (e.button !== 0 || !e.isPrimary) return;
       if (e.metaKey || e.ctrlKey) {
         studio.showCutout(null);
-        pointer.picker.select(stagePoint(e), e);
+        pointer.picker.select(stagePoint(e, studio.canvasSize), e);
         return;
       }
 
@@ -249,7 +250,7 @@ function useStageInput(props: StageProps) {
     showPath,
     startDrag,
     pending: Boolean(editingCutout && cutout?.draft),
-    events: stageEvents(pointer, handlers, events, editingCutout),
+    events: stageEvents(pointer, handlers, events, editingCutout, studio.canvasSize),
   };
 }
 
@@ -258,10 +259,17 @@ function stageEvents(
   { hover, down, up }: ReturnType<typeof stagePointer>,
   events: ReturnType<typeof useCanvasGesture>["events"],
   editingCutout: boolean,
+  size: Video,
 ): HTMLAttributes<HTMLDivElement> {
   return {
     onLostPointerCapture: lost,
     onPointerDownCapture(e) {
+      // Commit the inspector draft before a handle snapshots the shape in the bubble phase.
+      const input = document.activeElement;
+      if (e.isPrimary && e.button === 0 && input instanceof HTMLInputElement) {
+        flushSync(() => input.blur());
+      }
+
       if (!menu) return;
       if (e.target instanceof Element && e.target.closest("[data-popover-menu]")) return;
       e.stopPropagation();
@@ -282,7 +290,7 @@ function stageEvents(
       e.preventDefault();
       if (!down || editingCutout) return;
 
-      const pos = stagePoint(e);
+      const pos = stagePoint(e, size);
       cursorRef.current = pos;
       picker.context(pos, [e.clientX, e.clientY]);
     },

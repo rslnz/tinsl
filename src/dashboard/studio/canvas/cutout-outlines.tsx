@@ -5,7 +5,7 @@ import { H, type Placement, pathOf, W } from "../../../shared/scene/scene.js";
 import type { Cutout } from "../../../shared/widget/cutouts.js";
 import type { CutoutControls } from "../cutout-editor.js";
 import { cutoutList, cutoutShape } from "../cutout-editor.js";
-import { deltaToCanvas } from "./coords.js";
+import { deltaToCanvas, pixelDelta } from "./coords.js";
 import s from "./cutout-guide.module.css";
 import type { PathPreview } from "./path-editor.js";
 import { type StartCanvasDrag, startWindowDrag } from "./raf-drag.js";
@@ -13,9 +13,9 @@ import { type StartCanvasDrag, startWindowDrag } from "./raf-drag.js";
 function shiftCutout(world: Cutout, dx: number, dy: number): Cutout {
   return {
     ...world,
-    points: movePath(world.points, null, dx, dy, false),
+    points: movePath(world.points, null, dx, dy),
     rotationBase: world.rotationBase
-      ? { ...world.rotationBase, points: movePath(world.rotationBase.points, null, dx, dy, false) }
+      ? { ...world.rotationBase, points: movePath(world.rotationBase.points, null, dx, dy) }
       : undefined,
   };
 }
@@ -29,7 +29,7 @@ interface OutlineEntry {
 interface OutlineDragContext {
   frame: ReturnType<typeof cutoutFrame>;
   parent: Placement;
-  studio: Pick<CutoutControls, "patch">;
+  studio: Pick<CutoutControls, "patch" | "canvasSize">;
   preview?: (draft?: PathPreview) => void;
 }
 
@@ -48,7 +48,7 @@ function startOutlineDrag(
   const startY = e.clientY;
   const shifted = (ev: globalThis.PointerEvent) => {
     const [dx, dy] = deltaToCanvas(ev.clientX - startX, ev.clientY - startY, rect);
-    return shiftCutout(world, dx, dy);
+    return shiftCutout(world, ...pixelDelta(dx, dy, studio.canvasSize));
   };
 
   return startWindowDrag({

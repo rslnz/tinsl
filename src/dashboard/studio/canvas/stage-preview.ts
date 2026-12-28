@@ -19,11 +19,11 @@ import type { PathPreview } from "./path-editor.js";
 import { changeVertices } from "./path-history.js";
 import { startWindowDrag } from "./raf-drag.js";
 
-export function stagePoint(e: React.MouseEvent<HTMLElement>): Point2D {
-  const [x, y] = clientToCanvas(e.clientX, e.clientY, innerRect(e.currentTarget));
+export function stagePoint(e: React.MouseEvent<HTMLElement>, size: Video): Point2D {
+  const [x, y] = clientToCanvas(e.clientX, e.clientY, innerRect(e.currentTarget), size);
   return [
-    e.currentTarget.dataset.line === "Left" ? 0 : Math.round(x),
-    e.currentTarget.dataset.line === "Top" ? 0 : Math.round(y),
+    e.currentTarget.dataset.line === "Left" ? 0 : x,
+    e.currentTarget.dataset.line === "Top" ? 0 : y,
   ];
 }
 
@@ -109,7 +109,7 @@ export function startParentDrag(
   const points = item.points ?? pathOf(item);
   if (points.length < 3) return;
 
-  const pos = stagePoint(e);
+  const pos = stagePoint(e, editor.canvasSize);
   if (!insidePolygon(pos, pathOf(item))) return;
 
   const rect = innerRect(e.currentTarget);

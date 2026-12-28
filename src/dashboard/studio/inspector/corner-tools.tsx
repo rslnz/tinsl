@@ -6,6 +6,7 @@ import { bounds, H, type Placement, W } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { ScrubBar } from "../../ui/scrub-bar.js";
 import type { ShapeEditor } from "../shape-editor.js";
+import { MAX_EXTENT } from "./coordinates.js";
 import s from "./panels.module.css";
 import { TransformInput } from "./transform-input.js";
 
@@ -107,7 +108,7 @@ function PointPosition({ editor, size, control }: Props) {
     const label = axis === 0 ? "X" : "Y";
     const extent = axis === 0 ? size.width : size.height;
     const ratio = extent / (axis === 0 ? W : H);
-    const value = Math.round(box[axis] * ratio);
+    const value = box[axis] * ratio;
 
     const update = (next: number, record: boolean) => {
       const moved = points.map((point, i) => {
@@ -120,7 +121,16 @@ function PointPosition({ editor, size, control }: Props) {
       editor.setPoints(moved, record);
     };
 
-    return <TransformInput label={label} value={value} min={-16384} max={16384} update={update} />;
+    return (
+      <TransformInput
+        axis={axis === 0 ? "x" : "y"}
+        label={label}
+        value={value}
+        min={-MAX_EXTENT}
+        max={MAX_EXTENT}
+        update={update}
+      />
+    );
   };
 
   return (

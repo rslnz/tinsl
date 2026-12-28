@@ -23,8 +23,24 @@ function Drawing({ studio }: { studio: CutoutControls }) {
     <>
       <p>Click to add points. Click the first point or press Enter to close.</p>
       <div className={s.grid}>
-        <TransformInput label="X" min={0} max={width} value={x} update={setX} resetLocal={setX} />
-        <TransformInput label="Y" min={0} max={height} value={y} update={setY} resetLocal={setY} />
+        <TransformInput
+          axis="x"
+          label="X"
+          min={0}
+          max={width}
+          value={x}
+          update={setX}
+          resetLocal={setX}
+        />
+        <TransformInput
+          axis="y"
+          label="Y"
+          min={0}
+          max={height}
+          value={y}
+          update={setY}
+          resetLocal={setY}
+        />
       </div>
       <div className={s.grid}>
         <Button

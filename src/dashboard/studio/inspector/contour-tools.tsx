@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { type Preset, preset, presetInBox } from "../../../shared/geometry/decoration-shape.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { joinPath, pathVertices } from "../../../shared/geometry/path-edit.js";
@@ -21,7 +21,10 @@ import { Switch } from "../../ui/switch.js";
 import { Action } from "../action.js";
 import { splitAtCornersIfSupported } from "../studio-commands.js";
 import type { Studio } from "../use-studio.js";
+import { CoordinateContext } from "./coordinate-context.js";
+import { type coordinateSpace, shapeDimensions } from "./coordinates.js";
 import css from "./inspector.module.css";
+import { ShapeUnits } from "./shape-units.js";
 import { TransformFields } from "./transform-fields.js";
 import { RotationField } from "./transform-input.js";
 
@@ -33,7 +36,6 @@ interface Props {
     | "item"
     | "style"
     | "project"
-    | "layout"
     | "previewRotation"
     | "selection"
     | "select"
@@ -49,7 +51,7 @@ const PRESET_LABELS: Record<Preset, string> = {
   circle: "Circle",
 };
 
-function isRectanglePoints(points: [number, number][]) {
+function isRectanglePoints(points: [number, number][], aspect = 1) {
   if (points.length !== 4) return false;
   const [a, b, c, d] = points as [
     [number, number],
@@ -57,7 +59,8 @@ function isRectanglePoints(points: [number, number][]) {
     [number, number],
     [number, number],
   ];
-  const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const dist = (p: [number, number], q: [number, number]) =>
+    Math.hypot((p[0] - q[0]) * aspect, p[1] - q[1]);
   return (
     Math.abs(dist(a, b) - dist(c, d)) < 1 &&
     Math.abs(dist(b, c) - dist(d, a)) < 1 &&
@@ -70,21 +73,24 @@ export function detectPreset(item: Placement): Preset | undefined {
   if (!points || (corners && Object.keys(corners).length > 0)) return;
   if (points.length === 2 && !closed && !curves) return "line";
   if (closed && points.length === 4 && lockRatio && (curves || rounding === 100)) return "circle";
-  if (closed && !curves && isRectanglePoints(points)) return "rectangle";
+  if (closed && !curves && isRectanglePoints(points, item.aspect)) return "rectangle";
 }
 
-function shapeSummary(item: Placement, size: Video) {
+function shapeSummary(
+  item: Placement,
+  dimensions: ReturnType<typeof shapeDimensions>,
+  space: ReturnType<typeof coordinateSpace>,
+) {
   const { points } = item;
   if (!points?.length) return;
   const kind = detectPreset(item);
   if (!kind) return `Custom · ${points.length} pts`;
 
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const pxW = Math.round(((Math.max(...xs) - Math.min(...xs)) / W) * size.width);
-  const pxH = Math.round(((Math.max(...ys) - Math.min(...ys)) / H) * size.height);
-  const dims = pxH === 0 ? `${pxW} px` : `${pxW} × ${pxH}`;
-  return `${PRESET_LABELS[kind]} · ${dims}`;
+  const { width, height, line } = dimensions;
+  const dims = line
+    ? space.width.display(line.length)
+    : `${space.width.display(width)} × ${space.height.display(height)}`;
+  return `${PRESET_LABELS[kind]} · ${dims}${space.unit}`;
 }
 
 function presetInBounds(kind: Preset, item: Placement, size: Video): Partial<Placement> {
@@ -181,8 +187,10 @@ export function ContourTransform(props: Props) {
   const { item, size, studio } = props;
   const { points } = item;
   const { confirmKind, setConfirmKind, requestPreset, applyPreset } = useShapePreset(props);
-  if (!points?.length) return null;
+  const space = useContext(CoordinateContext);
+  if (!points?.length || !space) return null;
 
+  const dimensions = shapeDimensions(item, size);
   const angle = studio.previewRotation ?? item.rotation ?? 0;
 
   function patchShape(delta: Partial<Placement>, commit?: boolean) {
@@ -213,7 +221,7 @@ export function ContourTransform(props: Props) {
       onOpenChange={(open) => {
         if (!open) setConfirmKind(null);
       }}
-      summary={shapeSummary(item, size)}
+      summary={shapeSummary(item, dimensions, space)}
       actions={presetMenu(paths, requestPreset)}
     >
       {confirmKind && (
@@ -230,7 +238,8 @@ export function ContourTransform(props: Props) {
         </div>
       )}
 
-      <TransformFields item={item} size={size} change={patchShape} />
+      <ShapeUnits />
+      <TransformFields item={item} size={size} dimensions={dimensions} change={patchShape} />
 
       {(points.length >= 3 || item.curves) && <RotationField value={angle} update={rotate} />}
 

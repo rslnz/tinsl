@@ -4,6 +4,7 @@ import styles from "./segmented-control.module.css";
 interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  title?: string;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -59,6 +60,7 @@ export function SegmentedControl<T extends string>({
     const selected = option.value === value;
     const shared = {
       className: styles.option,
+      title: option.title,
       tabIndex: index === focusIndex ? 0 : -1,
       onClick: () => !selected && onChange(option.value),
     };

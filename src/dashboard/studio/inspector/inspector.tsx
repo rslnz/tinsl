@@ -29,6 +29,7 @@ import css from "./inspector.module.css";
 import { PlacementPanel } from "./panels.js";
 import { PointPanel } from "./point-panel.js";
 import { Settings, styleScope } from "./settings.js";
+import { ShapeCoordinates, ShapeUnits } from "./shape-units.js";
 import { SegmentsCard } from "./zone-panel.js";
 import { ZoneScopeBar } from "./zone-scope.js";
 
@@ -122,6 +123,7 @@ function ShapeTab({
               if (!open && studio.cutout) studio.showCutout(null);
             }}
           >
+            {editingCutout && (compact || !hasGeometry) && <ShapeUnits />}
             {editingCutout && <CutoutEditorFields studio={studio} />}
             {compact && editingCutout && <CutoutPointsCard studio={studio} />}
           </CutoutList>
@@ -352,17 +354,19 @@ function DecorationInspector({
 
       <div className={s.inspector}>
         {activeTab === "shape" ? (
-          <ShapeTab
-            studio={studio}
-            item={item}
-            style={style}
-            corners={corners}
-            compact={compact}
-            hasGeometry={hasGeometry}
-            hasSegments={hasSegments}
-            hasCutouts={hasCutouts}
-            editingCutout={editingCutout}
-          />
+          <ShapeCoordinates studio={studio} item={item}>
+            <ShapeTab
+              studio={studio}
+              item={item}
+              style={style}
+              corners={corners}
+              compact={compact}
+              hasGeometry={hasGeometry}
+              hasSegments={hasSegments}
+              hasCutouts={hasCutouts}
+              editingCutout={editingCutout}
+            />
+          </ShapeCoordinates>
         ) : (
           <StyleTab
             studio={studio}

@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { divide } from "../../../shared/geometry/bezier.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { H, W } from "../../../shared/scene/scene.js";
@@ -11,8 +12,10 @@ import { Popover, PopoverChevron } from "../../ui/popover.js";
 import { useSheet } from "../../ui/use-sheet.js";
 import s from "../canvas/geometry.module.css";
 import { CollapsibleMap, ContourMap } from "./contour-map.js";
+import { CoordinateContext } from "./coordinate-context.js";
 import { type CornersControl, PointSettings } from "./corner-tools.js";
 import css from "./inspector.module.css";
+import { ShapeUnits } from "./shape-units.js";
 
 interface Props {
   corners: CornersControl;
@@ -42,6 +45,9 @@ function PointSelectPopover({
   allSelected: boolean;
   corners: CornersControl;
 }) {
+  const space = useContext(CoordinateContext);
+  const horizontal = space?.x;
+  const vertical = space?.y;
   const triggerText = pointTriggerText(chosen, points.length);
   const label = `Point: ${triggerText}`;
   return (
@@ -101,7 +107,9 @@ function PointSelectPopover({
                 >
                   <span>Point {i + 1}</span>
                   <small className={s.coordinates}>
-                    {Math.round((x / W) * size.width)}, {Math.round((y / H) * size.height)}
+                    {horizontal?.display((x / W) * size.width)}
+                    {horizontal?.unit}, {vertical?.display((y / H) * size.height)}
+                    {vertical?.unit}
                   </small>
                 </button>
               </div>
@@ -153,6 +161,7 @@ export function PointsPanel({
       forceOpen={autoOpen || (!compact && !!editor.vertices?.length)}
       summary={`${points.length} pts`}
     >
+      {compact && <ShapeUnits />}
       <div className={css.selectorRow}>
         <PointSelectPopover
           points={points}

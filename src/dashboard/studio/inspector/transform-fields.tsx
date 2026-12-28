@@ -1,18 +1,25 @@
-import { lineGeometry } from "../../../shared/geometry/decoration-shape.js";
-import { decorationBox, transformBox } from "../../../shared/geometry/decoration-transform.js";
+import { transformBox } from "../../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
-import { orientedFrame } from "../../../shared/geometry/oriented-frame.js";
 import type { Placement } from "../../../shared/scene/scene.js";
+import { type Axis, MAX_EXTENT, shapeDimensions } from "./coordinates.js";
 import s from "./panels.module.css";
 import { FieldLink, RotationField, TransformInput } from "./transform-input.js";
 
 interface Props {
   size: Video;
   item: Placement;
+  dimensions?: ReturnType<typeof shapeDimensions>;
   change: (delta: Partial<Placement>, record?: boolean) => void;
 }
 
-const MAX_EXTENT = 16384;
+const fieldAxes = {
+  X: "x",
+  Y: "y",
+  Width: "width",
+  Height: "height",
+  Diameter: "diameter",
+  Length: "width",
+} as const satisfies Record<string, Axis>;
 
 function dimensionMax(width: number, height: number, linked: boolean) {
   if (!linked) return { width: MAX_EXTENT, height: MAX_EXTENT };
@@ -23,28 +30,25 @@ function dimensionMax(width: number, height: number, linked: boolean) {
   };
 }
 
-export function TransformFields({ item, size, change }: Props) {
-  const [x, y, boxWidth, boxHeight] = decorationBox(item, size);
-  const frame = item.rotation && item.points ? orientedFrame(item, size) : undefined;
-  const width = frame?.width ?? boxWidth,
-    height = frame?.height ?? boxHeight;
-  const line = !item.curves && item.points && lineGeometry(item.points, size);
+export function TransformFields({
+  item,
+  size,
+  change,
+  dimensions = shapeDimensions(item, size),
+}: Props) {
+  const { x, y, width, height, line } = dimensions;
 
-  function field(
-    label: "X" | "Y" | "Width" | "Height" | "Diameter" | "Length",
-    value: number,
-    min: number,
-    max: number,
-  ) {
+  function field(name: keyof typeof fieldAxes, value: number, min: number, max: number) {
     function update(next: number, record: boolean) {
-      if (label === "Length") {
+      if (name === "Length") {
         if (line) change({ points: line.resize(next) }, record);
-      } else change(transformBox(item, size, label, next), record);
+      } else change(transformBox(item, size, name, next), record);
     }
 
     return (
       <TransformInput
-        label={label}
+        label={name}
+        axis={fieldAxes[name]}
         value={value}
         min={min}
         max={Math.max(min, Math.round(max))}
@@ -53,7 +57,7 @@ export function TransformFields({ item, size, change }: Props) {
     );
   }
 
-  function dimensions() {
+  function dimensionFields() {
     if (line) {
       // The extent limit applies to each projection, not the diagonal.
       const maxLength = (line.length * MAX_EXTENT) / Math.max(width, height);
@@ -84,7 +88,7 @@ export function TransformFields({ item, size, change }: Props) {
       <div className={line || item.target.shape === "round" ? s.grid : s.transformGrid}>
         {field("X", x, -MAX_EXTENT, MAX_EXTENT)}
         {field("Y", y, -MAX_EXTENT, MAX_EXTENT)}
-        {dimensions()}
+        {dimensionFields()}
       </div>
       {line && (
         <RotationField

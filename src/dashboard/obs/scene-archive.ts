@@ -12,6 +12,7 @@ import {
   archiveDelta,
   archiveImages,
   hasNewerBinding,
+  type ParsedArchive,
   parseArchive,
   preserveArchiveFields,
   recoverPosition,
@@ -52,6 +53,7 @@ export async function verifyItem(
 
 export interface Restored {
   archive: Archive;
+  migrated?: boolean;
   binding: Binding;
   files: Set<string>;
   legacyState?: boolean;
@@ -165,11 +167,11 @@ async function readSource(client: ObsClient, input: BrowserInput, id: string, ca
   if (
     latest &&
     cached?.binding.id === id &&
-    latest.revision >= cached.archive.revision &&
-    [...projectImageIds(latest.project)].every((file) => cached.files.has(file))
+    latest.archive.revision >= cached.archive.revision &&
+    [...projectImageIds(latest.archive.project)].every((file) => cached.files.has(file))
   ) {
     return {
-      archive: latest,
+      ...latest,
       files: cached.files,
       legacyState: cached.legacyState,
       saved: cached.saved,
@@ -183,21 +185,22 @@ async function readSource(client: ObsClient, input: BrowserInput, id: string, ca
 
   const header = sourceSettings.tinslState || sourceSettings.tinsl;
   const saved = parseArchive(header);
-  if (typeof header === "string" && header && saved?.id !== id) return;
+  if (typeof header === "string" && header && saved?.archive.id !== id) return;
 
   return resolveFiles(sourceSettings, saved, latest);
 }
 
 async function resolveFiles(
   sourceSettings: Record<string, unknown>,
-  saved?: Archive,
-  latest?: Archive,
+  saved?: ParsedArchive,
+  latest?: ParsedArchive,
 ) {
-  const archive = latest && (!saved || latest.revision >= saved.revision) ? latest : saved;
+  const archive =
+    latest && (!saved || latest.archive.revision >= saved.archive.revision) ? latest : saved;
   if (!archive) return;
 
   const restored = await recoverFiles(archive, sourceSettings);
-  if (restored) return { ...restored, saved: archive === latest ? saved : undefined };
+  if (restored) return { ...restored, saved: archive === latest ? saved?.archive : undefined };
 
   if (saved && saved !== archive) {
     const fallback = await recoverFiles(saved, sourceSettings);
@@ -207,7 +210,10 @@ async function resolveFiles(
   return;
 }
 
-async function recoverFiles(archive: Archive, settings: Record<string, unknown>) {
+async function recoverFiles(
+  { archive, migrated }: ParsedArchive,
+  settings: Record<string, unknown>,
+) {
   const images = archiveImages(settings, archive.project);
   const files = new Set(Object.keys(images));
   const missing = [...projectImageIds(archive.project)].filter((id) => !files.has(id));
@@ -222,7 +228,7 @@ async function recoverFiles(archive: Archive, settings: Record<string, unknown>)
 
   await unpackImages(archive.project, images);
 
-  return { archive, files, legacyState: Boolean(settings.tinslState) };
+  return { archive, migrated, files, legacyState: Boolean(settings.tinslState) };
 }
 
 export async function discoverArchives(

@@ -175,7 +175,9 @@ export class StudioOutput {
     const existing = this.senders.get(binding.id);
     if (existing) return existing;
 
-    const sender = new WidgetPublisher(this.session);
+    const source = binding.inputName && this.catalog.archives.get(binding.inputName);
+    const refresh = !!source && source.binding.id === binding.id && source.migrated;
+    const sender = new WidgetPublisher(this.session, refresh);
     this.senders.set(binding.id, sender);
     return sender;
   }

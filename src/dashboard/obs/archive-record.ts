@@ -3,6 +3,7 @@ import { placementPath } from "../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import { pointFromPosition, pointPosition } from "../../shared/geometry/point-shape.js";
 import { isRecord } from "../../shared/index.js";
+import { migrateProject } from "../../shared/scene/migration.js";
 import { batchesFor, batchKey, outputFrame } from "../../shared/scene/output.js";
 import {
   type Box,
@@ -29,7 +30,12 @@ export interface Archive {
   box: Box;
 }
 
-export function parseArchive(json: unknown): Archive | undefined {
+export interface ParsedArchive {
+  archive: Archive;
+  migrated: boolean;
+}
+
+export function parseArchive(json: unknown): ParsedArchive | undefined {
   if (typeof json !== "string") return;
 
   let entry: unknown;
@@ -53,11 +59,11 @@ export function parseArchive(json: unknown): Archive | undefined {
   )
     return;
 
-  const project = entry.project;
+  const project = migrateProject(entry.project);
   const first = project.items[0];
   if (!first || project.items.some((item) => batchKey(item) !== batchKey(first))) return;
 
-  return {
+  const archive: Archive = {
     ...entry,
     version: 1,
     id: entry.id,
@@ -66,6 +72,7 @@ export function parseArchive(json: unknown): Archive | undefined {
     project,
     box: entry.box as Box,
   };
+  return { archive, migrated: entry.project.schemaVersion !== DECORATION_VERSION };
 }
 
 export function preserveArchiveFields(next: Archive, previous?: Archive): Archive {

@@ -377,7 +377,7 @@ it("exports only project data and scene identifiers from a live OBS catalog", ()
       extra: "private input",
       project: { ...backup.project, extra: "private batch" },
     }),
-  );
+  )?.archive;
   assert.ok(archive);
 
   const project = { items: [], styles: {} };

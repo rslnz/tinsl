@@ -1,4 +1,4 @@
-import { type Archive, parseArchive } from "./archive-record.js";
+import { type Archive, type ParsedArchive, parseArchive } from "./archive-record.js";
 import type { ObsClient } from "./client.js";
 import { requests, supportsPersistentData } from "./features.js";
 
@@ -24,10 +24,13 @@ export async function checkpoint(client: ObsClient, id: string, record?: Archive
   if (slotValue !== expected) throw Error("OBS did not confirm the saved configuration.");
 }
 
-export async function readCheckpoint(client: ObsClient, id: string): Promise<Archive | undefined> {
+export async function readCheckpoint(
+  client: ObsClient,
+  id: string,
+): Promise<ParsedArchive | undefined> {
   if (!(await canCheckpoint(client))) return;
 
   const { slotValue } = await client.request("GetPersistentData", slot(id));
   const record = parseArchive(slotValue);
-  return record?.id === id ? record : undefined;
+  return record?.archive.id === id ? record : undefined;
 }

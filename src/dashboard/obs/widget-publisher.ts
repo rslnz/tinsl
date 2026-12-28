@@ -14,6 +14,7 @@ import { snapshotImages } from "../state/project-files.js";
 import { sanitizeForExport } from "../widget-snapshot.js";
 import { type Binding, bindingAt, saveBinding } from "./bindings.js";
 import type { ObsClient } from "./client.js";
+import { requests } from "./features.js";
 import { verifyInput } from "./sources.js";
 import type { ObsSession } from "./use-obs-connection.js";
 
@@ -65,21 +66,24 @@ async function makeEnvelope(
 
 export class WidgetPublisher {
   private sent = new Set<string>();
-  private readonly retries = new Set<number>();
+  private timer?: number;
   private replay?: () => Promise<void>;
   private closed = false;
 
-  constructor(private readonly session: ObsSession) {}
+  constructor(
+    private readonly session: ObsSession,
+    private refresh = false,
+  ) {}
 
   close(): void {
     this.closed = true;
-    for (const timer of this.retries) window.clearTimeout(timer);
-    this.retries.clear();
+    window.clearTimeout(this.timer);
     this.replay = undefined;
   }
 
   async restore(binding: Binding, widget: WidgetConfig): Promise<void> {
-    await this.deliver(binding, widget, false);
+    // Reconnecting cancels the previous retries even if the browser is still loading.
+    await this.deliver(binding, widget, true);
   }
 
   async publish(
@@ -112,6 +116,11 @@ export class WidgetPublisher {
   }
 
   private async deliver(binding: Binding, snapshot: WidgetConfig, full: boolean) {
+    if (this.refresh && binding.inputName) {
+      await this.refreshPlayer(binding.inputName);
+      full = true;
+    }
+
     const ids = localAssetIds(snapshot);
     const missing = full ? ids : ids.filter((id) => !this.sent.has(id));
     const images = await snapshotImages(missing);
@@ -121,11 +130,10 @@ export class WidgetPublisher {
     if (this.closed) throw Error("OBS is disconnected.");
 
     this.sent = new Set(ids);
-    if (full && !this.retries.size) this.schedule();
-    if (!this.retries.size) return;
+    if (full && this.timer === undefined) this.schedule(1);
+    if (this.timer === undefined) return;
 
-    // OBS may accept events before the Browser Source is listening. Keep the
-    // original deadlines while replacing the replay with the latest full state.
+    // A late player may have missed earlier image deltas. Rebuild from the latest edit.
     let complete = missing.length === ids.length ? envelope : undefined;
     const replay = async () => {
       complete ??= await makeEnvelope(binding, snapshot, await snapshotImages(ids));
@@ -139,19 +147,34 @@ export class WidgetPublisher {
     this.replay = replay;
   }
 
-  private schedule() {
-    for (const delay of [1000, 3000, 6000]) {
-      const timer = window.setTimeout(async () => {
-        try {
-          await this.replay?.();
-        } catch {
-          // A later retry or reconnect can deliver the full snapshot.
-        } finally {
-          this.retries.delete(timer);
-          if (!this.retries.size) this.replay = undefined;
-        }
-      }, delay);
-      this.retries.add(timer);
-    }
+  private async refreshPlayer(inputName: string) {
+    const { client } = this.session;
+    // An already running v1 player silently rejects v2 snapshots.
+    if ((await requests(client)).has("PressInputPropertiesButton") && !this.closed)
+      await client.request("PressInputPropertiesButton", {
+        inputName,
+        propertyName: "refreshnocache",
+      });
+
+    this.refresh = false;
+  }
+
+  // OBS accepts events while its browser is still loading. Space out full snapshots
+  // and wait for each transfer to finish before starting the next interval.
+  private schedule(attempt: number) {
+    this.timer = window.setTimeout(async () => {
+      try {
+        await this.replay?.();
+      } catch {
+        // A later replay can still deliver the complete state.
+      }
+
+      if (this.closed) return;
+      if (attempt < 10) this.schedule(attempt + 1);
+      else {
+        this.timer = undefined;
+        this.replay = undefined;
+      }
+    }, attempt * 1000);
   }
 }

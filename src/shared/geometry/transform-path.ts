@@ -1,4 +1,4 @@
-import { aspectOf, bounds, H, type Placement, W } from "../scene/scene.js";
+import { aspectOf, bounds, type Placement } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { type Curves, mapHandles } from "./bezier.js";
 import { ellipseAxes } from "./circle.js";
@@ -109,7 +109,6 @@ export function resizeShape(
   center: boolean,
   uniform: boolean,
   closed = false,
-  contain = true,
 ) {
   const [x, y, w, h] = bounds(shapeExtent(points, curves, closed));
   const ax = x + w * (center ? 0.5 : 1 - hx),
@@ -122,24 +121,6 @@ export function resizeShape(
   let sx = factor(hx, dx, w),
     sy = factor(hy, dy, h);
   if (uniform) sx = sy = uniformScaleFactor(hx, hy, sx, sy, w, h);
-
-  if (contain) {
-    const limit = (anchor: number, start: number, length: number, max: number) => {
-      if (anchor < 0 || anchor > max) return Infinity;
-      return Math.min(
-        anchor > start ? anchor / (anchor - start) : Infinity,
-        start + length > anchor ? (max - anchor) / (start + length - anchor) : Infinity,
-      );
-    };
-
-    const mx = limit(ax, x, w, W),
-      my = limit(ay, y, h, H);
-    if (uniform) sx = sy = Math.min(sx, mx, my);
-    else {
-      sx = Math.min(sx, mx);
-      sy = Math.min(sy, my);
-    }
-  }
 
   const next = points.map(([px, py]): Point2D => [ax + (px - ax) * sx, ay + (py - ay) * sy]);
   return { points: next, curves: mapHandles(curves, ([u, v]) => [u * sx, v * sy]) };

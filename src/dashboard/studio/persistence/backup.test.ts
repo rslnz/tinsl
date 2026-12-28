@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { versioned } from "../../../shared/decoration-format.js";
+import { DECORATION_VERSION, versioned } from "../../../shared/decoration-format.js";
 import {
   blank,
   place,
@@ -49,7 +49,7 @@ it("accepts backups containing widgets and rejects malformed widget entries", ()
     document: {
       scene: blank,
       id: "w1",
-      layout: initialLayout({ width: 1920, height: 1080 }),
+      layout: { ...initialLayout({ width: 1920, height: 1080 }), contain: true, crop: false },
       project: { items: [widgetItem], styles: { w1: styleFor("lights") } },
     },
   };
@@ -61,7 +61,11 @@ it("accepts backups containing widgets and rejects malformed widget entries", ()
     widgets: [widget],
     images: {},
   });
-  assert.equal(parsed.widgets?.length, 1);
+  const doc = parsed.widgets?.[0]?.document;
+  assert.ok(doc?.layout);
+  assert.equal(doc.project.schemaVersion, DECORATION_VERSION);
+  assert.equal(doc.layout.crop, false);
+  assert.ok(!("contain" in doc.layout));
 
   assert.throws(() =>
     parseBackup({
@@ -227,11 +231,19 @@ it("rejects a particle widget without its required colors before saving it", () 
 it("checks the decoration format independently of the backup version", () => {
   assert.equal(parseBackup(backup).project.items.length, 1);
   assert.throws(
-    () => parseBackup({ ...backup, project: { ...backup.project, schemaVersion: 3 } }),
+    () =>
+      parseBackup({
+        ...backup,
+        project: { ...backup.project, schemaVersion: DECORATION_VERSION + 1 },
+      }),
     /Unsupported decoration format/,
   );
   assert.throws(
-    () => parseBackup({ ...backup, widgets: [{ document: { project: { schemaVersion: 3 } } }] }),
+    () =>
+      parseBackup({
+        ...backup,
+        widgets: [{ document: { project: { schemaVersion: DECORATION_VERSION + 1 } } }],
+      }),
     /Unsupported decoration format/,
   );
 });
@@ -286,7 +298,7 @@ it("validates and remaps hiddenScenes, hiddenSources, and auto-matched layerAnch
   assert.deepEqual(merged.hiddenSources, ["0:new"]);
 });
 
-it("reads v1 scenes without changing their contained particle insets on a v2 write", () => {
+it("bakes v1 inset limits into the scene before editing and preserves per-side overrides", () => {
   const snow = {
     ...place("snow", 0, target, "snow"),
     offset: -14,
@@ -296,16 +308,15 @@ it("reads v1 scenes without changing their contained particle insets on a v2 wri
   const original = { schemaVersion: 1, items: [snow], styles: { snow: styleFor("snow") } };
 
   const parsed = parseBackup({ ...backup, project: original });
-  const saved = versioned(parsed.project);
-
-  assert.equal(original.schemaVersion, 1);
-  assert.equal(saved.schemaVersion, 2);
-  assert.deepEqual(saved.items, [snow]);
-
-  const first = saved.items[0];
+  const first = parsed.project.items[0];
   assert.ok(first);
+  assert.equal(parsed.project.schemaVersion, DECORATION_VERSION);
+  assert.ok(!("contain" in first));
   assert.deepEqual(placementBox(first), [0, 9, 180, 111]);
-  assert.deepEqual(parseBackup({ ...backup, project: saved }).project, saved);
+  assert.deepEqual(placementBox({ ...first, offset: -10 }), [0, 9, 190, 121]);
+  assert.equal(original.schemaVersion, 1);
+  assert.equal(snow.insets.Left, -2);
+  assert.deepEqual(parseBackup(encodeBackup(parsed, {})).project, parsed.project);
 });
 
 it("preserves backup, scene and project extensions while rebuilding image and visibility indexes", () => {

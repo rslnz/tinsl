@@ -3,7 +3,13 @@ import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../scene/scene.js";
 import { isDecorTrack } from "../widget/schema.js";
 import { framedWidget, standaloneFrame } from "../widget/standalone-frame.js";
-import { copyShape, duplicateShape, lineGeometry, widgetPlacement } from "./decoration-shape.js";
+import {
+  copyShape,
+  duplicateShape,
+  lineGeometry,
+  preset,
+  widgetPlacement,
+} from "./decoration-shape.js";
 
 const size = { width: 1280, height: 720 };
 const first = widgetPlacement(place("lights", blank, screen, "a"), []);
@@ -20,6 +26,11 @@ it("keeps copied geometry independent from the source", () => {
   const copy = copyShape(first);
   assert.deepEqual(copy.points, first.points);
   assert.notEqual(copy.points, first.points);
+});
+
+it("duplicates a full frame without pushing its top edge out of view", () => {
+  const frame = { ...first, ...preset("rectangle", size) };
+  assert.deepEqual(duplicateShape(frame, "copy").points, frame.points);
 });
 
 it("rotates a line using physical pixels", () => {

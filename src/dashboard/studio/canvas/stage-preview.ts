@@ -1,10 +1,8 @@
 import type { PointerEvent } from "react";
-import { clampDelta } from "../../../shared/geometry/contain.js";
 import { cutoutFrame } from "../../../shared/geometry/cutouts.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { movePath } from "../../../shared/geometry/path-edit.js";
 import { insidePolygon } from "../../../shared/geometry/picking.js";
-import { shapeExtent } from "../../../shared/geometry/transform-path.js";
 import type { Point2D } from "../../../shared/index.js";
 import {
   changePlacement,
@@ -13,8 +11,8 @@ import {
   pathOf,
 } from "../../../shared/scene/scene.js";
 import { applyCutoutDelta, type CutoutFocus, cutoutShape } from "../cutout-editor.js";
-import { dragLimits, type ShapeEditor } from "../shape-editor.js";
-import { clientToCanvas, deltaToCanvas, innerRect } from "./coords.js";
+import type { ShapeEditor } from "../shape-editor.js";
+import { clientToCanvas, deltaToCanvas, innerRect, pixelDelta } from "./coords.js";
 import type { PathPreview } from "./path-editor.js";
 import { changeVertices } from "./path-history.js";
 import { startWindowDrag } from "./raf-drag.js";
@@ -62,38 +60,15 @@ export function previewStageItems(
   );
 }
 
-export function createMoveTransform(
+export function moveShape(
   item: Placement,
   points: Point2D[],
-  contain: boolean,
-  grip: "move" | number = "move",
+  grip: "move" | number,
+  delta: Point2D,
 ) {
-  const extent = shapeExtent(points, item.curves, closedPath(item));
-  const target = grip === "move" ? null : grip;
-
-  return (dx: number, dy: number) => ({
-    points: movePath(extent, target, Math.round(dx), Math.round(dy), contain).slice(
-      0,
-      points.length,
-    ),
+  return {
+    points: movePath(points, grip === "move" ? null : grip, ...delta),
     curves: item.curves,
-  });
-}
-
-function createParentMove(
-  item: Placement,
-  points: Point2D[],
-  editor: ShapeEditor,
-  rect: DOMRect,
-  startX: number,
-  startY: number,
-) {
-  const { contain, limits, fitsInitial } = dragLimits(editor);
-  const moveAt = createMoveTransform(item, points, contain);
-
-  return (ev: globalThis.PointerEvent) => {
-    const [dx, dy] = deltaToCanvas(ev.clientX - startX, ev.clientY - startY, rect);
-    return limits && fitsInitial ? clampDelta(dx, dy, false, moveAt, limits.fits) : moveAt(dx, dy);
   };
 }
 
@@ -116,7 +91,10 @@ export function startParentDrag(
   if (rect.width <= 0 || rect.height <= 0) return;
 
   const closed = closedPath(item);
-  const nextPatch = createParentMove(item, points, editor, rect, e.clientX, e.clientY);
+  const nextPatch = (ev: globalThis.PointerEvent) => {
+    const [dx, dy] = deltaToCanvas(ev.clientX - e.clientX, ev.clientY - e.clientY, rect);
+    return moveShape(item, points, "move", pixelDelta(dx, dy, editor.canvasSize));
+  };
 
   return startWindowDrag({
     pointerId: e.pointerId,

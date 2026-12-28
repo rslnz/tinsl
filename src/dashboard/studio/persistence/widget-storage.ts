@@ -1,13 +1,14 @@
 import { useLayoutEffect, useState } from "react";
-import {
-  DECORATION_VERSION,
-  UnsupportedDecorations,
-  versioned,
-} from "../../../shared/decoration-format.js";
+import { DECORATION_VERSION, UnsupportedDecorations } from "../../../shared/decoration-format.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../../shared/index.js";
+import { migrateProject } from "../../../shared/scene/migration.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
-import { checkProjectFormat, isSceneProject } from "../../../shared/scene/validation.js";
+import {
+  checkProjectFormat,
+  isCanvasSize,
+  isSceneProject,
+} from "../../../shared/scene/validation.js";
 import { initialLayout, type WidgetLayout } from "../../../shared/widget/layout.js";
 import { initialView, type WidgetView } from "../canvas/zoom.js";
 import type { DocumentState, WorkspaceHistory } from "../use-history.js";
@@ -34,23 +35,16 @@ export interface SavedWidget {
   document: DocumentState;
 }
 
-function validSize(value: unknown): value is Video {
-  return (
-    isRecord(value) &&
-    [value.width, value.height].every(
-      (n) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 16384,
-    )
-  );
-}
-
-function validLayout(value: unknown): value is WidgetLayout {
+function validLayout(value: unknown, project: Project): value is WidgetLayout {
   if (
     !isRecord(value) ||
     typeof value.crop !== "boolean" ||
-    (value.contain !== undefined && typeof value.contain !== "boolean") ||
+    ((project.schemaVersion ?? 1) === 1 &&
+      value.contain !== undefined &&
+      typeof value.contain !== "boolean") ||
     (value.auto !== undefined && typeof value.auto !== "boolean") ||
-    !validSize(value.size) ||
-    !validSize(value.frameSize)
+    !isCanvasSize(value.size) ||
+    !isCanvasSize(value.frameSize)
   )
     return false;
 
@@ -72,13 +66,14 @@ export function isSavedWidget(value: unknown): value is SavedWidget {
     isRecord(doc) &&
     doc.scene === blank &&
     typeof doc.id === "string" &&
-    validLayout(doc.layout) &&
     isSceneProject(doc.project) &&
+    validLayout(doc.layout, doc.project) &&
     doc.project.items.every((item) => item.scene === blank)
   );
 }
 
-function restore(id: string, { name, created, document, ...extensions }: SavedWidget): LocalWidget {
+function restore(id: string, saved: SavedWidget): LocalWidget {
+  const { name, created, document, ...extensions } = migrateWidget(saved);
   return {
     id: crypto.randomUUID(),
     file: { key: id },
@@ -101,8 +96,18 @@ export function widgetChanged(before: DocumentState, after: DocumentState): bool
   );
 }
 
-export function savedWidget({ document, ...fields }: SavedWidget): SavedWidget {
-  return { ...fields, document: { ...document, project: versioned(document.project) } };
+export function migrateWidget(saved: SavedWidget): SavedWidget {
+  const { document } = saved;
+  if (document.project.schemaVersion === DECORATION_VERSION) return saved;
+
+  const layout = document.layout;
+  const next = { ...document, project: migrateProject(document.project) };
+  if (layout && "contain" in layout) {
+    const { contain: _contain, ...rest } = layout;
+    next.layout = rest;
+  }
+
+  return { ...saved, document: next };
 }
 
 function widgetHeader({ name, created, extensions }: LocalWidget) {
@@ -113,7 +118,7 @@ export function serializeWidget(widget: LocalWidget): SavedWidget | null {
   const document = widget.history.last;
   if (!document) return null;
 
-  return savedWidget({ ...widgetHeader(widget), document });
+  return migrateWidget({ ...widgetHeader(widget), document });
 }
 
 export function restoreWidget(saved: SavedWidget): LocalWidget {
@@ -130,7 +135,7 @@ export function duplicateWidget(widget: LocalWidget, name: string): LocalWidget 
 }
 
 export function createWidget(name: string, size: Video, project: Project = empty): LocalWidget {
-  if (!validSize(size)) throw Error("Invalid widget dimensions.");
+  if (!isCanvasSize(size)) throw Error("Invalid widget dimensions.");
   return restore(prefix + crypto.randomUUID(), {
     name,
     created: Date.now(),
@@ -216,6 +221,9 @@ function widgetContent({ name, created, document, ...extensions }: SavedWidget) 
 async function sameWidget(a: unknown, b: unknown): Promise<boolean> {
   if (a === b) return true;
   if (!isSavedWidget(a) || !isSavedWidget(b)) return sameStoredValue(a, b);
+  if ((a.document.project.schemaVersion ?? 1) !== (b.document.project.schemaVersion ?? 1))
+    return sameStoredValue(widgetContent(migrateWidget(a)), widgetContent(migrateWidget(b)));
+
   return sameStoredValue(widgetContent(a), widgetContent(b));
 }
 
@@ -257,7 +265,7 @@ async function saveWidget(widget: LocalWidget, document: DocumentState, onConfli
   const start = file.key;
   const result = await updateStored(file, (key, expected, stored) => {
     const header = key !== start && isSavedWidget(expected) ? expected : widgetHeader(widget);
-    return widgetWrite(key, expected, stored, savedWidget({ ...header, document }));
+    return widgetWrite(key, expected, stored, migrateWidget({ ...header, document }));
   });
 
   if (!result || result.key === file.key || !isSavedWidget(result.value)) return;

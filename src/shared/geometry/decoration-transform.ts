@@ -155,10 +155,6 @@ export function pixelBox([x, y, w, h]: Box, size: Video): Box {
   return [(x * size.width) / W, (y * size.height) / H, (w * size.width) / W, (h * size.height) / H];
 }
 
-function clampRange(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
 export function decorationBox(item: Placement, size: Video): Box {
   const box = item.points
     ? bounds(shapeExtent(item.points, item.curves, item.closed))
@@ -171,18 +167,14 @@ export function transformBox(
   size: Video,
   field: "X" | "Y" | "Width" | "Height" | "Diameter",
   value: number,
-  contain = true,
 ): Partial<Placement> {
   if (item.points && item.rotation && (field === "Width" || field === "Height"))
-    return resizeTo(item, size, field, value, contain);
+    return resizeTo(item, size, field, value);
 
   const [x, y, w, h] = decorationBox(item, size);
-  const { width, height } = dimensions(item, size, field, value, w, h, contain);
-  const rawLeft = field === "X" ? value : x + (w - width) / 2;
-  const rawTop = field === "Y" ? value : y + (h - height) / 2;
-
-  const left = contain ? clampRange(rawLeft, 0, size.width - width) : rawLeft;
-  const top = contain ? clampRange(rawTop, 0, size.height - height) : rawTop;
+  const { width, height } = dimensions(item, field, value, w, h);
+  const left = field === "X" ? value : x + (w - width) / 2;
+  const top = field === "Y" ? value : y + (h - height) / 2;
 
   const box: Box = [
     (left * W) / size.width,
@@ -210,18 +202,9 @@ export function transformBox(
   };
 }
 
-function dimensions(
-  item: Placement,
-  size: Video,
-  field: string,
-  value: number,
-  w: number,
-  h: number,
-  contain: boolean,
-) {
+function dimensions(item: Placement, field: string, value: number, w: number, h: number) {
   if (item.lockRatio && w > 0 && h > 0 && (field === "Width" || field === "Height")) {
-    const raw = value / (field === "Width" ? w : h);
-    const factor = contain ? Math.min(raw, size.width / w, size.height / h) : raw;
+    const factor = value / (field === "Width" ? w : h);
     return { width: w * factor, height: h * factor };
   }
 

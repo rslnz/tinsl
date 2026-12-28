@@ -3,10 +3,10 @@ import { it } from "node:test";
 import { blank, H, place, screen, styleFor, W } from "../scene/scene.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
 import { strips } from "./lighting-strips.js";
-import { resizeTo } from "./oriented-frame.js";
+import { orientedFrame, resizeTo } from "./oriented-frame.js";
 
 const size = { width: W, height: H };
-it("retains the translation after fitting an oversized frame near a corner", () => {
+it("keeps the center and requested width of a rotated frame outside the canvas", () => {
   const item = place("lights", blank, screen, "id");
   item.points = [
     [20, 10],
@@ -16,9 +16,9 @@ it("retains the translation after fitting an oversized frame near a corner", () 
   ];
   item.rotation = 45;
   item.closed = true;
-  const { points } = resizeTo(item, size, "Width", 3000);
-  assert.ok(points.every(([x, y]) => x >= -1e-6 && y >= -1e-6 && x <= W + 1e-6 && y <= H + 1e-6));
-  assert.ok(points.some(([, y]) => y > H - 1));
+  const resized = orientedFrame({ ...item, ...resizeTo(item, size, "Width", 3000) }, size);
+  assert.equal(Math.round(resized.width), 3000);
+  assert.deepEqual(resized.at([0.5, 0.5]).map(Math.round), [45, 45]);
 });
 it("crops to the only visible edge without custom zones", () => {
   const item = place("lights", blank, screen, "id");

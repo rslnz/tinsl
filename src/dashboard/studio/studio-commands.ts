@@ -1,4 +1,3 @@
-import { needsContain } from "../../shared/geometry/contain.js";
 import { rebaseCutouts } from "../../shared/geometry/cutouts.js";
 import {
   circleBox,
@@ -7,12 +6,14 @@ import {
   presetInBox,
   widgetPlacement,
 } from "../../shared/geometry/decoration-shape.js";
+import { resizeScreenGeometry } from "../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import {
   aspectOf,
   blank,
   changePlacement,
   closedPath,
+  contourSettings,
   isEmptyShape,
   type Kind,
   needsArea,
@@ -30,8 +31,7 @@ import {
   supportsZones,
   W,
 } from "../../shared/scene/scene.js";
-import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { isLayoutContained, lineEdge } from "../../shared/widget/layout.js";
+import { lineEdge, type WidgetLayout } from "../../shared/widget/layout.js";
 import { cornerStops } from "../../shared/zones/anchors.js";
 import { mapContourStyles, splitCorners } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
@@ -72,20 +72,10 @@ function insertPlacement(items: Placement[], next: Placement, shared: Placement)
 
 function copySharedGeometry(next: Placement, shared: Placement) {
   Object.assign(next, {
+    ...contourSettings(shared),
     aspect: shared.aspect ?? next.aspect,
-    pointShape: shared.pointShape,
-    points: shared.points,
     contour: shared.contour,
-    closed: shared.closed,
-    rounding: shared.rounding,
-    corners: shared.corners,
-    curves: shared.curves,
-    rotation: shared.rotation,
-    rotationBase: shared.rotationBase,
-    lockRatio: shared.lockRatio,
-    joinAnchor: shared.joinAnchor,
     level: shared.level,
-    contain: shared.contain,
   });
 }
 
@@ -343,7 +333,7 @@ export function styleCommands(
   };
 }
 
-export function resizeCircles(
+export function resizeCanvas(
   project: Project,
   layout: WidgetLayout | undefined,
   next: WidgetLayout,
@@ -351,7 +341,17 @@ export function resizeCircles(
   if (!layout || layout.size === next.size || lineEdge(next.size)) return project;
 
   const items = project.items.map((item) => {
-    if (item.contour) return { ...item, aspect: aspectOf(next.size), rotationBase: undefined };
+    if (
+      item.pixelCanvas ||
+      item.contour ||
+      item.points ||
+      (item.cutouts?.length && item.target.shape !== "round")
+    ) {
+      const base = item.aspect ? item : { ...item, aspect: aspectOf(layout.frameSize) };
+      const geometry = resizeScreenGeometry(base, next.size, project.styles[item.style]?.kind);
+      return { ...item, ...geometry };
+    }
+
     if (item.target.shape !== "round") return item;
     const diameter = (item.target.box[2] * layout.frameSize.width) / W;
     const box = circleBox(next.size, Math.min(diameter, next.size.width, next.size.height));
@@ -359,13 +359,4 @@ export function resizeCircles(
   });
 
   return { ...project, items };
-}
-
-export function willContainAdjust(
-  project: Project,
-  layout: WidgetLayout,
-  next: WidgetLayout,
-): boolean {
-  if (!isLayoutContained(next)) return false;
-  return needsContain(resizeCircles(project, layout, next), next.size);
 }

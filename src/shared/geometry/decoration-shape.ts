@@ -1,4 +1,4 @@
-import { type Box, H, type Placement, screen, W } from "../scene/scene.js";
+import { type Box, bounds, contourSettings, H, type Placement, screen, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { ellipse } from "./bezier.js";
 import type { Video } from "./obs-geometry.js";
@@ -6,12 +6,7 @@ import { initialPath, movePath } from "./path-edit.js";
 
 export type Preset = "line" | "rectangle" | "circle";
 
-export function presetInBox(
-  kind: Preset,
-  [bx, by, bw, bh]: Box,
-  size: Video,
-  clamp = false,
-): Partial<Placement> {
+export function presetInBox(kind: Preset, [bx, by, bw, bh]: Box, size: Video): Partial<Placement> {
   if (kind === "line") {
     const cy = by + bh / 2;
     return {
@@ -28,16 +23,13 @@ export function presetInBox(
   if (kind === "circle") {
     const pxW = (bw / W) * size.width;
     const pxH = (bh / H) * size.height;
-    const diameter = clamp ? Math.min(pxW, pxH, size.width, size.height) : Math.min(pxW, pxH);
+    const diameter = Math.min(pxW, pxH);
     const w = (diameter / size.width) * W;
     const h = (diameter / size.height) * H;
 
     const cx = bx + bw / 2;
     const cy = by + bh / 2;
-    const x = clamp ? Math.max(0, Math.min(W - w, cx - w / 2)) : cx - w / 2;
-    const y = clamp ? Math.max(0, Math.min(H - h, cy - h / 2)) : cy - h / 2;
-
-    return ellipse([x, y, w, h]);
+    return ellipse([cx - w / 2, cy - h / 2, w, h]);
   }
 
   return {
@@ -91,19 +83,10 @@ export function circleBox(
 }
 
 export function copyShape(item: Placement): Partial<Placement> {
-  const { target, points, closed, joinAnchor, offset, insets, edge } = item;
+  const { target, offset, insets, edge } = item;
   return structuredClone({
-    pointShape: item.pointShape,
+    ...contourSettings(item),
     target,
-    points,
-    rounding: item.rounding,
-    corners: item.corners,
-    curves: item.curves,
-    rotation: item.rotation,
-    rotationBase: item.rotationBase,
-    lockRatio: item.lockRatio,
-    closed,
-    joinAnchor,
     offset,
     insets,
     edge,
@@ -126,7 +109,8 @@ export function duplicateShape(item: Placement, id: string): Placement {
   }
 
   if (copy.points) {
-    const dy = copy.points.every(([, y]) => y <= H - 36) ? 36 : -36;
+    const [, top, , height] = bounds(copy.points);
+    const dy = top + height <= H - 36 ? 36 : -Math.min(36, Math.max(0, top));
     copy.points = movePath(copy.points, null, 0, dy);
   }
 
@@ -142,30 +126,23 @@ export function lineGeometry(points: Point2D[], size: Video, rotate = false) {
   if (!length) return;
 
   const angle = Math.atan2(dy, dx) + (rotate ? Math.PI / 2 : 0);
-  const ux = Math.cos(angle);
-  const uy = Math.sin(angle);
-  const max = Math.min(size.width / Math.abs(ux), size.height / Math.abs(uy));
-
   const cx = (a[0] + b[0]) / 2,
     cy = (a[1] + b[1]) / 2;
 
   function resize(value: number, radians = angle): Point2D[] {
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
-    const limited = Math.min(value, size.width / Math.abs(cos), size.height / Math.abs(sin));
-    const w = (cos * limited * W) / size.width;
-    const h = (sin * limited * H) / size.height;
-    const x = Math.max(Math.abs(w) / 2, Math.min(W - Math.abs(w) / 2, cx));
-    const y = Math.max(Math.abs(h) / 2, Math.min(H - Math.abs(h) / 2, cy));
+    const w = (cos * value * W) / size.width;
+    const h = (sin * value * H) / size.height;
+
     return [
-      [x - w / 2, y - h / 2],
-      [x + w / 2, y + h / 2],
+      [cx - w / 2, cy - h / 2],
+      [cx + w / 2, cy + h / 2],
     ];
   }
 
   return {
-    length: Math.round(length),
-    max: Math.round(max),
+    length,
     resize,
     angle: Math.round((angle * 180) / Math.PI),
     turn: (degrees: number) => resize(length, (degrees * Math.PI) / 180),

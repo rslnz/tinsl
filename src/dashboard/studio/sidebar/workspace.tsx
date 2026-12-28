@@ -176,7 +176,6 @@ export function SourcePanel({
               name={session.widgets.name}
               layout={studio.layout}
               output={standalone}
-              project={studio.project}
               configure={studio.configure}
             />
           )}

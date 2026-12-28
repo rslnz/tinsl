@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { DECORATION_VERSION } from "../../../shared/decoration-format.js";
 import { blank, place, screen, styleFor } from "../../../shared/scene/scene.js";
-import { initialLayout } from "../../../shared/widget/layout.js";
+import { clipsLayout, initialLayout } from "../../../shared/widget/layout.js";
 import { documentEdit } from "../use-history.js";
 import {
   duplicateWidget,
@@ -101,13 +101,47 @@ it("does not fork a content edit when another tab only changed selection", async
   );
 });
 
-it("tags an unmarked widget only when saving it and ignores metadata-only changes", () => {
+it("upgrades unmarked data before editing without mutating the stored record", () => {
   const widget = restoreWidget(saved);
+  assert.equal(widget.history.last?.project.schemaVersion, DECORATION_VERSION);
   const encoded = serializeWidget(widget);
-  assert.equal(encoded?.document.project.schemaVersion, 2);
+  assert.equal(encoded?.document.project.schemaVersion, DECORATION_VERSION);
   assert.ok(!("schemaVersion" in project));
   assert.ok(encoded);
   assert.equal(widgetChanged(saved.document, encoded.document), false);
+});
+
+it("keeps the original crop and extensions when opening a v1 widget with Keep Inside", async () => {
+  const frame = { ...initialLayout({ width: 800, height: 500 }), crop: false, extra: 7 };
+  const old = {
+    ...saved,
+    document: {
+      ...saved.document,
+      project: { ...project, schemaVersion: 1 },
+      layout: { ...frame, contain: true },
+    },
+  };
+  assert.ok(isSavedWidget(old));
+  const widget = restoreWidget(old);
+  const doc = widget.history.last;
+  assert.ok(doc?.layout);
+  assert.deepEqual(doc.layout, frame);
+  assert.equal(clipsLayout(doc.layout), false);
+  assert.equal(doc.project.schemaVersion, DECORATION_VERSION);
+  assert.equal(old.document.layout.contain, true);
+
+  const upgraded = serializeWidget(widget);
+  assert.equal((await widgetWrite("widget:a", old, upgraded, null))?.key, "widget:a");
+  assert.equal(await widgetWrite("widget:a", old, { ...old, name: "Remote" }, upgraded), undefined);
+});
+
+it("rejects invalid v1 containment before stripping it", () => {
+  const invalid = { ...saved.document, layout: { ...layout, contain: 1 } };
+  assert.equal(isSavedWidget({ ...saved, document: invalid }), false);
+
+  const items = [{ ...project.items[0], contain: "yes" }];
+  const document = { ...saved.document, project: { ...project, items, schemaVersion: 1 } };
+  assert.equal(isSavedWidget({ ...saved, document }), false);
 });
 
 it("keeps a newer widget intact when another tab edits its old copy", async () => {

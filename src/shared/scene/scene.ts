@@ -148,21 +148,28 @@ export function prepareSource(src: Source, items: Placement[]): Source {
   };
 }
 
+const contourFields = [
+  "pixelCanvas",
+  "pointShape",
+  "points",
+  "closed",
+  "joinAnchor",
+  "rounding",
+  "corners",
+  "aspect",
+  "curves",
+  "rotation",
+  "rotationBase",
+  "lockRatio",
+] as const;
+
+export function contourSettings(item: Placement): Partial<Placement> {
+  return Object.fromEntries(contourFields.map((key) => [key, item[key]]));
+}
+
 function applyContour(item: Placement, delta: Partial<Placement>) {
   const next = { ...item };
-  for (const key of [
-    "pointShape",
-    "points",
-    "closed",
-    "joinAnchor",
-    "rounding",
-    "corners",
-    "aspect",
-    "curves",
-    "rotation",
-    "rotationBase",
-    "lockRatio",
-  ] as const) {
+  for (const key of contourFields) {
     if (key in delta) Object.assign(next, { [key]: delta[key] });
   }
 

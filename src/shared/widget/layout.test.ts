@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { blank, place, screen, styleFor } from "../scene/scene.js";
-import { initialLayout, isLayoutContained, onLine, resizeLayout } from "./layout.js";
+import { clipsLayout, initialLayout, onLine, resizeLayout } from "./layout.js";
 import { standaloneFrame } from "./standalone-frame.js";
 
 const frame = initialLayout({ width: 800, height: 500 });
@@ -20,14 +20,19 @@ it("uses a vertical edge for a one-pixel canvas without changing the underlying 
   assert.equal(onLine(path, frame.size), path);
 });
 
-it("keeps the requested dimensions when cropped", () => {
-  const result = standaloneFrame(frame.size, [item], { a: styleFor("lights") }, true);
+it("clips new frames to their requested dimensions by default", () => {
+  const result = standaloneFrame(frame.size, [item], { a: styleFor("lights") }, clipsLayout(frame));
   assert.deepEqual(result, { ...frame.size, pads: [0, 0, 0, 0] });
 });
 
-it("enforces containment only for fixed frame layouts", () => {
-  const contained = { ...frame, contain: true, crop: true };
-  assert.equal(isLayoutContained(contained), true);
-  assert.equal(isLayoutContained({ ...contained, auto: true }), false);
-  assert.equal(isLayoutContained(resizeLayout(contained, { width: 800, height: 1 })), false);
+it("leaves new one-pixel lines unclipped", () => {
+  assert.equal(clipsLayout(initialLayout({ width: 800, height: 1 })), false);
+});
+
+it("suspends Clip in line mode and restores the frame preference", () => {
+  for (const crop of [true, false]) {
+    const line = resizeLayout({ ...frame, crop }, { width: 800, height: 1 });
+    assert.equal(clipsLayout(line), false);
+    assert.equal(clipsLayout(resizeLayout(line, frame.size)), crop);
+  }
 });

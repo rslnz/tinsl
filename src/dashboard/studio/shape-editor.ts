@@ -1,4 +1,3 @@
-import { contourLimits } from "../../shared/geometry/contain.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
 import {
   bounds,
@@ -8,7 +7,6 @@ import {
   requiresClosedShape,
   type Style,
 } from "../../shared/scene/scene.js";
-import { isPlacementContained } from "../../shared/widget/layout.js";
 import type { Point2D } from "../../shared/widget/schema.js";
 import { selectContour } from "../frame-selection.js";
 import type { PartHover } from "./use-editing.js";
@@ -25,7 +23,6 @@ export interface ShapeEditor extends PartHover {
   canvasSize: Video;
   minimumPoints: 2 | 3;
   vertices?: number[];
-  limits?: () => ReturnType<typeof contourLimits>;
   previewRotation?: number;
   setPreviewRotation: (degrees: number | undefined) => void;
   selectVertices: (vertices?: number[]) => void;
@@ -64,16 +61,12 @@ export function shapeControls(
 }
 
 export function shapeEditor(studio: Studio): ShapeEditor {
-  const { item, selection, project, canvasSize, layout } = studio;
+  const { item, selection, project, layout } = studio;
   return {
     ...shapeControls(studio),
     item,
     minimumPoints: item && requiresClosedShape(item, project) ? 3 : 2,
     vertices: selection?.edit === "contour" ? selection.vertices : undefined,
-    limits:
-      item && isPlacementContained(layout, item)
-        ? () => contourLimits(item, project, canvasSize, layout ? undefined : item.target.box)
-        : undefined,
     selectVertices(vertices) {
       studio.select(item && vertices ? selectContour(item.id, vertices) : null);
     },
@@ -90,9 +83,4 @@ export function shapeEditor(studio: Studio): ShapeEditor {
       if (item?.points) studio.editPath(item.points.filter((_, i) => !indices.includes(i)));
     },
   };
-}
-
-export function dragLimits(editor: ShapeEditor) {
-  const limits = editor.limits?.();
-  return { contain: !!limits, limits, fitsInitial: Boolean(limits?.fits({})) };
 }

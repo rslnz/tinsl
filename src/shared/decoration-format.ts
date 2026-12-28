@@ -27,8 +27,6 @@ export function checkDecorations(value: unknown) {
     throw new UnsupportedDecorations();
 }
 
-// The v1 → v2 migration is additive. Preserve every setting, including legacy
-// containment and visibility written by unversioned development builds.
 export function versioned<T extends object>(value: T): T & { schemaVersion: number } {
   checkDecorations(value);
   return { ...value, schemaVersion: DECORATION_VERSION };

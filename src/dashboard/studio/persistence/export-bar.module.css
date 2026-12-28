@@ -14,7 +14,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--ctrl-xs);
+  min-height: var(--ctrl-sm);
 }
 
 .toggle {

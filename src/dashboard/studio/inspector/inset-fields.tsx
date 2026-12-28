@@ -25,7 +25,7 @@ export function InsetFields({ item, patch }: Props) {
   const values = placementInsets(item);
   const [, , width, height] = item.target.box;
   const { min, max, value: offset } = insetRange(item);
-  const count = Object.keys(item.insets ?? {}).length;
+  const count = sides.filter((side) => item.insets?.[side] !== undefined).length;
 
   function setSide(side: keyof Insets, value?: number, record = true) {
     patch({ insets: changeInset(item, side, value) }, record);

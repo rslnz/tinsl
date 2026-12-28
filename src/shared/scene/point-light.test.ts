@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { containProject } from "../geometry/contain.js";
 import { candidatesAt } from "../geometry/picking.js";
 import { standaloneFrame } from "../widget/standalone-frame.js";
 import { outputFrame } from "./output.js";
@@ -46,13 +45,4 @@ it("keeps the center relative to an OBS source and includes the external glow", 
   const hits = candidatesAt([], [moved], styles, [500, 180]);
   assert.equal(hits[0]?.item?.id, moved.id);
   assert.equal(candidatesAt([], [moved], styles, [100, 80]).length, 0);
-});
-
-it("moves the point to keep its radius inside the canvas", () => {
-  const edge = { ...item, pointShape: { x: 95, y: 5 } };
-  const project = containProject({ items: [edge], styles }, size);
-  const fitted = project.items[0];
-  assert.ok(fitted);
-  assert.deepEqual(fitted.pointShape, { x: 88.28125, y: 20.833333333333336 });
-  assert.deepEqual(standaloneFrame(size, [fitted], styles).pads, [0, 0, 0, 0]);
 });

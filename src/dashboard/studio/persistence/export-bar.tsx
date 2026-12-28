@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import type { Project } from "../../../shared/scene/scene.js";
 import { clipsLayout, type WidgetLayout } from "../../../shared/widget/layout.js";
 import type { StandaloneOutput } from "../../../shared/widget/standalone-frame.js";
 import { loadCardOpen, saveCardOpen } from "../../state/ui-prefs.js";
@@ -15,7 +14,6 @@ interface Props {
   name: string;
   layout: WidgetLayout;
   output: StandaloneOutput;
-  project: Project;
   configure: (next: WidgetLayout) => void;
 }
 
@@ -87,7 +85,7 @@ function OutputActions({
   );
 }
 
-export function WidgetExportBar({ name, layout, output, project, configure }: Props) {
+export function WidgetExportBar({ name, layout, output, configure }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(() =>
     loadCardOpen("sidebar:widget-canvas", false),
   );
@@ -144,7 +142,7 @@ export function WidgetExportBar({ name, layout, output, project, configure }: Pr
 
       {settingsOpen && (
         <div className={s.settings}>
-          <WidgetLayoutFields layout={layout} project={project} configure={configure} />
+          <WidgetLayoutFields layout={layout} configure={configure} />
         </div>
       )}
 

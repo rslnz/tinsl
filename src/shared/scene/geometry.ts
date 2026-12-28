@@ -45,9 +45,8 @@ export function usesParticleInsets(item: Placement, kind: Kind | undefined): boo
 export function insetRange(item: Placement) {
   const [, , w, h] = item.target.box;
   const entireScene = item.scene !== blank && item.target.id === screen.id;
-  const min = item.contain || entireScene ? 0 : -40;
+  const min = entireScene ? 0 : -40;
   const max = insetLimit(Math.min(w, h));
-  // Limit the displayed and rendered value without losing the stored offset on a toggle.
   return { min, max, value: Math.max(min, Math.min(max, item.offset)) };
 }
 

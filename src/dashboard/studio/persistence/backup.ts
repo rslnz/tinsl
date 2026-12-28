@@ -1,9 +1,9 @@
-import { versioned } from "../../../shared/decoration-format.js";
 import { isRecord } from "../../../shared/index.js";
+import { migrateProject } from "../../../shared/scene/migration.js";
 import { hiddenSourceScene, type Project, type Scene } from "../../../shared/scene/scene.js";
 import { checkProjectFormat, isSceneProject } from "../../../shared/scene/validation.js";
 import { downloadBlob, packImages } from "../../state/project-files.js";
-import { isSavedWidget, type SavedWidget, savedWidget } from "./widget-storage.js";
+import { isSavedWidget, migrateWidget, type SavedWidget } from "./widget-storage.js";
 
 type Destination = Pick<Scene, "name" | "key">;
 
@@ -36,8 +36,8 @@ export function encodeBackup(
     scenes: scenes.map((scene) =>
       "sources" in scene ? { name: scene.name, key: scene.key } : scene,
     ),
-    project: versioned(project),
-    ...(widgets.length ? { widgets: widgets.map(savedWidget) } : undefined),
+    project: migrateProject(project),
+    ...(widgets.length ? { widgets: widgets.map(migrateWidget) } : undefined),
     images,
   };
 }
@@ -90,14 +90,14 @@ export function parseBackup(value: unknown): Backup {
   const widgets = value.widgets?.map((entry: unknown) => {
     if (isRecord(entry) && isRecord(entry.document)) checkProjectFormat(entry.document.project);
     if (!isSavedWidget(entry)) throw Error("Invalid widgets in backup.");
-    return entry;
+    return migrateWidget(entry);
   });
 
   return {
     ...value,
     version: 1,
     scenes,
-    project: value.project,
+    project: migrateProject(value.project),
     ...(widgets ? { widgets } : undefined),
     images: value.images,
   };

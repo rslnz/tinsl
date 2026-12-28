@@ -185,7 +185,6 @@ export function cutoutShape(
     cutouts: undefined,
     closed: true,
     pointShape: undefined,
-    contain: false,
     rotationBase: world.rotationBase,
     rounding: world.rounding,
     corners: world.corners,

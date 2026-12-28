@@ -1,6 +1,7 @@
 import type { PointerEvent } from "react";
 import { divide } from "../../../shared/geometry/bezier.js";
 import { contourGeometry } from "../../../shared/geometry/contour.js";
+import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   endsMeet,
   joinPath,
@@ -12,7 +13,7 @@ import { H, type Placement, W } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { multiSelect } from "../../frame-selection.js";
 import type { CornersControl } from "../inspector/corner-tools.js";
-import { canvasDistancePx, deltaToCanvas, position } from "./coords.js";
+import { canvasDistancePx, deltaToCanvas, pixelDelta, position } from "./coords.js";
 import s from "./path-editor.module.css";
 import { remapContour } from "./path-history.js";
 import { type ShapeDrag, trackMovement, useCapturedDrag } from "./raf-drag.js";
@@ -39,11 +40,11 @@ interface Drag extends ShapeDrag {
   canSnap: boolean;
 }
 
-function dragPoints(state: Drag, event: PointerEvent, contain: boolean) {
+function dragPoints(state: Drag, event: PointerEvent, size: Video) {
   if (!state.moved || state.rect.width <= 0 || state.rect.height <= 0) return state.points;
 
   const [dx, dy] = deltaToCanvas(event.clientX - state.x, event.clientY - state.y, state.rect);
-  const moved = movePath(state.points, state.index, Math.round(dx), Math.round(dy), contain);
+  const moved = movePath(state.points, state.index, ...pixelDelta(dx, dy, size));
   const point = moved[state.index];
   if (event.altKey || !point) return moved;
 
@@ -83,14 +84,13 @@ function joinEnds(state: Drag, points: Point2D[], closed: boolean): Point2D[] | 
 
 function useDrag({ item, points, preview, commit, control }: Props) {
   const closed = !!item.closed;
-  const contain = !!control.editor.limits;
 
   function draftOf(nextPoints: Point2D[], nextClosed: boolean): PathPreview {
     return { ...remapContour(item, points, nextPoints, closed, nextClosed), editingVertices: true };
   }
 
   function stepDraft(state: Drag, event: PointerEvent) {
-    const moved = dragPoints(state, event, contain);
+    const moved = dragPoints(state, event, control.editor.canvasSize);
     const joined = joinEnds(state, moved, closed);
     return { next: draftOf(joined ?? moved, closed || !!joined), joined: !!joined };
   }

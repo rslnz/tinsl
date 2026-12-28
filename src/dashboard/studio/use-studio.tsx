@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { containProject, containProjectItems } from "../../shared/geometry/contain.js";
 import type { Point2D } from "../../shared/index.js";
 import {
   blank,
@@ -16,8 +15,7 @@ import {
   sourceKey,
   W,
 } from "../../shared/scene/scene.js";
-import type { WidgetLayout } from "../../shared/widget/layout.js";
-import { isLayoutContained, lineEdge, onLine } from "../../shared/widget/layout.js";
+import { lineEdge, onLine, type WidgetLayout } from "../../shared/widget/layout.js";
 import { syncProjectDividers } from "../../shared/zones/dividers.js";
 import { selectContour } from "../frame-selection.js";
 import { useNavigation, useNavigationField } from "../state/navigation.js";
@@ -28,7 +26,7 @@ import { useWidgetSave } from "./persistence/widget-storage.js";
 import { useScenes } from "./scene-context.js";
 import type { Session } from "./session.js";
 import s from "./studio.module.css";
-import { drawingCommands, resizeCircles, styleCommands } from "./studio-commands.js";
+import { drawingCommands, resizeCanvas, styleCommands } from "./studio-commands.js";
 import { useEditing } from "./use-editing.js";
 import { type DocumentState, useHistory, type WorkspaceHistory } from "./use-history.js";
 import { withStyle } from "./widget-copy.js";
@@ -175,19 +173,7 @@ function useDocument(session: StudioSession, history: WorkspaceHistory) {
     [raw.doc.project, canvasSize],
   );
 
-  const update: typeof raw.update = (next, record, publish) => {
-    const activeLayout = next.layout ?? raw.doc.layout;
-    const project =
-      activeLayout && isLayoutContained(activeLayout)
-        ? containProject(next.project, activeLayout.size)
-        : activeLayout
-          ? next.project
-          : containProjectItems(next.project, canvasSize, projectWithZones);
-
-    raw.update(project === next.project ? next : { ...next, project }, record, publish);
-  };
-
-  return { ...raw, canvasSize, update, doc: { ...raw.doc, project: projectWithZones } };
+  return { ...raw, canvasSize, doc: { ...raw.doc, project: projectWithZones } };
 }
 
 function geometryCommands(
@@ -221,7 +207,7 @@ function geometryCommands(
         next.size.width === doc.layout?.size.width &&
         next.size.height === doc.layout?.size.height;
       if (!sameFrame) editing.cancel();
-      update({ ...doc, layout: next, project: resizeCircles(doc.project, doc.layout, next) });
+      update({ ...doc, layout: next, project: resizeCanvas(doc.project, doc.layout, next) });
     },
   };
 }

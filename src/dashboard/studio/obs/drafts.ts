@@ -1,5 +1,6 @@
 import { versioned } from "../../../shared/decoration-format.js";
 import { isRecord } from "../../../shared/index.js";
+import { migrateProject } from "../../../shared/scene/migration.js";
 import {
   blank,
   isEmptyShape,
@@ -62,7 +63,8 @@ export function loadDocument(key: string, initial: DocumentState, list: SceneLis
       parts.push(forScene(output, index));
     });
 
-    return reconcileDocument({ ...initial, project: combineProjects(parts) }, list.scenes, list);
+    const project = versioned(combineProjects(parts));
+    return reconcileDocument({ ...initial, project }, list.scenes, list);
   }
 
   return resumeDraft(saved, list);
@@ -76,7 +78,8 @@ function wasPublished(saved: Draft, key: string, index: number) {
 
 // A closed editor misses publication events. Only refresh scenes known to have
 // matched OBS when saved, including the case of an unapplied local deletion.
-export function resumeDraft(saved: Draft, list: SceneList): DocumentState {
+export function resumeDraft(draft: Draft, list: SceneList): DocumentState {
+  const saved = { ...draft, project: migrateProject(draft.project) };
   const keys = [...new Set([...saved.keys, ...list.scenes.map((scene) => scene.key)])];
   const previous = new Map<string, Project>();
   const additions: Project[] = [];
@@ -160,7 +163,10 @@ export function loadOutputs(
     )
       return;
 
-    const restored = publisher.restored(entry, { project: saved.project, hidden: saved.hidden });
+    const restored = publisher.restored(entry, {
+      project: migrateProject(saved.project),
+      hidden: saved.hidden,
+    });
 
     if (restored) outputs[scene] = { ...restored, project: forScene(restored.project, scene) };
   });

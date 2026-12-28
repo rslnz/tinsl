@@ -112,45 +112,6 @@ export function adaptAspect(
   return { ...shape, ...adaptMasks(item, local, (local * after) / before) };
 }
 
-type Frame = ReturnType<typeof orientedFrame>;
-
-function fit(
-  frame: Frame,
-  width: number,
-  height: number,
-  anchor: Point2D,
-  closed: boolean,
-  translate: boolean,
-) {
-  function candidate(t: number) {
-    const next = frame.resize(
-      frame.width + (width - frame.width) * t,
-      frame.height + (height - frame.height) * t,
-      anchor,
-    );
-    const [x, y, w, h] = bounds(shapeExtent(next.points, next.curves, closed));
-    if (w > W + 1e-7 || h > H + 1e-7) return;
-    const dx = Math.max(-x, Math.min(0, W - x - w)),
-      dy = Math.max(-y, Math.min(0, H - y - h));
-    if (!translate && Math.hypot(dx, dy) > 1e-7) return;
-    if (translate) next.points = next.points.map(([px, py]) => [px + dx, py + dy]);
-    return next;
-  }
-
-  const result = candidate(1);
-  if (result) return result;
-  // Keep the opposite grip stationary when a rotated edge reaches the canvas.
-  let low = 0,
-    high = 1;
-  for (let i = 0; i < 22; i++) {
-    const t = (low + high) / 2;
-    if (candidate(t)) low = t;
-    else high = t;
-  }
-
-  return candidate(low) ?? frame.resize(frame.width, frame.height, anchor);
-}
-
 export function resizeOriented(
   item: Placement,
   size: Video,
@@ -158,7 +119,6 @@ export function resizeOriented(
   delta: Point2D,
   center: boolean,
   uniform: boolean,
-  contain = true,
 ) {
   const frame = orientedFrame(item, size);
   const [dx, dy] = frame.local(delta);
@@ -176,40 +136,14 @@ export function resizeOriented(
   }
 
   const anchor: Point2D = center ? [0.5, 0.5] : [1 - a, 1 - b];
-  return contain
-    ? fit(frame, width, height, anchor, !!item.closed, false)
-    : frame.resize(width, height, anchor);
+  return frame.resize(width, height, anchor);
 }
 
-export function resizeTo(
-  item: Placement,
-  size: Video,
-  axis: "Width" | "Height",
-  value: number,
-  contain = true,
-) {
+export function resizeTo(item: Placement, size: Video, axis: "Width" | "Height", value: number) {
   const frame = orientedFrame(item, size);
   const { width: w, height: h } = frame;
   const factor = axis === "Width" ? value / (w || 1) : value / (h || 1);
   const width = axis === "Width" || item.lockRatio ? w * factor : w;
   const height = axis === "Height" || item.lockRatio ? h * factor : h;
-  return contain
-    ? fit(frame, width, height, [0.5, 0.5], !!item.closed, true)
-    : frame.resize(width, height, [0.5, 0.5]);
-}
-
-export function dimensionLimits(item: Placement, size: Video) {
-  if (!item.rotation || !item.points) return size;
-  const { c, s } = orientedFrame(item, size);
-  const cos = Math.abs(c),
-    sin = Math.abs(s);
-  const width = Math.min(
-    cos > 1e-7 ? size.width / cos : Infinity,
-    sin > 1e-7 ? size.height / sin : Infinity,
-  );
-  const height = Math.min(
-    sin > 1e-7 ? size.width / sin : Infinity,
-    cos > 1e-7 ? size.height / cos : Infinity,
-  );
-  return { width, height };
+  return frame.resize(width, height, [0.5, 0.5]);
 }

@@ -24,15 +24,15 @@ it("starts with one centered horizontal segment", () => {
   assert.equal(start[1], end[1]);
 });
 
-it("clamps a dragged point without moving its neighbors", () => {
-  assert.deepEqual(movePath(path, 1, -90, 1000), [a, [0, H], c]);
+it("moves a point outside the canvas without moving its neighbors", () => {
+  assert.deepEqual(movePath(path, 1, -90, 1000), [a, [-30, 1040], c]);
 });
 
-it("clamps movement of the whole path without changing its shape", () => {
+it("moves the whole path across the canvas edge without changing its shape", () => {
   assert.deepEqual(movePath(path, null, -90, 10), [
-    [0, 30],
-    [30, 50],
-    [90, 10],
+    [-60, 30],
+    [-30, 50],
+    [30, 10],
   ]);
 });
 

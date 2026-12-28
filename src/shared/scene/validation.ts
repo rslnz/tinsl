@@ -146,7 +146,6 @@ const placementFields = {
 
 const placement = record({
   ...placementFields,
-  contain: flag,
   missingVisibility: v.optional(record({ scene: v.boolean(), source: v.boolean() })),
   pointShape: v.optional(record({ x: finiteNumber, y: finiteNumber })),
   pixelCanvas: v.optional(canvasSize),

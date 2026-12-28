@@ -1,15 +1,16 @@
 import type { KeyboardEvent, PointerEvent } from "react";
+import { pixelBox } from "../../../shared/geometry/decoration-transform.js";
 import { type PointShape, pointPosition } from "../../../shared/geometry/point-shape.js";
-import { H, type Placement, W } from "../../../shared/scene/scene.js";
+import type { Placement } from "../../../shared/scene/scene.js";
 import { useEditDrag } from "../../ui/use-edit-drag.js";
 import type { PlacementEditor } from "../shape-editor.js";
-import { position } from "./coords.js";
+import { position, roundDelta } from "./coords.js";
 import s from "./stage.module.css";
 
 interface Props {
   item: Placement;
   point: PointShape;
-  studio: Pick<PlacementEditor, "patch">;
+  studio: Pick<PlacementEditor, "patch" | "canvasSize">;
   hover: boolean;
 }
 
@@ -17,8 +18,8 @@ interface Drag {
   id: number;
   x: number;
   y: number;
-  unitX: number;
-  unitY: number;
+  scaleX: number;
+  scaleY: number;
   origin: PointShape;
   moved: boolean;
 }
@@ -30,12 +31,10 @@ const arrows = new Map<string, [number, number]>([
   ["ArrowUp", [0, -1]],
 ]);
 
-function clamp(value: number): number {
-  return Math.max(0, Math.min(100, Math.round(value * 100) / 100));
-}
-
 export function PointHandle({ item, point, studio, hover }: Props) {
-  const [, , w, h] = item.target.box;
+  const [, , w, h] = pixelBox(item.target.box, studio.canvasSize);
+  const px = w ? 100 / w : 0;
+  const py = h ? 100 / h : 0;
   const pos = pointPosition(item.target.box, point);
   const edit = useEditDrag<Drag>();
 
@@ -50,8 +49,8 @@ export function PointHandle({ item, point, studio, hover }: Props) {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      unitX: (100 * W) / (w * rect.width),
-      unitY: (100 * H) / (h * rect.height),
+      scaleX: studio.canvasSize.width / rect.width,
+      scaleY: studio.canvasSize.height / rect.height,
       origin: point,
       moved: false,
     });
@@ -69,8 +68,8 @@ export function PointHandle({ item, point, studio, hover }: Props) {
     active.moved = true;
     const pointShape = {
       ...active.origin,
-      x: clamp(active.origin.x + dx * active.unitX),
-      y: clamp(active.origin.y + dy * active.unitY),
+      x: active.origin.x + roundDelta(dx * active.scaleX) * px,
+      y: active.origin.y + roundDelta(dy * active.scaleY) * py,
     };
 
     studio.patch(item, { pointShape }, finish);
@@ -78,12 +77,12 @@ export function PointHandle({ item, point, studio, hover }: Props) {
 
   function stepPoint(e: KeyboardEvent<HTMLButtonElement>) {
     const delta = arrows.get(e.key);
-    if (!delta) return;
+    if (!delta || !w || !h) return;
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;
-    const x = clamp(point.x + delta[0] * step),
-      y = clamp(point.y + delta[1] * step);
-    if (x !== point.x || y !== point.y) studio.patch(item, { pointShape: { x, y } });
+    const x = point.x + delta[0] * step * px,
+      y = point.y + delta[1] * step * py;
+    if (x !== point.x || y !== point.y) studio.patch(item, { pointShape: { ...point, x, y } });
   }
 
   const style = position(pos);

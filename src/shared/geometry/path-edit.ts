@@ -1,4 +1,4 @@
-import { bounds, H, W } from "../scene/scene.js";
+import { H, W } from "../scene/scene.js";
 import type { Point2D } from "../widget/schema.js";
 import { changedVertexIndex } from "./points.js";
 
@@ -13,31 +13,13 @@ export function midpoint([x, y]: Point2D, [x2, y2]: Point2D): Point2D {
   return [(x + x2) / 2, (y + y2) / 2];
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
-
 export function movePath(
   points: Point2D[],
   index: number | null,
   dx: number,
   dy: number,
-  contain = true,
 ): Point2D[] {
-  if (!contain) {
-    return points.map(([x, y], i) => (index === null || i === index ? [x + dx, y + dy] : [x, y]));
-  }
-
-  if (index !== null)
-    return points.map(([x, y], i) =>
-      i === index ? [clamp(x + dx, 0, W), clamp(y + dy, 0, H)] : [x, y],
-    );
-
-  const [left, top, width, height] = bounds(points);
-  const tx = clamp(dx, -left, Math.max(-left, W - left - width));
-  const ty = clamp(dy, -top, Math.max(-top, H - top - height));
-
-  return points.map(([x, y]) => [x + tx, y + ty]);
+  return points.map(([x, y], i) => (index === null || i === index ? [x + dx, y + dy] : [x, y]));
 }
 
 // A split inherits the old section on both sides. A merge keeps the preceding section.

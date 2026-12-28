@@ -4,7 +4,9 @@ import {
   changeInset,
   defaultTarget,
   type Edge,
+  H,
   hiddenSourceScene,
+  insetRange,
   isItemHidden,
   pathOf,
   place,
@@ -15,6 +17,7 @@ import {
   setSourceHidden,
   sourceOutline,
   styleFor,
+  W,
 } from "./scene.js";
 import { isSceneProject } from "./validation.js";
 import { exportItems, layer } from "./widget.js";
@@ -229,4 +232,33 @@ it("requires strictly ordered section cuts across a closed contour seam", () => 
   assert.ok(isSceneProject(project([0.8, 0.1, 0.4])));
   assert.ok(!isSceneProject(project([0.8, 0.1, 0.8])));
   assert.ok(!isSceneProject(project([0.8, NaN])));
+});
+
+it("allows signed particle insets on OBS sources and clamps entire-scene insets to 0", () => {
+  const camera = {
+    ...place("snow", 0, { ...screen, id: "camera" }, "snow"),
+    offset: -14,
+    insets: { Top: 9, Left: -2 },
+  };
+  assert.deepEqual(insetRange(camera), { min: -40, max: 80, value: -14 });
+  assert.deepEqual(placementBox(camera), [-2, 9, W + 16, H + 5]);
+
+  const wholeScene = { ...camera, target: screen };
+  assert.deepEqual(insetRange(wholeScene), { min: 0, max: 80, value: 0 });
+});
+
+it("uses insets for a source and preserves polygon clipping", () => {
+  const item = place("snow", 0, screen, "snow");
+  const snow = styleFor("snow");
+  const edge = layer(item, snow);
+  assert.ok("clipPath" in edge);
+  assert.deepEqual(edge.clipPath?.[0], [0, 0]);
+  item.points = [
+    [40, 40],
+    [50, 70],
+    [60, 30],
+  ];
+  const triangle = layer(item, snow);
+  assert.ok("clipPath" in triangle);
+  assert.deepEqual(triangle.clipPath?.[0], [40 / W, 40 / H]);
 });

@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { blank, place, screen } from "../scene/scene.js";
+import { type Box, blank, place, screen } from "../scene/scene.js";
+import { createCutout, cutoutFrame } from "./cutouts.js";
 import { lineGeometry, preset } from "./decoration-shape.js";
-import { decorationBox, transformBox } from "./decoration-transform.js";
-import { dimensionLimits, orientedFrame, resizeOriented } from "./oriented-frame.js";
+import { decorationBox, remapGeometry, transformBox } from "./decoration-transform.js";
+import { orientedFrame, resizeOriented } from "./oriented-frame.js";
 import { rotateTo } from "./transform-path.js";
 
 const size = { width: 640, height: 360 };
 const frame = place("lights", blank, screen, "a");
 
-it("resizes around the center and keeps the frame inside the canvas", () => {
+it("resizes around the center and allows the frame to cross the edge", () => {
   const half = { ...frame, ...transformBox(frame, size, "Width", 320) };
   assert.deepEqual(decorationBox(half, size), [160, 0, 320, 360]);
   const right = { ...half, ...transformBox(half, size, "X", 400) };
-  assert.deepEqual(decorationBox(right, size), [320, 0, 320, 360]);
+  assert.deepEqual(decorationBox(right, size), [400, 0, 320, 360]);
 });
 
 it("translates all path points in physical pixels", () => {
@@ -43,7 +44,7 @@ it("rotates a short line without changing length", () => {
   assert.ok(line);
   const result = lineGeometry(line.turn(45), size);
   assert.equal(result?.angle, 45);
-  assert.equal(result?.length, line.length);
+  assert.ok(result && Math.abs(result.length - line.length) < 1e-9);
 });
 
 it("restores the original rectangle after successive absolute rotations", () => {
@@ -97,10 +98,50 @@ it("uses local dimensions for linked numeric edits after rotation", () => {
   assert.deepEqual([result.width, result.height].map(Math.round), [240, 135]);
 });
 
-it("uses the vertical canvas limit for the width of a quarter-turned rectangle", () => {
-  const item = { ...frame, ...preset("rectangle", size) };
-  const turned = { ...item, ...rotateTo(item, size, 90) };
-  const limits = dimensionLimits(turned, size);
-  assert.equal(Math.round(limits.width), size.height);
-  assert.equal(Math.round(limits.height), size.width);
+it("preserves the center and length when turning a line taller than the canvas", () => {
+  const line = lineGeometry(
+    [
+      [0, 0],
+      [1280, 0],
+    ],
+    size,
+  );
+  assert.ok(line);
+  const points = line.turn(90);
+  assert.equal(lineGeometry(points, size)?.length, 640);
+  assert.deepEqual(
+    points.map(([, y]) => y),
+    [-640, 640],
+  );
+});
+
+it("keeps a rotated mask inside a resized implicit area with asymmetric insets", () => {
+  const from: Box = [0, 0, 400, 200];
+  const to: Box = [100, 50, 800, 200];
+  const parent = {
+    ...place("snow", 0, { ...screen, id: "cam", box: from }, "fog"),
+    insets: { Left: 16, Bottom: 8 },
+  };
+  const mask = createCutout(parent, size, "rectangle");
+  const source = cutoutFrame(parent, size);
+  const world = source.toWorld(mask);
+  const rotated = rotateTo({ ...parent, ...world, closed: true }, size, 45);
+  const cut = source.toLocal({ ...world, ...rotated });
+  const item = { ...parent, cutouts: [cut] };
+  const next = {
+    ...item,
+    ...remapGeometry(item, { from, to, video: size, kind: "snow" }),
+    target: { ...item.target, box: to },
+  };
+  assert.equal(next.points, undefined);
+  assert.deepEqual(next.insets, item.insets);
+  const saved = next.cutouts?.[0];
+  assert.ok(saved);
+  const destination = cutoutFrame(next, size);
+  const result = destination.toWorld(saved);
+  const frame = orientedFrame({ ...result, closed: true }, size);
+  assert.ok(Math.abs(frame.width / destination.width - 0.4) < 1e-8);
+  assert.ok(Math.abs(frame.height / destination.height - 0.4) < 1e-8);
+  const [a, b] = result.points;
+  assert.ok(a && b && Math.abs(b[0] - a[0] - (b[1] - a[1])) < 1e-8);
 });

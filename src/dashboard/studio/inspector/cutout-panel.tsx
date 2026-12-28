@@ -79,12 +79,7 @@ function Edit({
         onChange={(softness) => save({ ...cut, softness }, false)}
         onCommit={(softness) => save({ ...cut, softness })}
       />
-      <TransformFields
-        item={shape}
-        size={editor.canvasSize}
-        contain={false}
-        change={editor.patch}
-      />
+      <TransformFields item={shape} size={editor.canvasSize} change={editor.patch} />
       <RotationField
         value={angle}
         update={(degrees, commit) =>

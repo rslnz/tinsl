@@ -8,7 +8,6 @@ export interface WidgetLayout {
   size: Video;
   frameSize: Video;
   crop: boolean;
-  contain?: boolean;
   auto?: boolean;
 }
 
@@ -26,6 +25,7 @@ export function onLine(item: Placement, size?: Video): Placement {
     target: screen,
     points: undefined,
     pointShape: undefined,
+    pixelCanvas: undefined,
     closed: undefined,
     edge,
     offset: 0,
@@ -39,24 +39,16 @@ export function initialLayout(size: Video): WidgetLayout {
     size,
     shape: line ? "line" : "frame",
     frameSize: line ? { width: 1920, height: 1080 } : size,
-    crop: false,
+    crop: true,
     auto: false,
   };
 }
 
-export function isLayoutContained(layout?: WidgetLayout): boolean {
-  return Boolean(layout && !layout.auto && layout.contain && layout.shape !== "line");
-}
-
-export function isPlacementContained(layout?: WidgetLayout, item?: Placement): boolean {
-  return layout ? isLayoutContained(layout) : !!item?.contain;
-}
-
 export function clipsLayout(layout: WidgetLayout): boolean {
-  return !layout.auto && (layout.crop || isLayoutContained(layout));
+  return !layout.auto && layout.shape === "frame" && layout.crop;
 }
 
 export function resizeLayout(layout: WidgetLayout, size: Video): WidgetLayout {
-  if (lineEdge(size)) return { ...layout, shape: "line", size, crop: false };
+  if (lineEdge(size)) return { ...layout, shape: "line", size };
   return { ...layout, shape: "frame", size, frameSize: size };
 }

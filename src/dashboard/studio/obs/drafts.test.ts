@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { place, screen, styleFor } from "../../../shared/scene/scene.js";
-import { discardChanges, resumeDraft, savedDraft, writableDraftKey } from "./drafts.js";
+import { DECORATION_VERSION } from "../../../shared/decoration-format.js";
+import { type Project, place, screen, styleFor } from "../../../shared/scene/scene.js";
+import { appendProject } from "../../obs/archive-record.js";
+import {
+  discardChanges,
+  loadDocument,
+  loadOutputs,
+  resumeDraft,
+  savedDraft,
+  writableDraftKey,
+} from "./drafts.js";
 
 const lights = place("lights", 0, screen, "lights");
 const original = { items: [lights], styles: { lights: styleFor("lights") } };
@@ -47,6 +56,16 @@ it("refreshes clean scenes by key after closing the editor and reordering OBS sc
   assert.equal(result.scene, 1);
   assert.equal(result.project.items[0]?.offset, 20);
   assert.equal(result.project.items[0]?.scene, 1);
+});
+
+it("migrates the local draft before reconciling it with OBS", () => {
+  const camera = { ...lights, target: { ...screen, id: "camera" }, contain: false, offset: -5 };
+  const draft = { ...saved, project: { ...original, items: [camera], schemaVersion: 1 } };
+  const doc = resumeDraft(draft, { ...list, scenes: [scene], published: new Map() });
+  const item = doc.project.items[0];
+  assert.ok(item && !("contain" in item));
+  assert.equal(item.offset, -5);
+  assert.equal(doc.project.schemaVersion, DECORATION_VERSION);
 });
 
 it("keeps unapplied deletions on reopen while loading new OBS scenes", () => {
@@ -131,8 +150,8 @@ it("never overwrites an unreadable draft and reopens its working copy", () => {
 
 it("saves the format version and leaves newer drafts under their original key", () => {
   const draft = savedDraft({ scene: 0, id: lights.id, project: original }, [scene], {});
-  assert.equal(draft.project.schemaVersion, 2);
-  const future = { ...draft, project: { ...draft.project, schemaVersion: 3 } };
+  assert.equal(draft.project.schemaVersion, DECORATION_VERSION);
+  const future = { ...draft, project: { ...draft.project, schemaVersion: DECORATION_VERSION + 1 } };
   assert.equal(
     writableDraftKey("draft", (key) => (key === "draft" ? future : undefined)),
     "draft:1",
@@ -172,4 +191,28 @@ it("keeps draft and project extensions while refreshing published scenes and vis
   assert.deepEqual(result.keys, ["b", "a"]);
   assert.deepEqual(result.project.hiddenScenes, [1]);
   assert.equal(result.project.items[0]?.offset, 20);
+});
+
+it("loads the whole published scene when a restored point is outside the source", () => {
+  const merged: Project = { items: [], styles: {} };
+  const point = {
+    ...place("lighting", 0, screen, "point"),
+    contour: "point",
+    pixelCanvas: { width: 1920, height: 1080 },
+    pointShape: { x: -5, y: 101 },
+  };
+  appendProject(merged, {
+    schemaVersion: 2,
+    items: [point],
+    styles: { point: styleFor("lighting") },
+  });
+  appendProject(merged, original);
+
+  const catalog = { ...list, scenes: [scene], published: new Map([[scene.key, merged]]) };
+  const outputs = loadOutputs(catalog, { restored: (_, output) => output });
+  assert.deepEqual(outputs[0]?.project.items, [point, lights]);
+
+  const doc = loadDocument("new", { id: "", scene: 0, project: original }, catalog);
+  assert.equal(doc.project.schemaVersion, DECORATION_VERSION);
+  assert.deepEqual(doc.project.items[0]?.pointShape, point.pointShape);
 });

@@ -1,17 +1,16 @@
 import type { PointerEvent } from "react";
-import { clampDelta, type contourLimits } from "../../../shared/geometry/contain.js";
 import { orientedFrame, resizeOriented } from "../../../shared/geometry/oriented-frame.js";
 import { pathVertices } from "../../../shared/geometry/path-edit.js";
 import { resizeShape, rotateTo } from "../../../shared/geometry/transform-path.js";
 import { closedPath, H, type Placement, pathOf, W } from "../../../shared/scene/scene.js";
 import type { Point2D } from "../../../shared/widget/schema.js";
 import { IconRotateCw } from "../../ui/icons.js";
-import { dragLimits, type ShapeEditor } from "../shape-editor.js";
-import { clientToCanvas, deltaToCanvas, position } from "./coords.js";
+import type { ShapeEditor } from "../shape-editor.js";
+import { clientToCanvas, deltaToCanvas, pixelDelta, position } from "./coords.js";
 import s from "./geometry.module.css";
 import type { PathPreview } from "./path-editor.js";
 import { type ShapeDrag, trackMovement, useCapturedDrag } from "./raf-drag.js";
-import { createMoveTransform } from "./stage-preview.js";
+import { moveShape } from "./stage-preview.js";
 
 type Grip = "move" | "rotate" | number | Point2D;
 type ShapePatch = Partial<Placement> & { points: Point2D[] };
@@ -19,10 +18,6 @@ type ShapePatch = Partial<Placement> & { points: Point2D[] };
 interface Drag extends ShapeDrag {
   grip: Grip;
   onPath: boolean;
-  contain: boolean;
-  limits?: ReturnType<typeof contourLimits>;
-  fitsInitial: boolean;
-  moveAt?: (dx: number, dy: number) => ShapePatch;
 }
 
 interface Props {
@@ -60,7 +55,7 @@ const RESIZE_LABELS = [
 const RESIZE_CURSORS = ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize"] as const;
 
 function rotatedShape({ item, editor }: Props, drag: Drag, event: PointerEvent): ShapePatch {
-  const { x, y, rect, limits } = drag;
+  const { x, y, rect } = drag;
   const [cx0, cy0] = orientedFrame(item, editor.canvasSize).at([0.5, 0.5]);
   const cx = rect.left + (rect.width * cx0) / W;
   const cy = rect.top + (rect.height * cy0) / H;
@@ -69,45 +64,29 @@ function rotatedShape({ item, editor }: Props, drag: Drag, event: PointerEvent):
   const step = event.shiftKey ? 15 : 1;
   const target = Math.round(((item.rotation ?? 0) + (radians * 180) / Math.PI) / step) * step;
 
-  return limits ? limits.rotate(target) : rotateTo(item, editor.canvasSize, target);
+  return rotateTo(item, editor.canvasSize, target);
 }
 
 function transform(props: Props, drag: Drag, event: PointerEvent): ShapePatch {
   const { item, editor, points } = props;
-  const { grip, x, y, rect, contain, limits, fitsInitial, moveAt } = drag;
+  const { grip, x, y, rect } = drag;
   if (rect.width <= 0 || rect.height <= 0) return { points, curves: item.curves };
   if (grip === "rotate") return rotatedShape(props, drag, event);
 
   const [dx, dy] = deltaToCanvas(event.clientX - x, event.clientY - y, rect);
   const { altKey, shiftKey } = event;
 
-  const run = (mx: number, my: number): ShapePatch => {
-    if (!Array.isArray(grip)) return moveAt ? moveAt(mx, my) : { points, curves: item.curves };
-    if (item.rotation) {
-      return resizeOriented(item, editor.canvasSize, grip, [mx, my], altKey, shiftKey, contain);
-    }
+  if (!Array.isArray(grip))
+    return moveShape(item, points, grip, pixelDelta(dx, dy, editor.canvasSize));
+  if (item.rotation) {
+    return resizeOriented(item, editor.canvasSize, grip, [dx, dy], altKey, shiftKey);
+  }
 
-    return resizeShape(
-      points,
-      item.curves,
-      grip,
-      mx,
-      my,
-      altKey,
-      shiftKey,
-      closedPath(item),
-      contain,
-    );
-  };
-
-  if (!limits || !fitsInitial) return run(dx, dy);
-
-  const coupled = Array.isArray(grip) && Boolean(shiftKey || item.rotation);
-  return clampDelta(dx, dy, coupled, run, limits.fits);
+  return resizeShape(points, item.curves, grip, dx, dy, altKey, shiftKey, closedPath(item));
 }
 
 function useTransform(props: Props) {
-  const { editor, item, points, preview, select } = props;
+  const { editor, item, preview, select } = props;
 
   function applyDrag(d: Drag, e: PointerEvent, finish: boolean) {
     const next = transform(props, d, e);
@@ -142,27 +121,15 @@ function useTransform(props: Props) {
   });
 
   function start(event: PointerEvent, grip: Grip, onPath = false) {
-    drag.begin(event, (rect) => {
-      const { contain, limits, fitsInitial } = dragLimits(editor);
-      const moveAt =
-        grip === "move" || typeof grip === "number"
-          ? createMoveTransform(item, points, contain, grip)
-          : undefined;
-
-      return {
-        pointerId: event.pointerId,
-        grip,
-        onPath,
-        rect,
-        x: event.clientX,
-        y: event.clientY,
-        moved: false,
-        contain,
-        limits,
-        fitsInitial,
-        moveAt,
-      };
-    });
+    drag.begin(event, (rect) => ({
+      pointerId: event.pointerId,
+      grip,
+      onPath,
+      rect,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+    }));
   }
 
   return { root: drag.root, events: drag.events, start };

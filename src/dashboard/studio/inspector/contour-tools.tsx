@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from "react";
-import { contourLimits } from "../../../shared/geometry/contain.js";
 import { type Preset, preset, presetInBox } from "../../../shared/geometry/decoration-shape.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { joinPath, pathVertices } from "../../../shared/geometry/path-edit.js";
@@ -12,7 +11,6 @@ import {
   requiresClosedShape,
   W,
 } from "../../../shared/scene/scene.js";
-import { isPlacementContained } from "../../../shared/widget/layout.js";
 import { selectShape } from "../../frame-selection.js";
 import { AccordionCard } from "../../ui/accordion-card.js";
 import { Button } from "../../ui/button.js";
@@ -99,16 +97,13 @@ function presetInBounds(kind: Preset, item: Placement, size: Video): Partial<Pla
   const cy = by + bh / 2;
 
   if (kind === "line") {
-    const x1 = bw < 1 ? Math.max(0, cx - W * 0.25) : bx;
-    const x2 = bw < 1 ? Math.min(W, cx + W * 0.25) : bx + bw;
-    return presetInBox("line", [x1, cy, x2 - x1, 0], size);
+    const width = bw < 1 ? W * 0.5 : bw;
+    return presetInBox("line", [cx - width / 2, cy, width, 0], size);
   }
 
   const nextW = bw < 1 ? Math.min(W, Math.max(bh, W * 0.4)) : bw;
   const nextH = bh < 1 ? Math.min(H, Math.max(bw * 0.5, H * 0.4)) : bh;
-  const x = Math.max(0, Math.min(W - nextW, cx - nextW / 2));
-  const y = Math.max(0, Math.min(H - nextH, cy - nextH / 2));
-  return presetInBox(kind, [x, y, nextW, nextH], size, true);
+  return presetInBox(kind, [cx - nextW / 2, cy - nextH / 2, nextW, nextH], size);
 }
 
 function useShapePreset({ item, size, studio }: Props) {
@@ -189,7 +184,6 @@ export function ContourTransform(props: Props) {
   if (!points?.length) return null;
 
   const angle = studio.previewRotation ?? item.rotation ?? 0;
-  const contain = isPlacementContained(studio.layout, item);
 
   function patchShape(delta: Partial<Placement>, commit?: boolean) {
     const withClosed =
@@ -200,15 +194,7 @@ export function ContourTransform(props: Props) {
   }
 
   function rotate(degrees: number, commit: boolean) {
-    const patch = contain
-      ? contourLimits(
-          item,
-          studio.project,
-          size,
-          studio.layout ? undefined : item.target.box,
-        ).rotate(degrees)
-      : rotateTo(item, size, degrees);
-    patchShape(patch, commit);
+    patchShape(rotateTo(item, size, degrees), commit);
   }
 
   const paths = !requiresClosedShape(item, studio.project);
@@ -244,7 +230,7 @@ export function ContourTransform(props: Props) {
         </div>
       )}
 
-      <TransformFields item={item} size={size} contain={contain} change={patchShape} />
+      <TransformFields item={item} size={size} change={patchShape} />
 
       {(points.length >= 3 || item.curves) && <RotationField value={angle} update={rotate} />}
 

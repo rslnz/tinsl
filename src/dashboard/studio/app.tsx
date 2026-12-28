@@ -329,7 +329,7 @@ function EditorDialog({ studio, session, workspace, output }: WorkspaceProps) {
   return (
     <Modal title={modal === "transfer" ? "Copy to scenes" : "Clear canvas"} close={close}>
       {modal === "transfer" && item && style && (
-        <Transfer close={close} item={item} done={studio.copy} />
+        <Transfer close={close} item={item} kind={style.kind} done={studio.copy} />
       )}
       {modal === "reset" && (
         <>

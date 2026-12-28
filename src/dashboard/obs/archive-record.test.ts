@@ -99,8 +99,10 @@ it("shifts decoration coordinates when a tinsl overlay is moved in OBS", () => {
   assert.deepEqual(moved.project.items[0]?.points?.[0], [200, 150]);
 });
 
-it("moves an attached point without converting it to a path", () => {
-  const item = { ...place("lights", 0, screen, "a"), contour: "a", pointShape: { x: 20, y: 30 } };
+it("moves an attached point without losing its extensions or converting it to a path", () => {
+  const pointShape = { x: 20, y: 30, extra: "metadata" };
+  const target = { ...screen, id: "area", uid: "camera", input: "Cam" };
+  const item = { ...place("lights", 0, target, "a"), contour: "a", pointShape };
   const archive: Archive = {
     ...record,
     box: [0, 0, 100, 100],
@@ -108,8 +110,23 @@ it("moves an attached point without converting it to a path", () => {
   };
   const moved = applyOverlayPosition(archive, [128, 72], { width: 1280, height: 720 }).project
     .items[0];
-  assert.deepEqual(moved?.pointShape, { x: 30, y: 40 });
+  assert.deepEqual(moved?.pointShape, { ...pointShape, x: 30, y: 40 });
+  assert.equal(moved?.target, target);
   assert.equal(moved?.points, undefined);
+});
+
+it("restores a moved atmosphere as the full inset area, not just its top edge", () => {
+  const item = { ...place("snow", 0, screen, "snow"), offset: 10 };
+  const archive = { ...record, project: { items: [item], styles: { snow: styleFor("snow") } } };
+  const moved = applyOverlayPosition(archive, [100, 0], { width: 1280, height: 720 });
+  const saved = parseArchive(JSON.stringify(moved))?.project.items[0];
+  assert.ok(saved?.closed);
+  assert.deepEqual(saved.points, [
+    [110, 10],
+    [1370, 10],
+    [1370, 710],
+    [110, 710],
+  ]);
 });
 
 it("does not fall back to stale OBS data on an unsupported decoration version", () => {

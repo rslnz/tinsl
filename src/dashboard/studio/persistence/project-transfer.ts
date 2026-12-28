@@ -1,3 +1,4 @@
+import { versioned } from "../../../shared/decoration-format.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import {
   custom,
@@ -9,6 +10,7 @@ import {
   type Source,
   sourceKey,
 } from "../../../shared/scene/scene.js";
+import { isSceneProject } from "../../../shared/scene/validation.js";
 import {
   mergeHidden,
   restoreMissing,
@@ -40,7 +42,14 @@ export function obsDocument(session: ObsWorkspace): DocumentState {
   const initial = { project: empty, scene: program, id: "" };
   if (!video || !scenes.length) return initial;
 
-  const list = { scenes, scope, program, published: video.published, complete: video.complete };
+  const list = {
+    scenes,
+    scope,
+    program,
+    video,
+    published: video.published,
+    complete: video.complete,
+  };
   if (!history?.last) return loadDocument(session.obsDraftKey, initial, list);
   if (!history.scenes || history.scenes === scenes) return history.last;
 
@@ -162,19 +171,23 @@ export function mergeScenes(
   video?: Video,
   preserveHiddenFlags = true,
 ): Project {
-  const imported = mapScenes(scenes, incoming, choices, preserveHiddenFlags);
+  const imported = mapScenes(scenes, incoming, choices, preserveHiddenFlags, video);
   const mapped = video ? syncProjectDividers(imported, video) : imported;
 
   const metadata = projectMetadata(base);
   const keepLocal =
     base.items.length || Object.keys(metadata).some((key) => key !== "schemaVersion");
 
-  return usedProject({
+  const merged = usedProject({
     ...(keepLocal ? metadata : projectMetadata(incoming)),
     items: [...base.items, ...mapped.items],
     styles: { ...base.styles, ...mapped.styles },
     ...mergeHidden([base, mapped]),
   });
+
+  const project = versioned(merged);
+  if (!isSceneProject(project)) throw Error("Invalid scene geometry after import.");
+  return project;
 }
 
 function mapLayerAnchor(
@@ -197,6 +210,7 @@ function mapLayerAnchor(
 }
 
 interface ImportContext {
+  video?: Video;
   incoming: Project;
   styles: Project["styles"];
   fresh: (id: string) => string;
@@ -228,6 +242,7 @@ function mapImportedItem(
       layerAnchor: mapLayerAnchor(old, next, incoming, scene, choice),
     },
     scene,
+    { video: ctx.video, kind: source?.kind },
   );
 }
 
@@ -236,6 +251,7 @@ function mapScenes(
   incoming: Project,
   choices: SceneChoice[],
   preserveHiddenFlags = true,
+  video?: Video,
 ): Project {
   const moves: { from: Placement; to: Placement }[] = [];
   const styles: Project["styles"] = {};
@@ -248,7 +264,7 @@ function mapScenes(
     return next;
   }
 
-  const ctx: ImportContext = { incoming, styles, fresh };
+  const ctx: ImportContext = { incoming, styles, fresh, video };
   const sceneIndex = new Map(scenes.map((scene, index) => [scene.key, index]));
 
   for (const old of incoming.items) {

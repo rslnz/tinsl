@@ -169,10 +169,10 @@ export function SourceList({
     if (!video) return;
 
     try {
-      const saved = sourceProject(items, project.styles, src);
       const name = src.id === screen.id ? (session.scenes[scene]?.name ?? src.name) : src.name;
       const width = Math.max(1, Math.min(16384, Math.round((src.box[2] * video.width) / W)));
       const height = Math.max(1, Math.min(16384, Math.round((src.box[3] * video.height) / H)));
+      const saved = sourceProject(items, project.styles, src, { width, height });
       if (!session.go("manual")) return;
 
       session.widgets.add({ project: saved, name, size: { width, height } });

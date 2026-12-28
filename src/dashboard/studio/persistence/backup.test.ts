@@ -381,3 +381,47 @@ it("exports only project data and scene identifiers from a live OBS catalog", ()
     scenes: [{ name: scene.name, key: scene.key }],
   });
 });
+
+it("preserves pixel offsets through backup and import at a different OBS resolution", () => {
+  const fixed = {
+    ...item,
+    pixelCanvas: { width: 1280, height: 720 },
+    points: [
+      [12, 6],
+      [120, 90],
+    ] as [number, number][],
+  };
+  const project = versioned({ ...backup.project, items: [fixed] });
+  const parsed = parseBackup(JSON.parse(JSON.stringify({ ...backup, project })));
+  const video = { width: 2560, height: 1440 };
+  const restored = mergeScenes({ items: [], styles: {} }, [scene], parsed.project, [choice], video);
+  assert.deepEqual(restored.items[0]?.pixelCanvas, video);
+  assert.deepEqual(restored.items[0]?.points, [
+    [6, 3],
+    [60, 45],
+  ]);
+});
+
+it("rejects unsafe pixel references before migrating or opening a backup", () => {
+  const pixelCanvas = { width: 1e308, height: 720 };
+  const items = [{ ...item, pixelCanvas }];
+  for (const schemaVersion of [1, 2]) {
+    const project = { ...backup.project, schemaVersion, items };
+    assert.throws(() => parseBackup({ ...backup, project }), /Invalid project backup/);
+  }
+});
+
+it("rejects overflowing coordinates after remapping a valid backup", () => {
+  const points = [
+    [1, 10],
+    [1e308, 100],
+  ];
+  const pixelCanvas = { width: 1920, height: 1080 };
+  const items = [{ ...item, points, pixelCanvas }];
+  const parsed = parseBackup({ ...backup, project: versioned({ ...backup.project, items }) });
+  const video = { width: 640, height: 720 };
+  assert.throws(
+    () => mergeScenes({ items: [], styles: {} }, [scene], parsed.project, [choice], video),
+    /Invalid scene geometry/,
+  );
+});

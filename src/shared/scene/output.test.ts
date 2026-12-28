@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { createCutout } from "../geometry/cutouts.js";
 import { isDecorTrack } from "../widget/schema.js";
 import { isWidgetConfig } from "../widget/validation.js";
-import { batchesFor, batchKey, outputFrame, translatedBox } from "./output.js";
+import { batchesFor, batchKey, outputFrame, publicationFrame, translatedBox } from "./output.js";
 import { hiddenSourceKey, place, pruneHidden, type Source, screen, styleFor } from "./scene.js";
 import { isSceneProject } from "./validation.js";
 
@@ -56,6 +56,14 @@ it("keeps scene-wide effects at canvas resolution", () => {
   const batch = batchesFor({ items: [snow], styles }).get(batchKey(snow));
   assert.ok(batch);
   assert.deepEqual(outputFrame(batch, video, true).box, [0, 0, 1920, 1080]);
+});
+
+it("carries the OBS origin into a resized full frame but recalculates a local crop", () => {
+  const batch = batchesFor({ items: [lights], styles }).get(batchKey(lights));
+  assert.ok(batch);
+  const old = [72, -80, 1280, 720] as const;
+  assert.deepEqual(publicationFrame(batch, video, false, [...old]).box, [72, -80, 1920, 1080]);
+  assert.deepEqual(publicationFrame(batch, video, true, [...old]), outputFrame(batch, video, true));
 });
 
 it("moves the existing frame without recalculating padding on translation", () => {

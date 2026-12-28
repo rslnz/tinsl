@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { batchesFor, publicationFrame } from "../../../shared/scene/output.js";
 import { place, type Scene, type Source, screen, styleFor } from "../../../shared/scene/scene.js";
-import { followOutput, reattach, reconcileDocument } from "./reconcile.js";
+import { isDecorTrack } from "../../../shared/widget/schema.js";
+import { type Archive, applyOverlayPosition } from "../../obs/archive-record.js";
+import { followOutput, reattach, reconcileDocument, restoredFrame } from "./reconcile.js";
 
 const camera: Source = { id: "1", input: "Cam", name: "Cam", z: 0, box: [0, 0, 300, 300] };
 const game: Scene = { key: "game", name: "Game", sources: [camera] };
@@ -56,7 +59,7 @@ it("moves published geometry and preserves its style and frame", () => {
 it("keeps full-scene snow above a newly added source", () => {
   const snow = place("snow", 0, screen, "snow", "snow", game.sources);
   const top = { ...camera, id: "2", z: 2 };
-  assert.equal(reattach(snow, { ...game, sources: [top, camera] }, game).level, 3);
+  assert.equal(reattach(snow, { ...game, sources: [top, camera] }, { old: game }).level, 3);
 });
 
 it("scales explicit contour points when a bound OBS source moves or resizes", () => {
@@ -71,7 +74,7 @@ it("scales explicit contour points when a bound OBS source moves or resizes", ()
     ] as [number, number][],
   };
   const moved: Source = { ...camera, box: [100, 50, 600, 150] };
-  const next = reattach(contoured, { ...game, sources: [moved] }, game);
+  const next = reattach(contoured, { ...game, sources: [moved] }, { old: game });
 
   assert.deepEqual(next.points, [
     [100, 50],
@@ -93,7 +96,7 @@ it("scales handles independently on each axis and drops the old rotation base", 
     rotationBase: { points, angle: 0 },
   };
   const resized: Source = { ...camera, box: [100, 50, 600, 150] };
-  const next = reattach(contoured, { ...game, sources: [resized] }, game);
+  const next = reattach(contoured, { ...game, sources: [resized] }, { old: game });
   assert.deepEqual(next.points?.[0], [120, 55]);
   assert.deepEqual(next.curves?.[0]?.outgoing, [8, 3]);
   assert.equal(next.rotationBase, undefined);
@@ -143,4 +146,149 @@ it("keeps target extensions for a reconnected source and refreshes OBS metadata"
   const source: Source = { id: camera.id, name: "New", z: 1, box: camera.box };
   const next = reattach({ ...lights, target: original }, { ...game, sources: [source] });
   assert.deepEqual(next.target, { ...source, custom: "test", shape: undefined });
+});
+
+it("keeps pixel offsets from the source when both the OBS frame and source change", () => {
+  const item = {
+    ...lights,
+    pixelCanvas: { width: 1280, height: 720 },
+    points: [
+      [10, 20],
+      [30, 40],
+    ] as [number, number][],
+    curves: { 0: { outgoing: [8, 6] as [number, number] } },
+  };
+  const source: Source = { ...camera, box: [70, 90, 450, 200] };
+  const scene = { ...game, sources: [source] };
+  const video = { width: 2560, height: 1440 };
+  const next = reattach(item, scene, { old: game, video });
+  assert.deepEqual(next.points, [
+    [75, 100],
+    [85, 110],
+  ]);
+  assert.deepEqual(next.curves?.[0]?.outgoing, [4, 3]);
+  assert.deepEqual(next.pixelCanvas, video);
+  assert.deepEqual(reattach(next, scene, { old: scene, video }), next);
+});
+
+it("keeps the full inset area of a legacy pixel-sized atmosphere on source resize", () => {
+  const video = { width: 1280, height: 720 };
+  const snow = { ...place("snow", 0, camera, "a"), offset: 10, pixelCanvas: video };
+  const moved: Source = { ...camera, box: [20, 40, 600, 300] };
+  const next = reattach(snow, { ...game, sources: [moved] }, { old: game, video, kind: "snow" });
+  assert.equal(next.closed, true);
+  assert.deepEqual(next.points, [
+    [30, 50],
+    [310, 50],
+    [310, 330],
+    [30, 330],
+  ]);
+});
+
+it("applies an OBS overlay move once across a resolution change for mixed units", () => {
+  const pixelCanvas = { width: 1280, height: 720, extra: "metadata" };
+  const line = {
+    ...lights,
+    target: screen,
+    points: [
+      [320, 72],
+      [480, 144],
+    ] as [number, number][],
+  };
+  const point = {
+    ...lights,
+    id: "point",
+    target: screen,
+    contour: "point",
+    pointShape: { x: 25, y: 10 },
+    pixelCanvas,
+  };
+  const archive: Archive = {
+    version: 1,
+    id: "overlay",
+    revision: 1,
+    scene: game.key,
+    box: [0, 0, 1280, 720],
+    project: { ...project, items: [point, { ...line, id: "fixed", pixelCanvas }, line] },
+  };
+  const video = { width: 2560, height: 1440 };
+  const moved = applyOverlayPosition(archive, [100, 18], video);
+  const output = followOutput({ project: moved.project, hidden: false }, game, undefined, video);
+  const [anchor, fixed, relative] = output.project.items;
+
+  assert.deepEqual(anchor?.pointShape, { x: 16.40625, y: 6.25 });
+  assert.deepEqual(fixed?.points?.[0], [210, 45]);
+  assert.deepEqual(fixed?.pixelCanvas, { ...pixelCanvas, ...video });
+  assert.deepEqual(relative?.points?.[0], [370, 81]);
+});
+
+it("preserves the screen position of a fixed point inside a custom area", () => {
+  const target: Source = { id: "area", name: "Area", z: 0, box: [100, 120, 120, 140] };
+  const point = {
+    ...lights,
+    target,
+    contour: "point",
+    pointShape: { x: 25, y: 50 },
+    pixelCanvas: { width: 1280, height: 720 },
+  };
+  const resized = reattach(point, game, { old: game, video: { width: 2560, height: 720 } });
+  assert.equal(resized.target, target);
+  assert.ok(resized.pointShape);
+  assert.equal((100 + (120 * resized.pointShape.x) / 100) * 2, 130);
+  assert.equal(resized.pointShape.y, 50);
+});
+
+it("restores both units to the actual Browser Source before opening the OBS workspace", () => {
+  const pixelCanvas = { width: 1280, height: 720 };
+  const point = { ...lights, target: screen, contour: "a", pointShape: { x: 75, y: 20 } };
+  const relative = { ...point, id: "relative", contour: "b", pointShape: { x: 25, y: 10 } };
+  const archive: Archive = {
+    version: 1,
+    id: "overlay",
+    revision: 1,
+    scene: game.key,
+    box: [0, 0, 1280, 720],
+    project: { ...project, items: [{ ...point, pixelCanvas }, relative] },
+  };
+
+  const video = { width: 2560, height: 1440 };
+  for (const input of [pixelCanvas, video]) {
+    const snapshot = restoredFrame(archive, game, video, input);
+    assert.ok(snapshot);
+    const [fixed, fluid] = snapshot.layers;
+    assert.ok(fixed && isDecorTrack(fixed) && fixed.points?.[0]);
+    assert.ok(fluid && isDecorTrack(fluid) && fluid.points?.[0]);
+    assert.equal(fixed.points[0][0] * input.width, 960);
+    assert.equal(fluid.points[0][0] * input.width, 640);
+    assert.deepEqual(fixed.pixelFrame, input);
+    assert.equal(fluid.pixelFrame, undefined);
+  }
+
+  assert.equal(archive.project.items[0]?.pointShape?.x, 75);
+});
+
+it("keeps an OBS move exactly once through replay, publication and another reconnect", () => {
+  const video = { width: 1280, height: 720 };
+  const point = { ...lights, target: screen, contour: "a", pointShape: { x: 25, y: 10 } };
+  const archive: Archive = {
+    version: 1,
+    id: "overlay",
+    revision: 1,
+    scene: game.key,
+    box: [0, 0, 1280, 720],
+    project: { ...project, items: [{ ...point, pixelCanvas: video }] },
+  };
+
+  const moved = applyOverlayPosition(archive, [100, 18], video);
+  const replay = restoredFrame(moved, game, video, {});
+  const batch = batchesFor(moved.project).values().next().value;
+  assert.ok(batch);
+  const { box, config } = publicationFrame(batch, video, true, moved.box);
+  assert.deepEqual(box, [100, 18, 1280, 720]);
+  assert.deepEqual(replay, config);
+  const layer = config.layers[0];
+  assert.ok(layer && isDecorTrack(layer) && layer.points?.[0]);
+  assert.equal(layer.points[0][0] * box[2] + box[0], 420);
+  const saved = { ...moved, box };
+  assert.equal(applyOverlayPosition(saved, [100, 18], video), saved);
 });

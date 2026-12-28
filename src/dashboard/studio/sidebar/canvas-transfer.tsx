@@ -43,7 +43,14 @@ export function useCommitTransfer(
     try {
       studio.cancel();
       studio.update(
-        appendCanvas(transfer.project, studio.project, index, destination.sources, source),
+        appendCanvas(
+          transfer.project,
+          studio.project,
+          index,
+          destination.sources,
+          source,
+          studio.canvasSize,
+        ),
       );
       session.dismissTransfer();
     } catch {

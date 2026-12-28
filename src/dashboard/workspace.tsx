@@ -41,10 +41,10 @@ export function ProjectStorage({ sheet, children }: { sheet: boolean; children: 
 }
 
 export function Scenes({ session, children }: { session: Session; children: ReactNode }) {
-  const { scenes, program, scope, writable, published, complete } = session;
+  const { scenes, program, scope, writable, published, complete, video } = session;
   const sceneContext = useMemo(
-    () => ({ scenes, program, scope, writable, published, complete }),
-    [scenes, program, scope, writable, published, complete],
+    () => ({ scenes, program, scope, writable, published, complete, video }),
+    [scenes, program, scope, writable, published, complete, video],
   );
 
   return (

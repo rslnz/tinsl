@@ -1,5 +1,11 @@
 import { remapGeometry } from "../../../shared/geometry/decoration-transform.js";
-import { foreground, type Placement, type Source, screen } from "../../../shared/scene/scene.js";
+import {
+  foreground,
+  type Kind,
+  type Placement,
+  type Source,
+  screen,
+} from "../../../shared/scene/scene.js";
 
 export function levels(sources: Source[]) {
   const levels = new Map<number, string>();
@@ -24,6 +30,7 @@ export function copyToScene(
   scene: number,
   source: Source | "original",
   sources: Source[],
+  kind?: Kind,
 ): Placement {
   const id = crypto.randomUUID();
   const target =
@@ -36,7 +43,7 @@ export function copyToScene(
 
   return {
     ...item,
-    ...remapGeometry(item, item.target.box, target.box),
+    ...remapGeometry(item, { from: item.target.box, to: target.box, kind }),
     id,
     scene,
     target,

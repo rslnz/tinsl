@@ -97,10 +97,12 @@ export function PlacementPanel({ item, patch }: Props) {
 
 export function Transfer({
   close,
+  kind,
   item,
   done,
 }: {
   item: Placement;
+  kind: Kind;
   close: () => void;
   done: (a: Placement[], linked: boolean) => void;
 }) {
@@ -130,7 +132,7 @@ export function Transfer({
     const result: Placement[] = [];
     for (const { scene, index, source } of selected) {
       if (!source) return;
-      result.push(copyToScene(item, index, source, scene.sources));
+      result.push(copyToScene(item, index, source, scene.sources, kind));
     }
 
     done(result, linked);

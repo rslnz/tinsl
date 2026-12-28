@@ -1,9 +1,16 @@
-import { remapGeometry } from "../../../shared/geometry/decoration-transform.js";
+import {
+  canvasChanged,
+  remapGeometry,
+  resizeScreenGeometry,
+} from "../../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
+import { batchesFor, outputFrame } from "../../../shared/scene/output.js";
 import {
   custom,
   foreground,
+  type Kind,
   type Placement,
+  type Project,
   projectMetadata,
   remapHidden,
   type Scene,
@@ -11,6 +18,7 @@ import {
 } from "../../../shared/scene/scene.js";
 import { missingPlacement, restoreMissing } from "../../../shared/scene/visibility.js";
 import { syncProjectDividers } from "../../../shared/zones/dividers.js";
+import type { Archive } from "../../obs/archive-record.js";
 import type { SceneList } from "../scene-context.js";
 import type { DocumentState } from "../use-history.js";
 import type { Output } from "./use-output.js";
@@ -31,26 +39,43 @@ function layer(item: Placement, scene: Scene, old?: Scene): number {
   return current ? current.z + 1 : Math.min(item.level, foreground(scene.sources));
 }
 
-export function reattach(item: Placement, scene: Scene, old?: Scene): Placement {
+function missingSource(item: Placement, scene: Scene, uid: string): Placement {
+  const { target } = item;
+  const status = scene.disabled?.includes(uid) ? "Hidden" : "Missing";
+
+  return {
+    ...item,
+    hidden: true,
+    suspended: item.suspended ?? !item.hidden,
+    target: { ...target, id: "area", uid, name: `${target.input} (${status})` },
+  };
+}
+
+interface SceneChange {
+  old?: Scene;
+  video?: Video;
+  kind?: Kind;
+}
+
+export function reattach(
+  item: Placement,
+  scene: Scene,
+  { old, video, kind }: SceneChange = {},
+): Placement {
   const { target, level } = item;
   const next = layer(item, scene, old);
 
-  if ((custom(target) && !target.input) || target.id === "screen")
+  if ((custom(target) && !target.input) || target.id === "screen") {
+    if (video && canvasChanged(item, video))
+      return { ...item, ...resizeScreenGeometry(item, video, kind), level: next };
+
     return next === level ? item : { ...item, level: next };
+  }
 
   const uid = sourceKey(target);
   const source = scene.sources.find((src) => src.id === uid);
 
-  if (!source) {
-    const status = scene.disabled?.includes(uid) ? "Hidden" : "Missing";
-
-    return {
-      ...item,
-      hidden: true,
-      suspended: item.suspended ?? !item.hidden,
-      target: { ...target, id: "area", uid, name: `${target.input} (${status})` },
-    };
-  }
+  if (!source) return missingSource(item, scene, uid);
 
   const offset = level - target.z;
   const position = !item.layerAnchor && Math.abs(offset) === 1 ? source.z + offset : next;
@@ -58,7 +83,7 @@ export function reattach(item: Placement, scene: Scene, old?: Scene): Placement 
   const { uid: _uid, input: _input, kind: _kind, ...original } = target;
   const result = {
     ...item,
-    ...remapGeometry(item, target.box, source.box),
+    ...remapGeometry(item, { from: target.box, to: source.box, video, kind }),
     target: { ...original, ...source, shape: target.shape },
     level: position,
   };
@@ -91,7 +116,11 @@ export function reconcileDocument(
     if (!scene) return [];
 
     const old = previous[item.scene];
-    const next = reattach(item, scene, typeof old === "string" ? undefined : old);
+    const next = reattach(item, scene, {
+      old: typeof old === "string" ? undefined : old,
+      video: list.video,
+      kind: doc.project.styles[item.style]?.kind,
+    });
     return [{ ...next, scene: index }];
   });
 
@@ -111,14 +140,40 @@ export function reconcileDocument(
   };
 }
 
-export function followOutput(output: Output, scene: Scene, old?: Scene, video?: Video): Output {
-  const { project } = output;
-  const items = project.items.map((item) => reattach(item, scene, old));
+function alignedProject(project: Project, scene: Scene, video?: Video, old?: Scene) {
+  const items = project.items.map((item) =>
+    reattach(item, scene, { old, video, kind: project.styles[item.style]?.kind }),
+  );
 
   const aligned = { ...project, items };
-  const next = video ? syncProjectDividers(aligned, video) : aligned;
-  if (next.styles === project.styles && JSON.stringify(items) === JSON.stringify(project.items))
+  return video ? syncProjectDividers(aligned, video) : aligned;
+}
+
+export function followOutput(output: Output, scene: Scene, old?: Scene, video?: Video): Output {
+  const { project } = output;
+  const next = alignedProject(project, scene, video, old);
+  if (
+    next.styles === project.styles &&
+    JSON.stringify(next.items) === JSON.stringify(project.items)
+  )
     return output;
 
   return { ...output, project: next };
+}
+
+export function restoredFrame(
+  archive: Archive,
+  scene: Scene,
+  video: Video,
+  input: Record<string, unknown>,
+) {
+  // The publisher can replay an archive before Studio has opened the OBS workspace.
+  const project = alignedProject(archive.project, scene, video);
+  const batch = batchesFor(project).values().next().value;
+  if (!batch) return;
+
+  const [x, y, w, h] = archive.box;
+  const width = typeof input.width === "number" && input.width > 0 ? input.width : w;
+  const height = typeof input.height === "number" && input.height > 0 ? input.height : h;
+  return outputFrame(batch, video, false, [x, y, width, height]).config;
 }

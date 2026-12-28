@@ -1,14 +1,15 @@
+import { DECORATION_VERSION, versioned } from "../../shared/decoration-format.js";
+import { placementPath } from "../../shared/geometry/decoration-transform.js";
 import type { Video } from "../../shared/geometry/obs-geometry.js";
+import { pointFromPosition, pointPosition } from "../../shared/geometry/point-shape.js";
 import { isRecord } from "../../shared/index.js";
 import { batchesFor, batchKey, outputFrame } from "../../shared/scene/output.js";
 import {
   type Box,
-  closedPath,
   custom,
   H,
   type Placement,
   type Project,
-  pathOf,
   projectMetadata,
   type Scene,
   W,
@@ -134,39 +135,33 @@ export function recoverPosition(
   return { ...latest, project, box: outputFrame(batch, video, true).box };
 }
 
-function shiftProjectItems(items: Placement[], dx: number, dy: number): Placement[] {
-  return items.map((item) => {
-    const target = custom(item.target)
-      ? {
-          ...item.target,
-          box: [
-            item.target.box[0] + dx,
-            item.target.box[1] + dy,
-            item.target.box[2],
-            item.target.box[3],
-          ] as Box,
-        }
-      : item.target;
+function shiftProjectItems(
+  project: Project,
+  dxPx: number,
+  dyPx: number,
+  video: Video,
+): Placement[] {
+  return project.items.map((item) => {
+    // Reattachment converts fixed geometry from the archived resolution to the current one.
+    const size = item.pixelCanvas ?? video;
+    const dx = (dxPx * W) / size.width;
+    const dy = (dyPx * H) / size.height;
+    const [left, top, w, h] = item.target.box;
+    const target =
+      custom(item.target) && !item.target.input
+        ? { ...item.target, box: [left + dx, top + dy, w, h] as Box }
+        : item.target;
 
     if (item.pointShape) {
-      if (custom(item.target)) return { ...item, target };
-
-      const [, , width, height] = target.box;
-      const shift = (value: number, offset: number, span: number) =>
-        span > 0 ? Math.max(0, Math.min(100, value + (offset * 100) / span)) : value;
-
-      return {
-        ...item,
-        pointShape: {
-          x: shift(item.pointShape.x, dx, width),
-          y: shift(item.pointShape.y, dy, height),
-        },
-      };
+      if (target !== item.target) return { ...item, target };
+      const [x, y] = pointPosition(target.box, item.pointShape);
+      const pointShape = pointFromPosition(target.box, [x + dx, y + dy], item.pointShape);
+      return { ...item, pointShape };
     }
 
-    const pts = (item.points ?? pathOf(item)).map(([x, y]): Point2D => [x + dx, y + dy]);
-    const closed = item.points ? item.closed : closedPath(item);
-    return { ...item, points: pts, closed, target, rotationBase: undefined };
+    const path = placementPath(item, project.styles[item.style]?.kind);
+    const points = path.points.map(([x, y]): Point2D => [x + dx, y + dy]);
+    return { ...item, points, closed: path.closed, target, rotationBase: undefined };
   });
 }
 
@@ -180,13 +175,11 @@ export function applyOverlayPosition(
   const dyPx = pos[1] - archive.box[1];
   if (Math.abs(dxPx) < 1 && Math.abs(dyPx) < 1) return archive;
 
-  const dx = (dxPx * W) / video.width;
-  const dy = (dyPx * H) / video.height;
-
+  const items = shiftProjectItems(archive.project, dxPx, dyPx, video);
   return {
     ...archive,
     box: [pos[0], pos[1], archive.box[2], archive.box[3]],
-    project: { ...archive.project, items: shiftProjectItems(archive.project.items, dx, dy) },
+    project: versioned({ ...archive.project, items }),
   };
 }
 
@@ -203,6 +196,8 @@ export function hasNewerBinding(
 }
 
 export function appendProject(target: Project, part: Project) {
+  // A merged scene is validated again. Unmarked projects use the v1 point bounds.
+  target.schemaVersion = DECORATION_VERSION;
   target.items.push(...part.items);
   target.styles = { ...target.styles, ...part.styles };
   Object.assign(target, mergeHidden([target, part]));

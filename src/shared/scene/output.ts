@@ -163,13 +163,13 @@ export function outputFrame(batch: OutputBatch, video: Video, crop: boolean, pub
   const target = batch.items[0]?.target;
   const local = crop && target && target.id !== "screen";
   const visible = batch.items.filter((item) => !isItemHidden(item, batch));
-  const saved = local && publishedBox && publishedBox[2] > 0 && publishedBox[3] > 0;
+  const saved = publishedBox && publishedBox[2] > 0 && publishedBox[3] > 0;
   const config = widget(local && !saved ? batch.items : visible, batch.styles, video);
   const scale = Math.min(video.width / W, video.height / H);
   let box: Box = [0, 0, video.width, video.height];
 
   if (saved) {
-    // On reconnect the existing source still uses its last published bounds.
+    // Paths are in scene coordinates, even when OBS has moved a full-scene source.
     box = publishedBox;
     fitWidget(config, box, video);
   } else if (local) {
@@ -182,6 +182,17 @@ export function outputFrame(batch: OutputBatch, video: Video, crop: boolean, pub
 
   config.referenceSize = { w: box[2] / scale, h: box[3] / scale };
   return { config, box };
+}
+
+export function publicationFrame(batch: OutputBatch, video: Video, crop: boolean, previous?: Box) {
+  // Only cropped attachments are repositioned by the publisher. A scene-wide
+  // source keeps its OBS offset, but takes the new video dimensions.
+  const full = !crop || batch.items[0]?.target.id === "screen";
+  const box: Box | undefined =
+    full && previous && (previous[0] || previous[1])
+      ? [previous[0], previous[1], video.width, video.height]
+      : undefined;
+  return outputFrame(batch, video, crop, box);
 }
 
 // A local widget has identical pixels when only its target's origin changes.

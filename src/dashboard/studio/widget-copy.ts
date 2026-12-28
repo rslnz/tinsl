@@ -1,4 +1,5 @@
 import { remapGeometry } from "../../shared/geometry/decoration-transform.js";
+import type { Video } from "../../shared/geometry/obs-geometry.js";
 import {
   blank,
   foreground,
@@ -34,6 +35,7 @@ export function sourceProject(
   items: Placement[],
   styles: Project["styles"],
   source: Source,
+  size?: Video,
 ): Project {
   const selected: Project["styles"] = {};
   const layers = items
@@ -47,7 +49,12 @@ export function sourceProject(
         scene: blank,
         level: 1,
         target: { ...screen, shape: item.target.shape },
-        ...remapGeometry(item, source.box, screen.box),
+        ...remapGeometry(item, {
+          from: source.box,
+          to: screen.box,
+          video: size,
+          kind: style?.kind,
+        }),
         layerAnchor: undefined,
         suspended: undefined,
       };
@@ -62,6 +69,7 @@ export function appendCanvas(
   scene: number,
   sources: Scene["sources"],
   destination: Source,
+  size?: Video,
 ) {
   const styles = { ...project.styles };
   const contours = new Map<string, string>();
@@ -81,7 +89,12 @@ export function appendCanvas(
     return {
       ...item,
       target: { ...destination, shape: item.target.shape },
-      ...remapGeometry(item, screen.box, destination.box),
+      ...remapGeometry(item, {
+        from: screen.box,
+        to: destination.box,
+        video: size,
+        kind: style?.kind,
+      }),
       contour,
       id,
       style: style ? id : "",

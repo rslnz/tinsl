@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { DECORATION_VERSION } from "../../../shared/decoration-format.js";
 import { blank, place, screen, styleFor } from "../../../shared/scene/scene.js";
 import { initialLayout } from "../../../shared/widget/layout.js";
 import { documentEdit } from "../use-history.js";
@@ -57,7 +58,6 @@ it("duplicates the document with its exact canvas size, independent settings and
         ...initialLayout({ width: 16384, height: 1080 }),
         crop: true,
         auto: true,
-        contain: true,
       },
     },
   });
@@ -70,18 +70,18 @@ it("duplicates the document with its exact canvas size, independent settings and
   assert.ok(isSavedWidget(serializeWidget(copy)));
 });
 
-it("saves an independent copy instead of overwriting another tab's changes", () => {
+it("saves an independent copy instead of overwriting another tab's changes", async () => {
   const next = { ...saved, name: "New" };
-  const change = widgetWrite("widget:one", saved, { ...saved, name: "Other" }, next);
+  const change = await widgetWrite("widget:one", saved, { ...saved, name: "Other" }, next);
   assert.ok(change?.value);
   assert.notEqual(change.key, "widget:one");
   assert.equal(change.value.document, next.document);
   assert.equal(change.value.name, "New (copy)");
 });
 
-it("does not resurrect a deleted widget for a selection change", () => {
+it("does not resurrect a deleted widget for a selection change", async () => {
   assert.equal(
-    widgetWrite("widget:one", saved, undefined, {
+    await widgetWrite("widget:one", saved, undefined, {
       ...saved,
       document: { ...saved.document, id: "" },
     }),
@@ -89,14 +89,14 @@ it("does not resurrect a deleted widget for a selection change", () => {
   );
 });
 
-it("does not delete a newer version saved in another tab", () => {
-  assert.equal(widgetWrite("widget:one", saved, { ...saved, name: "New" }, null), undefined);
+it("does not delete a newer version saved in another tab", async () => {
+  assert.equal(await widgetWrite("widget:one", saved, { ...saved, name: "New" }, null), undefined);
 });
 
-it("does not fork a content edit when another tab only changed selection", () => {
+it("does not fork a content edit when another tab only changed selection", async () => {
   const remote = { ...saved, document: { ...saved.document, id: "" } };
   assert.equal(
-    widgetWrite("widget:one", saved, remote, { ...saved, name: "New" })?.key,
+    (await widgetWrite("widget:one", saved, remote, { ...saved, name: "New" }))?.key,
     "widget:one",
   );
 });
@@ -110,13 +110,13 @@ it("tags an unmarked widget only when saving it and ignores metadata-only change
   assert.equal(widgetChanged(saved.document, encoded.document), false);
 });
 
-it("keeps a newer widget intact when another tab edits its old copy", () => {
+it("keeps a newer widget intact when another tab edits its old copy", async () => {
   const future = {
     ...saved,
-    document: { ...saved.document, project: { ...project, schemaVersion: 3 } },
+    document: { ...saved.document, project: { ...project, schemaVersion: DECORATION_VERSION + 1 } },
   };
   assert.equal(isSavedWidget(future), false);
-  const change = widgetWrite("widget:a", saved, future, { ...saved, name: "Changed" });
+  const change = await widgetWrite("widget:a", saved, future, { ...saved, name: "Changed" });
   assert.ok(change && change.key !== "widget:a");
 });
 
@@ -133,7 +133,7 @@ it("keeps widget extensions separate from editor state when renaming and duplica
   assert.deepEqual(encoded, {
     ...savedWithExtras,
     name: "Renamed",
-    document: { ...saved.document, project: { ...project, schemaVersion: 2 } },
+    document: { ...saved.document, project: { ...project, schemaVersion: DECORATION_VERSION } },
   });
 
   const copy = duplicateWidget(original, "New");
@@ -145,10 +145,10 @@ it("keeps widget extensions separate from editor state when renaming and duplica
   assert.notEqual(duplicate.future, extra.future);
 });
 
-it("protects extension-only writes from a stale tab", () => {
+it("protects extension-only writes from a stale tab", async () => {
   const remote = { ...saved, future: { value: 1 } };
   assert.equal(
-    widgetWrite("widget:a", saved, remote, serializeWidget(restoreWidget(saved))),
+    await widgetWrite("widget:a", saved, remote, serializeWidget(restoreWidget(saved))),
     undefined,
   );
 
@@ -158,9 +158,9 @@ it("protects extension-only writes from a stale tab", () => {
     { ...saved, document: { ...saved.document, future: 2 } },
     { ...saved, document: { ...saved.document, project: { ...project, future: 3 } } },
   ]) {
-    const copy = widgetWrite("widget:a", saved, stored, changed);
+    const copy = await widgetWrite("widget:a", saved, stored, changed);
     assert.ok(copy && copy.key !== "widget:a");
-    assert.equal(widgetWrite("widget:a", saved, stored, null), undefined);
+    assert.equal(await widgetWrite("widget:a", saved, stored, null), undefined);
   }
 });
 
@@ -177,9 +177,22 @@ it("keeps document fields on an edit while allowing a selection reset and a scen
     ...extra,
     ...edit,
     layout,
-    project: { ...edit.project, schemaVersion: 2 },
+    project: { ...edit.project, schemaVersion: DECORATION_VERSION },
   });
 
   const scene = { ...edit, scene: 0 };
   assert.deepEqual(documentEdit(doc, scene), scene);
+});
+
+it("protects binary extensions during migration, deletion and concurrent edits", async () => {
+  const old = { ...saved, extra: new Blob(["abc"]) };
+  const remote = { ...old, extra: new Blob(["def"]) };
+  const next = serializeWidget(restoreWidget(old));
+  assert.ok(next);
+
+  assert.equal(await widgetWrite("widget:a", old, remote, null), undefined);
+  assert.equal(await widgetWrite("widget:a", old, remote, next), undefined);
+  const change = await widgetWrite("widget:a", old, remote, { ...next, name: "Local" });
+  assert.ok(change && change.key !== "widget:a");
+  assert.equal((await widgetWrite("widget:a", old, structuredClone(old), next))?.key, "widget:a");
 });

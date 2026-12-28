@@ -20,7 +20,7 @@
 }
 
 @media (hover: hover) {
-  .row:not(:has([data-disabled])) > :not(.entry) {
+  .row:not([data-unavailable]) > :not(.entry) {
     opacity: 0;
     pointer-events: none;
   }
@@ -67,12 +67,11 @@
 .create {
   flex: none;
   --button-justify: flex-start;
-  margin-top: var(--group-gap);
+  --button-padding: 0 var(--space-2);
 }
 
-.row .entry[data-disabled] {
-  color: var(--text-3);
-  cursor: default;
+.row[data-unavailable] .entry {
+  color: var(--text-2);
 }
 
 @container (height < 520px) {

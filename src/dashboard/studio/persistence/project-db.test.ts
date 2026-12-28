@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { UnsupportedDecorations } from "../../../shared/decoration-format.js";
+import { DECORATION_VERSION, UnsupportedDecorations } from "../../../shared/decoration-format.js";
 import { checkReplacement } from "./project-db.js";
 
 it("allows an unmarked project but protects newer widget data", () => {
   checkReplacement({ project: { schemaVersion: undefined } });
   assert.throws(
-    () => checkReplacement({ document: { project: { schemaVersion: 3 } } }),
+    () => checkReplacement({ document: { project: { schemaVersion: DECORATION_VERSION + 1 } } }),
     UnsupportedDecorations,
   );
 });

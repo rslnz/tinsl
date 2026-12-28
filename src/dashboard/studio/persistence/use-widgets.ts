@@ -5,12 +5,14 @@ import { clipsLayout, onLine } from "../../../shared/widget/layout.js";
 import { standaloneFrame } from "../../../shared/widget/standalone-frame.js";
 import {
   createWidget,
+  deleteUnavailable,
   deleteWidget,
   duplicateWidget,
   type LocalWidget,
   loadWidgets,
   rememberSelection,
   selectedIndex,
+  type UnavailableWidget,
 } from "./widget-storage.js";
 
 const defaultSize = { width: 1920, height: 1080 };
@@ -24,22 +26,60 @@ export function widgetSize(doc: LocalWidget["history"]["last"]): Video {
 }
 
 function useWidgetList(enabled: boolean, notify: (message: string) => void) {
-  const [initial] = useState(() => (enabled ? loadWidgets() : { widgets: [], incompatible: [] }));
-  const [list, setList] = useState(() => initial.widgets);
+  const [{ widgets: list, incompatible }, setEntries] = useState(() =>
+    enabled ? loadWidgets() : { widgets: [], incompatible: [] },
+  );
+
+  function setList(widgets: LocalWidget[]) {
+    setEntries((entries) => ({ ...entries, widgets }));
+  }
+
+  const [index, setIndex] = useState(() => selectedIndex(list));
+
+  function select(index: number, entries = list) {
+    setIndex(index);
+    rememberSelection(entries[index]);
+  }
+
+  function append(entry?: LocalWidget) {
+    if (!entry) return;
+    const entries = [...list, entry];
+    setList(entries);
+    select(list.length, entries);
+  }
+
+  async function removeUnavailable(entry: UnavailableWidget): Promise<boolean | "changed"> {
+    if (!(await deleteUnavailable(entry))) return "changed";
+    setEntries((entries) => ({
+      ...entries,
+      incompatible: entries.incompatible.filter((e) => e.key !== entry.key),
+    }));
+    return true;
+  }
 
   const onConflict = useCallback(
     (copy: LocalWidget, original?: LocalWidget) => {
-      setList((widgets) => {
-        const next = widgets.map((entry) => (entry.id === copy.id ? copy : entry));
+      setEntries((entries) => {
+        const next = entries.widgets.map((entry) => (entry.id === copy.id ? copy : entry));
         if (original) next.push(original);
-        return next;
+        return { ...entries, widgets: next };
       });
       notify("Widget changed in another tab. Saved your changes as a copy.");
     },
     [notify],
   );
 
-  return { list, onConflict, setList, incompatible: initial.incompatible };
+  return {
+    list,
+    onConflict,
+    setList,
+    incompatible,
+    removeUnavailable,
+    select,
+    index,
+    setIndex,
+    append,
+  };
 }
 
 function nextWidgetName(list: { name: string }[], next: { current: number }, base?: string) {
@@ -57,25 +97,13 @@ export function useWidgets(
   notify: (message: string) => void,
   enabled = true,
 ) {
-  const { list, setList, onConflict, incompatible } = useWidgetList(enabled, notify);
-  const [index, setIndex] = useState(() => selectedIndex(list));
+  const widgets = useWidgetList(enabled, notify);
+  const { list, setList, incompatible, select, index, append } = widgets;
   const [operation, open] = useState<"rename" | "delete">();
   const next = useRef(1);
   const active = list[index];
   const latest = useRef({ list, index });
   latest.current = { list, index };
-
-  function select(index: number, entries = list) {
-    setIndex(index);
-    rememberSelection(entries[index]);
-  }
-
-  function append(entry?: LocalWidget) {
-    if (!entry) return;
-    const entries = [...list, entry];
-    setList(entries);
-    select(list.length, entries);
-  }
 
   function add(copy?: { name: string; size: Video; project: Project }) {
     const name = nextWidgetName([...list, ...incompatible], next, copy?.name);
@@ -115,14 +143,15 @@ export function useWidgets(
     onEdit();
     open(undefined);
     setList(entries);
-    setIndex(selected);
+    widgets.setIndex(selected);
   }
 
   return {
     list,
     latestList: () => latest.current.list,
-    onConflict,
+    onConflict: widgets.onConflict,
     incompatible,
+    removeUnavailable: widgets.removeUnavailable,
     current: active,
     name: active?.name ?? "",
     select,

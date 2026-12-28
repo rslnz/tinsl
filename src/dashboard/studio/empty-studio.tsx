@@ -12,6 +12,7 @@ import { StudioHeader } from "./toolbar.js";
 
 export function EmptyStudio({ session }: { session: Session }) {
   const { tab, selectTab } = useSidebarTab(session);
+  const unavailable = session.widgets.incompatible.length > 0;
 
   return (
     <main className={s.shell} data-layers="true" data-preview="true">
@@ -39,7 +40,7 @@ export function EmptyStudio({ session }: { session: Session }) {
 
       <section className={`${s.middle} ${s.emptyCanvas}`}>
         <IconLayers size={24} />
-        <span>No widgets yet</span>
+        <span>{unavailable ? "No editable widgets" : "No widgets yet"}</span>
         <Button variant="primary" onClick={() => session.widgets.add()}>
           <IconPlus size={15} />
           New widget

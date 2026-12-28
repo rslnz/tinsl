@@ -11,7 +11,8 @@
   border-radius: var(--dialog-radius);
   box-shadow: var(--dialog-shadow);
   --button-height: var(--ctrl-md);
-  --button-padding: 6px 12px;
+  --action-inset: 12px;
+  --button-padding: 6px var(--action-inset);
 }
 .dialog::backdrop {
   background: var(--backdrop);
@@ -32,6 +33,8 @@
 }
 
 .dialog .title h2 {
+  min-height: 0;
+  padding: 0;
   margin: 0;
   font-size: var(--font-xl);
   overflow-wrap: anywhere;
@@ -70,7 +73,7 @@
 }
 
 .cancel {
-  margin-right: auto;
+  margin-inline: calc(-1 * var(--action-inset)) auto;
 }
 
 .actions > button:disabled {
@@ -91,7 +94,8 @@
 
   .actions {
     gap: 4px;
-    --button-padding: 6px 8px;
+    --action-inset: 8px;
+    --button-padding: 6px var(--action-inset);
   }
 }
 
@@ -280,9 +284,10 @@ dialog > .screen.dialog[data-sheet] {
     z-index: 1;
     bottom: 0;
     margin: 6px -12px 0;
-    padding: 7px 8px max(7px, env(safe-area-inset-bottom));
+    padding: 7px 12px max(7px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: var(--dialog-bg);
-    --button-padding: 4px 7px;
+    --action-inset: 7px;
+    --button-padding: 4px var(--action-inset);
   }
 }

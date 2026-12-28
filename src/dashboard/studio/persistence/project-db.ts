@@ -13,7 +13,12 @@ type Database = IDBPDatabase<ProjectDB>;
 type Records = IDBPObjectStore<ProjectDB, ["projects"], "projects", "readwrite">;
 type Projects = { db: Database; projects: Map<string, unknown> };
 
-export type Edit = (key: string, expected: unknown, stored: unknown) => Change | undefined;
+type Decision = Change | undefined;
+export type Edit = (
+  key: string,
+  expected: unknown,
+  stored: unknown,
+) => Decision | Promise<Decision>;
 export type RowEdit = (rows: ReadonlyMap<string, unknown>) => ReadonlyMap<string, unknown>;
 
 export async function openProjects(): Promise<Projects> {
@@ -55,6 +60,19 @@ export async function persist(db: Database, changes: ReadonlyMap<string, unknown
   });
 }
 
+// Blob reads can outlive the current task. Keep the write transaction open
+// until the comparison finishes so a different tab cannot replace the record.
+async function waitForEdit(records: Records, key: string, pending: Promise<Decision>) {
+  let done = false;
+  function finish() {
+    done = true;
+  }
+
+  pending.then(finish, finish);
+  while (!done) await records.count(key);
+  return pending;
+}
+
 // Compare against the last committed value inside the same write transaction.
 export function editProject({ db, projects }: Projects, file: { key: string }, edit: Edit) {
   return writeStore(db, "projects", async (records) => {
@@ -66,7 +84,8 @@ export function editProject({ db, projects }: Projects, file: { key: string }, e
       stored = (await records.get(key))?.value;
     } while (key !== file.key);
 
-    const change = edit(key, projects.get(key), stored);
+    const result = edit(key, projects.get(key), stored);
+    const change = result instanceof Promise ? await waitForEdit(records, key, result) : result;
     if (!change) return;
     await put(records, change.key, change.value);
     return { ...change, stored };

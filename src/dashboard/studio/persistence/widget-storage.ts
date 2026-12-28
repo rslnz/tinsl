@@ -1,5 +1,9 @@
 import { useLayoutEffect, useState } from "react";
-import { UnsupportedDecorations, versioned } from "../../../shared/decoration-format.js";
+import {
+  DECORATION_VERSION,
+  UnsupportedDecorations,
+  versioned,
+} from "../../../shared/decoration-format.js";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { isRecord } from "../../../shared/index.js";
 import { blank, type Project } from "../../../shared/scene/scene.js";
@@ -8,6 +12,7 @@ import { initialLayout, type WidgetLayout } from "../../../shared/widget/layout.
 import { initialView, type WidgetView } from "../canvas/zoom.js";
 import type { DocumentState, WorkspaceHistory } from "../use-history.js";
 import { empty, hasUnsavedChanges, read, storedKeys, updateStored, write } from "./storage.js";
+import { sameStoredValue } from "./stored-value.js";
 
 const prefix = "widget:";
 export const selectionKey = "selected-widget";
@@ -138,25 +143,41 @@ export function createWidget(name: string, size: Video, project: Project = empty
   });
 }
 
-function unavailableWidget(key: string, raw: unknown) {
-  if (!isRecord(raw) || !isRecord(raw.document)) return;
+export interface UnavailableWidget {
+  key: string;
+  name: string;
+  created: number;
+  problem: string;
+  original: unknown;
+}
+
+function unavailableWidget(key: string, raw: unknown): UnavailableWidget {
+  const entry = isRecord(raw) ? raw : {};
+  const project = isRecord(entry.document) ? entry.document.project : undefined;
   let problem = "This widget could not be read. Its original data was kept.";
   try {
-    checkProjectFormat(raw.document.project);
+    checkProjectFormat(project);
   } catch (error) {
-    if (error instanceof UnsupportedDecorations) problem = error.message;
+    if (error instanceof UnsupportedDecorations) {
+      const version = isRecord(project) ? project.schemaVersion : undefined;
+      problem =
+        typeof version === "number" && version > DECORATION_VERSION
+          ? `This widget uses format v${version}. This editor supports up to v${DECORATION_VERSION}.`
+          : error.message;
+    }
   }
 
   return {
     key,
-    name: typeof raw.name === "string" ? raw.name : "Widget",
-    created: typeof raw.created === "number" ? raw.created : 0,
+    name: typeof entry.name === "string" && entry.name.trim() ? entry.name : "Widget",
+    created: typeof entry.created === "number" ? entry.created : 0,
+    original: raw,
     problem,
   };
 }
 
 export function loadWidgets() {
-  const incompatible: { key: string; name: string; created: number; problem: string }[] = [];
+  const incompatible: UnavailableWidget[] = [];
   const widgets: LocalWidget[] = [];
 
   for (const key of storedKeys(prefix)) {
@@ -166,8 +187,7 @@ export function loadWidgets() {
       continue;
     }
 
-    const problem = unavailableWidget(key, raw);
-    if (problem) incompatible.push(problem);
+    incompatible.push(unavailableWidget(key, raw));
   }
 
   return { widgets: widgets.sort((a, b) => a.created - b.created), incompatible };
@@ -190,24 +210,24 @@ export function rememberSelection(widget?: LocalWidget) {
 function widgetContent({ name, created, document, ...extensions }: SavedWidget) {
   const { id: _selection, project, ...fields } = document;
   const { schemaVersion: _version, ...settings } = project;
-  return JSON.stringify([name, created, extensions, fields, settings]);
+  return [name, created, extensions, fields, settings];
 }
 
-function sameWidget(a: unknown, b: unknown) {
+async function sameWidget(a: unknown, b: unknown): Promise<boolean> {
   if (a === b) return true;
-  if (!isSavedWidget(a) || !isSavedWidget(b)) return JSON.stringify(a) === JSON.stringify(b);
-  return widgetContent(a) === widgetContent(b);
+  if (!isSavedWidget(a) || !isSavedWidget(b)) return sameStoredValue(a, b);
+  return sameStoredValue(widgetContent(a), widgetContent(b));
 }
 
-export function widgetWrite(
+export async function widgetWrite(
   key: string,
   expected: unknown,
   stored: unknown,
   next: SavedWidget | null,
 ) {
-  if (sameWidget(expected, stored)) return { key, value: next };
+  if (await sameWidget(expected, stored)) return { key, value: next };
   // A stale delete or a selection change must not recreate another tab's widget.
-  if (!next || sameWidget(expected, next)) return;
+  if (!next || (await sameWidget(expected, next))) return;
   return {
     key: prefix + crypto.randomUUID(),
     value: { ...next, name: `${next.name} (copy)`, created: Date.now() },
@@ -218,6 +238,15 @@ export async function deleteWidget(widget: LocalWidget) {
   const result = await updateStored(widget.file, (key, expected, stored) =>
     widgetWrite(key, expected, stored, null),
   );
+  return !!result;
+}
+
+export async function deleteUnavailable(entry: UnavailableWidget): Promise<boolean> {
+  const result = await updateStored(entry, async (key, _expected, stored) => {
+    // A cache refresh can replace the object without changing the record the user saw.
+    if (isSavedWidget(stored)) return;
+    if (await sameStoredValue(entry.original, stored)) return { key, value: null };
+  });
   return !!result;
 }
 

@@ -135,10 +135,13 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
   padding-bottom: var(--group-gap);
   margin-bottom: var(--group-gap);
   border-bottom: 1px solid var(--line);
+}
+
+.tree.sourceSection {
+  gap: 2px;
 }
 
 .treeList {

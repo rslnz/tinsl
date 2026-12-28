@@ -1,7 +1,6 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import type { Video } from "../../../shared/geometry/obs-geometry.js";
 import { Button } from "../../ui/button.js";
-import { Help } from "../../ui/help.js";
 import {
   IconDownload,
   IconDuplicate,
@@ -10,7 +9,6 @@ import {
   IconTrash,
   IconUpload,
 } from "../../ui/icons.js";
-import { Actions, Modal } from "../../ui/modal.js";
 import { MenuButton } from "../../ui/popover.js";
 import { Action } from "../action.js";
 import { InlineNameInput } from "../decoration-name.js";
@@ -19,6 +17,8 @@ import { exportAllWidgets, exportWidget } from "../persistence/quick-export.js";
 import { type Widgets, widgetSize } from "../persistence/use-widgets.js";
 import type { Session } from "../session.js";
 import type { Studio } from "../use-studio.js";
+import { DeleteWidgetDialog } from "./delete-widget-dialog.js";
+import { UnavailableRow } from "./unavailable-row.js";
 import css from "./widget-picker.module.css";
 
 type Props = { widgets: Widgets };
@@ -52,35 +52,12 @@ function NameInput({ widgets, close }: Props & { close: () => void }) {
 }
 
 export function DeleteWidget({ widgets }: Props) {
-  const [busy, setBusy] = useState(false);
-  const [error, fail] = useState<string>();
-  async function remove() {
-    fail(undefined);
-    setBusy(true);
-    const result = await widgets.remove().catch(() => false);
-    if (result === true) return;
-
-    fail(
-      result === "changed"
-        ? "Widget changed in another tab. Reload before deleting."
-        : "Couldn’t delete widget. Try again.",
-    );
-    setBusy(false);
-  }
-
-  const close = () => widgets.open(undefined);
-
   return (
-    <Modal title="Delete widget" close={close} busy={busy} failure={error}>
-      <p>
-        Delete <strong>{widgets.name}</strong> and all its decorations?
-      </p>
-      <Actions cancel={close}>
-        <Button data-confirm-danger onClick={remove}>
-          <IconTrash size={15} /> Delete
-        </Button>
-      </Actions>
-    </Modal>
+    <DeleteWidgetDialog
+      name={widgets.name}
+      remove={widgets.remove}
+      close={() => widgets.open(undefined)}
+    />
   );
 }
 
@@ -228,18 +205,11 @@ function WidgetRows({ session }: { session: Session }) {
     created: entry.created,
     row: <WidgetRow session={session} index={index} key={entry.id} />,
   }));
-  for (const { key, name, created, problem } of incompatible) {
+  for (const entry of incompatible) {
     rows.push({
-      created,
+      created: entry.created,
       row: (
-        <div key={key} className={css.row}>
-          <div className={css.entry} data-disabled="">
-            <strong>{name}</strong>
-          </div>
-          <Help warning label={`Why ${name} is unavailable`}>
-            {problem}
-          </Help>
-        </div>
+        <UnavailableRow key={entry.key} entry={entry} remove={session.widgets.removeUnavailable} />
       ),
     });
   }

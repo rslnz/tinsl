@@ -1,8 +1,8 @@
 import { useLayoutEffect } from "react";
 import s from "./sync-status.module.css";
 
-export function SyncSpinner() {
-  return <span className={s.spinner} role="status" aria-label="Syncing with OBS" />;
+export function SyncSpinner({ label = "Syncing with OBS" }: { label?: string }) {
+  return <span className={s.spinner} role="status" aria-label={label} title={label} />;
 }
 
 function warn(event: BeforeUnloadEvent) {

@@ -15,6 +15,7 @@ import { Action } from "../action.js";
 import { type SceneSummary, sceneLabel, sceneSummaries } from "../layer-summary.js";
 import { ConnectButton, ConnectionMenu, SceneWarning } from "../obs/publish.js";
 import pub from "../obs/publish.module.css";
+import { SyncSpinner } from "../obs/sync-status.js";
 import type { State } from "../obs/use-output.js";
 import { obsProject } from "../persistence/project-transfer.js";
 import { exportScene } from "../persistence/quick-export.js";
@@ -68,6 +69,14 @@ interface Props {
   onToggleScene?: (scene: number, hidden: boolean) => void;
 }
 
+function ObsIndicator({ session }: { session: Session }) {
+  if (session.reconnecting) return <SyncSpinner label="Reconnecting to OBS…" />;
+  if (session.connected) return <i className={pub.dot} />;
+  if (session.busy) return <SyncSpinner label="Connecting to OBS…" />;
+  if (session.status === "failed") return <i className={pub.lost} />;
+  return null;
+}
+
 export function SidebarTabs({
   tab,
   session,
@@ -84,11 +93,9 @@ export function SidebarTabs({
       label: (
         <>
           <span>OBS</span>
-          {session.connected ? (
-            <i className={pub.dot} />
-          ) : (
-            session.status === "failed" && <i className={pub.lost} />
-          )}
+          <span className={pub.indicator}>
+            <ObsIndicator session={session} />
+          </span>
         </>
       ),
     },

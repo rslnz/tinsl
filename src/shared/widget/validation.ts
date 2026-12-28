@@ -1,8 +1,8 @@
 import * as v from "valibot";
-import { supportsDecorations } from "../decoration-format.js";
+import { supportsDecorations, versioned } from "../decoration-format.js";
 import { masks } from "./cutouts.js";
 import { validEffectFields, validParticles } from "./effect-fields.js";
-import { isRecord, pointList, positiveNumber, record } from "./guards.js";
+import { bounded, isRecord, pivotFields, pointList, positiveNumber, record } from "./guards.js";
 import { isLighting, isLightingPatch } from "./lighting.js";
 import { isNeon, isNeonSection } from "./neon.js";
 import type { CanvasLayer, DecorEffect, FramePads, PathPoint, WidgetConfig } from "./schema.js";
@@ -78,8 +78,15 @@ export function validDecoration(value: unknown): boolean {
 }
 
 const flag = v.optional(v.boolean());
+const extent = bounded(1, Number.MAX_SAFE_INTEGER);
+const pixelFrame = v.optional(record({ width: extent, height: extent }));
+
+const rotationFrame = v.optional(record({ ...pivotFields, aspect: positiveNumber }));
+
 const track = record({
   id: v.string(),
+  pixelFrame,
+  rotationFrame,
   kind: v.optional(v.literal("path")),
   visible: flag,
   editableContour: flag,
@@ -99,6 +106,8 @@ const track = record({
 
 const snow = record({
   id: v.string(),
+  pixelFrame,
+  rotationFrame,
   clipPath: v.optional(pointList(0)),
   cutouts: masks,
 });
@@ -141,4 +150,8 @@ export type CanvasFields = v.InferOutput<typeof widget>;
 
 export function isWidgetConfig(value: unknown): value is WidgetConfig {
   return supportsDecorations(value) && v.is(widget, value);
+}
+
+export function readWidgetConfig(value: unknown): WidgetConfig | null {
+  return isWidgetConfig(value) ? versioned(value) : null;
 }

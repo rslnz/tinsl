@@ -4,7 +4,7 @@ import {
   supportsDecorations,
   UnsupportedDecorations,
 } from "../decoration-format.js";
-import { isPointShape, type PointShape } from "../geometry/point-shape.js";
+import type { Video } from "../geometry/obs-geometry.js";
 import { type Cutout, MAX_CUTOUTS } from "../widget/cutouts.js";
 import {
   bounded,
@@ -48,6 +48,13 @@ export function checkProjectFormat(project: unknown) {
 const flag = v.optional(v.boolean());
 const text = v.optional(v.string());
 const percent = bounded(0, 100);
+
+const dimension = v.pipe(bounded(1, 16384), v.integer());
+const canvasSize = record({ width: dimension, height: dimension });
+
+export function isCanvasSize(value: unknown): value is Video {
+  return v.is(canvasSize, value);
+}
 
 const source = record({
   id: v.string(),
@@ -110,7 +117,7 @@ function validCutouts(value: unknown): boolean {
   return true;
 }
 
-const placement = record({
+const placementFields = {
   ...contour,
   id: v.string(),
   name: text,
@@ -120,11 +127,9 @@ const placement = record({
   edge: v.picklist(["Around", ...sides]),
   level: finiteNumber,
   layerAnchor: text,
-  contain: flag,
   hidden: flag,
   // A missing scene can return through OBS undo, even after a reload.
   missingScene: text,
-  missingVisibility: v.optional(record({ scene: v.boolean(), source: v.boolean() })),
   suspended: flag,
   closed: flag,
   savedClosed: flag,
@@ -135,9 +140,22 @@ const placement = record({
       (value) => isRecord(value) && Object.values(value).every(Number.isFinite),
     ),
   ),
-  pointShape: v.optional(v.custom<PointShape>(isPointShape)),
   points: v.optional(pointList(2)),
   cutouts: v.optional(v.custom<Cutout[]>(validCutouts)),
+};
+
+const placement = record({
+  ...placementFields,
+  contain: flag,
+  missingVisibility: v.optional(record({ scene: v.boolean(), source: v.boolean() })),
+  pointShape: v.optional(record({ x: finiteNumber, y: finiteNumber })),
+  pixelCanvas: v.optional(canvasSize),
+});
+
+const placementV1 = record({
+  ...placementFields,
+  contain: flag,
+  pointShape: v.optional(record({ x: percent, y: percent })),
 });
 
 export type SourceFields = v.InferOutput<typeof source>;
@@ -238,8 +256,11 @@ function validStyles(value: unknown): boolean {
   );
 }
 
+const styles = v.custom<Record<string, Style>>(validStyles);
+const projectV1 = record({ styles, items: v.array(placementV1) });
+
 const project = record({
-  styles: v.custom<Record<string, Style>>(validStyles),
+  styles,
   items: v.array(placement),
   hiddenScenes: v.optional(
     v.array(v.custom<number>((s) => typeof s === "number" && Number.isSafeInteger(s) && s >= 0)),
@@ -250,7 +271,12 @@ const project = record({
 export type ProjectFields = v.InferOutput<typeof project>;
 
 export function isSceneProject(value: unknown): value is Project {
-  if (!supportsDecorations(value) || !v.is(project, value)) return false;
+  if (!isRecord(value) || !supportsDecorations(value)) return false;
+  if ((value.schemaVersion ?? 1) === 1 && !v.is(projectV1, value)) return false;
+
+  // Preserved extensions can become known fields in v2. Check them before use.
+  if (!v.is(project, value)) return false;
+
   const ids = new Set<string>();
   for (const item of value.items) {
     if (!item.id || ids.has(item.id) || !validPlacement(item, value.styles)) return false;

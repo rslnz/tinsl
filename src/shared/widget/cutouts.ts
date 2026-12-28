@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { Curves } from "../geometry/bezier.js";
 import type { Corners } from "../geometry/corners.js";
 import type { RotationBase } from "../geometry/transform-path.js";
-import { bounded, pointList, record } from "./guards.js";
+import { bounded, pivotFields, pointList, record } from "./guards.js";
 import type { Point2D } from "./schema.js";
 
 export const MAX_CUTOUTS = 16;
@@ -24,6 +24,7 @@ export interface Cutout {
 const mask = record({
   points: pointList(3),
   softness: bounded(0, 100),
+  pivot: v.optional(record(pivotFields)),
 });
 
 export type CutoutMask = v.InferOutput<typeof mask>;

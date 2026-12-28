@@ -1,8 +1,8 @@
 import { fromBase64, fromBase64Url, toBase64, toBase64Url } from "../shared/base64url.js";
 import {
-  isLiveWidgetSnapshot,
   type LiveWidgetEnvelope,
   type LiveWidgetSnapshot,
+  readLiveWidget,
 } from "../shared/index.js";
 
 export async function createLiveWidgetKey(): Promise<CryptoKey> {
@@ -45,7 +45,7 @@ export async function decryptLiveWidget(
       fromBase64(envelope.ciphertext),
     );
     const value: unknown = JSON.parse(new TextDecoder().decode(plaintext));
-    return isLiveWidgetSnapshot(value) && value.id === envelope.id ? value : null;
+    return readLiveWidget(value, envelope.id);
   } catch {
     return null;
   }

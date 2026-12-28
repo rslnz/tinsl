@@ -11,10 +11,6 @@ export function record<const Entries extends v.ObjectEntries>(entries: Entries) 
   return v.custom<v.InferOutput<typeof schema>>((value) => isRecord(value) && v.is(schema, value));
 }
 
-export function inRange(value: unknown, min: number, max: number): boolean {
-  return typeof value === "number" && value >= min && value <= max;
-}
-
 export function isTuple(value: unknown, length: number): boolean {
   return Array.isArray(value) && value.length === length && value.every(Number.isFinite);
 }
@@ -32,6 +28,11 @@ function isHexColor(value: unknown): boolean {
 
 export const hexColor = v.custom<string>(isHexColor);
 export const finiteNumber = v.custom<number>(Number.isFinite);
+
+export const pivotFields = {
+  angle: bounded(-360, 360),
+  center: v.custom<Point2D>((value) => isTuple(value, 2)),
+};
 
 export const positiveNumber = v.custom<number>(
   (value) => typeof value === "number" && Number.isFinite(value) && value > 0,

@@ -14,6 +14,8 @@ it("rejects malformed frame and layer geometry before rendering", () => {
     { referenceSize: { w: 0, h: 10 } },
     { layers: [{ ...layer, clipPath: [[0, NaN]] }] },
     { layers: [{ ...layer, density: "many" }] },
+    { layers: [{ ...layer, pixelFrame: { width: 0, height: 720 } }] },
+    { layers: [{ ...layer, rotationFrame: { aspect: 1, angle: 45, center: [0] } }] },
     { layers: [{ id: "a", points: [[0]], effects: [] }] },
   ])
     assert.ok(!isWidgetConfig({ ...widget, ...patch }));

@@ -3,7 +3,7 @@ import { versioned } from "../decoration-format.js";
 import { basePath, widgetOrigin, widgetPath } from "../routes.js";
 import { localAssetIds } from "./codec.js";
 import type { WidgetConfig } from "./schema.js";
-import { isWidgetConfig } from "./validation.js";
+import { readWidgetConfig } from "./validation.js";
 
 const TAG_RAW = 0;
 const TAG_DEFLATE = 1;
@@ -126,7 +126,7 @@ export async function decodeWidgetHash(hash: string): Promise<WidgetConfig | nul
 
   try {
     const parsed: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(jsonBytes));
-    return isWidgetConfig(parsed) ? parsed : null;
+    return readWidgetConfig(parsed);
   } catch {
     return null;
   }

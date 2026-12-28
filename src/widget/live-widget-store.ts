@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import { versioned } from "../shared/decoration-format.js";
-import { isLiveWidgetSnapshot, type LiveWidgetSnapshot } from "../shared/index.js";
+import { isLiveWidgetSnapshot, type LiveWidgetSnapshot, readLiveWidget } from "../shared/index.js";
 import { writeStore } from "../shared/write-store.js";
 
 interface LiveDB extends DBSchema {
@@ -24,7 +24,7 @@ async function withStore<T>(run: (db: IDBPDatabase<LiveDB>) => Promise<T>): Prom
 export function loadLiveWidget(id: string): Promise<LiveWidgetSnapshot | null> {
   return withStore(async (db) => {
     const value = await db.get("widgets", id);
-    return isLiveWidgetSnapshot(value) && value.id === id ? value : null;
+    return readLiveWidget(value, id);
   });
 }
 

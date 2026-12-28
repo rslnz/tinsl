@@ -1,3 +1,4 @@
+import { versioned } from "../decoration-format.js";
 import type { WidgetConfig } from "./schema.js";
 import { isRecord, isWidgetConfig } from "./validation.js";
 
@@ -43,6 +44,11 @@ export function isLiveWidgetSnapshot(value: unknown): value is LiveWidgetSnapsho
     isWidgetConfig(value.widget) &&
     validImages(value.images)
   );
+}
+
+export function readLiveWidget(value: unknown, id: string): LiveWidgetSnapshot | null {
+  if (!isLiveWidgetSnapshot(value) || value.id !== id) return null;
+  return { ...value, widget: versioned(value.widget) };
 }
 
 export interface LiveWidgetEnvelope {

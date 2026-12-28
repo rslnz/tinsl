@@ -32,14 +32,26 @@ it("round-trips a valid widget config including pads and referenceSize", async (
     pads: [24, 16, 24, 16],
     referenceSize: { w: 1312, h: 768 },
   };
+  const layer = widget.layers[0];
+  assert.ok(layer);
+  layer.pixelFrame = { width: 1280, height: 720 };
+
   const hash = await encodeWidgetHash(widget);
   assert.ok(hash.startsWith("#w="));
 
   const decoded = await decodeWidgetHash(hash);
   assert.ok(decoded);
   assert.equal(decoded.id, widget.id);
+  assert.deepEqual(decoded.layers[0]?.pixelFrame, layer.pixelFrame);
   assert.deepEqual(decoded.pads, [24, 16, 24, 16]);
   assert.deepEqual(decoded.referenceSize, { w: 1312, h: 768 });
+});
+
+it("upgrades unmarked links before rendering without losing extensions", async () => {
+  const widget = { ...sampleWidget(), extra: { name: "v1" } };
+  const bytes = new TextEncoder().encode(JSON.stringify(widget));
+  const hash = toBase64Url(new Uint8Array([0, ...bytes]));
+  assert.deepEqual(await decodeWidgetHash(`#w=${hash}`), { ...widget, schemaVersion: 2 });
 });
 
 it("rejects deflate payloads that exceed the decompressed size limit", async () => {

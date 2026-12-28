@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWidgetImages } from "../renderer/images/use-widget-images.js";
 import { WidgetCanvas } from "../renderer/index.js";
-import { isRecord, isWidgetConfig, validImages, type WidgetConfig } from "../shared/index.js";
+import { isRecord, readWidgetConfig, validImages, type WidgetConfig } from "../shared/index.js";
 import { decodeWidgetHash } from "../shared/widget/url-codec.js";
 import { useLiveWidget } from "./use-live-widget.js";
 
@@ -56,12 +56,12 @@ export function WidgetPage() {
         !isRecord(msg) ||
         msg.type !== "tinsl:load" ||
         !isRecord(msg.payload) ||
-        !isWidgetConfig(msg.payload.widget) ||
         !validImages(msg.payload.images)
       )
         return;
 
-      apply(msg.payload.widget, msg.payload.images);
+      const next = readWidgetConfig(msg.payload.widget);
+      if (next) apply(next, msg.payload.images);
     };
 
     window.addEventListener("hashchange", onHashChange);

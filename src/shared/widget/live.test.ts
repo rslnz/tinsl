@@ -7,6 +7,7 @@ import {
   LIVE_CHUNK_SIZE,
   LIVE_MAX_CHUNKS,
   LIVE_WIDGET_VERSION,
+  readLiveWidget,
 } from "./live.js";
 
 const snapshot = {
@@ -85,7 +86,8 @@ it("keeps the live transport version independent of the widget schema", () => {
     ...snapshot,
     widget: { ...snapshot.widget, schemaVersion },
   });
-  assert.ok(isLiveWidgetSnapshot(live(1)));
+  assert.deepEqual(readLiveWidget(live(1), snapshot.id), live(2));
+  assert.equal(readLiveWidget(live(1), "other"), null);
   assert.ok(isLiveWidgetSnapshot(live(2)));
-  assert.ok(!isLiveWidgetSnapshot(live(3)));
+  assert.equal(readLiveWidget(live(3), snapshot.id), null);
 });
